@@ -314,6 +314,19 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 .welcome-art p{font-size:14px;max-width:28ch;margin:0 auto;color:#d4e4db}
 @media(min-width:900px){body::before{left:236px}.wrap{padding-top:24px}.ecard{padding:18px}.welcome-art{padding:40px}}
 
+
+/* Calm psychedelic light theme: handcrafted cannabis silhouettes, no paid assets. */
+:root[data-theme=light]{--bg:#fffafd;--card:#ffffff;--card2:#f6f1fa;--line:#e4dbe9;--text:#302238;--muted:#6b5b73;--faint:#75647c;--accent:#7150a1;--accentInk:#ffffff;--violet:#9671bf;--aqua:#308e88;--apricot:#be7650;--topbg:rgba(255,250,253,.96);--sidebg:#fbf5fc}
+:root[data-theme=light] body::before{background-image:url('assets/light-cannabis.svg');background-size:100% auto;background-position:top center;background-repeat:repeat-y;opacity:1}
+:root[data-theme=light] .welcome-art{background:#fffafd url('assets/light-cannabis.svg') top center/100% auto;color:#302238;border-color:#e4dbe9}
+:root[data-theme=light] .welcome-art .eyebrow{color:#7150a1}
+:root[data-theme=light] .welcome-art p{color:#6b5b73}
+:root[data-theme=light] .btn.primary,:root[data-theme=light] .tbplus{background:linear-gradient(115deg,#7954a6,#347f83);color:#fff}
+:root[data-theme=light] .ecard{border-top-color:#69b5a5}
+:root[data-theme=light] .ecard:nth-child(3n+2){border-top-color:#b997d4}
+:root[data-theme=light] .ecard:nth-child(3n){border-top-color:#e5b284}
+:root[data-theme=light] .card,:root[data-theme=light] .ecard,:root[data-theme=light] .pcard{box-shadow:0 6px 22px rgba(104,72,126,.055)}
+
 </style>
 </head>
 <body>
