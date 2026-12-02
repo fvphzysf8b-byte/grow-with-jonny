@@ -333,7 +333,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=14;
+const APP_VERSION=15;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -623,7 +623,10 @@ function buildQuick(kind,envId,plantIds,opts={}){
  if(kind==='pest'){const px=opts.pestId&&get(opts.pestId);if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
  if(kind==='prune'){l.acts=['train'];l.training=['Beschneiden'];label='✂️ Beschnitten'}
  return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}
-function quickAct(kind,envId,plantIds){const r=buildQuick(kind,envId,plantIds);
+function quickAct(kind,envId,plantIds){
+ if(kind==='prune'){const ids=plantIds&&plantIds.length?plantIds:plantsIn(envId).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
+  if(!ids.length)return toast('Keine wachsenden Pflanzen in diesem Zelt');return editLog({envId,plantIds:ids,acts:['train'],date:dayStamp()})}
+ const r=buildQuick(kind,envId,plantIds);
  if(r.err)return toast(r.err);if(r.editor){toast(r.msg);return editLog(r.editor)}
  put(r.l);render();toast(r.label,[['Bearbeiten',()=>editLog(get(r.l.id))],['Rückgängig',()=>{del(r.l.id);render()}]])}
 function logLabel(l){const P=[];const A=l.acts||[];
