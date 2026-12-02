@@ -370,7 +370,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=21;
+const APP_VERSION=22;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -960,11 +960,13 @@ function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().fi
   {n:'notes',l:'Notizen',t:'textarea'}],p,v=>{
    const{startPhase,startDate,count,...rest}=v;if(!rest.name){toast('Bitte einen Namen eingeben');return false}
    if(rest.strain&&!strainByName(rest.strain))put({id:uid(),type:'strain',name:rest.strain,breeder:rest.breeder||'',ptype:rest.ptype||'',created:new Date().toISOString()});
-   if(!isNew){Object.assign(p,rest);put(p);render();return}
+   const phv={};Object.keys(rest).forEach(k=>{if(k.startsWith('ph_')){phv[k.slice(3)]=rest[k];delete rest[k]}});
+   if(!isNew){Object.assign(p,rest);p.phases=p.phases||{};Object.entries(phv).forEach(([k,v])=>{if(v)p.phases[k]=v;else delete p.phases[k]});put(p);render();return}
    const c=Number(count)||1,m=rest.name.match(/^(.*?)(\d+)$/);const base=m?m[1]:rest.name+' ',start=m?Number(m[2]):1;
    for(let i=0;i<c;i++){const o={id:uid(),type:'plant',created:new Date().toISOString(),archived:false,phases:{[startPhase||'germination']:startDate||ymd()},...rest};if(c>1||m)o.name=base+(start+i);put(o)}
    toast(c>1?c+' Pflanzen angelegt':'Pflanze angelegt');render()});
- const form=$('form',fo);form.insertAdjacentHTML('beforeend',`<datalist id="strainlist">${strains().map(x=>`<option value="${esc(x.name)}">${esc(x.breeder||'')}</option>`).join('')}</datalist>`);
+ const form=$('form',fo);if(!isNew)form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" name="ph_${x.k}" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}"></div>`).join('')}<div class="muted tiny">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div></div>`);
+ form.insertAdjacentHTML('beforeend',`<datalist id="strainlist">${strains().map(x=>`<option value="${esc(x.name)}">${esc(x.breeder||'')}</option>`).join('')}</datalist>`);
  $('[name=strain]',fo).addEventListener('input',ev=>{const st=strainByName(ev.target.value);if(!st)return;const b=$('[name=breeder]',fo),t=$('[name=ptype]',fo);if(st.breeder&&!b.value)b.value=st.breeder;if(st.ptype&&!t.value)t.value=st.ptype})}
 
 /* ================= Ernte / Trocknung / Curing ================= */
