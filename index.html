@@ -333,7 +333,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=15;
+const APP_VERSION=16;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -685,7 +685,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`;
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ec!=null)p.push('EC '+fmtN(w.ec,2));
   if(w.rph!=null||w.rec!=null)p.push(k('Runoff')+' '+[w.rph!=null?'pH '+fmtN(w.rph,2):'',w.rec!=null?'EC '+fmtN(w.rec,2):''].filter(Boolean).join(' '));L.push('💧 '+(p.join(' · ')||'Gegossen'))}
  if(l.nutrients&&l.nutrients.length)L.push('🧪 '+(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' '+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L')):'')).join(', '));
- if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));if(v.ppfd!=null)p.push(fmtN(v.ppfd,0)+' PPFD');if(v.dli!=null)p.push('DLI '+fmtN(v.dli,1));if(v.co2!=null)p.push(fmtN(v.co2,0)+' ppm CO₂');if(p.length)L.push('🌡️ '+p.join(' · '))}
+ if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));if(v.co2!=null)p.push(fmtN(v.co2,0)+' ppm CO₂');if(p.length)L.push('🌡️ '+p.join(' · '))}
  if(l.height!=null)L.push('📏 Höhe '+fmtN(l.height)+' cm');
  if(l.pot)L.push('🪴 Umgetopft in '+esc(l.pot));
  if(l.training&&l.training.length)L.push('✂️ '+l.training.map(esc).join(', '));
@@ -708,7 +708,7 @@ function gallery(list,p){if(!list.length)return `<div class="empty"><div class="
 const X=l=>(utc(l.date)+(Number(l.date.slice(11,13))||0)*36e5+(Number(l.date.slice(14,16))||0)*6e4)/864e5;
 function envChartDefs(e){const ls=logsOfEnv(e.id).slice().reverse().filter(l=>l.env);const s=(f)=>ls.map(l=>({x:X(l),y:f(l)})).filter(p=>p.y!=null);
  const d=[{title:'Temperatur (°C)',unit:'°C',sets:[{label:'Temperatur',data:s(l=>l.env.temp)}]},{title:'Luftfeuchte (% RLF)',unit:'%',sets:[{label:'RLF',data:s(l=>l.env.rh)}]}];
- if(e.kind!=='dry'){d.push({title:'VPD (kPa)',unit:'kPa',sets:[{label:'VPD',data:s(l=>vpd(l.env.temp,l.env.rh))}]});d.push({title:'DLI (mol/m²/Tag)',unit:'mol',sets:[{label:'DLI',data:s(l=>l.env.dli)}]})}return d}
+ if(e.kind!=='dry'){d.push({title:'VPD (kPa)',unit:'kPa',sets:[{label:'VPD',data:s(l=>vpd(l.env.temp,l.env.rh))}]})}return d}
 function plantChartDefs(p,ls){const a=ls.slice().reverse(),s=f=>a.map(l=>({x:X(l),y:f(l)})).filter(q=>q.y!=null);
  return[{title:'pH',unit:'',sets:[{label:'Gießwasser',data:s(l=>l.water&&l.water.ph)},{label:'Runoff',data:s(l=>l.water&&l.water.rph)}]},
   {title:'EC (mS/cm)',unit:'mS/cm',sets:[{label:'Gießwasser',data:s(l=>l.water&&l.water.ec)},{label:'Runoff',data:s(l=>l.water&&l.water.rec)}]},
@@ -957,8 +957,8 @@ function quickClimate(envId){const es=envs();if(!es.length)return;let eid=envId|
  <div class="lbl">Zelt</div><div class="chips" id="qenv">${es.map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${e.kind==='dry'?'🍂':'⛺'} ${esc(e.name)}</button>`).join('')}</div>
  <div class="grid2" style="margin-top:14px">${nf('t','Temperatur °C')}${nf('h','Luftfeuchte %')}</div>
  <div class="vpd" id="qv"></div>
- <div class="grid2" style="margin-top:12px">${nf('ppfd','PPFD (optional)')}${nf('co2','CO₂ ppm (optional)')}</div>
- <div class="vpd" id="qdli"></div>
+ <input type="hidden" name="ppfd"><div class="grid2" style="margin-top:12px">${nf('co2','CO₂ ppm (optional)')}</div>
+ <div id="qdli" hidden></div>
  <div class="lbl">Notiz</div><input name="note" placeholder="optional">
  <button class="btn block" style="margin-top:16px" data-next></button></div></div>`);
  const T=$('[name=t]',o),H=$('[name=h]',o),qv=$('#qv',o),nx=$('[data-next]',o);
@@ -990,7 +990,7 @@ function editLog(seed={}){
   <div class="lbl">Was hast du gemacht?</div><div class="acts">${ACTS.filter(a=>a.k!=='water'||acts.has('water')&&!acts.has('feed')).map(a=>`<button class="act ${acts.has(a.k)?'on':''}" data-act="${a.k}"><span>${a.i}</span>${a.l}</button>`).join('')}</div>
   <div class="sec" data-sec="water"><h4>💧 Wasser</h4><div class="grid2">${nf('w_amount','L je Pflanze',W.amount)}</div></div>
   <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><select data-mix style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC mS/cm',W.ec)}</div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC',W.rec)}</div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
-  <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><div class="grid2" style="margin-top:8px">${nf('v_ppfd','PPFD',V.ppfd)}${nf('v_co2','CO₂ ppm',V.co2)}</div><div class="vpd" id="vpdout"></div></div>
+  <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><input type="hidden" name="v_ppfd" value="${V.ppfd??''}"><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><div class="grid2" style="margin-top:8px">${nf('v_co2','CO₂ ppm',V.co2)}</div><div class="vpd" id="vpdout"></div></div>
   <div class="sec" data-sec="train"><h4>✂️ Training</h4><div class="chips" data-multi="training">${TRAININGS.map(t=>`<button class="chip ${(e0.training||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
@@ -1021,7 +1021,7 @@ function editLog(seed={}){
   if(v==='last'){const l=logsOfEnv(eid).find(l=>l.nutrients&&l.nutrients.length&&(!ex||l.id!==ex.id));if(!l){toast('In diesem Zelt wurde noch nicht gedüngt');ev.target.value='';return}items=l.nutrients;mixName=l.mixName||''}
   else if(v){const m=get(v);items=m.items||[];mixName=m.name;if(m.ph!=null)$('[name=w_ph]',o).value=m.ph}
   if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box)}ev.target.value=''};
- const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid),dl=calcDli(num($('[name=v_ppfd]',o).value),schedHours(e));vo.innerHTML=(dl!=null?dliHint(dl,envPhase(e))+'<br>':'')+(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
+ const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid),dl=calcDli(num($('[name=v_ppfd]',o).value),schedHours(e));vo.innerHTML=(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
  $('[name=v_temp]',o).oninput=upV;$('[name=v_ppfd]',o).oninput=upV;$('[name=v_rh]',o).oninput=upV;upV();
  const phs=$('#phs',o);
  const drawPh=()=>{phs.innerHTML=photos.map((id,i)=>`<div class="ph">${img(id)}<button class="x" data-i="${i}">✕</button></div>`).join('')+`<label class="addph">＋<input type="file" accept="image/*" multiple hidden></label>`;hydrate(phs);
