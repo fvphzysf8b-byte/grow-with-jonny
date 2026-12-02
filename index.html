@@ -284,6 +284,36 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
  .toast{bottom:30px;left:calc(50% + 118px)}
  .pcard:hover,.entry:hover,.lrow:hover,.ecard .ehead:hover .ename{border-color:var(--faint);color:var(--text)}
 }
+
+/* Botanical palette and Picsart fractal artwork. Opaque surfaces preserve contrast. */
+:root{--violet:#c3a6ef;--aqua:#77d8ca;--apricot:#f2b68b;--art-opacity:.58;--card:#17251f;--card2:#22342b;--line:#354b40;--faint:#a0b5a8}
+:root[data-theme=light]{--violet:#705393;--aqua:#20766d;--apricot:#a95828;--art-opacity:.16;--card:#fffdf7;--card2:#eef2e8;--line:#d3decf;--faint:#617365}
+body{isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url('assets/botanical-fractal.webp');background-size:cover;background-position:center;opacity:var(--art-opacity)}
+.top{border-bottom-color:var(--line)}
+.top.big .ttl{letter-spacing:-.035em}
+.top.big .sub{letter-spacing:0;line-height:1.6}
+.card,.ecard,.entry,.pcard,.chartcard,.stat,.tile{box-shadow:0 6px 24px rgba(0,0,0,.07)}
+.ecard{border-top:3px solid var(--aqua)}
+.ecard:nth-child(3n+2){border-top-color:var(--violet)}
+.ecard:nth-child(3n){border-top-color:var(--apricot)}
+.btn,.tab,.eqa button{min-height:44px}
+.btn.primary{background:linear-gradient(120deg,var(--accent),var(--aqua));border-color:transparent}
+:root[data-theme=light] .btn.primary{background:linear-gradient(120deg,#3c6e3d,#26766b)}
+.tabs{gap:8px}
+.tab.on{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.eqa button:nth-child(2){border-bottom:2px solid var(--aqua)}
+.eqa button:nth-child(3){border-bottom:2px solid var(--violet)}
+.tb{min-height:44px;color:var(--faint)}
+.tb.on{color:var(--accent)}
+.tbplus{background:linear-gradient(135deg,var(--accent),var(--aqua))}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+.welcome-art{border-radius:20px;overflow:hidden;border:1px solid var(--line);margin:0 0 16px;padding:24px;background:#082019 url('assets/botanical-fractal.webp') center/cover;color:#eaf1ec;text-align:center}
+.welcome-art .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8e4cb}
+.welcome-art h2{font-size:27px;line-height:1.15;letter-spacing:-.03em;margin:8px 0}
+.welcome-art p{font-size:14px;max-width:28ch;margin:0 auto;color:#d4e4db}
+@media(min-width:900px){body::before{left:236px}.wrap{padding-top:24px}.ecard{padding:18px}.welcome-art{padding:40px}}
+
 </style>
 </head>
 <body>
@@ -455,7 +485,7 @@ function vToday(){
  let h=bighead('Heute',new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),`<button class="ib" onclick="go({v:'cal'})" aria-label="Kalender">${IC.cal}</button>`)+`<div class="wrap">`;
  if(!storeOK)h+=`<div class="banner">Speichern ist in dieser Ansicht nicht möglich. Öffne die App in Safari und lege sie auf den Home-Bildschirm.</div>`;
  if(sb&&!session&&ls.get('gwj.hideSync')!=='1')h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:26px">☁️</span><div class="grow1 small"><b>Cloud-Sync ist aus.</b> Melde dich an, damit iPhone und Mac dieselben Daten haben.<div class="row" style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="authSheet()">Anmelden</button><button class="btn" style="padding:8px 14px" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div></div></div>`;
- if(!es.length)return h+setupCard()+`</div>`;
+ if(!es.length)return h+`<section class="welcome-art"><div class="eyebrow">Grow with Jonny</div><h2>Dein Garten. Dein Rhythmus.</h2><p>Beobachtungen sammeln. Fortschritte sehen. Alles an einem Ort.</p></section>`+setupCard()+`</div>`;
  h+=`<div class="h2">Aufgaben<button onclick="editTask()">+ Erinnerung</button></div>`;
  h+=due.length?due.map(taskRow).join(''):`<div class="card muted small">✓ Heute ist nichts fällig.</div>`;
  if(soon.length)h+=`<div class="muted small" style="margin:10px 4px 6px">Demnächst</div>`+soon.map(taskRow).join('');
