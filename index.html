@@ -417,7 +417,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=23;
+const APP_VERSION=24;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -483,7 +483,10 @@ const mem={items:new Map(),photos:new Map()},outbox=new Map();let idb=null,store
 function openDB(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('growbuch',2)}catch(e){return rej(e)}
  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('items'))d.createObjectStore('items',{keyPath:'id'});if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos');if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'key'})};
  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-function req(store,mode,op){return new Promise((res,rej)=>{if(!idb)return res(undefined);try{const r=op(idb.transaction(store,mode).objectStore(store));r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+function req(store,mode,op){return new Promise((res,rej)=>{if(!idb)return res(undefined);try{
+ const tx=idb.transaction(store,mode),r=op(tx.objectStore(store));
+ tx.oncomplete=()=>res(r.result);tx.onabort=()=>rej(tx.error||new Error('Speichertransaktion abgebrochen'));r.onerror=()=>rej(r.error);
+ }catch(e){rej(e)}})}
 async function initStore(){
  try{idb=await openDB();const a=await req('items','readonly',s=>s.getAll());(a||[]).forEach(o=>mem.items.set(o.id,o));const ob=await req('outbox','readonly',s=>s.getAll());(ob||[]).forEach(o=>outbox.set(o.key,o));storeOK=true;
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -848,17 +851,24 @@ function calMove(n){const m=R.month||ymd().slice(0,7);let[y,mo]=m.split('-').map
 function dueLabel(t){if(!t.due)return'Ohne Datum';const d=dayDiff(ymd(),t.due);return d<0&&!t.done?'Überfällig · '+fmtDay(t.due):d===0?'Heute':d===1?'Morgen':fmtDay(t.due)}
 function taskRow(t){const late=t.due&&t.due<ymd()&&!t.done,e=get(t.envId),rep=REPEATS.find(r=>r[0]===t.repeat),c=t.act?ACOL[t.act]:null;
  return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" style="${c?(t.done?`background:${c};border-color:${c}`:`border-color:${c}`):''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt">${t.done?'✓':''}</button><button class="grow1" style="text-align:left" onclick="editTask(get('${t.id}'))"><div class="tt">${esc(t.title)}</div><div class="due ${late?'late':''}">${dueLabel(t)}${e?' · '+esc(e.name):''}${t.act&&t.act!=='env'?' · wird beim Abhaken geloggt':''}${t.repeat?' · 🔁 '+(rep?rep[1]:''):''}</div></button></div>`}
-function toggleTask(id){const t=get(id);
- if(!t.done&&t.act){if(!t.envId){toast('Kein Zelt gewählt – nur abgehakt')}
-  else if(t.act==='env'){setTimeout(()=>quickClimate(t.envId),50)}
-  else{const r=buildQuick(t.act,t.envId,t.plantIds,{mixId:t.mixId,pestId:t.pestId,date:nowLocal()});
-   if(r.err)toast(r.err);else if(r.editor){toast(r.msg);setTimeout(()=>editLog(r.editor),50)}
-   else{put(r.l);t.logId=r.l.id;setTimeout(()=>toast(r.label+' · geloggt',[['Bearbeiten',()=>editLog(get(r.l.id))]]),30)}}}
- else if(t.done&&t.logId){if(get(t.logId))del(t.logId);t.logId=null}
- t.done=!t.done;
- if(t.done&&t.repeat&&!t.nextId){const n={...t,id:uid(),done:false,due:addDays(t.due||ymd(),t.repeat)};delete n.nextId;delete n.logId;t.nextId=n.id;put(n);toast('Erledigt · nächste am '+fmtShort(n.due))}
- else if(!t.done&&t.nextId){const n=get(t.nextId);if(n&&!n.done)del(n.id);t.nextId=null}
+function completeTask(t,logId){
+ t.done=true;if(logId)t.logId=logId;
+ if(t.repeat&&!t.nextId){const n={...t,id:uid(),done:false,due:addDays(t.due||ymd(),t.repeat)};delete n.nextId;delete n.logId;t.nextId=n.id;put(n);toast('Erledigt · nächste am '+fmtShort(n.due))}
  put(t);render()}
+function toggleTask(id){const t=get(id);if(!t)return;
+ if(t.done){
+  if(t.logId){if(get(t.logId))del(t.logId);t.logId=null}
+  if(t.nextId){const n=get(t.nextId);if(n&&!n.done)del(n.id);t.nextId=null}
+  t.done=false;put(t);render();return}
+ if(!t.act){completeTask(t);return}
+ if(!t.envId||!get(t.envId)){toast('Bitte zuerst ein vorhandenes Zelt für diese Aktion wählen');return}
+ const finish=l=>{const current=get(id);if(current&&!current.done&&l.envId===current.envId)completeTask(current,l.id)};
+ if(t.act==='env')return quickClimate(t.envId,finish);
+ const r=buildQuick(t.act,t.envId,t.plantIds,{mixId:t.mixId,pestId:t.pestId,date:nowLocal()});
+ if(r.err){toast(r.err);return}
+ if(r.editor){toast(r.msg);return editLog({...r.editor,onSave:finish})}
+ put(r.l);finish(r.l);toast(r.label+' · geloggt',[['Bearbeiten',()=>editLog(get(r.l.id))]])}
+
 function editTask(t,envId,due){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${t?'Erinnerung':'Neue Erinnerung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Was ist zu tun?</div><div class="chips" id="tact">${TASK_ACTS.map(([k,l])=>`<button class="chip ${(t?t.act||'':'')===k?'on':''}" data-a="${k}">${l}</button>`).join('')}</div>
@@ -876,8 +886,8 @@ function editTask(t,envId,due){
  $$('[data-sug]',o).forEach(b=>b.onclick=()=>{ti.value=b.dataset.sug;setAct('')});
  const d=$('[data-del]',o);if(d)d.onclick=()=>{del(t.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const title=ti.value.trim()||((TASK_ACTS.find(x=>x[0]===act&&act)||[])[1]||'');if(!title){toast('Bitte eine Aktion wählen oder einen Titel eingeben');return}
-  const x=t||{id:uid(),type:'task',done:false,created:new Date().toISOString()};const envSel=$('[name=env]',o).value||null;Object.assign(x,{title,envId:envSel,due:$('[name=due]',o).value||null,repeat:Number($('[name=rep]',o).value),act:act||null,mixId:act==='feed'?($('[name=mix]',o).value||null):null,pestId:act==='pest'?($('[name=pestp]',o).value||null):null});
-  if(!t&&R.v==='plant'&&get(R.id)&&get(R.id).envId===envSel)x.plantIds=[R.id];if(t&&t.plantIds&&envSel!==t.envId)x.plantIds=null;
+  const oldEnv=t&&t.envId,x=t||{id:uid(),type:'task',done:false,created:new Date().toISOString()};const envSel=$('[name=env]',o).value||null;Object.assign(x,{title,envId:envSel,due:$('[name=due]',o).value||null,repeat:Number($('[name=rep]',o).value),act:act||null,mixId:act==='feed'?($('[name=mix]',o).value||null):null,pestId:act==='pest'?($('[name=pestp]',o).value||null):null});
+  if(!t&&R.v==='plant'&&get(R.id)&&get(R.id).envId===envSel)x.plantIds=[R.id];if(t&&t.plantIds&&envSel!==oldEnv)x.plantIds=null;
   put(x);closeOverlay(o);render();toast('Gespeichert')}}
 
 /* ================= Mehr / Mixe / Archiv ================= */
@@ -1003,10 +1013,10 @@ function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().fi
   [{n:'name',l:'Name',d:isNew?(short?short+'-':'P')+n0:''},...(isNew?[{n:'count',l:'Anzahl',t:'select',noEmpty:true,o:[1,2,3,4,5,6,8,9,10,12,16],d:1}]:[])],
   [{n:'strain',l:'Sorte',ph:'z. B. Northern Lights',list:'strainlist'},{n:'breeder',l:'Breeder / Samenbank'}],
   [{n:'ptype',l:'Typ',t:'select',o:PTYPES},{n:'pot',l:'Topf',ph:'z. B. 11 L Stofftopf'}],
-  {n:'envId',l:'Zelt',t:'select',noEmpty:true,o:envs().map(e=>[e.id,e.name]),d:eid},
+  {n:'envId',l:'Zelt',t:'select',noEmpty:true,o:[...(!isNew?[['','Gläser (Curing) / ohne Zelt']]:[]),...envs().map(e=>[e.id,e.name])],d:eid},
   ...(isNew?[[{n:'startPhase',l:'Startet in Phase',t:'select',noEmpty:true,o:PHASES.slice(0,4).map(x=>[x.k,x.l]),d:'germination'},{n:'startDate',l:'seit',t:'date',d:ymd()}]]:[]),
   {n:'notes',l:'Notizen',t:'textarea'}],p,v=>{
-   const{startPhase,startDate,count,...rest}=v;if(!rest.name){toast('Bitte einen Namen eingeben');return false}
+   const{startPhase,startDate,count,...rest}=v;rest.envId=rest.envId||null;if(!rest.name){toast('Bitte einen Namen eingeben');return false}
    if(rest.strain&&!strainByName(rest.strain))put({id:uid(),type:'strain',name:rest.strain,breeder:rest.breeder||'',ptype:rest.ptype||'',created:new Date().toISOString()});
    const phv={};Object.keys(rest).forEach(k=>{if(k.startsWith('ph_')){phv[k.slice(3)]=rest[k];delete rest[k]}});
    if(!isNew){Object.assign(p,rest);p.phases=p.phases||{};Object.entries(phv).forEach(([k,v])=>{if(v)p.phases[k]=v;else delete p.phases[k]});put(p);render();return}
@@ -1047,7 +1057,7 @@ async function plusMenu(){const c=ctx();
  if(k==='task')return editTask(null,c.envId);
  if(k==='plant')return editPlant(null,c.envId&&get(c.envId).kind!=='dry'?c.envId:null);
  editLog({...c,acts:k==='note'?[]:[k]})}
-function quickClimate(envId){const es=envs();if(!es.length)return;let eid=envId||es[0].id;
+function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid=envId||es[0].id;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>🌡️ Klima</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Zelt</div><div class="chips" id="qenv">${es.map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${e.kind==='dry'?'🍂':'⛺'} ${esc(e.name)}</button>`).join('')}</div>
  <div class="grid2" style="margin-top:14px">${nf('t','Temperatur °C')}${nf('h','Luftfeuchte %')}</div>
@@ -1065,14 +1075,14 @@ function quickClimate(envId){const es=envs();if(!es.length)return;let eid=envId|
  $$('[data-env]',o).forEach(b=>b.onclick=()=>pick(b.dataset.env));T.oninput=upd;H.oninput=upd;$('[name=ppfd]',o).oninput=upd;upd();setTimeout(()=>T.focus(),250);
  const save=()=>{const v={temp:num(T.value),rh:num(H.value),ppfd:num($('[name=ppfd]',o).value),co2:num($('[name=co2]',o).value)};const dl=calcDli(v.ppfd,schedHours(get(eid)));if(dl!=null)v.dli=Math.round(dl*10)/10;Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
   if(!Object.keys(v).length){toast('Bitte Temperatur oder Luftfeuchte eintragen');return false}
-  put({id:uid(),type:'log',envId:eid,plantIds:[],date:nowLocal(),acts:['env'],env:v,note:$('[name=note]',o).value.trim(),photos:[]});return true};
+  const l={id:uid(),type:'log',envId:eid,plantIds:[],date:nowLocal(),acts:['env'],env:v,note:$('[name=note]',o).value.trim(),photos:[]};put(l);if(onSave)onSave(l);return true};
  $('[data-s]',o).onclick=()=>{if(save()){closeOverlay(o);render();toast('Gespeichert')}};
  nx.onclick=()=>{if(!save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','ppfd','co2','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()}}
 
 /* ================= Eintrag-Editor ================= */
 function editLog(seed={}){
  const ex=seed.id?seed:null;
- let eid=ex?ex.envId:(seed.envId||(envs().find(e=>e.kind!=='dry')||envs()[0]||{}).id);
+ let eid=ex?ex.envId:(seed.envId!==undefined?seed.envId:(envs().find(e=>e.kind!=='dry')||envs()[0]||{}).id);
  const e0=ex?JSON.parse(JSON.stringify(ex)):{date:seed.date||nowLocal(),acts:(seed.acts||[]).filter(a=>a!=='photo'),photos:[],nutrients:[]};
  const acts=new Set(e0.acts);const defSel=id=>plantsIn(id).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
  let sel=new Set(ex?ex.plantIds||[]:seed.plantIds||defSel(eid));
@@ -1097,14 +1107,14 @@ function editLog(seed={}){
   ${ex?`<button class="btn danger block" style="margin-top:20px" data-del>Eintrag löschen</button>`:''}
  </div></div>`);
  const pwrap=$('#pwrap',o);
- const drawPlants=()=>{const ps=plantsIn(eid);(ex?ex.plantIds||[]:[]).forEach(id=>{const p=get(id);if(p&&!ps.includes(p))ps.push(p)});
+ const drawPlants=()=>{const ps=plantsIn(eid);(ex?ex.plantIds||[]:seed.plantIds||[]).forEach(id=>{const p=get(id);if(p&&!ps.includes(p))ps.push(p)});
   pwrap.innerHTML=ps.length?`<div class="lbl">Pflanzen</div><div class="chips"><button class="chip" data-all>Alle</button>${ps.map(p=>`<button class="chip ${sel.has(p.id)?'on':''}" data-pid="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'';
   $$('[data-pid]',pwrap).forEach(b=>b.onclick=()=>{const id=b.dataset.pid;sel.has(id)?sel.delete(id):sel.add(id);b.classList.toggle('on');drawPhaseSel()});
   const a=$('[data-all]',pwrap);if(a)a.onclick=()=>{const on=sel.size!==ps.length;sel=new Set(on?ps.map(p=>p.id):[]);$$('[data-pid]',pwrap).forEach(b=>b.classList.toggle('on',on));drawPhaseSel()}};
  const drawPhaseSel=()=>{const p=[...sel].map(get).find(Boolean);const def=e0.phase||(p?PHASES[Math.min(PHASES.length-1,PHASES.indexOf(curPhase(p))+1)].k:'veg');$('[name=phase]',o).innerHTML=PHASES.map(x=>`<option value="${x.k}" ${x.k===def?'selected':''}>${x.i} ${x.l}</option>`).join('')};
  drawPlants();drawPhaseSel();
  $$('[data-env]',o).forEach(b=>b.onclick=()=>{eid=b.dataset.env;$$('[data-env]',o).forEach(x=>x.classList.toggle('on',x===b));sel=new Set(defSel(eid));drawPlants();drawPhaseSel();upV()});
- const secs=()=>$$('.sec',o).forEach(s=>s.classList.toggle('on',s.dataset.sec==='water'?acts.has('water')&&!acts.has('feed'):acts.has(s.dataset.sec)));secs();
+ const secs=()=>$$('.sec',o).forEach(s=>s.classList.toggle('on',s.dataset.sec==='water'?(acts.has('water')||acts.has('feed')):acts.has(s.dataset.sec)));secs();
  $$('[data-act]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.act;acts.has(k)?acts.delete(k):acts.add(k);b.classList.toggle('on');secs()});
  $$('[data-multi] .chip',o).forEach(b=>b.onclick=()=>b.classList.toggle('on'));
  $$('[data-single] .chip',o).forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');$$('.chip',b.parentElement).forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on')});
@@ -1142,12 +1152,12 @@ function editLog(seed={}){
   if(acts.has('phase')){out.phase=$('[name=phase]',o).value;sel.forEach(pid=>{const p=get(pid);if(p){p.phases=p.phases||{};p.phases[out.phase]=out.date.slice(0,10);put(p)}})}
   if(e0.harvest)out.harvest=e0.harvest;
   if(!out.acts.length&&!out.photos.length&&!out.note){toast('Wähle eine Aktion, ein Foto oder eine Notiz');return}
-  removed.forEach(delPhoto);put(out);closeOverlay(o);render();toast('Gespeichert')}}
+  removed.forEach(delPhoto);put(out);closeOverlay(o);render();toast('Gespeichert');if(seed.onSave)seed.onSave(out)}}
 
 /* ================= Backup ================= */
 function blobToB64(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
 async function exportData(){
- toast('Backup wird erstellt …');const items=[...mem.items.values()],ids=new Set();items.forEach(o=>(o.photos||[]).forEach(id=>ids.add(id)));
+ toast('Backup wird erstellt …');const items=[...mem.items.values()],ids=new Set();items.forEach(o=>{(o.photos||[]).forEach(id=>ids.add(id));if(o.cover)ids.add(o.cover)});
  const photos={};for(const id of ids){const b=await getPhoto(id);if(b)photos[id]=await blobToB64(b)}
  const blob=new Blob([JSON.stringify({app:'growbuch',version:2,exported:new Date().toISOString(),items,photos})],{type:'application/json'});
  const name='grow-with-jonny-backup-'+ymd()+'.json';
