@@ -327,6 +327,25 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 :root[data-theme=light] .ecard:nth-child(3n){border-top-color:#e5b284}
 :root[data-theme=light] .card,:root[data-theme=light] .ecard,:root[data-theme=light] .pcard{box-shadow:0 6px 22px rgba(104,72,126,.055)}
 
+
+/* Colored tent surfaces and consistent action colors in light mode. */
+:root[data-theme=light] .ecard[data-tone]{--tent-bg:#e9f5ed;--tent-edge:#81b895;--tent-ink:#27563a;background:var(--tent-bg);border:2px solid var(--tent-edge);border-top-width:5px;box-shadow:0 6px 0 rgba(87,66,106,.055),0 12px 26px rgba(62,49,78,.10)}
+:root[data-theme=light] .ecard[data-tone=lilac]{--tent-bg:#f0eafa;--tent-edge:#ac90cf;--tent-ink:#614280}
+:root[data-theme=light] .ecard[data-tone=peach]{--tent-bg:#fff0e5;--tent-edge:#d6a17b;--tent-ink:#825230}
+:root[data-theme=light] .ecard[data-tone=aqua]{--tent-bg:#e6f4f6;--tent-edge:#7fb7bf;--tent-ink:#2b6069}
+:root[data-theme=light] .ecard[data-tone=sand]{--tent-bg:#faf2dc;--tent-edge:#c9ae63;--tent-ink:#70591e}
+:root[data-theme=light] .ecard[data-tone] .ename{color:var(--tent-ink)}
+:root[data-theme=light] .ecard[data-tone] .pill{background:#ffffffb8;border-color:var(--tent-edge)}
+:root[data-theme=light] .ecard[data-tone] .pstrip{border-top:1px solid var(--tent-edge);padding-top:12px}
+:root[data-theme=light] .eqa button[data-action]{border:1px solid var(--action-edge);border-bottom-width:3px;background:var(--action-bg);color:var(--action-ink);box-shadow:0 2px 3px #30223809;min-height:44px;font-weight:700;transition:filter .15s,transform .15s}
+:root[data-theme=light] .eqa button[data-action=feed]{--action-bg:#ccebd3;--action-edge:#6ca47a;--action-ink:#224c2e}
+:root[data-theme=light] .eqa button[data-action=climate]{--action-bg:#ceeef0;--action-edge:#69a6ae;--action-ink:#224f59}
+:root[data-theme=light] .eqa button[data-action=photo]{--action-bg:#e7d8f6;--action-edge:#a085c0;--action-ink:#543574}
+:root[data-theme=light] .eqa button[data-action=note]{--action-bg:#ffe6bb;--action-edge:#c4a061;--action-ink:#68451e}
+:root[data-theme=light] .eqa button[data-action]:hover{filter:brightness(.96)}
+:root[data-theme=light] .eqa button[data-action]:active{transform:translateY(1px)}
+:root[data-theme=light] .pmini.add .pthumb{background:#ffffffb8;border-color:var(--tent-edge);color:var(--tent-ink)}
+
 </style>
 </head>
 <body>
@@ -535,9 +554,9 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
 function phasePills(ps){const c={},d={};ps.forEach(p=>{const a=ageAt(p),k=a.ph.k;c[k]=(c[k]||0)+1;d[k]=Math.max(d[k]||0,a.pday)});
  return PHASES.filter(x=>c[x.k]).map(x=>`<span class="pill"><i style="background:${x.c}"></i>${c[x.k]}× ${x.l} · T${d[x.k]}</span>`).join('')}
 function envMeta(e){const dry=e.kind==='dry';return[dry&&!/trocken/i.test(e.name||'')?'Trockenzelt':null,e.size,!dry&&e.schedule?'☀️ '+e.schedule:null,e.light?e.light+(e.watt?' '+e.watt+' W':''):null,e.medium].filter(Boolean).map(esc).join(' · ')}
-function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button onclick="quickClimate('${e.id}')">🌡️ Klima</button><button onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
+function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button data-action="note" onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
 function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry';
- let h=`<div class="ecard"><button class="ehead" onclick="go({v:'env',id:'${e.id}',tab:'plants'})"><div class="grow1"><div class="ename">${dry?'🍂':'⛺'} ${esc(e.name)}</div><div class="muted small">${envMeta(e)||'Tippen zum Einrichten'}</div></div><span class="muted">›</span></button>
+ let h=`<div class="ecard" data-tone="${dry?'sand':['mint','lilac','peach','aqua'][Math.max(0,envs().findIndex(x=>x.id===e.id))%4]}"><button class="ehead" onclick="go({v:'env',id:'${e.id}',tab:'plants'})"><div class="grow1"><div class="ename">${dry?'🍂':'⛺'} ${esc(e.name)}</div><div class="muted small">${envMeta(e)||'Tippen zum Einrichten'}</div></div><span class="muted">›</span></button>
  <div class="pills">${phasePills(ps)}${ps.length?'':`<span class="pill">${dry?'Leer':'Keine Pflanzen'}</span>`}</div>${climLine(e)}${envQuick(e)}`;
  if(full&&(ps.length||!dry))h+=`<div class="pstrip">${ps.map(plantMini).join('')}${dry?'':`<button class="pmini add" onclick="editPlant(null,'${e.id}')"><div class="pthumb">＋</div><div class="pmname">Pflanze</div></button>`}</div>`;
  return h+`</div>`}
