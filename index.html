@@ -370,7 +370,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=18;
+const APP_VERSION=21;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -933,14 +933,22 @@ function formSheet(title,fields,obj,onSave){
  $('[data-s]',o).onclick=()=>{const v=Object.fromEntries(new FormData(form));Object.keys(v).forEach(k=>v[k]=typeof v[k]==='string'?v[k].trim():v[k]);if(onSave(v)!==false)closeOverlay(o)};
  form.onsubmit=e=>{e.preventDefault();$('[data-s]',o).click()};return o}
 function editEnv(e){
- formSheet(e?'Zelt bearbeiten':'Neues Zelt',[
+ const eps=e?plantsIn(e.id):[],common={};
+ PHASES.forEach(x=>{const vals=[...new Set(eps.map(p=>(p.phases&&p.phases[x.k])||''))];common[x.k]=vals.length===1?vals[0]:(vals.length?null:'')});
+ const fo=formSheet(e?'Zelt bearbeiten':'Neues Zelt',[
   {n:'name',l:'Name',ph:'z. B. Zelt 1',d:e?'':'Zelt '+(envs().filter(x=>x.kind!=='dry').length+1)},
   [{n:'kind',l:'Art',t:'select',noEmpty:true,o:[['grow','Growzelt'],['dry','Trockenzelt']],d:'grow'},{n:'size',l:'Größe',ph:'z. B. 100×100×200'}],
   [{n:'light',l:'Licht',t:'select',o:LIGHTS},{n:'watt',l:'Watt',t:'number'}],
   [{n:'schedule',l:'Lichtzyklus',t:'select',o:SCHEDULES},{n:'medium',l:'Medium',t:'select',o:MEDIA}],
   {n:'notes',l:'Notizen (Lüfter, Filter, Befeuchter …)',t:'textarea'}],e,v=>{
    if(!v.name){toast('Bitte einen Namen eingeben');return false}
-   const o=e||{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{watt:num(v.watt)});put(o);render()})}
+   const ph={};Object.keys(v).forEach(k=>{if(k.startsWith('ph_')){ph[k.slice(3)]=v[k];delete v[k]}});
+   const o=e||{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{watt:num(v.watt)});put(o);
+   let changed=0;Object.entries(ph).forEach(([k,val])=>{const before=common[k]??'';if(val===before||(common[k]===null&&!val))return;
+    eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
+   if(changed)[...new Set(eps)].forEach(pl=>put(pl));
+   render();if(changed)toast(`Phasen bei ${eps.length} Pflanzen aktualisiert`)});
+ if(eps.length){const form=$('form',fo);form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen für alle ${eps.length} Pflanzen im Zelt</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}${common[x.k]===null?' <span class="muted tiny">(unterschiedlich)</span>':''}</span><input type="date" name="ph_${x.k}" style="width:168px" value="${common[x.k]||''}"></div>`).join('')}<div class="muted tiny">Ein Datum hier setzt diese Phase bei allen Pflanzen im Zelt. Felder, die du nicht änderst, bleiben unangetastet.</div></div>`)}}
 function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().find(e=>e.kind!=='dry')||{}).id;
  const n0=plantsIn(eid).length+1,en=(get(eid)||{}).name||'';const short=en.replace(/^Zelt\s*/i,'Z').replace(/\s+/g,'');
  const fo=formSheet(p?'Pflanze bearbeiten':'Neue Pflanze',[
