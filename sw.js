@@ -1,4 +1,4 @@
-const C='jonny-v10';
+const C='jonny-v11';
 const SHELL=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./assets/botanical-fractal.webp'];
 const CDN=/(^|\.)cdnjs\.cloudflare\.com$|(^|\.)cdn\.jsdelivr\.net$/;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
   if(url.origin!==self.location.origin&&!CDN.test(url.hostname))return;
   // App-Seite: zuerst Netz (Updates kommen sofort an), offline aus dem Cache
   if(r.mode==='navigate'){
-    e.respondWith(fetch(r).then(res=>{const cl=res.clone();caches.open(C).then(c=>c.put('./index.html',cl));return res}).catch(()=>caches.match('./index.html')));
+    e.respondWith(fetch(r,{cache:'no-cache'}).then(res=>{const cl=res.clone();caches.open(C).then(c=>c.put('./index.html',cl));return res}).catch(()=>caches.match('./index.html')));
     return;
   }
   e.respondWith(caches.match(r).then(hit=>{
