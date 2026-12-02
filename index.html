@@ -603,7 +603,7 @@ function buildQuick(kind,envId,plantIds,opts={}){
  const date=opts.date||dayStamp(),prev=f=>all('log').filter(x=>f(x)&&(x.envId===envId||plantIds.some(id=>(x.plantIds||[]).includes(id)))).sort(byDate)[0];
  const l={id:uid(),type:'log',envId,plantIds,date,acts:[],photos:[]};let label='';
  if(kind==='water'){l.acts=['water'];l.water={};label='💧 Gegossen'}
- if(kind==='feed'){const m=opts.mixId&&get(opts.mixId);if(m){l.acts=['water','feed'];l.water={};l.nutrients=(m.items||[]).map(n=>({...n}));l.mixName=m.name;label='🧪 Gedüngt · '+m.name}
+ if(kind==='feed'){const m=opts.mixId&&get(opts.mixId);if(m){l.acts=['water','feed'];l.water=m.ph!=null?{ph:m.ph}:{};l.nutrients=(m.items||[]).map(n=>({...n}));l.mixName=m.name;label='🧪 Gedüngt · '+m.name}
   else{const pv=prev(x=>x.nutrients&&x.nutrients.length);if(!pv)return{editor:{envId,plantIds,acts:['water','feed'],date},msg:'Erstes Mal düngen – bitte Produkte eintragen'};
   l.acts=['water','feed'];l.water={};l.nutrients=pv.nutrients.map(n=>({...n}));if(pv.mixName)l.mixName=pv.mixName;label='🧪 Gedüngt'+(pv.mixName?' · '+pv.mixName:' wie zuletzt')}}
  if(kind==='pest'){const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
@@ -791,7 +791,7 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <p class="muted tiny" style="text-align:center;margin:24px 0">Grow with Jonny · ${envs().length} Zelte · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
 function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
- (ms.length?ms.map(m=>`<button class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">🧪 ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
+ (ms.length?ms.map(m=>`<button class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">🧪 ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}${m.ph!=null?' · pH '+fmtN(m.ph,2):''}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
  `<button class="btn primary block" onclick="editMix()">+ Neuer Mix</button></div>`}
 function nrow(n={}){return `<div class="nrow"><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit">${['ml/L','g/L','%'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="color:var(--faint);font-size:15px;width:30px" data-rm>✕</button></div>`}
 const readRows=root=>$$('.nrow',root).map(r=>({name:$('[name=nname]',r).value.trim(),dose:num($('[name=ndose]',r).value),unit:$('[name=nunit]',r).value})).filter(n=>n.name);
@@ -800,12 +800,13 @@ function editMix(m){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${m?'Mix bearbeiten':'Neuer Mix'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Name</div><input name="name" value="${esc(m?m.name:'')}" placeholder="z. B. Blüte Woche 3">
  <div class="lbl">Produkte (pro Liter)</div><div id="mrows">${(m&&m.items&&m.items.length?m.items:[{},{}]).map(nrow).join('')}</div><button class="btn" data-addn>+ Produkt</button>
+ <div class="grid2" style="margin-top:12px">${nf('mph','pH-Wert',m?m.ph:null,'z. B. 6,2')}</div>
  <datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${m?`<button class="btn danger block" style="margin-top:20px" data-del>Mix löschen</button>`:''}</div></div>`);
  const box=$('#mrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  const d=$('[data-del]',o);if(d)d.onclick=()=>{del(m.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
-  const x=m||{id:uid(),type:'mix'};x.name=name;x.items=readRows(box);put(x);closeOverlay(o);render()}}
+  const x=m||{id:uid(),type:'mix'};x.name=name;x.items=readRows(box);x.ph=num($('[name=mph]',o).value);put(x);closeOverlay(o);render()}}
 function vArchive(){const ps=all('plant').filter(p=>p.archived).sort((a,b)=>((b.phases&&b.phases.done)||'').localeCompare((a.phases&&a.phases.done)||''));
  const dry=ps.reduce((s,p)=>s+(p.dry||0),0);
  return head('Archiv')+`<div class="wrap">${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${fmtN(dry,0)} g</b><span>Ertrag trocken gesamt</span></div></div><div style="height:12px"></div><div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
@@ -981,7 +982,7 @@ function editLog(seed={}){
  let mixName=e0.mixName||'';
  $('[data-mix]',o).onchange=ev=>{const v=ev.target.value;let items=null;
   if(v==='last'){const l=logsOfEnv(eid).find(l=>l.nutrients&&l.nutrients.length&&(!ex||l.id!==ex.id));if(!l){toast('In diesem Zelt wurde noch nicht gedüngt');ev.target.value='';return}items=l.nutrients;mixName=l.mixName||''}
-  else if(v){const m=get(v);items=m.items||[];mixName=m.name}
+  else if(v){const m=get(v);items=m.items||[];mixName=m.name;if(m.ph!=null)$('[name=w_ph]',o).value=m.ph}
   if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box)}ev.target.value=''};
  const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid),dl=calcDli(num($('[name=v_ppfd]',o).value),schedHours(e));vo.innerHTML=(dl!=null?dliHint(dl,envPhase(e))+'<br>':'')+(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
  $('[name=v_temp]',o).oninput=upV;$('[name=v_ppfd]',o).oninput=upV;$('[name=v_rh]',o).oninput=upV;upV();
