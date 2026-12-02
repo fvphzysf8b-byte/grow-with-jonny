@@ -333,7 +333,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=12;
+const APP_VERSION=14;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -478,7 +478,7 @@ const charts=[];
 function render(){
  charts.splice(0).forEach(c=>{try{c.destroy()}catch(e){}});window._cd=null;
  if((R.v==='env'||R.v==='plant')&&!get(R.id))R=stack.pop()||{v:'today'};
- const V={today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery}[R.v]||vToday;
+ const V={today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests}[R.v]||vToday;
  const app=$('#app');app.innerHTML=V()+tabbar();hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
  if(window._cd)drawCharts();
@@ -620,7 +620,7 @@ function buildQuick(kind,envId,plantIds,opts={}){
  if(kind==='feed'){const m=opts.mixId&&get(opts.mixId);if(m){l.acts=['water','feed'];l.water=m.ph!=null?{ph:m.ph}:{};l.nutrients=(m.items||[]).map(n=>({...n}));l.mixName=m.name;label='🧪 Gedüngt · '+m.name}
   else{const pv=prev(x=>x.nutrients&&x.nutrients.length);if(!pv)return{editor:{envId,plantIds,acts:['water','feed'],date},msg:'Erstes Mal düngen – bitte Produkte eintragen'};
   l.acts=['water','feed'];l.water={};l.nutrients=pv.nutrients.map(n=>({...n}));if(pv.mixName)l.mixName=pv.mixName;label='🧪 Gedüngt'+(pv.mixName?' · '+pv.mixName:' wie zuletzt')}}
- if(kind==='pest'){const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
+ if(kind==='pest'){const px=opts.pestId&&get(opts.pestId);if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
  if(kind==='prune'){l.acts=['train'];l.training=['Beschneiden'];label='✂️ Beschnitten'}
  return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}
 function quickAct(kind,envId,plantIds){const r=buildQuick(kind,envId,plantIds);
@@ -763,7 +763,7 @@ function taskRow(t){const late=t.due&&t.due<ymd()&&!t.done,e=get(t.envId),rep=RE
 function toggleTask(id){const t=get(id);
  if(!t.done&&t.act){if(!t.envId){toast('Kein Zelt gewählt – nur abgehakt')}
   else if(t.act==='env'){setTimeout(()=>quickClimate(t.envId),50)}
-  else{const r=buildQuick(t.act,t.envId,t.plantIds,{mixId:t.mixId,date:nowLocal()});
+  else{const r=buildQuick(t.act,t.envId,t.plantIds,{mixId:t.mixId,pestId:t.pestId,date:nowLocal()});
    if(r.err)toast(r.err);else if(r.editor){toast(r.msg);setTimeout(()=>editLog(r.editor),50)}
    else{put(r.l);t.logId=r.l.id;setTimeout(()=>toast(r.label+' · geloggt',[['Bearbeiten',()=>editLog(get(r.l.id))]]),30)}}}
  else if(t.done&&t.logId){if(get(t.logId))del(t.logId);t.logId=null}
@@ -774,6 +774,7 @@ function toggleTask(id){const t=get(id);
 function editTask(t,envId,due){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${t?'Erinnerung':'Neue Erinnerung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Was ist zu tun?</div><div class="chips" id="tact">${TASK_ACTS.map(([k,l])=>`<button class="chip ${(t?t.act||'':'')===k?'on':''}" data-a="${k}">${l}</button>`).join('')}</div>
+ <div id="tpest" style="margin-top:8px;display:none"><select name="pestp"><option value="">Wie zuletzt im Zelt</option>${pestProducts().map(x=>`<option value="${x.id}" ${t&&t.pestId===x.id?'selected':''}>Mittel: ${esc(x.name)}</option>`).join('')}</select></div>
  <div id="tmix" style="margin-top:8px;display:none"><select name="mix"><option value="">Wie zuletzt im Zelt</option>${mixes().map(m=>`<option value="${m.id}" ${t&&t.mixId===m.id?'selected':''}>Mix: ${esc(m.name)}</option>`).join('')}</select></div>
  <div class="muted tiny" style="margin-top:6px">Mit Aktion wird beim Abhaken automatisch ein Eintrag für die Pflanzen im Zelt angelegt.</div>
  <div class="lbl">Titel</div><input name="title" value="${esc(t?t.title:'')}" placeholder="z. B. Wasser ansetzen">
@@ -782,12 +783,12 @@ function editTask(t,envId,due){
  <div class="grid2" style="margin-top:12px"><label class="field"><span>Datum</span><input type="date" name="due" value="${t?t.due||'':due||ymd()}"></label><label class="field"><span>Wiederholen</span><select name="rep">${REPEATS.map(([v,l])=>`<option value="${v}" ${(t?t.repeat||0:0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
  ${t?`<button class="btn danger block" style="margin-top:20px" data-del>Erinnerung löschen</button>`:''}</div></div>`);
  const ti=$('[name=title]',o);let act=t?t.act||'':'';const tm=$('#tmix',o);
- const setAct=k=>{act=k;$$('[data-a]',o).forEach(b=>b.classList.toggle('on',b.dataset.a===k));tm.style.display=k==='feed'?'':'none'};setAct(act);
+ const setAct=k=>{act=k;$$('[data-a]',o).forEach(b=>b.classList.toggle('on',b.dataset.a===k));tm.style.display=k==='feed'?'':'none';$('#tpest',o).style.display=k==='pest'?'':'none'};setAct(act);
  $$('[data-a]',o).forEach(b=>b.onclick=()=>{setAct(b.dataset.a);const lab=(TASK_ACTS.find(x=>x[0]===b.dataset.a)||[])[1];if(b.dataset.a&&(!ti.value||TASK_ACTS.some(x=>x[1]===ti.value)))ti.value=lab});
  $$('[data-sug]',o).forEach(b=>b.onclick=()=>{ti.value=b.dataset.sug;setAct('')});
  const d=$('[data-del]',o);if(d)d.onclick=()=>{del(t.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const title=ti.value.trim()||((TASK_ACTS.find(x=>x[0]===act&&act)||[])[1]||'');if(!title){toast('Bitte eine Aktion wählen oder einen Titel eingeben');return}
-  const x=t||{id:uid(),type:'task',done:false,created:new Date().toISOString()};const envSel=$('[name=env]',o).value||null;Object.assign(x,{title,envId:envSel,due:$('[name=due]',o).value||null,repeat:Number($('[name=rep]',o).value),act:act||null,mixId:act==='feed'?($('[name=mix]',o).value||null):null});
+  const x=t||{id:uid(),type:'task',done:false,created:new Date().toISOString()};const envSel=$('[name=env]',o).value||null;Object.assign(x,{title,envId:envSel,due:$('[name=due]',o).value||null,repeat:Number($('[name=rep]',o).value),act:act||null,mixId:act==='feed'?($('[name=mix]',o).value||null):null,pestId:act==='pest'?($('[name=pestp]',o).value||null):null});
   if(!t&&R.v==='plant'&&get(R.id)&&get(R.id).envId===envSel)x.plantIds=[R.id];if(t&&t.plantIds&&envSel!==t.envId)x.plantIds=null;
   put(x);closeOverlay(o);render();toast('Gespeichert')}}
 
@@ -798,11 +799,29 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <div class="h2">Cloud-Sync</div>${session?`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>${esc(session.user.email)}</b><div class="muted small" data-sync>${syncText()}</div></div></div><div class="row" style="margin-top:12px"><button class="btn grow1" onclick="syncNow()">Jetzt abgleichen</button><button class="btn" onclick="signOut()">Abmelden</button></div></div>`
   :`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>iPhone & Mac abgleichen</b><div class="muted small">${sb?'Mit demselben Konto auf beiden Geräten anmelden – Einträge und Fotos erscheinen dann überall.':'Cloud gerade nicht erreichbar (offline?). Die App funktioniert trotzdem.'}</div></div></div>${sb?`<button class="btn primary block" style="margin-top:12px" onclick="authSheet()">Anmelden / Konto erstellen</button>`:''}</div>`}
  <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','📱 Wie iPhone/Mac']].map(([k,l])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div></div>
- <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
+ <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
  <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren</span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
  <div class="card small muted" style="margin-top:10px">${session?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Ein gelegentliches Backup schadet trotzdem nicht.</div>
  <div class="h2">Installieren</div><div class="card small"><b>iPhone:</b> In Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br><b>Mac:</b> In Safari öffnen → Menü <b>Ablage → Zum Dock hinzufügen</b> (macOS 14 Sonoma oder neuer). In Chrome: Symbol „Installieren“ rechts in der Adressleiste.</div>
  <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${envs().length} Zelte · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
+const pestProducts=()=>all('pestp').sort(byName);
+const pestText=x=>esc(x.name)+(x.dose!=null?' '+fmtN(x.dose,2)+' '+(x.unit||'ml/L'):'')+(x.method?' · '+esc(x.method):'');
+function vPests(){const ps=pestProducts();
+ return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehr“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
+ (ps.length?ps.map(x=>`<button class="entry" onclick="editPest(get('${x.id}'))"><div class="pname">🐞 ${esc(x.name)}</div><div class="eline muted">${pestText(x)}${x.notes?' · '+esc(x.notes):''}</div></button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
+ `<button class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
+function editPest(x){let method=x?x.method||'':'';
+ const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Mittel bearbeiten':'Neues Mittel'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
+ <div class="lbl">Name</div><input name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
+ <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(x&&x.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div>
+ <div class="lbl">Methode</div><div class="chips">${PEST_METHODS.map(m=>`<button class="chip ${method===m?'on':''}" data-m="${m}">${m}</button>`).join('')}</div>
+ <div class="lbl">Notiz</div><input name="notes" value="${esc(x?x.notes||'':'')}" placeholder="z. B. nur bis Blüte-Woche 2, abends sprühen">
+ <datalist id="pestlist2">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Mittel löschen</button>`:''}</div></div>`);
+ $$('[data-m]',o).forEach(b=>b.onclick=()=>{method=method===b.dataset.m?'':b.dataset.m;$$('[data-m]',o).forEach(y=>y.classList.toggle('on',y.dataset.m===method))});
+ const d=$('[data-del]',o);if(d)d.onclick=()=>{del(x.id);closeOverlay(o);render()};
+ $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
+  const y=x||{id:uid(),type:'pestp'};Object.assign(y,{name,dose:num($('[name=dose]',o).value),unit:$('[name=unit]',o).value,method:method||null,notes:$('[name=notes]',o).value.trim()});put(y);closeOverlay(o);render();toast('Gespeichert')}}
 function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
  (ms.length?ms.map(m=>`<button class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">🧪 ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}${m.ph!=null?' · pH '+fmtN(m.ph,2):''}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
@@ -973,7 +992,7 @@ function editLog(seed={}){
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
   <div class="sec" data-sec="problem"><h4>🐛 Problem</h4><div class="chips" data-multi="problems">${PROBLEMS.map(t=>`<button class="chip ${(e0.problems||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
-  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel / Pflanzenschutz</h4><div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit">${['ml/L','g/L','Stück'].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel / Pflanzenschutz</h4>${pestProducts().length?`<select data-pestp style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):''}</option>`).join('')}</select>`:''}<div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="sec" data-sec="phase"><h4>🔄 Phase</h4><select name="phase"></select><div class="muted small" style="margin-top:6px">Setzt bei den gewählten Pflanzen das Startdatum dieser Phase.</div></div>
   <div class="lbl">Fotos</div><div class="photos" id="phs"></div>
   <div class="lbl">Notiz</div><textarea name="note" placeholder="Beobachtungen, Geruch, Blattfarbe …">${esc(e0.note||'')}</textarea>
@@ -991,6 +1010,7 @@ function editLog(seed={}){
  $$('[data-act]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.act;acts.has(k)?acts.delete(k):acts.add(k);b.classList.toggle('on');secs()});
  $$('[data-multi] .chip',o).forEach(b=>b.onclick=()=>b.classList.toggle('on'));
  $$('[data-single] .chip',o).forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');$$('.chip',b.parentElement).forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on')});
+ const pp=$('[data-pestp]',o);if(pp)pp.onchange=ev=>{const x=get(ev.target.value);ev.target.value='';if(!x)return;$('[name=p_name]',o).value=x.name;$('[name=p_dose]',o).value=x.dose??'';$('[name=p_unit]',o).value=x.unit||'ml/L';$$('[data-single=pmethod] .chip',o).forEach(b=>b.classList.toggle('on',b.dataset.v===x.method))};
  if(seed.focusNote)setTimeout(()=>{const t=$('[name=note]',o);t&&t.focus()},300);
  const box=$('#nrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  let mixName=e0.mixName||'';
