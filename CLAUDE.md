@@ -26,7 +26,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - **Zusatzpläne** (`type:'addon'`, `env.addonIds`): eigenständig, mit Grundplan kombinierbar; Rhythmus (z. B. 1× pro Woche), Produkte entweder–oder, Dosis ml/L, Fälligkeit aus letzter Gabe. Enzyme (CANNAZYM **oder** HESI PowerZyme, 1× pro Woche) gehören hierhin, **nicht** in den Athena-Plan.
 - Feste Zusätze im Grundplan (`plan.additives`) nur für Produkte, die bei **jeder** Gabe dazukommen; vom Stärke-Regler nicht skaliert.
 - Zusatzpläne ordnet ebenfalls nur der Nutzer Zelten zu.
-- Betta Roots (`addon_bettaroots`): 5 ml/L **bei jeder Gabe** (`interval:1`, keine eigene Heute-Aufgabe) bis Blütewoche 2 (`maxFlowerWeek`); Umtopfen 10 ml/L, Stecklinge 20 ml/L stehen in den Notizen.
+- Betta Roots (`addon_bettaroots`): 2,5 ml/L (= 100 ml auf 40 L, Wunsch des Nutzers; Hersteller 5 ml/L) **bei jeder Gabe** (`interval:1`, keine eigene Heute-Aufgabe) bis Blütewoche 2 (`maxFlowerWeek`); Umtopfen 10 ml/L, Stecklinge 20 ml/L stehen in den Notizen.
 - Stärke in % pro Zelt (`env.planPct`, Standard 100): skaliert alle Mengen; Ziel-EC = Leitungswasser-EC + Düngeranteil × %.
 
 ## Messwerte
