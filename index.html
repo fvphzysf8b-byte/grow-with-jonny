@@ -425,7 +425,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=32;
+const APP_VERSION=33;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -646,8 +646,9 @@ function plantCard(p){const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water'
 /* ================= Zelt ================= */
 function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id),dry=e.kind==='dry',t=R.tab||'plants',cov=envCover(e.id),ph=envPhase(e);
  let h=head(e.name,'envMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):(dry?'🍂':'⛺')}<div class="hname">${esc(e.name)}</div><div class="hchips"><span class="hchip">${dry?'🍂 Trockenzelt':'⛺ Growzelt'}</span>${!dry&&e.schedule?`<span class="hchip">☀️ ${esc(e.schedule)}</span>`:''}${e.light?`<span class="hchip">💡 ${esc(e.light)}${e.watt?' · '+e.watt+' W':''}</span>`:''}<span class="hchip">🌱 ${ps.length} Pflanze${ps.length==1?'':'n'}</span></div></div>
- <div class="card" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div>${climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
+ `+weekStrip(null,e)+`<div class="card" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div>${climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
+ h+=dayActionsEnv(e);
  h+=tabs([['plants','Pflanzen'],['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['equip','Ausrüstung']],t);
  if(t==='equip')h+=equipView(e);
  if(t==='plants'){h+=`<div style="height:14px"></div>`+(ps.length?`<div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty">${dry?'Hier landen Pflanzen nach der Ernte.':'Noch keine Pflanzen in diesem Zelt.'}</div>`);
@@ -701,10 +702,12 @@ function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.i
 const WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
 const dayStamp=()=>R.day&&R.day!==ymd()?R.day+'T12:00':nowLocal();
 function logColors(l){const c=(l.acts||[]).map(a=>ACOL[a]).filter(Boolean);if((l.photos||[]).length)c.push(ACOL.photo);if(l.note&&!c.length)c.push(ACOL.note);return c}
-function weekStrip(p){const d=R.day||ymd(),ws=addDays(d,-((new Date(d+'T12:00').getDay()+6)%7)),days=[...Array(7)].map((_,i)=>addDays(ws,i)),by={};
- logsOfPlant(p.id).forEach(l=>{const k=l.date.slice(0,10);(by[k]=by[k]||[]).push(l)});
- const a=ageAt(p,d),mon=new Date(d+'T12:00').toLocaleDateString('de-DE',{month:'short',year:'numeric'}).toUpperCase();
- return `<div class="week"><div class="wkhead"><span>${mon}</span>${d>=plantStart(p)?`<span style="color:${a.ph.c}">${a.ph.i} TAG ${a.pday} (WOCHE ${a.pweek})</span>`:''}</div><div class="wkdays"><button class="wkarr" onclick="R.day='${addDays(d,-7)}';render()" aria-label="Woche zurück">‹</button>${days.map((x,i)=>{const cols=[...new Set((by[x]||[]).flatMap(logColors))].slice(0,4);
+function weekStrip(p,env){const d=R.day||ymd(),ws=addDays(d,-((new Date(d+'T12:00').getDay()+6)%7)),days=[...Array(7)].map((_,i)=>addDays(ws,i)),by={};
+ (env?logsOfEnv(env.id):logsOfPlant(p.id)).forEach(l=>{const k=l.date.slice(0,10);(by[k]=by[k]||[]).push(l)});
+ const mon=new Date(d+'T12:00').toLocaleDateString('de-DE',{month:'short',year:'numeric'}).toUpperCase();
+ let right='';if(env){const k=envPhase(env);if(k&&PH[k]){let pd=0,pw=0;plantsIn(env.id).forEach(x=>{const a=ageAt(x,d);if(a.ph.k===k&&a.pday>pd){pd=a.pday;pw=a.pweek}});if(pd)right=`<span style="color:${PH[k].c}">${PH[k].i} TAG ${pd} (WOCHE ${pw})</span>`}}
+ else if(d>=plantStart(p)){const a=ageAt(p,d);right=`<span style="color:${a.ph.c}">${a.ph.i} TAG ${a.pday} (WOCHE ${a.pweek})</span>`}
+ return `<div class="week"><div class="wkhead"><span>${mon}</span>${right}</div><div class="wkdays"><button class="wkarr" onclick="R.day='${addDays(d,-7)}';render()" aria-label="Woche zurück">‹</button>${days.map((x,i)=>{const cols=[...new Set((by[x]||[]).flatMap(logColors))].slice(0,4);
   return `<button class="wkd ${x===d?'sel':''} ${x===ymd()?'today':''} ${x>ymd()?'future':''}" onclick="R.day='${x}';render()"><span>${WD[i]}</span><b>${Number(x.slice(8))}</b><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`}).join('')}<button class="wkarr" onclick="R.day='${addDays(d,7)}';render()" aria-label="Woche vor">›</button></div></div>`}
 function sofort(envArg,plantsArg,title){return `<div class="qa4" style="grid-template-columns:repeat(3,1fr)"><h5>${title}</h5><button data-action="feed" onclick="quickAct('feed',${envArg},${plantsArg})"><span>🧪</span>Nährstoffe</button><button data-action="pest" onclick="quickAct('pest',${envArg},${plantsArg})"><span>🐞</span>Abwehrmittel</button><button data-action="prune" onclick="quickAct('prune',${envArg},${plantsArg})"><span>✂️</span>Beschneiden</button></div>`}
 function buildQuick(kind,envId,plantIds,opts={}){
@@ -736,6 +739,15 @@ function logLabel(l){const P=[];const A=l.acts||[];
  if(A.includes('env'))P.push('Klima');if(A.includes('transplant'))P.push('Umgetopft');if(A.includes('measure'))P.push('Gemessen');
  if(A.includes('problem'))P.push((l.problems||[]).join(', ')||'Problem');if(A.includes('phase')&&PH[l.phase])P.push('Phase: '+PH[l.phase].l);if(A.includes('harvest'))P.push('Ernte');
  if(!P.length)P.push((l.photos||[]).length?'Foto':'Notiz');return P.join(' · ')}
+function dayActionsEnv(e){const d=R.day||ymd(),isToday=d===ymd();
+ const ls=logsOfEnv(e.id).filter(l=>l.date.slice(0,10)===d).sort((a,b)=>a.date.localeCompare(b.date));
+ const ts=all('task').filter(t=>!t.done&&t.envId===e.id&&(t.due===d||(isToday&&t.due&&t.due<d)));
+ let h=`<div class="dayacts"><h5>Aktionen ${isToday?'für heute':'am '+fmtDay(d)}</h5>`;
+ if(!ls.length&&!ts.length)h+=`<div class="muted small" style="padding:8px 0 10px">Noch nichts eingetragen.</div>`;
+ h+=ts.map(t=>`<div class="da"><button class="dchk open" style="${t.act?`box-shadow:inset 0 0 0 2.5px ${ACOL[t.act]}`:''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt"></button><button class="dl" style="text-align:left" onclick="editTask(get('${t.id}'))">${esc(t.title)}<div class="dt">${t.due<d?'überfällig':'Erinnerung'}${t.repeat?' · 🔁':''}</div></button></div>`).join('');
+ h+=ls.map(l=>{const c=logColors(l)[0]||ACOL.note,ic=(l.acts||[]).filter(a=>!(a==='water'&&(l.acts||[]).includes('feed'))).map(a=>ACTI[a]?ACTI[a].i:'').join('')||((l.photos||[]).length?'📷':'📝'),n=(l.plantIds||[]).length;
+  return `<button class="da" onclick="editLog(get('${l.id}'))"><span class="dchk" style="background:${c}">✓</span><span class="dl done">${ic} ${esc(logLabel(l))}${n?` <span class="muted tiny" style="text-decoration:none">· ${n} Pfl.</span>`:''}</span><span class="dt">${l.date.slice(11,16)}</span></button>`}).join('');
+ return h+`</div>`}
 function dayActions(p){const d=R.day||ymd(),isToday=d===ymd();
  const ls=logsOfPlant(p.id).filter(l=>l.date.slice(0,10)===d).sort((a,b)=>a.date.localeCompare(b.date));
  const ts=all('task').filter(t=>!t.done&&(!t.envId||t.envId===p.envId)&&(t.due===d||(isToday&&t.due&&t.due<d)));
