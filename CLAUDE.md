@@ -23,6 +23,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
 - Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt).
 - Mengen werden für den Tank und in einer umrechenbaren zweiten Spalte (Standard 10 L) angezeigt.
+- Zusätze (`plan.additives`, `stage.adds` in ml/L, z. B. HESI PowerZyme, CANNAZYM): feste Dosis, werden vom Stärke-Regler **nicht** skaliert.
 - Stärke in % pro Zelt (`env.planPct`, Standard 100): skaliert alle Mengen; Ziel-EC = Leitungswasser-EC + Düngeranteil × %.
 
 ## Messwerte

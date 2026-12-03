@@ -425,7 +425,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=29;
+const APP_VERSION=30;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -947,15 +947,18 @@ function envStage(e){const pl=planOf(e);if(!pl)return null;const k=envPhase(e);i
  const kk=k==='germination'?'seedling':k;const raw=stageFor(pl,k,w)||stageFor(pl,kk,w);return{plan:pl,stage:scaleStage(pl,raw,planPct(e)),raw,k,w,pct:planPct(e)}}
 const calcL=()=>R.calcL||num(ls.get('gwj.calcL'))||10;
 function setCalcL(v){const n=num(v);R.calcL=n&&n>0?n:10;ls.set('gwj.calcL',String(R.calcL));render()}
+function addRows(pl,st,L,two){const a=(pl.additives||[]).filter(n=>st.adds&&st.adds[n]&&st.adds[n][0]!=null);if(!a.length)return'';const T=pl.tank||1;
+ return `<tr><td colspan="${two?3:2}" style="text-align:left;color:var(--muted);font-size:12px;font-weight:700;padding-top:12px">Zusätze · feste Dosis</td></tr>`+a.map(n=>{const r=st.adds[n];
+  return `<tr><td>${esc(n)}<div class="muted tiny" style="font-weight:500">${rng(r,' ml/L',1)}</div></td><td>${rng([r[0]*T,r[1]*T],' ml',0)}</td>${two?`<td class="calc">${rng([r[0]*L,r[1]*L],' ml',1)}</td>`:''}</tr>`}).join('')}
 function amountTable(pl,st,L){const f=pl.tank?L/pl.tank:null,two=f&&L!==pl.tank;
  const rows=(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>{const r=st.amounts[n];
   return `<tr><td>${esc(n)}</td><td>${rng(r,' g')}</td>${two?`<td class="calc">${rng([r[0]*f,r[1]*f],' g')}</td>`:''}</tr>`}).join('');
- return `<table class="atab"><tr><th></th><th>${pl.tank?fmtN(pl.tank,0)+' L':'Tank'}</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${rows}<tr><td>Ziel-EC</td><td colspan="${two?2:1}">${rng(st.ec,' µS',0)}</td></tr><tr><td>pH</td><td colspan="${two?2:1}">${rng(st.ph,'',1)}</td></tr></table>`}
+ return `<table class="atab"><tr><th></th><th>${pl.tank?fmtN(pl.tank,0)+' L':'Tank'}</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${rows}${addRows(pl,st,L,two)}<tr><td>Ziel-EC</td><td colspan="${two?2:1}">${rng(st.ec,' µS',0)}</td></tr><tr><td>pH</td><td colspan="${two?2:1}">${rng(st.ph,'',1)}</td></tr></table>`}
 const calcInput=()=>`<div class="calcrow"><span class="small muted grow1">Zweite Spalte umrechnen auf</span><input type="number" inputmode="decimal" step="any" value="${calcL()}" onchange="setCalcL(this.value)"><span class="small">Liter</span></div>`;
 const stageAmounts=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>`${n} ${rng(st.amounts[n],' g')}${pl.tank&&calcL()!==pl.tank?` (${rng([st.amounts[n][0]*calcL()/pl.tank,st.amounts[n][1]*calcL()/pl.tank],' g')}/${fmtN(calcL(),1)} L)`:''}`).join(' · ');
 const stageLine=(pl,st,long)=>`${esc(st.name)}${long&&stageAmounts(pl,st)?' · '+esc(stageAmounts(pl,st)):''} · EC ${rng(st.ec,'',0)} µS · pH ${rng(st.ph,'',1)}`;
 const mid=r=>Math.round((r[0]+r[1])/2*2)/2;
-const planRows=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>({name:n,dose:mid(st.amounts[n]),unit:'g/Tank'}));
+const planRows=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>({name:n,dose:mid(st.amounts[n]),unit:'g/Tank'})).concat((pl.additives||[]).filter(n=>st.adds&&st.adds[n]&&st.adds[n][0]!=null).map(n=>({name:n,dose:Math.round((st.adds[n][0]+st.adds[n][1])/2*(pl.tank||1)*10)/10,unit:'ml/Tank'})));
 const stageRef=(pl,st)=>({planId:pl.id,key:st.key,name:st.name,ec:st.ec||null,ph:st.ph||null,pct:st.pct||100});
 const rangeCheck=(v,r)=>v==null||!r||r[0]==null?null:v<r[0]?'low':v>r[1]?'high':'ok';
 const chkTxt=(lab,c)=>c==='ok'?` <span class="st ok">✓ ${lab} im Ziel</span>`:c==='high'?` <span class="st bad">⚠︎ ${lab} zu hoch</span>`:c==='low'?` <span class="st bad">⚠︎ ${lab} zu niedrig</span>`:'';
@@ -973,7 +976,7 @@ function vPlans(){const ps=plans();
  `<button class="btn primary block" onclick="editPlan()">+ Neuer Plan</button></div>`}
 function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'),active={};
  tents.filter(e=>e.planId===pl.id).forEach(e=>{const r=envStage(e);if(r&&r.stage)(active[r.stage.key]=active[r.stage.key]||[]).push(e.name)});
- let h=head(pl.name,'planMenu()')+`<div class="wrap"><div class="card"><div class="kv">${pl.tank?`<span class="k">Tank</span><span>${fmtN(pl.tank,0)} L</span>`:''}${pl.substrate?`<span class="k">Substrat</span><span>${esc(pl.substrate)}</span>`:''}${pl.baseEc?`<span class="k">Ausgangs-EC</span><span>ca. ${fmtN(pl.baseEc,0)} µS</span>`:''}<span class="k">Produkte</span><span>${(pl.products||[]).map(esc).join(', ')}</span></div>${pl.notes?`<div class="enote" style="margin-top:10px">${esc(pl.notes)}</div>`:''}</div>
+ let h=head(pl.name,'planMenu()')+`<div class="wrap"><div class="card"><div class="kv">${pl.tank?`<span class="k">Tank</span><span>${fmtN(pl.tank,0)} L</span>`:''}${pl.substrate?`<span class="k">Substrat</span><span>${esc(pl.substrate)}</span>`:''}${pl.baseEc?`<span class="k">Ausgangs-EC</span><span>ca. ${fmtN(pl.baseEc,0)} µS</span>`:''}<span class="k">Produkte</span><span>${(pl.products||[]).map(esc).join(', ')}</span>${(pl.additives||[]).length?`<span class="k">Zusätze</span><span>${pl.additives.map(esc).join(', ')}</span>`:''}</div>${pl.notes?`<div class="enote" style="margin-top:10px">${esc(pl.notes)}</div>`:''}</div>
  <div class="h2">Zelte mit diesem Plan</div><div class="chips">${tents.map(e=>`<button class="chip ${e.planId===pl.id?'on':''}" onclick="togglePlanEnv('${pl.id}','${e.id}')">⛺ ${esc(e.name)}</button>`).join('')}</div>
  <div class="h2">Stufen</div>${calcInput()}`+(pl.stages||[]).map(st=>`<div class="card" style="margin-bottom:8px;${active[st.key]?'border:2px solid var(--accent)':''}"><div class="row"><b class="grow1">${esc(st.name)}</b>${active[st.key]?`<span class="pill">jetzt: ${active[st.key].map(esc).join(', ')}</span>`:''}</div><div class="muted tiny">${phaseRangeText(st)}</div>${amountTable(pl,st,calcL())}</div>`).join('');
  if((pl.steps||[]).length)h+=`<div class="h2">Anmischen</div><div class="card">${pl.steps.map((t,i)=>`<div class="row" style="align-items:flex-start;margin-bottom:8px"><b style="width:22px;flex:none">${i+1}</b><span class="grow1 small">${esc(t)}</span></div>`).join('')}</div>`;
@@ -984,11 +987,12 @@ async function planMenu(){const pl=get(R.id);const k=await sheetMenu([['edit','P
  if(k==='edit')editPlan(pl);
  if(k==='del'&&await confirmDlg(`„${esc(pl.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true)){envs().filter(e=>e.planId===pl.id).forEach(e=>{e.planId=null;put(e)});del(pl.id);back()}}
 function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{key:'s'+uid(),name:'Wachstum',phases:['veg'],from:1,to:null,amounts:{},ec:null,ph:[5.8,6]}];
- let products=pl?[...(pl.products||[])]:['Dünger A','Dünger B'];
+ let products=pl?[...(pl.products||[])]:['Dünger A','Dünger B'],adds=pl?[...(pl.additives||[])]:[];
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${pl?'Plan bearbeiten':'Neuer Düngeplan'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Name</div><input name="pname" value="${esc(pl?pl.name:'')}" placeholder="z. B. Athena Pro · Coco · 40 L">
  <div class="grid3" style="margin-top:10px">${nf('ptank','Tank (L)',pl?pl.tank:null)}<label class="field"><span>Substrat</span><input name="psub" value="${esc(pl?pl.substrate||'':'')}"></label>${nf('pbase','Ausgangs-EC µS',pl?pl.baseEc:null)}</div>
  <div class="lbl">Produkte (mit Komma getrennt)</div><input name="pprod" value="${esc(products.join(', '))}">
+ <div class="lbl">Zusätze · flüssig, Dosis in ml pro Liter (mit Komma getrennt)</div><input name="padds" value="${esc(adds.join(', '))}" placeholder="z. B. CANNAZYM, Rhizotonic">
  <div class="lbl">Stufen</div><div id="stgs"></div><button type="button" class="btn" data-addst>+ Stufe</button>
  <div class="lbl">Anmisch-Schritte (eine Zeile pro Schritt)</div><textarea name="psteps">${esc((pl&&pl.steps||[]).join('\n'))}</textarea>
  <div class="lbl">Regeln (eine Zeile pro Regel)</div><textarea name="prules">${esc((pl&&pl.rules||[]).join('\n'))}</textarea>
@@ -997,26 +1001,30 @@ function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{
  const collect=()=>{stages=$$('.stg',box).map(c=>{const g=k=>num($(`[data-f="${k}"]`,c).value),am={};
    $$('[data-prod]',c).forEach(x=>{const n=x.dataset.prod;am[n]=am[n]||[null,null];am[n][+x.dataset.m]=num(x.value)});
    Object.keys(am).forEach(n=>{if(am[n][0]==null&&am[n][1]==null)delete am[n];else{if(am[n][0]==null)am[n][0]=am[n][1];if(am[n][1]==null)am[n][1]=am[n][0]}});
+   const ad={};$$('[data-add]',c).forEach(x=>{const n=x.dataset.add;ad[n]=ad[n]||[null,null];ad[n][+x.dataset.m]=num(x.value)});
+   Object.keys(ad).forEach(n=>{if(ad[n][0]==null&&ad[n][1]==null)delete ad[n];else{if(ad[n][0]==null)ad[n][0]=ad[n][1];if(ad[n][1]==null)ad[n][1]=ad[n][0]}});
    const pr=(a,b)=>a==null&&b==null?null:[a??b,b??a];
-   return{key:c.dataset.key,name:$('[data-f=name]',c).value.trim()||'Stufe',phases:$('[data-f=grp]',c).value.split(','),from:g('from'),to:g('to'),amounts:am,ec:pr(g('ecmin'),g('ecmax')),ph:pr(g('phmin'),g('phmax'))}})};
+   return{key:c.dataset.key,adds:ad,name:$('[data-f=name]',c).value.trim()||'Stufe',phases:$('[data-f=grp]',c).value.split(','),from:g('from'),to:g('to'),amounts:am,ec:pr(g('ecmin'),g('ecmax')),ph:pr(g('phmin'),g('phmax'))}})};
  const draw=()=>{box.innerHTML=stages.map(st=>`<div class="card stg" data-key="${st.key}" style="margin-bottom:8px;padding:12px"><div class="row"><input data-f="name" value="${esc(st.name)}" class="grow1"><button type="button" class="ib" data-rmst style="color:var(--faint);font-size:15px">✕</button></div>
   <div class="grid3" style="margin-top:8px"><label class="field"><span>Phase</span><select data-f="grp">${PGROUPS.map(([k,l])=>`<option value="${k}" ${(st.phases||[]).join(',')===k?'selected':''}>${l}</option>`).join('')}</select></label><label class="field"><span>ab Woche</span><input data-f="from" type="number" inputmode="numeric" value="${st.from??''}" placeholder="1"></label><label class="field"><span>bis Woche</span><input data-f="to" type="number" inputmode="numeric" value="${st.to??''}" placeholder="offen"></label></div>
   ${products.map(n=>`<div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>${esc(n)}</b> (g)</span><input data-prod="${esc(n)}" data-m="0" type="number" inputmode="decimal" step="any" placeholder="von" value="${R2(st.amounts||{},n,0)}"><input data-prod="${esc(n)}" data-m="1" type="number" inputmode="decimal" step="any" placeholder="bis" value="${R2(st.amounts||{},n,1)}"></div>`).join('')}
+  ${adds.map(n=>`<div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>${esc(n)}</b> (ml/L)</span><input data-add="${esc(n)}" data-m="0" type="number" inputmode="decimal" step="any" placeholder="von" value="${R2(st.adds||{},n,0)}"><input data-add="${esc(n)}" data-m="1" type="number" inputmode="decimal" step="any" placeholder="bis" value="${R2(st.adds||{},n,1)}"></div>`).join('')}
   <div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>Ziel-EC</b> µS</span><input data-f="ecmin" type="number" inputmode="decimal" value="${R2(st,'ec',0)}" placeholder="von"><input data-f="ecmax" type="number" inputmode="decimal" value="${R2(st,'ec',1)}" placeholder="bis"></div>
   <div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>pH</b></span><input data-f="phmin" type="number" inputmode="decimal" step="any" value="${R2(st,'ph',0)}" placeholder="von"><input data-f="phmax" type="number" inputmode="decimal" step="any" value="${R2(st,'ph',1)}" placeholder="bis"></div></div>`).join('');
   $$('[data-rmst]',box).forEach(b=>b.onclick=()=>{collect();stages=stages.filter(x=>x.key!==b.closest('.stg').dataset.key);draw()})};
  draw();
+ $('[name=padds]',o).onchange=ev=>{collect();adds=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
  $('[name=pprod]',o).onchange=ev=>{collect();products=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
  $('[data-addst]',o).onclick=()=>{collect();stages.push({key:'s'+uid(),name:'Neue Stufe',phases:['flower'],from:null,to:null,amounts:{},ec:null,ph:[5.8,6]});draw()};
  $('[data-s]',o).onclick=()=>{const name=$('[name=pname]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}collect();
   const x=pl||{id:uid(),type:'plan',created:new Date().toISOString()};const lines=n=>$(`[name=${n}]`,o).value.split('\n').map(t=>t.trim()).filter(Boolean);
-  Object.assign(x,{name,tank:num($('[name=ptank]',o).value),substrate:$('[name=psub]',o).value.trim(),baseEc:num($('[name=pbase]',o).value),products,stages,steps:lines('psteps'),rules:lines('prules'),notes:$('[name=pnotes]',o).value.trim()});
+  Object.assign(x,{name,tank:num($('[name=ptank]',o).value),substrate:$('[name=psub]',o).value.trim(),baseEc:num($('[name=pbase]',o).value),products,additives:adds,stages,steps:lines('psteps'),rules:lines('prules'),notes:$('[name=pnotes]',o).value.trim()});
   put(x);closeOverlay(o);if(!pl)go({v:'plan',id:x.id});else render();toast('Plan gespeichert')}}
 function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
  (ms.length?ms.map(m=>`<button class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">🧪 ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}${m.ph!=null?' · pH '+fmtN(m.ph,2):''}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
  `<button class="btn primary block" onclick="editMix()">+ Neuer Mix</button></div>`}
-function nrow(n={}){return `<div class="nrow"><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit">${['ml/L','g/L','%','g/Tank'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="color:var(--faint);font-size:15px;width:30px" data-rm>✕</button></div>`}
+function nrow(n={}){return `<div class="nrow"><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit">${['ml/L','g/L','%','g/Tank','ml/Tank'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="color:var(--faint);font-size:15px;width:30px" data-rm>✕</button></div>`}
 const readRows=root=>$$('.nrow',root).map(r=>({name:$('[name=nname]',r).value.trim(),dose:num($('[name=ndose]',r).value),unit:$('[name=nunit]',r).value})).filter(n=>n.name);
 function bindRows(box){$$('[data-rm]',box).forEach(b=>b.onclick=()=>b.parentElement.remove())}
 function editMix(m){
