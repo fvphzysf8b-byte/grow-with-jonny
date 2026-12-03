@@ -53,3 +53,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Zeltfarben stehen dauerhaft in `env.colorTone`; Umbenennen oder Umsortieren darf sie nicht verändern. Fehlende Zuordnungen werden einmalig aus der bisherigen Zeltpalette übernommen.
 - Aktionsfarben gelten in Karten, Formularen, Menüs und Tagesmarkierungen. Zeltauswahl und Pflanzenmarkierungen übernehmen die jeweilige Zeltfarbe.
 - Allgemeines Sichern/Bestätigen und Hinzufügen: dunkelblau. Abbrechen/Zurück: neutral. Löschen: rot. Ausgewählte Reiter/Aktionen: kräftige Füllung ihrer Farbe, inaktiv: helle Füllung. Deaktivierte Buttons bleiben grau.
+
+## Ernte / Trocknung
+- Beim Ernten **kein Nassgewicht** abfragen, nur Pflanzen auswählen (Anzahl wird angezeigt).
+- Beim Umfüllen ins Glas **ein Trockengewicht gesamt** pro Durchgang, keine Einzelgewichte. Gespeichert im Log `harvest:{dry,n}`.
+- Anteil pro Pflanze/Sorte = Gesamt ÷ Anzahl (Durchschnitt, „Ø“). Künftig nur eine Sorte pro Run.
