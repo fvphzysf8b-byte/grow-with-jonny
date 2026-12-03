@@ -425,7 +425,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=27;
+const APP_VERSION=28;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -713,7 +713,7 @@ function buildQuick(kind,envId,plantIds,opts={}){
  const date=opts.date||dayStamp(),prev=f=>all('log').filter(x=>f(x)&&(x.envId===envId||plantIds.some(id=>(x.plantIds||[]).includes(id)))).sort(byDate)[0];
  const l={id:uid(),type:'log',envId,plantIds,date,acts:[],photos:[]};let label='';
  if(kind==='water'){l.acts=['water'];l.water={};label='💧 Gegossen'}
- if(kind==='feed'){const m=opts.mixId&&get(opts.mixId),ps0=!m&&envStage(get(envId));if(ps0&&ps0.stage){const st=ps0.stage,pl=ps0.plan;l.acts=['water','feed'];l.water={};l.nutrients=planRows(pl,st);l.mixName=pl.name+' · '+st.name;l.planStage=stageRef(pl,st);label='🧪 Gedüngt laut Plan · '+st.name}else if(m){l.acts=['water','feed'];l.water=m.ph!=null?{ph:m.ph}:{};l.nutrients=(m.items||[]).map(n=>({...n}));l.mixName=m.name;label='🧪 Gedüngt · '+m.name}
+ if(kind==='feed'){const m=opts.mixId&&get(opts.mixId),ps0=!m&&envStage(get(envId));if(ps0&&ps0.stage){const st=ps0.stage,pl=ps0.plan;l.acts=['water','feed'];l.water={};l.nutrients=planRows(pl,st);l.mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');l.planStage=stageRef(pl,st);label='🧪 Gedüngt laut Plan · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'')}else if(m){l.acts=['water','feed'];l.water=m.ph!=null?{ph:m.ph}:{};l.nutrients=(m.items||[]).map(n=>({...n}));l.mixName=m.name;label='🧪 Gedüngt · '+m.name}
   else{const pv=prev(x=>x.nutrients&&x.nutrients.length);if(!pv)return{editor:{envId,plantIds,acts:['water','feed'],date},msg:'Erstes Mal düngen – bitte Produkte eintragen'};
   l.acts=['water','feed'];l.water={};l.nutrients=pv.nutrients.map(n=>({...n}));if(pv.mixName)l.mixName=pv.mixName;label='🧪 Gedüngt'+(pv.mixName?' · '+pv.mixName:' wie zuletzt')}}
  if(kind==='pest'){const px=opts.pestId&&get(opts.pestId);if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
@@ -782,7 +782,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`;
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ecin!=null)p.push(k('Ausgang')+' '+fmtN(w.ecin,0)+' µS');if(w.ec!=null)p.push('EC '+fmtN(w.ec,0)+' µS');
   if(w.rph!=null||w.rec!=null)p.push(k('Runoff')+' '+[w.rph!=null?'pH '+fmtN(w.rph,2):'',w.rec!=null?'EC '+fmtN(w.rec,0)+' µS':''].filter(Boolean).join(' '));L.push('💧 '+(p.join(' · ')||'Gegossen'))}
  if(l.nutrients&&l.nutrients.length)L.push('🧪 '+(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' '+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L')):'')).join(', '));
- if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push('📋 '+esc(q.name)+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':''))}
+ if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push('📋 '+esc(q.name)+(q.pct&&q.pct!==100?' · '+q.pct+' %':'')+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':''))}
  if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));if(p.length)L.push('🌡️ '+p.join(' · '))}
  if(l.height!=null)L.push('📏 Höhe '+fmtN(l.height)+' cm');
  if(l.pot)L.push('🪴 Umgetopft in '+esc(l.pot));
@@ -936,8 +936,13 @@ const planOf=e=>e&&e.planId?get(e.planId):null;
 const rng=(a,u='',d=1)=>a&&a.length===2&&a[0]!=null?(a[0]===a[1]?fmtN(a[0],d):fmtN(a[0],d)+'–'+fmtN(a[1],d))+u:'–';
 const PGROUPS=[['germination,seedling','Keimung / Steckling / Sämling'],['veg','Wachstum'],['flower','Blüte']];
 function stageFor(pl,k,w){return(pl.stages||[]).find(st=>(st.phases||[]).includes(k)&&w>=(st.from||1)&&(st.to==null||w<=st.to))||null}
+const planPct=e=>e&&e.planPct?e.planPct:100;
+function scaleStage(pl,st,pct){if(!st||!pct||pct===100)return st;const f=pct/100,b=pl.baseEc||0,am={};
+ Object.entries(st.amounts||{}).forEach(([n,r])=>{if(r&&r[0]!=null)am[n]=[r[0]*f,r[1]*f]});
+ return{...st,amounts:am,ec:st.ec?st.ec.map(v=>Math.round((b+(v-b)*f)/10)*10):null,pct}}
+function setPlanPct(eid,d){const e=get(eid);const v=Math.max(10,Math.min(200,planPct(e)+d));e.planPct=v===100?null:v;put(e);render()}
 function envStage(e){const pl=planOf(e);if(!pl)return null;const k=envPhase(e);if(!k)return{plan:pl,stage:null};let w=1;plantsIn(e.id).forEach(p=>{const a=ageAt(p);if(a.ph.k===k)w=Math.max(w,a.pweek)});
- const kk=k==='germination'?'seedling':k;return{plan:pl,stage:stageFor(pl,k,w)||stageFor(pl,kk,w),k,w}}
+ const kk=k==='germination'?'seedling':k;const raw=stageFor(pl,k,w)||stageFor(pl,kk,w);return{plan:pl,stage:scaleStage(pl,raw,planPct(e)),raw,k,w,pct:planPct(e)}}
 const calcL=()=>R.calcL||num(ls.get('gwj.calcL'))||10;
 function setCalcL(v){const n=num(v);R.calcL=n&&n>0?n:10;ls.set('gwj.calcL',String(R.calcL));render()}
 function amountTable(pl,st,L){const f=pl.tank?L/pl.tank:null,two=f&&L!==pl.tank;
@@ -949,12 +954,16 @@ const stageAmounts=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n
 const stageLine=(pl,st,long)=>`${esc(st.name)}${long&&stageAmounts(pl,st)?' · '+esc(stageAmounts(pl,st)):''} · EC ${rng(st.ec,'',0)} µS · pH ${rng(st.ph,'',1)}`;
 const mid=r=>Math.round((r[0]+r[1])/2*2)/2;
 const planRows=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>({name:n,dose:mid(st.amounts[n]),unit:'g/Tank'}));
-const stageRef=(pl,st)=>({planId:pl.id,key:st.key,name:st.name,ec:st.ec||null,ph:st.ph||null});
+const stageRef=(pl,st)=>({planId:pl.id,key:st.key,name:st.name,ec:st.ec||null,ph:st.ph||null,pct:st.pct||100});
 const rangeCheck=(v,r)=>v==null||!r||r[0]==null?null:v<r[0]?'low':v>r[1]?'high':'ok';
 const chkTxt=(lab,c)=>c==='ok'?` <span class="st ok">✓ ${lab} im Ziel</span>`:c==='high'?` <span class="st bad">⚠︎ ${lab} zu hoch</span>`:c==='low'?` <span class="st bad">⚠︎ ${lab} zu niedrig</span>`:'';
 function planBox(e,long){const r=envStage(e);if(!r)return'';
  if(!r.stage)return `<div class="small muted" style="margin-top:6px">📋 ${esc(r.plan.name)}${r.k?`: keine Stufe für ${PH[r.k].l} Woche ${r.w}`:''}</div>`;
- return `<div class="small" style="margin-top:6px">📋 <b>${long?'Heute laut Plan':'Plan'}:</b> ${stageLine(r.plan,r.stage,long)}</div>`}
+ const pc=r.pct!==100?` · <b>${r.pct} %</b>`:'';
+ if(!long)return `<div class="small" style="margin-top:6px">📋 <b>Plan:</b> ${stageLine(r.plan,r.stage,false)}${pc}</div>`;
+ return `<div class="card" style="margin-top:10px;padding:10px 12px"><div class="small">📋 <b>Heute laut Plan:</b> ${esc(r.stage.name)}${pc}</div>${amountTable(r.plan,r.stage,calcL())}
+ <div class="row" style="margin-top:10px"><span class="small grow1">Stärke für dieses Zelt${r.pct!==100?` <button class="small" style="color:var(--accent);text-decoration:underline" onclick="setPlanPct('${e.id}',${100-r.pct})">auf 100 %</button>`:''}</span><button class="btn" style="padding:6px 14px" onclick="setPlanPct('${e.id}',-5)" aria-label="Stärke verringern">−</button><b style="min-width:58px;text-align:center">${r.pct} %</b><button class="btn" style="padding:6px 14px" onclick="setPlanPct('${e.id}',5)" aria-label="Stärke erhöhen">+</button></div>
+ ${r.pct!==100?`<div class="muted tiny" style="margin-top:6px">Alle Mengen × ${r.pct} %. Ziel-EC: Leitungswasser (${fmtN(r.plan.baseEc||0,0)} µS) bleibt, nur der Düngeranteil wird angepasst.</div>`:''}</div>`}
 function phaseRangeText(st){const ph=(st.phases||[]).map(k=>PH[k]?PH[k].l:k).join(' / ');return ph+(st.from||st.to?` · Woche ${st.from||1}${st.to?'–'+st.to:' und später'}`:'')}
 function vPlans(){const ps=plans();
  return head('Düngepläne')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Ein Düngeplan legt pro Phase und Woche fest, wie viel Dünger in den Tank kommt und welcher EC- und pH-Wert das Ziel ist. Ordne ihn einem Zelt zu, dann zeigt die App jeden Tag die passende Stufe.</p>`+
@@ -1079,11 +1088,11 @@ function editEnv(e){
   [{n:'kind',l:'Art',t:'select',noEmpty:true,o:[['grow','Growzelt'],['dry','Trockenzelt']],d:'grow'},{n:'size',l:'Größe',ph:'z. B. 100×100×200'}],
   [{n:'light',l:'Licht',t:'select',o:LIGHTS},{n:'watt',l:'Watt',t:'number'}],
   [{n:'schedule',l:'Lichtzyklus',t:'select',o:SCHEDULES},{n:'medium',l:'Medium',t:'select',o:MEDIA}],
-  {n:'planId',l:'Düngeplan',t:'select',o:plans().map(x=>[x.id,x.name])},
+  [{n:'planId',l:'Düngeplan',t:'select',o:plans().map(x=>[x.id,x.name])},{n:'planPct',l:'Plan-Stärke %',t:'number',d:100}],
   {n:'notes',l:'Notizen (Lüfter, Filter, Befeuchter …)',t:'textarea'}],e,v=>{
    if(!v.name){toast('Bitte einen Namen eingeben');return false}
    const ph={};Object.keys(v).forEach(k=>{if(k.startsWith('ph_')){ph[k.slice(3)]=v[k];delete v[k]}});
-   const o=e||{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{watt:num(v.watt),planId:v.planId||null});put(o);
+   const o=e||{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{watt:num(v.watt),planId:v.planId||null,planPct:(n=>n&&n>0&&n!==100?n:null)(num(v.planPct))});put(o);
    let changed=0;Object.entries(ph).forEach(([k,val])=>{const before=common[k]??'';if(val===before||(common[k]===null&&!val))return;
     eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
    if(changed)[...new Set(eps)].forEach(pl=>put(pl));
@@ -1205,13 +1214,13 @@ function editLog(seed={}){
  const box=$('#nrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  let mixName=e0.mixName||'';
  let planSel=e0.planStage?e0.planStage.key:null;const pbox=$('#planbox',o);
- const curPlan=()=>planOf(get(eid)),curStage=()=>{const pl=curPlan();return pl&&planSel?(pl.stages||[]).find(x=>x.key===planSel)||null:null};
+ const curPlan=()=>planOf(get(eid)),curStage=()=>{const pl=curPlan();const raw=pl&&planSel?(pl.stages||[]).find(x=>x.key===planSel)||null:null;return raw?scaleStage(pl,raw,planPct(get(eid))):null};
  const upEC=()=>{const st=curStage(),el=$('#ecchk',o);if(!st){el.innerHTML='';return}
   el.innerHTML=`<span class="muted small">Ziel: EC ${rng(st.ec,' µS',0)} · pH ${rng(st.ph,'',1)}</span>`+chkTxt('EC',rangeCheck(num($('[name=w_ec]',o).value),st.ec))+chkTxt('pH',rangeCheck(num($('[name=w_ph]',o).value),st.ph))};
- const applyPlan=()=>{const pl=curPlan(),st=curStage();if(!pl||!st)return;box.innerHTML=planRows(pl,st).map(nrow).join('');bindRows(box);mixName=pl.name+' · '+st.name;upEC()};
+ const applyPlan=()=>{const pl=curPlan(),st=curStage();if(!pl||!st)return;box.innerHTML=planRows(pl,st).map(nrow).join('');bindRows(box);mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');upEC()};
  const drawPlan=auto=>{const pl=curPlan();if(!pl){pbox.innerHTML='';planSel=null;upEC();return}
   const r=envStage(get(eid));if(!planSel||!(pl.stages||[]).some(x=>x.key===planSel))planSel=r&&r.stage?r.stage.key:null;
-  pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b>${r&&r.stage&&r.stage.key===planSel?' <span class="muted">· Stufe automatisch gewählt</span>':''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><button type="button" class="btn" style="margin-top:8px" data-applyplan>Mengen laut Plan übernehmen</button></div>`;
+  pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b>${r&&r.stage&&r.stage.key===planSel?' <span class="muted">· Stufe automatisch gewählt</span>':''}${planPct(get(eid))!==100?` · <b>Stärke ${planPct(get(eid))} %</b>`:''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><button type="button" class="btn" style="margin-top:8px" data-applyplan>Mengen laut Plan übernehmen</button></div>`;
   const txt=()=>{const st=curStage();$('[data-stgtxt]',pbox).innerHTML=st?amountTable(pl,st,calcL()):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
   $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;txt();upEC()};$('[data-applyplan]',pbox).onclick=applyPlan;
   if(auto&&acts.has('feed')&&curStage())applyPlan();upEC()};
