@@ -482,7 +482,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=43;
+const APP_VERSION=44;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -704,7 +704,7 @@ function plantCard(p){const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water'
 /* ================= Zelt ================= */
 function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id),dry=e.kind==='dry',t=R.tab||'plants',cov=envCover(e.id),ph=envPhase(e);
  let h=head(e.name,'envMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):(dry?'🍂':'⛺')}<div class="hname">${esc(e.name)}</div><div class="hchips"><span class="hchip">${dry?'🍂 Trockenzelt':'⛺ Growzelt'}</span>${!dry&&e.schedule?`<span class="hchip">☀️ ${esc(e.schedule)}</span>`:''}${e.light?`<span class="hchip">💡 ${esc(e.light)}${e.watt?' · '+e.watt+' W':''}</span>`:''}<span class="hchip">🌱 ${ps.length} Pflanze${ps.length==1?'':'n'}</span></div></div>
- `+weekStrip(null,e)+`<div class="card" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div>${climLine(e)}${dry?dryTotals(e):''}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
+ `+weekStrip(null,e)+`<div class="card" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div>${climLine(e)}${dry?dryTotals(e):''}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:7px 12px;font-size:14px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
  h+=dayActionsEnv(e);
  h+=tabs([['plants','Pflanzen'],['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['equip','Ausrüstung']],t);
@@ -1114,6 +1114,15 @@ function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'),activ
  if((pl.steps||[]).length)h+=`<div class="h2">Anmischen</div><div class="card">${pl.steps.map((t,i)=>`<div class="row" style="align-items:flex-start;margin-bottom:8px"><b style="width:22px;flex:none">${i+1}</b><span class="grow1 small">${esc(t)}</span></div>`).join('')}</div>`;
  if((pl.rules||[]).length)h+=`<div class="h2">Regeln</div><div class="card small">${pl.rules.map(t=>`<div style="margin-bottom:6px">• ${esc(t)}</div>`).join('')}</div>`;
  return h+`</div>`}
+function planPicker(eid){const o=openOverlay(`<div class="shead"><span style="width:96px"></span><b>📋 Pläne für ${esc(get(eid).name)}</b><button class="btn primary" data-x>Fertig</button></div><div class="sbody"><div class="in" data-body></div></div>`);
+ const draw=()=>{const e=get(eid),pl=planOf(e),pls=plans(),ads=addons();
+  $('[data-body]',o).innerHTML=`<div class="lbl">Düngeplan</div>`+(pls.length?`<div class="chips"><button class="chip ${!pl?'on':''}" data-p="">Kein Plan</button>${pls.map(x=>`<button class="chip ${pl&&pl.id===x.id?'on':''}" data-p="${x.id}">📋 ${esc(x.name)}</button>`).join('')}</div>`:`<div class="muted small">Noch keine Düngepläne.</div>`)
+  +`<div class="lbl">Zusatzpläne <span class="muted" style="font-weight:400">· mehrere möglich</span></div>`+(ads.length?`<div class="chips">${ads.map(a=>`<button class="chip ${(e.addonIds||[]).includes(a.id)?'on':''}" data-a="${a.id}">🧫 ${esc(a.name)}</button>`).join('')}</div>`:`<div class="muted small">Noch keine Zusatzpläne.</div>`)
+  +`<button class="btn block" style="margin-top:20px" data-m>Pläne verwalten</button>`;
+  $$('[data-p]',o).forEach(b=>b.onclick=()=>{const e=get(eid);e.planId=b.dataset.p||null;put(e);draw();render()});
+  $$('[data-a]',o).forEach(b=>b.onclick=()=>{toggleAddonEnv(b.dataset.a,eid);draw()});
+  $('[data-m]',o).onclick=()=>{closeOverlay(o);go({v:'plans'})}};
+ draw();$('[data-x]',o).onclick=()=>{closeOverlay(o);render()}}
 function togglePlanEnv(pid,eid){const e=get(eid);e.planId=e.planId===pid?null:pid;put(e);render()}
 async function planMenu(){const pl=get(R.id);const k=await sheetMenu([['edit','Plan bearbeiten'],['del','Plan löschen','danger']]);
  if(k==='edit')editPlan(pl);
