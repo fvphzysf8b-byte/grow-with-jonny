@@ -482,7 +482,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=49;
+const APP_VERSION=50;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1049,11 +1049,13 @@ function phaseRangeText(st){const ph=(st.phases||[]).map(k=>PH[k]?PH[k].l:k).joi
 const addons=()=>all('addon').sort(byName);
 const addonsOf=e=>e?(e.addonIds||[]).map(get).filter(Boolean):[];
 const ADD_PH=[['seedling','Sämling/Steckling'],['veg','Wachstum'],['flower','Blüte']];
-const intText=d=>d===7?'1× pro Woche':d===14?'alle 2 Wochen':d===1?'täglich':`alle ${d} Tage`;
+const intText=d=>d===7?'1× pro Woche':d===14?'alle 2 Wochen':d===1?'bei jeder Gabe':`alle ${d} Tage`;
 const tankOf=(e,a)=>(planOf(e)||{}).tank||a.tank||40;
 function addonLast(e,a){const names=(a.options||[]).map(o=>o.name.toLowerCase());
  return logsOfEnv(e.id).find(l=>(l.addons||[]).some(x=>x.id===a.id)||(l.nutrients||[]).some(n=>names.includes((n.name||'').toLowerCase())))||null}
-function addonStatus(e,a){const ph=envPhase(e),k=ph==='germination'?'seedling':ph,act=!a.phases||!a.phases.length||!k||a.phases.includes(k);
+function envFlowerWeek(e){let w=0;plantsIn(e.id).forEach(p=>{const x=ageAt(p);if(x.ph.k==='flower'&&x.pweek>w)w=x.pweek});return w}
+function addonStatus(e,a){const ph=envPhase(e),k=ph==='germination'?'seedling':ph;let act=!a.phases||!a.phases.length||!k||a.phases.includes(k);
+ if(act&&a.maxFlowerWeek&&k==='flower'&&envFlowerWeek(e)>a.maxFlowerWeek)act=false;
  const last=addonLast(e,a),days=last?dayDiff(last.date.slice(0,10),ymd()):null,iv=a.interval||7;
  const lastOpt=last?(a.options||[]).findIndex(o=>(last.nutrients||[]).some(n=>(n.name||'').toLowerCase()===o.name.toLowerCase())):-1;
  return{active:act,last,days,due:act&&(days==null||days>=iv),next:days==null?0:Math.max(0,iv-days),lastOpt}}
@@ -1065,11 +1067,11 @@ function histHTML(h){if(!h.length)return `<div class="muted small" style="margin
  let t=`<div class="small" style="margin-top:6px">Zuletzt: <b>${fmtDay(h[0].date)}</b> · ${esc(h[0].product)} <span class="muted">(${d0<=0?'heute':d0===1?'gestern':'vor '+d0+' Tagen'})</span></div>`;
  if(h.length>1)t+=`<div class="muted tiny" style="margin-top:3px">Verlauf: ${h.map((x,i)=>fmtShort(x.date)+(i<h.length-1?` <b style="color:var(--text)">· ${dayDiff(h[i+1].date,x.date)} T ·</b> `:'')).join('')}</div>`;
  return t}
-function addonDueRows(es){return es.filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).flatMap(e=>addonsOf(e).map(a=>{const st=addonStatus(e,a);if(!st.due)return'';
+function addonDueRows(es){return es.filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).flatMap(e=>addonsOf(e).map(a=>{const st=addonStatus(e,a);if(!st.due||(a.interval||7)===1)return'';
  const late=st.days!=null?st.days-(a.interval||7):0;
  return `<div class="task"><button data-color="feed" class="chk" style="border-color:${ACOL.feed}" onclick="editLog({envId:'${e.id}',acts:['feed']})" aria-label="Düngen">🧫</button><button data-color="feed" class="grow1" style="text-align:left" onclick="editLog({envId:'${e.id}',acts:['feed']})"><div class="tt">🧫 ${esc(a.name)} geben</div><div class="due ${late>0?'late':''}">${st.last?(late>0?late+' T überfällig':'heute fällig')+' · zuletzt vor '+st.days+' T':'noch nie gegeben'} · ${esc(e.name)} · automatisch aus Zusatzplan</div></button></div>`})).join('')}
 function addonLine(e){const as=addonsOf(e);if(!as.length)return'';
- return as.map(a=>{const st=addonStatus(e,a);if(!st.active)return'';return `<div class="small" style="margin-top:4px">🧫 <b>${esc(a.name)}</b>: ${st.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ ${st.days===0?'heute':'vor '+st.days+' T'} gegeben</span>`}</div>`}).join('')}
+ return as.map(a=>{const st=addonStatus(e,a);if(!st.active)return'';return `<div class="small" style="margin-top:4px">🧫 <b>${esc(a.name)}</b>: ${(a.interval||7)===1?`<span class="st ok">bei jeder Gabe${a.maxFlowerWeek?' · bis Blütewoche '+a.maxFlowerWeek:''}</span>`:st.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ ${st.days===0?'heute':'vor '+st.days+' T'} gegeben</span>`}</div>`}).join('')}
 function addonBox(e){const as=addonsOf(e);if(!as.length)return'';const L=calcL();
  return as.map(a=>{const st=addonStatus(e,a),T=tankOf(e,a),two=L!==T;
   const head=`<div class="small">🧫 <b>${esc(a.name)}</b> · ${intText(a.interval||7)}${(a.options||[]).length>1?' · entweder–oder':''}</div>`;
@@ -1077,7 +1079,7 @@ function addonBox(e){const as=addonsOf(e);if(!as.length)return'';const L=calcL()
   const tab=`<table class="atab"><tr><th></th><th>${fmtN(T,0)} L</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${(a.options||[]).map((o,i)=>`<tr><td>${i?'<span class="muted tiny">oder</span> ':''}${esc(o.name)}<div class="muted tiny" style="font-weight:500">${fmtN(o.dose,2)} ml/L</div></td><td>${fmtN(o.dose*T,0)} ml</td>${two?`<td class="calc">${fmtN(o.dose*L,1)} ml</td>`:''}</tr>`).join('')}</table>`;
   return `<div class="card" style="margin-top:10px;padding:10px 12px">${head}${stat}${histHTML(addonHist(e,a))}${tab}</div>`}).join('')}
 function vAddon(){const a=get(R.id),tents=envs().filter(e=>e.kind!=='dry');
- let h=head(a.name,'addonMenu()')+`<div class="wrap"><div class="card"><div class="kv"><span class="k">Rhythmus</span><span>${intText(a.interval||7)}</span><span class="k">Phasen</span><span>${(a.phases&&a.phases.length?a.phases.map(k=>(ADD_PH.find(x=>x[0]===k)||[k,k])[1]):['alle']).map(esc).join(', ')}</span><span class="k">Auswahl</span><span>${(a.options||[]).length>1?'entweder–oder':'ein Produkt'}</span></div>${a.notes?`<div class="enote" style="margin-top:10px">${esc(a.notes)}</div>`:''}</div>
+ let h=head(a.name,'addonMenu()')+`<div class="wrap"><div class="card"><div class="kv"><span class="k">Rhythmus</span><span>${intText(a.interval||7)}</span><span class="k">Phasen</span><span>${(a.phases&&a.phases.length?a.phases.map(k=>(ADD_PH.find(x=>x[0]===k)||[k,k])[1]):['alle']).map(esc).join(', ')}</span>${a.maxFlowerWeek?`<span class="k">Bis</span><span>Blütewoche ${a.maxFlowerWeek}</span>`:''}<span class="k">Auswahl</span><span>${(a.options||[]).length>1?'entweder–oder':'ein Produkt'}</span></div>${a.notes?`<div class="enote" style="margin-top:10px">${esc(a.notes)}</div>`:''}</div>
  <div class="h2">Zelte mit diesem Zusatzplan</div><div class="chips">${tents.map(e=>`<button class="chip ${(e.addonIds||[]).includes(a.id)?'on':''}" onclick="toggleAddonEnv('${a.id}','${e.id}')">⛺ ${esc(e.name)}</button>`).join('')}</div>
  <div class="h2">Produkte & Mengen</div>${calcInput()}<div class="card"><table class="atab"><tr><th></th><th>${fmtN(a.tank||40,0)} L</th>${calcL()!==(a.tank||40)?`<th class="calc">${fmtN(calcL(),1)} L</th>`:''}</tr>${(a.options||[]).map((o,i)=>`<tr><td>${i?'<span class="muted tiny">oder</span> ':''}${esc(o.name)}<div class="muted tiny" style="font-weight:500">${fmtN(o.dose,2)} ml/L</div></td><td>${fmtN(o.dose*(a.tank||40),0)} ml</td>${calcL()!==(a.tank||40)?`<td class="calc">${fmtN(o.dose*calcL(),1)} ml</td>`:''}</tr>`).join('')}</table></div>`;
  const st=tents.filter(e=>(e.addonIds||[]).includes(a.id));if(st.length)h+=`<div class="h2">Status</div>`+st.map(e=>{const x=addonStatus(e,a);return `<div class="card small" style="margin-bottom:6px">⛺ <b>${esc(e.name)}</b>: ${!x.active?'pausiert (Phase)':x.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ vor ${x.days} T · nächste in ${x.next} T</span>`}</div>`}).join('');
@@ -1091,6 +1093,7 @@ function editAddon(a){let opts=a?JSON.parse(JSON.stringify(a.options||[])):[{nam
  <div class="lbl">Name</div><input name="aname" value="${esc(a?a.name:'')}" placeholder="z. B. Enzyme oder Wurzelbooster">
  <div class="grid2" style="margin-top:10px"><label class="field"><span>Rhythmus</span><select name="aint">${[[7,'1× pro Woche'],[14,'alle 2 Wochen'],[3,'alle 3 Tage'],[1,'bei jeder Gabe']].map(([v,l])=>`<option value="${v}" ${(a?a.interval||7:7)==v?'selected':''}>${l}</option>`).join('')}</select></label>${nf('atank','Bezugstank (L)',a?a.tank||40:40)}</div>
  <div class="lbl">In diesen Phasen</div><div class="chips">${ADD_PH.map(([k,l])=>`<button class="chip ${phs.has(k)?'on':''}" data-ph="${k}">${l}</button>`).join('')}</div>
+ <div class="grid2" style="margin-top:10px">${nf('amaxfw','Bis Blütewoche (optional)',a?a.maxFlowerWeek:null,'z. B. 2')}</div>
  <div class="lbl">Produkte · mehrere = entweder–oder · Dosis in ml pro Liter</div><div id="aopts"></div><button class="btn" data-addo>+ Produkt</button>
  <div class="lbl">Notizen</div><textarea name="anotes">${esc(a?a.notes||'':'')}</textarea></div></div>`);
  const box=$('#aopts',o);
@@ -1101,7 +1104,7 @@ function editAddon(a){let opts=a?JSON.parse(JSON.stringify(a.options||[])):[{nam
  $$('[data-ph]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.ph;phs.has(k)?phs.delete(k):phs.add(k);b.classList.toggle('on')});
  $('[data-s]',o).onclick=()=>{const name=$('[name=aname]',o).value.trim();read();const op=opts.filter(x=>x.name&&x.dose!=null);
   if(!name||!op.length){toast('Bitte Name und mindestens ein Produkt mit Dosis eintragen');return}
-  const x=a||{id:uid(),type:'addon',created:new Date().toISOString()};Object.assign(x,{name,interval:Number($('[name=aint]',o).value)||7,tank:num($('[name=atank]',o).value)||40,phases:[...phs],options:op,notes:$('[name=anotes]',o).value.trim()});
+  const x=a||{id:uid(),type:'addon',created:new Date().toISOString()};Object.assign(x,{name,interval:Number($('[name=aint]',o).value)||7,tank:num($('[name=atank]',o).value)||40,phases:[...phs],options:op,notes:$('[name=anotes]',o).value.trim(),maxFlowerWeek:num($('[name=amaxfw]',o).value)||null});
   put(x);closeOverlay(o);if(!a)go({v:'addon',id:x.id});else render();toast('Zusatzplan gespeichert')}}
 function vPlans(){const ps=plans();
  return head('Düngepläne')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Ein Düngeplan legt pro Phase und Woche fest, wie viel Dünger in den Tank kommt und welcher EC- und pH-Wert das Ziel ist. Ordne ihn einem Zelt zu, dann zeigt die App jeden Tag die passende Stufe.</p>`+
@@ -1594,7 +1597,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  let facts=[],subtitle=sub||'',actions=right||'';
  const fact=(value,label,textual=false,attention=false)=>({value,label,textual,attention});
  if(view==='today'){
-  const due=all('task').filter(t=>!t.done&&(!t.due||t.due<=ymd())).length+envs().filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).reduce((n,e)=>n+addonsOf(e).filter(a=>addonStatus(e,a).due).length,0);
+  const due=all('task').filter(t=>!t.done&&(!t.due||t.due<=ymd())).length+envs().filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).reduce((n,e)=>n+addonsOf(e).filter(a=>(a.interval||7)!==1&&addonStatus(e,a).due).length,0);
   facts=[fact(due,'heute fällig',false,due>0),fact(envs().length,'Zelte'),fact(activePlants().length,'Pflanzen')];
   subtitle=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · Dein Garten auf einen Blick';
   actions=headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
