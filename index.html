@@ -425,7 +425,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=33;
+const APP_VERSION=34;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -596,7 +596,7 @@ function vToday(){
  if(sb&&!session&&ls.get('gwj.hideSync')!=='1')h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:26px">☁️</span><div class="grow1 small"><b>Cloud-Sync ist aus.</b> Melde dich an, damit iPhone und Mac dieselben Daten haben.<div class="row" style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="authSheet()">Anmelden</button><button class="btn" style="padding:8px 14px" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div></div></div>`;
  if(!es.length)return h+`<section class="welcome-art"><div class="eyebrow">Grow with Jonny</div><h2>Dein Garten. Dein Rhythmus.</h2><p>Beobachtungen sammeln. Fortschritte sehen. Alles an einem Ort.</p></section>`+setupCard()+`</div>`;
  h+=`<div class="h2">Aufgaben<button onclick="editTask()">+ Erinnerung</button></div>`;
- h+=due.length?due.map(taskRow).join(''):`<div class="card muted small">✓ Heute ist nichts fällig.</div>`;
+ const adue=addonDueRows(es);h+=(due.length||adue)?due.map(taskRow).join('')+adue:`<div class="card muted small">✓ Heute ist nichts fällig.</div>`;
  if(soon.length)h+=`<div class="muted small" style="margin:10px 4px 6px">Demnächst</div>`+soon.map(taskRow).join('');
  h+=`<div class="h2">Deine Zelte</div><div class="egrid">`+es.map(e=>envCard(e,false)).join('')+`</div>`;
  const jars=jarPlants();if(jars.length)h+=`<div class="card small">🫙 <b>${jars.length}</b> im Glas (Curing) · <button style="color:var(--accent)" onclick="tab('garden')">ansehen</button></div>`;
@@ -1003,6 +1003,9 @@ function histHTML(h){if(!h.length)return `<div class="muted small" style="margin
  let t=`<div class="small" style="margin-top:6px">Zuletzt: <b>${fmtDay(h[0].date)}</b> · ${esc(h[0].product)} <span class="muted">(${d0<=0?'heute':d0===1?'gestern':'vor '+d0+' Tagen'})</span></div>`;
  if(h.length>1)t+=`<div class="muted tiny" style="margin-top:3px">Verlauf: ${h.map((x,i)=>fmtShort(x.date)+(i<h.length-1?` <b style="color:var(--text)">· ${dayDiff(h[i+1].date,x.date)} T ·</b> `:'')).join('')}</div>`;
  return t}
+function addonDueRows(es){return es.filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).flatMap(e=>addonsOf(e).map(a=>{const st=addonStatus(e,a);if(!st.due)return'';
+ const late=st.days!=null?st.days-(a.interval||7):0;
+ return `<div class="task"><button class="chk" style="border-color:${ACOL.feed}" onclick="editLog({envId:'${e.id}',acts:['feed']})" aria-label="Düngen">🧫</button><button class="grow1" style="text-align:left" onclick="editLog({envId:'${e.id}',acts:['feed']})"><div class="tt">🧫 ${esc(a.name)} geben</div><div class="due ${late>0?'late':''}">${st.last?(late>0?late+' T überfällig':'heute fällig')+' · zuletzt vor '+st.days+' T':'noch nie gegeben'} · ${esc(e.name)} · automatisch aus Zusatzplan</div></button></div>`})).join('')}
 function addonLine(e){const as=addonsOf(e);if(!as.length)return'';
  return as.map(a=>{const st=addonStatus(e,a);if(!st.active)return'';return `<div class="small" style="margin-top:4px">🧫 <b>${esc(a.name)}</b>: ${st.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ ${st.days===0?'heute':'vor '+st.days+' T'} gegeben</span>`}</div>`}).join('')}
 function addonBox(e){const as=addonsOf(e);if(!as.length)return'';const L=calcL();
