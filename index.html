@@ -483,7 +483,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=51;
+const APP_VERSION=52;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -565,8 +565,8 @@ function localDel(id){mem.items.delete(id);return req('items','readwrite',s=>s.d
 function enqueue(op){op.v=Date.now()+Math.random();outbox.set(op.key,op);req('outbox','readwrite',s=>s.put(op)).catch(()=>{});scheduleSync()}
 function put(o){o.updated=Date.now();const r=localPut(o);enqueue({key:'i:'+o.id,k:'i',id:o.id});return r}
 function del(id){const o=mem.items.get(id);const r=localDel(id);enqueue({key:'i:'+id,k:'i',id,del:true,type:o?o.type:'x'});return r}
-async function putPhoto(blob,id=uid()){mem.photos.set(id,blob);await req('photos','readwrite',s=>s.put(blob,id)).catch(saveErr);enqueue({key:'p:'+id,k:'p',id});return id}
-function delPhoto(id){mem.photos.delete(id);const u=urlCache.get(id);if(u){URL.revokeObjectURL(u);urlCache.delete(id)}enqueue({key:'p:'+id,k:'p',id,del:true});return req('photos','readwrite',s=>s.delete(id)).catch(()=>{})}
+async function putPhoto(blob,id=uid()){const old=urlCache.get(id);if(old){URL.revokeObjectURL(old);urlCache.delete(id)}mem.photos.set(id,blob);await req('photos','readwrite',s=>s.put(blob,id)).catch(saveErr);enqueue({key:'p:'+id,k:'p',id});return id}
+function delPhoto(id){if([...mem.items.values()].some(o=>o.cover===id))return Promise.resolve();mem.photos.delete(id);const u=urlCache.get(id);if(u){URL.revokeObjectURL(u);urlCache.delete(id)}enqueue({key:'p:'+id,k:'p',id,del:true});return req('photos','readwrite',s=>s.delete(id)).catch(()=>{})}
 async function getPhoto(id){let b=mem.photos.get(id);if(!b){b=await req('photos','readonly',s=>s.get(id)).catch(()=>null);if(b)mem.photos.set(id,b)}if(!b)b=await cloudPhoto(id);return b}
 const urlCache=new Map();
 async function photoURL(id){if(urlCache.has(id))return urlCache.get(id);const b=await getPhoto(id);if(!b)return'';const u=URL.createObjectURL(b);urlCache.set(id,u);return u}

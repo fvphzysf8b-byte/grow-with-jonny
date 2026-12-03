@@ -156,6 +156,21 @@ test('Backup round-trip includes separately uploaded cover photos', () => isolat
   await page.evaluate(() => window.importPromise);
   assert.ok(await page.evaluate(async () => get('a').cover === 'cover-only' && (await getPhoto('cover-only'))?.size > 0));
 }));
+test('Removing a log photo preserves an explicitly selected cover', () => isolated(async page => {
+  await page.evaluate(async () => { await putPhoto(new Blob(['cover'],{type:'image/png'}),'cover'); const e=get('a');e.cover='cover';await put(e);const l=get('log');l.photos=['cover'];await put(l);editLog(l); });
+  await page.locator('.overlay .photos .x').click();
+  await page.locator('.overlay [data-s]').click();
+  assert.ok(await page.evaluate(async()=>!!(await getPhoto(get('a').cover))), 'Das Titelbild darf nicht mit dem Tagebuchfoto verschwinden');
+}));
+test('Replacing an imported photo invalidates its displayed URL', () => isolated(async page => {
+  assert.ok(await page.evaluate(async()=>{await putPhoto(new Blob(['old']),'same-photo');const first=await photoURL('same-photo');await putPhoto(new Blob(['new']),'same-photo');return first!==await photoURL('same-photo');}), 'Ein ersetztes Foto muss ohne Neuladen aktualisiert werden');
+}));
+test('Service worker activation preserves unrelated caches', async () => {
+  const listeners={},deleted=[];
+  const self={addEventListener:(k,f)=>listeners[k]=f,skipWaiting(){},clients:{claim(){}}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),{self,caches:{keys:async()=>['jonny-v1','another-app-cache'],delete:async k=>deleted.push(k)}});
+  let done;listeners.activate({waitUntil:p=>done=p});await done;assert.deepEqual(deleted,['jonny-v1']);
+});
 test('IndexedDB promises reject an aborted transaction', () => isolated(async page => {
   const rejected = await page.evaluate(async () => {
     try { await req('items', 'readwrite', store => { const request = store.put({ id: 'abort-test', type: 'env' }); request.addEventListener('success', () => store.transaction.abort()); return request; }); return false; }
