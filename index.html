@@ -432,7 +432,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=38;
+const APP_VERSION=39;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -704,7 +704,7 @@ function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.i
  if(t==='log')h+=logFilterBar(ls)+timeline(filterLogs(ls),'plant',p);
  if(t==='charts')h+=plantTiles(p,ls)+chartSection(plantChartDefs(p,ls));
  if(t==='gallery')h+=gallery(photosOf(ls),p);
- if(t==='info')h+=`<div class="card" style="margin-top:14px"><div class="kv"><span class="k">Sorte</span><span>${esc(p.strain||'–')}</span><span class="k">Breeder</span><span>${esc(p.breeder||'–')}</span><span class="k">Typ</span><span>${esc(p.ptype||'–')}</span><span class="k">Topf</span><span>${esc(p.pot||'–')}</span><span class="k">Ort</span><span>${where}</span>${p.wet?`<span class="k">Nass</span><span>${fmtN(p.wet,0)} g</span>`:''}${p.dry?`<span class="k">Trocken</span><span>${fmtN(p.dry,0)} g</span>`:''}</div>${p.notes?`<div class="enote" style="margin-top:12px">${esc(p.notes)}</div>`:''}</div>
+ if(t==='info')h+=`<div class="card" style="margin-top:14px"><div class="kv"><span class="k">Sorte</span><span>${esc(p.strain||'–')}</span><span class="k">Breeder</span><span>${esc(p.breeder||'–')}</span><span class="k">Typ</span><span>${esc(p.ptype||'–')}</span><span class="k">Topf</span><span>${esc(p.pot||'–')}</span><span class="k">Ort</span><span>${where}</span>${(()=>{const x=plantShare(p,'wet');return x?`<span class="k">Nass</span><span>${x.avg?'Ø ':''}${fmtN(x.v,0)} g</span>`:''})()}${(()=>{const x=plantShare(p,'dry');return x?`<span class="k">Trocken</span><span>${x.avg?'Ø ':''}${fmtN(x.v,0)} g</span>`:''})()}</div>${p.notes?`<div class="enote" style="margin-top:12px">${esc(p.notes)}</div>`:''}</div>
  <div class="h2">Phasen</div><div class="card"><div class="muted small" style="margin-bottom:10px">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div>${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}" onchange="setPhaseDate('${p.id}','${x.k}',this.value)"></div>`).join('')}</div>`;
  return h+`</div>`}
 const WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
@@ -835,7 +835,7 @@ function plantChartDefs(p,ls){const a=ls.slice().reverse(),s=f=>a.map(l=>({x:X(l
   {title:'Höhe (cm)',unit:'cm',sets:[{label:'Höhe',data:s(l=>l.height)}]},
   {title:'Wasser pro Gießen (L)',unit:'L',type:'bar',sets:[{label:'Wasser',data:s(l=>l.water&&l.water.amount)}]}]}
 function plantTiles(p,ls){const w=ls.filter(l=>l.water),tot=w.reduce((s,l)=>s+(l.water.amount||0),0),f=ls.filter(l=>l.nutrients&&l.nutrients.length).length;
- return `<div class="tiles"><div class="tile"><b>${w.length}×</b><span>gegossen · ${fmtN(tot,1)} L gesamt</span></div><div class="tile"><b>${f}×</b><span>gedüngt</span></div><div class="tile"><b>${p.wet?fmtN(p.wet,0)+' g':'–'}</b><span>Nassgewicht</span></div><div class="tile"><b>${p.dry?fmtN(p.dry,0)+' g':'–'}</b><span>Trockengewicht</span></div></div>`}
+ return `<div class="tiles"><div class="tile"><b>${w.length}×</b><span>gegossen · ${fmtN(tot,1)} L gesamt</span></div><div class="tile"><b>${f}×</b><span>gedüngt</span></div><div class="tile"><b>${(x=>x?(x.avg?'Ø ':'')+fmtN(x.v,0)+' g':'–')(plantShare(p,'wet'))}</b><span>Nassgewicht</span></div><div class="tile"><b>${(x=>x?(x.avg?'Ø ':'')+fmtN(x.v,0)+' g':'–')(plantShare(p,'dry'))}</b><span>Trockengewicht</span></div></div>`}
 function chartSection(defs){defs=defs.map(d=>({...d,sets:d.sets.filter(s=>s.data.length)})).filter(d=>d.sets.length);
  if(!defs.length)return `<div class="empty">Sobald du Werte einträgst, erscheinen hier die Verläufe.</div>`;
  if(!window.Chart)return `<div class="card muted small" style="margin-top:14px">Diagramme brauchen beim ersten Start eine Internetverbindung.</div>`;
@@ -1120,6 +1120,11 @@ function editMix(m){
  const d=$('[data-del]',o);if(d)d.onclick=()=>{del(m.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
   const x=m||{id:uid(),type:'mix'};x.name=name;x.items=readRows(box);x.ph=num($('[name=mph]',o).value);put(x);closeOverlay(o);render()}}
+function plantShare(p,key){if(p[key])return{v:p[key],avg:false};
+ const l=all('log').filter(l=>l.harvest&&l.harvest[key]!=null&&(l.plantIds||[]).includes(p.id)).sort(byDate)[0];
+ return l&&(l.plantIds||[]).length?{v:l.harvest[key]/l.plantIds.length,avg:true}:null}
+function strainYield(ps){const m={};ps.forEach(p=>{const x=plantShare(p,'dry');if(!x)return;const k=(p.strain||'').trim()||'Ohne Sorte';m[k]=m[k]||{n:0,g:0};m[k].n++;m[k].g+=x.v});
+ return Object.entries(m).sort((a,b)=>b[1].g-a[1].g)}
 function batchWeight(ps,key){const ids=new Set(ps.map(p=>p.id)),cov=new Set();let sum=0,has=false;
  all('log').forEach(l=>{if(!l.harvest||l.harvest[key]==null)return;const hit=(l.plantIds||[]).filter(id=>ids.has(id));if(!hit.length)return;sum+=l.harvest[key];has=true;(l.plantIds||[]).forEach(id=>cov.add(id))});
  ps.forEach(p=>{if(!cov.has(p.id)&&p[key]){sum+=p[key];has=true}});return has?sum:null}
@@ -1127,14 +1132,14 @@ function dryTotals(e){const ps=plantsIn(e.id);if(!ps.length)return'';const w=bat
  return `<div class="small" style="margin-top:6px">🍂 <b>${ps.length} Pflanze${ps.length===1?'':'n'}</b> im Trocknen${w!=null?` · <b>${fmtN(w,0)} g</b> nass gesamt`:''}</div>`}
 function vArchive(){const ps=all('plant').filter(p=>p.archived).sort((a,b)=>((b.phases&&b.phases.done)||'').localeCompare((a.phases&&a.phases.done)||''));
  const dry=batchWeight(ps,'dry')||0;
- return head('Archiv')+`<div class="wrap">${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${fmtN(dry,0)} g</b><span>Ertrag trocken gesamt</span></div></div><div style="height:12px"></div><div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
+ return head('Archiv')+`<div class="wrap">${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${fmtN(dry,0)} g</b><span>Ertrag trocken gesamt</span></div></div>${(()=>{const sy=strainYield(ps);return sy.length?`<div class="card" style="margin-top:10px"><div class="small" style="font-weight:700;margin-bottom:6px">🧬 Ertrag nach Sorte</div>${sy.map(([k,x])=>`<div class="row small" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(k)}</b> <span class="muted">· ${x.n} Pfl.</span></span><span><b>${fmtN(x.g,0)} g</b> <span class="muted">· Ø ${fmtN(x.g/x.n,0)} g/Pfl.</span></span></div>`).join('')}<div class="muted tiny" style="margin-top:6px">Bei gemeinsam gewogenen Ernten wird das Gesamtgewicht gleichmäßig auf die Pflanzen verteilt (Durchschnitt).</div></div>`:''})()}<div style="height:12px"></div><div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
 
 /* ================= Sorten-Bibliothek ================= */
 const GENETICS=['Indica-dominant','Sativa-dominant','Hybrid (50/50)'];
 const strains=()=>all('strain').sort(byName);
 const strainByName=n=>{n=(n||'').trim().toLowerCase();return n?strains().find(x=>x.name.trim().toLowerCase()===n):null};
 function strainStats(st){const ps=all('plant').filter(p=>(p.strain||'').trim().toLowerCase()===st.name.trim().toLowerCase());
- const done=ps.filter(p=>p.dry),avg=done.length?done.reduce((a,p)=>a+p.dry,0)/done.length:null;
+ const sh=ps.map(p=>plantShare(p,'dry')).filter(Boolean),done=sh,avg=sh.length?sh.reduce((a,x)=>a+x.v,0)/sh.length:null;
  const fl=ps.filter(p=>p.phases&&p.phases.flower&&p.phases.drying).map(p=>dayDiff(p.phases.flower,p.phases.drying));
  return{n:ps.length,active:ps.filter(p=>!p.archived).length,avg,done:done.length,flowerDays:fl.length?Math.round(fl.reduce((a,b)=>a+b,0)/fl.length):null}}
 function harvestETA(p){if(p.archived)return'';const st=strainByName(p.strain),fl=p.phases&&p.phases.flower;if(!st||!st.flowerWeeks||!fl||(p.phases.drying))return'';
