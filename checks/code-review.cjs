@@ -89,16 +89,17 @@ test('Curing notes keep their plant and no-tent context', () => isolated(async p
   await page.locator('.overlay [data-s]').click();
   assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.note === 'Curing-Kontrolle'); return [l.envId, l.plantIds]; }), [null, ['jar']]);
 }));
-test('Feeding editor accepts and persists water volume', () => isolated(async page => {
+test('Feeding editor preserves the configured measurements without water volume', () => isolated(async page => {
   await page.evaluate(() => editLog({ envId: 'a', acts: ['feed'] }));
-  assert.ok(await page.locator('.overlay [name=w_amount]').isVisible(), 'Wassermenge muss auch beim Düngen bearbeitbar sein');
-  await page.locator('.overlay [name=w_amount]').fill('1.5');
+  assert.equal(await page.locator('.overlay [name=w_amount]').isVisible(), false, 'Beim Düngen bleibt die Wassermenge wie festgelegt verborgen');
+  assert.equal(await page.locator('.overlay [name=w_ph]').inputValue(), '5.8');
+  assert.equal(await page.locator('.overlay [name=w_ecin]').inputValue(), '500');
   await page.locator('.overlay [name=nname]').fill('Testdünger');
   await page.locator('.overlay [name=ndose]').fill('2');
   await page.locator('.overlay [name=w_ec]').fill('1400');
   await page.locator('.overlay [data-s]').click();
   await page.reload(); await page.locator('.tabbar').waitFor();
-  assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.acts.includes('feed')); return [l.water.amount, l.water.ec, l.nutrients[0].dose]; }), [1.5, 1400, 2]);
+  assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.acts.includes('feed')); return [l.water.ph, l.water.ec, l.nutrients[0].dose]; }), [5.8, 1400, 2]);
 }));
 test('Failed task actions stay pending', () => isolated(async page => {
   await page.evaluate(async () => { await put({ id: 'task', type: 'task', title: 'Düngen', act: 'feed', envId: 'b', done: false, due: ymd(), repeat: 7 }); toggleTask('task'); });

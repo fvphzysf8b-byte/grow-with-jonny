@@ -47,3 +47,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - GitHub Pages veröffentlicht vom Branch `claude/growlogs-app-clone-doqfj1`.
 - Bei jeder Änderung `APP_VERSION` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen.
 - Daten liegen in Supabase (Tabelle `items`, Soft-Delete über `deleted=true`).
+
+## Freigegebenes Farbkonzept (03.12.2026)
+- Die Vorschau wurde zur Umsetzung freigegeben. Die helle Variante nutzt ein gemeinsames Farbsystem; die bisherige dunkle Darstellung bleibt erhalten.
+- Zeltfarben stehen dauerhaft in `env.colorTone`; Umbenennen oder Umsortieren darf sie nicht verändern. Fehlende Zuordnungen werden einmalig aus der bisherigen Zeltpalette übernommen.
+- Aktionsfarben gelten in Karten, Formularen, Menüs und Tagesmarkierungen. Zeltauswahl und Pflanzenmarkierungen übernehmen die jeweilige Zeltfarbe.
+- Allgemeines Sichern/Bestätigen und Hinzufügen: dunkelblau. Abbrechen/Zurück: neutral. Löschen: rot. Ausgewählte Reiter/Aktionen: kräftige Füllung ihrer Farbe, inaktiv: helle Füllung. Deaktivierte Buttons bleiben grau.
