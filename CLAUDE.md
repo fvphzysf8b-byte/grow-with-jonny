@@ -23,7 +23,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
 - Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt).
 - Mengen werden für den Tank und in einer umrechenbaren zweiten Spalte (Standard 10 L) angezeigt.
-- Zusätze (`plan.additives`, `stage.adds` in ml/L, z. B. HESI PowerZyme, CANNAZYM): feste Dosis, werden vom Stärke-Regler **nicht** skaliert.
+- **Zusatzpläne** (`type:'addon'`, `env.addonIds`): eigenständig, mit Grundplan kombinierbar; Rhythmus (z. B. 1× pro Woche), Produkte entweder–oder, Dosis ml/L, Fälligkeit aus letzter Gabe. Enzyme (CANNAZYM **oder** HESI PowerZyme, 1× pro Woche) gehören hierhin, **nicht** in den Athena-Plan.
+- Feste Zusätze im Grundplan (`plan.additives`) nur für Produkte, die bei **jeder** Gabe dazukommen; vom Stärke-Regler nicht skaliert.
+- Zusatzpläne ordnet ebenfalls nur der Nutzer Zelten zu.
 - Stärke in % pro Zelt (`env.planPct`, Standard 100): skaliert alle Mengen; Ziel-EC = Leitungswasser-EC + Düngeranteil × %.
 
 ## Messwerte
