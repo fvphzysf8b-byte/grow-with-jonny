@@ -417,7 +417,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=24;
+const APP_VERSION=25;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1087,7 +1087,7 @@ function editLog(seed={}){
  const acts=new Set(e0.acts);const defSel=id=>plantsIn(id).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
  let sel=new Set(ex?ex.plantIds||[]:seed.plantIds||defSel(eid));
  const photos=[...(e0.photos||[])],removed=[],added=[];const W=e0.water||{},V=e0.env||{};
- const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${ex?'Eintrag':'Neuer Eintrag'}</b><button class="btn primary" data-s>Sichern</button></div>
+ const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${ex?'Eintrag':'Neuer Eintrag'}</b>${ex?`<button class="ib" data-del-top aria-label="Eintrag löschen" title="Eintrag löschen" style="font-size:21px">🗑️</button>`:''}<button class="btn primary" data-s>Sichern</button></div>
  <div class="sbody"><div class="in">
   <div class="lbl">Datum & Uhrzeit</div><input type="datetime-local" name="date" value="${esc(e0.date)}">
   <div class="lbl">Zelt</div><div class="chips">${envs().map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${e.kind==='dry'?'🍂':'⛺'} ${esc(e.name)}</button>`).join('')}</div>
@@ -1114,7 +1114,7 @@ function editLog(seed={}){
  const drawPhaseSel=()=>{const p=[...sel].map(get).find(Boolean);const def=e0.phase||(p?PHASES[Math.min(PHASES.length-1,PHASES.indexOf(curPhase(p))+1)].k:'veg');$('[name=phase]',o).innerHTML=PHASES.map(x=>`<option value="${x.k}" ${x.k===def?'selected':''}>${x.i} ${x.l}</option>`).join('')};
  drawPlants();drawPhaseSel();
  $$('[data-env]',o).forEach(b=>b.onclick=()=>{eid=b.dataset.env;$$('[data-env]',o).forEach(x=>x.classList.toggle('on',x===b));sel=new Set(defSel(eid));drawPlants();drawPhaseSel();upV()});
- const secs=()=>$$('.sec',o).forEach(s=>s.classList.toggle('on',s.dataset.sec==='water'?(acts.has('water')||acts.has('feed')):acts.has(s.dataset.sec)));secs();
+ const secs=()=>$$('.sec',o).forEach(s=>s.classList.toggle('on',s.dataset.sec==='water'?(acts.has('water')&&!acts.has('feed')):acts.has(s.dataset.sec)));secs();
  $$('[data-act]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.act;acts.has(k)?acts.delete(k):acts.add(k);b.classList.toggle('on');secs()});
  $$('[data-multi] .chip',o).forEach(b=>b.onclick=()=>b.classList.toggle('on'));
  $$('[data-single] .chip',o).forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');$$('.chip',b.parentElement).forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on')});
@@ -1136,6 +1136,7 @@ function editLog(seed={}){
  drawPh();
  if(seed.acts&&seed.acts.includes('photo'))setTimeout(()=>{const i=$('input[type=file]',phs);i&&i.click()},300);
  $('[data-x]',o).onclick=()=>{added.forEach(delPhoto);closeOverlay(o)};
+ const dt=$('[data-del-top]',o);if(dt)dt.onclick=()=>$('[data-del]',o).click();
  const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg('Diesen Eintrag mit Fotos löschen?','Löschen',true))return;[...photos,...removed].forEach(delPhoto);del(ex.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{
   const val=n=>num($(`[name=${n}]`,o).value),pack=x=>{Object.keys(x).forEach(k=>x[k]==null&&delete x[k]);return Object.keys(x).length?x:null};
