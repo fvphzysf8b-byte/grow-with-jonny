@@ -483,7 +483,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=53;
+const APP_VERSION=54;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1497,11 +1497,11 @@ function syncText(){if(!sb)return'☁️ Cloud nicht erreichbar';if(!session)ret
  if(outbox.size)return`⟳ ${outbox.size} Änderung${outbox.size==1?'':'en'} warten`;const t=ls.get('gwj.lastSync');return'✓ Synchronisiert'+(t?' · '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'')}
 function updSync(){$$('[data-sync]').forEach(el=>el.textContent=syncText())}
 async function initSync(){
- if(!window.supabase||!window.supabase.createClient){updSync();return}
+ if(!window.supabase||!window.supabase.createClient){cloudReady=true;updSync();return}
  try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'gwj-auth'}});
   const{data}=await sb.auth.getSession();session=data.session;sb.auth.onAuthStateChange((ev,s)=>{session=s;updSync()});
  }catch(e){sb=null}
- if(session)startSync();render();
+ if(session)startSync();else cloudReady=true;render();
  addEventListener('online',()=>syncNow());addEventListener('offline',updSync);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
  setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000)}
@@ -1509,7 +1509,7 @@ function scheduleSync(){updSync();if(!session)return;clearTimeout(syncTimer);syn
 function startSync(){syncNow();if(channel||!sb||!session)return;const u=session.user.id;
  try{channel=sb.channel('items-'+u).on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'user_id=eq.'+u},async p=>{if(p.new&&p.new.id&&await applyRow(p.new))render()}).subscribe()}catch(e){}}
 async function syncNow(){if(!sb||!session||!navigator.onLine){updSync();return}if(syncing){syncAgain=true;return}syncing=true;updSync();
- try{await flush();if(await pull())render();syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
+ try{await flush();const ch=await pull(),first=!cloudReady;cloudReady=true;if(ch||first)render();syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
  syncing=false;updSync();if(syncAgain){syncAgain=false;scheduleSync()}}
 async function unqueue(op){const cur=outbox.get(op.key);if(cur&&cur.v===op.v){outbox.delete(op.key);await req('outbox','readwrite',s=>s.delete(op.key)).catch(()=>{})}}
 async function flush(){const u=session.user.id,ops=[...outbox.values()],io=ops.filter(o=>o.k==='i');
@@ -1523,7 +1523,9 @@ async function flush(){const u=session.user.id,ops=[...outbox.values()],io=ops.f
   await unqueue(o)}}
 async function applyRow(r){if(outbox.has('i:'+r.id))return false;const cur=mem.items.get(r.id);
  if(r.deleted){if(!cur)return false;await localDel(r.id);return true}
- const d=r.data||{};if(!d.id)d.id=r.id;if(cur&&cur.updated&&cur.updated===d.updated)return false;await localPut(d);return true}
+ const d=r.data||{};if(!d.id)d.id=r.id;if(cur&&cur.updated&&cur.updated===d.updated)return false;
+ if(cur&&cur.updated&&d.updated&&cur.updated>d.updated){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}
+ await localPut(d);return true}
 async function pull(){const since=ls.get('gwj.pullSince');let from=0,changed=false,max=since;
  for(;;){let q=sb.from('items').select('id,type,data,deleted,updated_at').order('updated_at',{ascending:true}).range(from,from+999);
   if(since)q=q.gt('updated_at',new Date(new Date(since).getTime()-5*60e3).toISOString());
@@ -1577,7 +1579,9 @@ applyTheme();
 /* Shared semantic color roles across all views and dynamically created forms. */
 const COLOR_ALIASES={env:'climate',train:'prune',task:'reminder',plant:'phase',problem:'pest',water:'feed',gallery:'photo',charts:'measure',log:'note',info:'note',equip:'note',plants:'phase',more:'note'};
 const COLOR_ROLES=new Set(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net']);
-function ensureEnvColors(){envs().forEach(e=>{if(!['teal','indigo','olive','steel','brown'].includes(e.colorTone)){e.colorTone=envTone(e);put(e)}})}
+let cloudReady=false;
+function ensureEnvColors(){if(!cloudReady)return;
+ envs().forEach(e=>{if(!['teal','indigo','olive','steel','brown'].includes(e.colorTone)){e.colorTone=envTone(e);put(e)}})}
 const ROLE_SEL='button,.sec',TONE_SEL='[data-env],[data-pid]';
 const withSelf=(sel,root)=>root.nodeType===1&&root.matches(sel)?[root,...$$(sel,root)]:$$(sel,root);
 function applyColorRoles(root=document){

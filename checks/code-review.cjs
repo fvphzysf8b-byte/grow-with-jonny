@@ -266,6 +266,60 @@ test('Farbrollen greifen auch in neu geöffneten Fenstern', () => isolated(async
   assert.ok(colored.sections > 0 && colored.buttons > 0, `Abschnitte und Aktionen bekommen ihre Farbe: ${JSON.stringify(colored)}`);
 }));
 
+test('Ein älterer Stand aus der Cloud überschreibt keine neueren Daten', () => isolated(async page => {
+  const result = await page.evaluate(async () => {
+    const zelt = { id: 'a', type: 'env', kind: 'grow', name: 'Zelt A', schedule: '18/6', lightOn: '17:00', lightOff: '05:00', planId: 'plan_x', updated: 5000 };
+    await localPut(zelt);
+    outbox.clear();
+    const alt = { id: 'a', type: 'env', kind: 'grow', name: 'Zelt A', schedule: '18/6', updated: 3000 };
+    const uebernommen = await applyRow({ id: 'a', type: 'env', data: alt, deleted: false });
+    return { uebernommen, zelt: get('a'), erneutGemeldet: outbox.has('i:a') };
+  });
+  assert.equal(result.uebernommen, false, 'Der ältere Datensatz wird nicht angewendet');
+  assert.equal(result.zelt.lightOn, '17:00', 'Die Lichtzeiten bleiben erhalten');
+  assert.equal(result.zelt.lightOff, '05:00', 'Die Lichtzeiten bleiben erhalten');
+  assert.equal(result.zelt.planId, 'plan_x', 'Der zugeordnete Düngeplan bleibt erhalten');
+  assert.equal(result.zelt.updated, 5000, 'Der neuere Zeitstempel bleibt stehen');
+  assert.ok(result.erneutGemeldet, 'Der neuere lokale Stand wird erneut zum Hochladen vorgemerkt');
+}));
+
+test('Ein neuerer Stand aus der Cloud wird weiterhin übernommen', () => isolated(async page => {
+  const result = await page.evaluate(async () => {
+    await localPut({ id: 'a', type: 'env', kind: 'grow', name: 'Zelt A', schedule: '18/6', updated: 3000 });
+    outbox.clear();
+    const neu = { id: 'a', type: 'env', kind: 'grow', name: 'Zelt A neu', schedule: '12/12', lightOn: '17:00', updated: 7000 };
+    const uebernommen = await applyRow({ id: 'a', type: 'env', data: neu, deleted: false });
+    return { uebernommen, zelt: get('a') };
+  });
+  assert.equal(result.uebernommen, true, 'Der neuere Datensatz wird angewendet');
+  assert.equal(result.zelt.name, 'Zelt A neu');
+  assert.equal(result.zelt.lightOn, '17:00');
+}));
+
+test('Zeltfarben werden erst nach dem ersten Cloud-Abruf gesichert', () => isolated(async page => {
+  const result = await page.evaluate(async () => {
+    const ohneAbruf = (() => {
+      cloudReady = false;
+      outbox.clear();
+      envs().forEach(e => { delete e.colorTone; });
+      render();
+      return { gespeichert: envs().some(e => e.colorTone), gemeldet: outbox.size };
+    })();
+    cloudReady = true;
+    render();
+    return { ohneAbruf, danach: envs().every(e => e.colorTone), gemeldetDanach: outbox.size };
+  });
+  assert.equal(result.ohneAbruf.gespeichert, false, 'Vor dem ersten Abruf wird keine Farbe geschrieben');
+  assert.equal(result.ohneAbruf.gemeldet, 0, 'Vor dem ersten Abruf geht nichts in die Cloud');
+  assert.equal(result.danach, true, 'Nach dem Abruf bekommt jedes Zelt seine Farbe');
+  assert.ok(result.gemeldetDanach > 0, 'Nach dem Abruf werden die Farben hochgeladen');
+}));
+
+test('Ohne Cloud-Anmeldung bleiben die Zeltfarben trotzdem erhalten', () => isolated(async page => {
+  const bereit = await page.evaluate(() => cloudReady);
+  assert.equal(bereit, true, 'Ohne Cloud wartet die App nicht auf einen Abruf');
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
