@@ -482,7 +482,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=45;
+const APP_VERSION=46;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -615,9 +615,13 @@ function climateCheck(t,h,phase){const tg=TARGET[phase],v=vpd(t,h),iss=[];if(!tg
 function lastClimate(e){return logsOfEnv(e.id).find(l=>l.env&&(l.env.temp!=null||l.env.rh!=null))}
 function statusHTML(t,h,phase){const c=climateCheck(t,h,phase);if(!c.tg)return'';return c.iss.length?`<span class="st bad">⚠︎ ${c.iss.join(', ')}</span>`:`<span class="st ok">✓ Im Zielbereich (${PH[phase].l})</span>`}
 function targetText(phase){const tg=TARGET[phase];if(!tg)return'';return `Ziel ${PH[phase].l}: ${tg.t[0]}–${tg.t[1]} °C · ${tg.h[0]}–${tg.h[1]} %${tg.v?' · VPD '+fmtN(tg.v[0])+'–'+fmtN(tg.v[1]):''}`}
+function lightAt(e,date){if(!e||e.kind==='dry'||!e.lightOn||!e.lightOff||!date||date.length<16)return null;
+ const m=t=>{const[a,b]=t.split(':').map(Number);return a*60+b},x=m(date.slice(11,16)),a=m(e.lightOn),b=m(e.lightOff);if(a===b)return'on';
+ return (a<b?(x>=a&&x<b):(x>=a||x<b))?'on':'off'}
+const lightTag=s=>s==='on'?'☀️ Licht an':s==='off'?'🌙 Licht aus':'';
 function climLine(e){const l=lastClimate(e);if(!l)return `<div class="clim muted">🌡️ Noch kein Klima eingetragen</div>`;
  const t=l.env.temp,h=l.env.rh,v=vpd(t,h);const parts=[t!=null?fmtN(t)+' °C':null,h!=null?fmtN(h,0)+' %':null,v!=null&&e.kind!=='dry'?'VPD '+fmtN(v,2):null].filter(Boolean).join(' · ');
- const st=statusHTML(t,h,envPhase(e));return `<div class="clim">🌡️ <b>${parts}</b> <span class="muted small">${agoT(l.date)}</span>${st?'<br>'+st:''}</div>`}
+ const st=statusHTML(t,h,envPhase(e));const lt=lightAt(e,l.date);return `<div class="clim">🌡️ <b>${parts}</b> <span class="muted small">${agoT(l.date)}${lt?' · '+lightTag(lt):''}</span>${st?'<br>'+st:''}</div>`}
 
 /* ================= Navigation ================= */
 const ROOTS=['today','garden','gallery','more'];
@@ -688,7 +692,7 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
 function phasePills(ps){const c={},d={};ps.forEach(p=>{const a=ageAt(p),k=a.ph.k;c[k]=(c[k]||0)+1;d[k]=Math.max(d[k]||0,a.pday)});
  return PHASES.filter(x=>c[x.k]).map(x=>`<span class="pill"><i style="background:${x.c}"></i>${c[x.k]}× ${x.l} · T${d[x.k]}</span>`).join('')}
 function envTone(e){if(['teal','indigo','olive','steel','brown'].includes(e.colorTone))return e.colorTone;if(e.kind==='dry')return'brown';const g=envs().filter(x=>x.kind!=='dry');return['teal','indigo','olive','steel'][Math.max(0,g.findIndex(x=>x.id===e.id))%4]}
-function envMeta(e){const dry=e.kind==='dry';return[dry&&!/trocken/i.test(e.name||'')?'Trockenzelt':null,e.size,!dry&&e.schedule?'☀️ '+e.schedule:null,e.light?e.light+(e.watt?' '+e.watt+' W':''):null,e.medium].filter(Boolean).map(esc).join(' · ')}
+function envMeta(e){const dry=e.kind==='dry';return[dry&&!/trocken/i.test(e.name||'')?'Trockenzelt':null,e.size,!dry&&e.schedule?'☀️ '+e.schedule+(e.lightOn&&e.lightOff?' ('+e.lightOn+'–'+e.lightOff+')':''):null,e.light?e.light+(e.watt?' '+e.watt+' W':''):null,e.medium].filter(Boolean).map(esc).join(' · ')}
 function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button data-action="note" onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
 function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry';
  let h=`<div class="ecard" data-tone="${envTone(e)}"><button class="ehead" onclick="go({v:'env',id:'${e.id}',tab:'plants'})"><div class="grow1"><div class="ename">${dry?'🍂':'⛺'} ${esc(e.name)}</div><div class="muted small">${envMeta(e)||'Tippen zum Einrichten'}</div></div><span class="muted">›</span></button>
@@ -855,7 +859,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`;
  if(l.nutrients&&l.nutrients.length)L.push('🧪 '+(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' '+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L')):'')).join(', '));
  if(l.addons&&l.addons.length)L.push('🧫 '+l.addons.map(x=>esc(x.name)+': '+esc(x.product)).join(' · '));
  if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push('📋 '+esc(q.name)+(q.pct&&q.pct!==100?' · '+q.pct+' %':'')+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':''))}
- if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));if(p.length)L.push('🌡️ '+p.join(' · '))}
+ if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push('🌡️ '+p.join(' · ')+(lt?' · '+lightTag(lt):''))}
  if(l.height!=null)L.push('📏 Höhe '+fmtN(l.height)+' cm');
  if(l.pot)L.push('🪴 Umgetopft in '+esc(l.pot));
  if(l.training&&l.training.length)L.push('✂️ '+l.training.map(esc).join(', '));
@@ -1249,6 +1253,7 @@ function editEnv(e){
   [{n:'kind',l:'Art',t:'select',noEmpty:true,o:[['grow','Growzelt'],['dry','Trockenzelt']],d:'grow'},{n:'size',l:'Größe',ph:'z. B. 100×100×200'}],
   [{n:'light',l:'Licht',t:'select',o:LIGHTS},{n:'watt',l:'Watt',t:'number'}],
   [{n:'schedule',l:'Lichtzyklus',t:'select',o:SCHEDULES},{n:'medium',l:'Medium',t:'select',o:MEDIA}],
+  [{n:'lightOn',l:'☀️ Licht an',t:'time'},{n:'lightOff',l:'🌙 Licht aus',t:'time'}],
   [{n:'planId',l:'Düngeplan',t:'select',o:plans().map(x=>[x.id,x.name])},{n:'planPct',l:'Plan-Stärke %',t:'number',d:100}],
   {n:'notes',l:'Notizen (Lüfter, Filter, Befeuchter …)',t:'textarea'}],e,v=>{
    if(!v.name){toast('Bitte einen Namen eingeben');return false}
@@ -1258,6 +1263,9 @@ function editEnv(e){
     eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
    if(changed)[...new Set(eps)].forEach(pl=>put(pl));
    render();if(changed)toast(`Phasen bei ${eps.length} Pflanzen aktualisiert`)});
+ {const on=$('[name=lightOn]',fo),off=$('[name=lightOff]',fo),sc=$('[name=schedule]',fo);let auto=!off.value;
+  const fill=()=>{const h=parseInt((sc.value||'').split('/')[0]);if(auto&&on.value&&h>=0&&h<24){const[a,b]=on.value.split(':').map(Number),m=(a*60+b+h*60)%1440;off.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}};
+  on.addEventListener('input',fill);sc.addEventListener('change',fill);off.addEventListener('input',()=>{auto=!off.value})}
  if(eps.length){const form=$('form',fo);form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen für alle ${eps.length} Pflanzen im Zelt</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}${common[x.k]===null?' <span class="muted tiny">(unterschiedlich)</span>':''}</span><input type="date" name="ph_${x.k}" style="width:168px" value="${common[x.k]||''}"></div>`).join('')}<div class="muted tiny">Ein Datum hier setzt diese Phase bei allen Pflanzen im Zelt. Felder, die du nicht änderst, bleiben unangetastet.</div></div>`)}}
 function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().find(e=>e.kind!=='dry')||{}).id;
  const n0=plantsIn(eid).length+1,en=(get(eid)||{}).name||'';const short=en.replace(/^Zelt\s*/i,'Z').replace(/\s+/g,'');
