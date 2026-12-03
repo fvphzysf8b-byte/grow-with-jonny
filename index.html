@@ -432,7 +432,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=39;
+const APP_VERSION=40;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1231,12 +1231,12 @@ function stageFlow(phase,c={}){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${harvest?'🌾 Ernten':'🫙 Ins Glas'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="grid2"><label class="field"><span>Datum</span><input type="date" name="date" value="${ymd()}"></label>${harvest?`<label class="field"><span>Trocknen in</span><select name="to">${D.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}<option value="">Im Zelt lassen</option></select></label>`:''}</div>
  <div class="muted small" style="margin:10px 2px">${harvest?'Wähle die Pflanzen. Sie wandern ins Trockenzelt.':'Wähle die Pflanzen. Sie wandern vom Trockenzelt in die Gläser.'}</div>
- <div class="card" style="margin:0 0 10px;padding:10px 12px"><label class="field" style="margin:0"><span>${harvest?'Nassgewicht gesamt (g)':'Trockengewicht gesamt (g)'} · optional</span><input type="number" inputmode="decimal" step="any" name="total" placeholder="z. B. ${harvest?'2400':'480'}"></label><div class="muted small" data-cnt style="margin-top:6px"></div></div>
+ <div class="card" style="margin:0 0 10px;padding:10px 12px">${harvest?'':`<label class="field" style="margin:0 0 6px"><span>Trockengewicht gesamt (g) · optional</span><input type="number" inputmode="decimal" step="any" name="total" placeholder="z. B. 480"></label>`}<div class="muted small" data-cnt></div></div>
  ${cands.map(p=>{const e=get(p.envId),a=ageAt(p);return `<div class="hrow" data-pid="${p.id}"><button class="chk ${pre.has(p.id)?'on':''}">${pre.has(p.id)?'✓':''}</button><div class="grow1"><b>${esc(p.name)}</b><div class="muted tiny">${e?esc(e.name)+' · ':''}${a.ph.l} Tag ${a.pday}${p.strain?' · '+esc(p.strain):''}</div></div></div>`}).join('')}
  </div></div>`);
  const cnt=()=>{const n=$$('.hrow .chk.on',o).length;$('[data-cnt]',o).textContent=n+' Pflanze'+(n===1?'':'n')+' ausgewählt'};cnt();
  $$('.hrow .chk',o).forEach(b=>b.onclick=()=>{b.classList.toggle('on');b.textContent=b.classList.contains('on')?'✓':'';cnt()});
- $('[data-s]',o).onclick=()=>{const date=$('[name=date]',o).value||ymd(),to=harvest?$('[name=to]',o).value:null,w=num($('[name=total]',o).value),sel=[],byEnv={};
+ $('[data-s]',o).onclick=()=>{const date=$('[name=date]',o).value||ymd(),to=harvest?$('[name=to]',o).value:null,w=harvest?null:num($('[name=total]',o).value),sel=[],byEnv={};
   $$('.hrow',o).forEach(r=>{if(!$('.chk',r).classList.contains('on'))return;const p=get(r.dataset.pid);sel.push(p.id);(byEnv[p.envId||'']=byEnv[p.envId||'']||[]).push(p.id);
    p.phases=p.phases||{};p.phases[phase]=date;if(harvest){if(to)p.envId=to}else{p.envId=null}put(p)});
   const n=sel.length;if(!n){toast('Keine Pflanze ausgewählt');return}
