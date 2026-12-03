@@ -20,6 +20,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die bisherigen Nährstoff-Mixe (z. B. „Peters Bloom“) bleiben **parallel** bestehen.
 - Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser).
 - Reiter im Zelt bleiben farbig gefüllt (Nutzer wollte sie **nicht** neutral).
+- Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
+- Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt).
+- Mengen werden für den Tank und in einer umrechenbaren zweiten Spalte (Standard 10 L) angezeigt.
 
 ## Messwerte
 - **EC in µS/cm** (z. B. 1400), nicht mS/cm.
