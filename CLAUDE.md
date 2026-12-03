@@ -40,7 +40,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Phasen-Daten sind im Zelt-Bearbeiten (für alle Pflanzen) und im Pflanze-Bearbeiten editierbar.
 
 ## Farben (feste Zuordnung, nicht doppelt vergeben)
-- Knöpfe: Düngen grün, Klima himmelblau, Foto pink, Notiz grau, Aktion gelb, Erinnern orange, Abwehr rot, Beschneiden violett.
+- Knöpfe: Düngen grün, Klima himmelblau, Foto pink, Notiz grau, Aktion gelb, Erinnern orange, Abwehr rot, Beschneiden violett, Netz spannen oliv-grün (`net`, #5f6a12).
 - Zelte: türkis, indigo, oliv, stahlblau; Trockenzelt braun (`envTone()`).
 - Reiter im Zelt je eigene Farbe; Flächen ohne Funktion neutral.
 

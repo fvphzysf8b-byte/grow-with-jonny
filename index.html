@@ -425,6 +425,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=light] [data-color="measure"]{--cb:#e7eaff;--ce:#b0b9dc;--ci:#4854a1}
 :root[data-theme=light] [data-color="phase"]{--cb:#e1f1f3;--ce:#9ebfc4;--ci:#276a72}
 :root[data-theme=light] [data-color="harvest"]{--cb:#f7edce;--ce:#cabc88;--ci:#786021}
+:root[data-theme=light] [data-color="net"]{--cb:#eef2d6;--ce:#bcc58a;--ci:#5f6a12}
 @media(max-width:899px){:root[data-theme=light] .hero.big .hname{bottom:92px}}
 
 /* Page-specific header concept; preview only. */
@@ -482,7 +483,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=50;
+const APP_VERSION=51;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -494,10 +495,10 @@ const PHASES=[
 const PH=Object.fromEntries(PHASES.map(p=>[p.k,p]));
 const ACTS=[
  {k:'water',l:'Gießen',i:'💧'},{k:'feed',l:'Düngen',i:'🧪'},{k:'env',l:'Klima',i:'🌡️'},{k:'train',l:'Training',i:'✂️'},
- {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehr',i:'🐞'}];
+ {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehr',i:'🐞'},{k:'net',l:'Netz spannen',i:'🕸️'}];
 const ACOL={water:'#3fa7e0',feed:'#5cb85c',pest:'#e8643a',train:'#8c958e',env:'#e0a030',transplant:'#a0743c',measure:'#7a6ad8',problem:'#c0392b',phase:'#b46ad6',harvest:'#c98500',photo:'#9b6fd0',note:'#9aa59c'};
 const PEST_METHODS=['Sprühen','Gießen','Nützlinge','Gelbtafeln'];
-Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a", "note": "#465469", "action": "#775b0b", "reminder": "#93451e", "pest": "#a63838", "prune": "#6842a0", "transplant": "#7b542c", "measure": "#4854a1", "phase": "#276a72", "harvest": "#786021", "water": "#246e37", "env": "#175b98", "train": "#6842a0", "problem": "#a63838"});
+Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a", "note": "#465469", "action": "#775b0b", "reminder": "#93451e", "pest": "#a63838", "prune": "#6842a0", "transplant": "#7b542c", "measure": "#4854a1", "phase": "#276a72", "harvest": "#786021", "water": "#246e37", "env": "#175b98", "train": "#6842a0", "problem": "#a63838", "net": "#5f6a12"});
 const TASK_ACTS=[['','Keine (nur Erinnerung)'],['feed','🧪 Nährstoffe'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima']];
 const EQUIP=[['fan','🌀','Abluft / Lüfter'],['circ','🌬️','Umluftventilator'],['filter','🧪','Aktivkohlefilter'],['hum','💧','Luftbefeuchter'],['dehum','🏜️','Entfeuchter'],['heat','🔥','Heizung'],['ac','❄️','Klimagerät'],['light','💡','Zusatzlicht'],['irrig','🚿','Bewässerung'],['ctrl','🎛️','Controller / Sensor'],['other','🔧','Sonstiges']];
 const EQ=Object.fromEntries(EQUIP.map(([k,i,l])=>[k,{i,l}]));
@@ -798,7 +799,7 @@ function logLabel(l){const P=[];const A=l.acts||[];
  if(A.includes('feed'))P.push('Nährstoffe'+(l.mixName?' ('+l.mixName+')':'')+amt);
  if(A.includes('pest'))P.push('Abwehrmittel'+(l.pest&&l.pest.name?': '+l.pest.name:''));
  if(A.includes('train'))P.push((l.training||[]).join(', ')||'Training');
- if(A.includes('env'))P.push('Klima');if(A.includes('transplant'))P.push('Umgetopft');if(A.includes('measure'))P.push('Gemessen');
+ if(A.includes('env'))P.push('Klima');if(A.includes('transplant'))P.push('Umgetopft');if(A.includes('net'))P.push('Netz gespannt');if(A.includes('measure'))P.push('Gemessen');
  if(A.includes('problem'))P.push((l.problems||[]).join(', ')||'Problem');if(A.includes('phase')&&PH[l.phase])P.push('Phase: '+PH[l.phase].l);if(A.includes('harvest'))P.push('Ernte');
  if(!P.length)P.push((l.photos||[]).length?'Foto':'Notiz');return P.join(' · ')}
 function dayActionsEnv(e){const d=R.day||ymd(),isToday=d===ymd();
@@ -1575,7 +1576,7 @@ applyTheme();
 
 /* Shared semantic color roles across all views and dynamically created forms. */
 const COLOR_ALIASES={env:'climate',train:'prune',task:'reminder',plant:'phase',problem:'pest',water:'feed',gallery:'photo',charts:'measure',log:'note',info:'note',equip:'note',plants:'phase',more:'note'};
-const COLOR_ROLES=new Set(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest']);
+const COLOR_ROLES=new Set(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net']);
 function ensureEnvColors(){envs().forEach(e=>{if(!['teal','indigo','olive','steel','brown'].includes(e.colorTone)){e.colorTone=envTone(e);put(e)}})}
 function applyColorRoles(){
  for(const el of $$('button,.sec')){
