@@ -13,6 +13,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Einheiten für Produkte: ml/L, g/L, % (Pflanzenschutz zusätzlich „Stück“).
 - Nährstoff-Mixe haben einen pH-Wert, der beim Laden in den Eintrag übernommen wird.
 
+## Düngepläne
+- Düngepläne (`type:'plan'`) mit Stufen je Phase/Woche: Gramm von–bis je Produkt (pro Tank), Ziel-EC in µS/cm, pH.
+- Der Athena-Pro-Plan (40 L, Coco) stammt aus dem PDF des Nutzers; EC dort in mS/cm → in der App ×1000.
+- „Späte Blüte“ gilt ab Blütewoche 7. Frühe Vegetation = Woche 1–2, normale ab Woche 3 (Annahme, im Plan nicht festgelegt).
+- Die bisherigen Nährstoff-Mixe (z. B. „Peters Bloom“) bleiben **parallel** bestehen.
+- Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser).
+- Reiter im Zelt bleiben farbig gefüllt (Nutzer wollte sie **nicht** neutral).
+
 ## Messwerte
 - **EC in µS/cm** (z. B. 1400), nicht mS/cm.
 - **Kein PPFD, kein DLI, kein CO₂** in Eingaben, Anzeige und Diagrammen.
