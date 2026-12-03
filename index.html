@@ -197,6 +197,14 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .kv .k{color:var(--muted)}
 .plist{display:flex;gap:4px;flex-wrap:wrap}
 .brand,.sbsync,.tbplus .pl{display:none}
+.atab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.atab th{text-align:right;color:var(--muted);font-size:12px;font-weight:700;padding:4px 6px}
+.atab th:first-child{text-align:left}
+.atab td{padding:6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.atab td:first-child{text-align:left;font-weight:600;white-space:normal}
+.atab .calc{color:var(--accent);font-weight:700}
+.calcrow{display:flex;align-items:center;gap:8px;margin:0 2px 10px}
+.calcrow input{width:84px;padding:8px 10px}
 .ib svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .seg{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:-14px -14px 14px}
 .seg button{padding:13px 0 11px;font-weight:600;font-size:15px;color:var(--muted);border-bottom:3px solid transparent}
@@ -417,7 +425,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=26;
+const APP_VERSION=27;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -930,7 +938,14 @@ const PGROUPS=[['germination,seedling','Keimung / Steckling / Sämling'],['veg',
 function stageFor(pl,k,w){return(pl.stages||[]).find(st=>(st.phases||[]).includes(k)&&w>=(st.from||1)&&(st.to==null||w<=st.to))||null}
 function envStage(e){const pl=planOf(e);if(!pl)return null;const k=envPhase(e);if(!k)return{plan:pl,stage:null};let w=1;plantsIn(e.id).forEach(p=>{const a=ageAt(p);if(a.ph.k===k)w=Math.max(w,a.pweek)});
  const kk=k==='germination'?'seedling':k;return{plan:pl,stage:stageFor(pl,k,w)||stageFor(pl,kk,w),k,w}}
-const stageAmounts=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>`${n} ${rng(st.amounts[n],' g')}`).join(' · ');
+const calcL=()=>R.calcL||num(ls.get('gwj.calcL'))||10;
+function setCalcL(v){const n=num(v);R.calcL=n&&n>0?n:10;ls.set('gwj.calcL',String(R.calcL));render()}
+function amountTable(pl,st,L){const f=pl.tank?L/pl.tank:null,two=f&&L!==pl.tank;
+ const rows=(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>{const r=st.amounts[n];
+  return `<tr><td>${esc(n)}</td><td>${rng(r,' g')}</td>${two?`<td class="calc">${rng([r[0]*f,r[1]*f],' g')}</td>`:''}</tr>`}).join('');
+ return `<table class="atab"><tr><th></th><th>${pl.tank?fmtN(pl.tank,0)+' L':'Tank'}</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${rows}<tr><td>Ziel-EC</td><td colspan="${two?2:1}">${rng(st.ec,' µS',0)}</td></tr><tr><td>pH</td><td colspan="${two?2:1}">${rng(st.ph,'',1)}</td></tr></table>`}
+const calcInput=()=>`<div class="calcrow"><span class="small muted grow1">Zweite Spalte umrechnen auf</span><input type="number" inputmode="decimal" step="any" value="${calcL()}" onchange="setCalcL(this.value)"><span class="small">Liter</span></div>`;
+const stageAmounts=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>`${n} ${rng(st.amounts[n],' g')}${pl.tank&&calcL()!==pl.tank?` (${rng([st.amounts[n][0]*calcL()/pl.tank,st.amounts[n][1]*calcL()/pl.tank],' g')}/${fmtN(calcL(),1)} L)`:''}`).join(' · ');
 const stageLine=(pl,st,long)=>`${esc(st.name)}${long&&stageAmounts(pl,st)?' · '+esc(stageAmounts(pl,st)):''} · EC ${rng(st.ec,'',0)} µS · pH ${rng(st.ph,'',1)}`;
 const mid=r=>Math.round((r[0]+r[1])/2*2)/2;
 const planRows=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>({name:n,dose:mid(st.amounts[n]),unit:'g/Tank'}));
@@ -949,7 +964,7 @@ function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'),activ
  tents.filter(e=>e.planId===pl.id).forEach(e=>{const r=envStage(e);if(r&&r.stage)(active[r.stage.key]=active[r.stage.key]||[]).push(e.name)});
  let h=head(pl.name,'planMenu()')+`<div class="wrap"><div class="card"><div class="kv">${pl.tank?`<span class="k">Tank</span><span>${fmtN(pl.tank,0)} L</span>`:''}${pl.substrate?`<span class="k">Substrat</span><span>${esc(pl.substrate)}</span>`:''}${pl.baseEc?`<span class="k">Ausgangs-EC</span><span>ca. ${fmtN(pl.baseEc,0)} µS</span>`:''}<span class="k">Produkte</span><span>${(pl.products||[]).map(esc).join(', ')}</span></div>${pl.notes?`<div class="enote" style="margin-top:10px">${esc(pl.notes)}</div>`:''}</div>
  <div class="h2">Zelte mit diesem Plan</div><div class="chips">${tents.map(e=>`<button class="chip ${e.planId===pl.id?'on':''}" onclick="togglePlanEnv('${pl.id}','${e.id}')">⛺ ${esc(e.name)}</button>`).join('')}</div>
- <div class="h2">Stufen</div>`+(pl.stages||[]).map(st=>`<div class="card" style="margin-bottom:8px;${active[st.key]?'border:2px solid var(--accent)':''}"><div class="row"><b class="grow1">${esc(st.name)}</b>${active[st.key]?`<span class="pill">jetzt: ${active[st.key].map(esc).join(', ')}</span>`:''}</div><div class="muted tiny">${phaseRangeText(st)}</div><div class="kv" style="margin-top:8px">${(pl.products||[]).map(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null?`<span class="k">${esc(n)}</span><span>${rng(st.amounts[n],' g')}</span>`:'').join('')}<span class="k">Ziel-EC</span><span>${rng(st.ec,' µS',0)}</span><span class="k">pH</span><span>${rng(st.ph,'',1)}</span></div></div>`).join('');
+ <div class="h2">Stufen</div>${calcInput()}`+(pl.stages||[]).map(st=>`<div class="card" style="margin-bottom:8px;${active[st.key]?'border:2px solid var(--accent)':''}"><div class="row"><b class="grow1">${esc(st.name)}</b>${active[st.key]?`<span class="pill">jetzt: ${active[st.key].map(esc).join(', ')}</span>`:''}</div><div class="muted tiny">${phaseRangeText(st)}</div>${amountTable(pl,st,calcL())}</div>`).join('');
  if((pl.steps||[]).length)h+=`<div class="h2">Anmischen</div><div class="card">${pl.steps.map((t,i)=>`<div class="row" style="align-items:flex-start;margin-bottom:8px"><b style="width:22px;flex:none">${i+1}</b><span class="grow1 small">${esc(t)}</span></div>`).join('')}</div>`;
  if((pl.rules||[]).length)h+=`<div class="h2">Regeln</div><div class="card small">${pl.rules.map(t=>`<div style="margin-bottom:6px">• ${esc(t)}</div>`).join('')}</div>`;
  return h+`</div>`}
@@ -1197,7 +1212,7 @@ function editLog(seed={}){
  const drawPlan=auto=>{const pl=curPlan();if(!pl){pbox.innerHTML='';planSel=null;upEC();return}
   const r=envStage(get(eid));if(!planSel||!(pl.stages||[]).some(x=>x.key===planSel))planSel=r&&r.stage?r.stage.key:null;
   pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b>${r&&r.stage&&r.stage.key===planSel?' <span class="muted">· Stufe automatisch gewählt</span>':''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><button type="button" class="btn" style="margin-top:8px" data-applyplan>Mengen laut Plan übernehmen</button></div>`;
-  const txt=()=>{const st=curStage();$('[data-stgtxt]',pbox).innerHTML=st?stageLine(pl,st,true):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
+  const txt=()=>{const st=curStage();$('[data-stgtxt]',pbox).innerHTML=st?amountTable(pl,st,calcL()):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
   $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;txt();upEC()};$('[data-applyplan]',pbox).onclick=applyPlan;
   if(auto&&acts.has('feed')&&curStage())applyPlan();upEC()};
  $('[data-mix]',o).onchange=ev=>{const v=ev.target.value;let items=null;
