@@ -8,8 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jonny">
 <meta name="theme-color" content="#0f1412">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=41">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=41">
 <title>Grow with Jonny</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -426,13 +427,62 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=light] [data-color="harvest"]{--cb:#f7edce;--ce:#cabc88;--ci:#786021}
 @media(max-width:899px){:root[data-theme=light] .hero.big .hname{bottom:92px}}
 
+/* Page-specific header concept; preview only. */
+.page-header{--header-accent:#91d7ad;position:relative;padding:22px 28px 24px;border-bottom:1px solid var(--line);background:linear-gradient(115deg,#112c23,#15251f);color:var(--text);isolation:isolate}
+.page-header::after{content:"";position:absolute;left:28px;right:28px;bottom:0;height:3px;background:linear-gradient(90deg,var(--header-accent),transparent 80%);opacity:.7}
+.page-header[data-page=garden]{background:linear-gradient(115deg,#102d2b,#162a25)}
+.page-header[data-page=gallery]{--header-accent:#e5a5bf;background:linear-gradient(115deg,#30202d,#19252a)}
+.page-header[data-page=more]{--header-accent:#a8bedf;background:linear-gradient(115deg,#1b2a3d,#172925)}
+.header-inner{max-width:1084px;margin:0 auto}
+.header-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+.header-identity{display:flex;align-items:center;gap:11px;min-width:0}
+.header-logo{width:38px;height:38px;flex:none;border-radius:11px;box-shadow:0 0 0 1px #ffffff18}
+.header-kicker{font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--header-accent);margin-bottom:4px}
+.header-crumb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;line-height:1.35}
+.header-crumb button{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+.header-actions .btn{min-height:42px;padding:10px 14px;font-size:13px;border-radius:12px;gap:7px}
+.header-actions .btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.header-body{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.header-title{font-size:36px;font-weight:780;letter-spacing:-.04em;line-height:1.12;margin:0;color:var(--text);overflow-wrap:anywhere}
+.header-subtitle{margin:9px 0 0;font-size:14px;line-height:1.55;color:var(--muted);max-width:58ch}
+.header-intro{min-width:0;flex:1}
+.header-facts{display:flex;gap:8px;flex:none;align-items:stretch}
+.header-fact{padding:10px 14px;border:1px solid #ffffff16;background:#ffffff06;border-radius:13px;min-width:95px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.header-fact strong{display:block;font-size:23px;line-height:1.15;letter-spacing:-.025em;font-weight:740;color:var(--text)}
+.header-fact span{font-size:11px;color:var(--muted);line-height:1.35}
+.header-fact.attention strong{color:#efc577}
+.header-fact.textual strong{font-size:16px;line-height:1.4}
+.header-cover{width:86px;height:86px;object-fit:cover;border-radius:14px;border:1px solid #ffffff22;flex:none}
+.header-return{width:34px;height:38px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;color:var(--text);font-size:22px;background:#ffffff05}
+#app:is([data-view=env],[data-view=plant]) .wrap>.hero{display:none}
+#app[data-view=garden] .seg{margin:0 0 16px;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--card)}
+#app[data-view=garden] .seg button{border-bottom-width:3px}
+.brand .brand-mark{width:43px;height:43px;border-radius:12px;flex:none;box-shadow:0 0 0 1px #ffffff15}
+.brand .brand-text{display:flex;flex-direction:column;gap:1px;line-height:1.1;min-width:0}
+.brand .brand-text small{font-size:12px;font-weight:500;letter-spacing:.01em;color:var(--muted)}
+.brand .brand-text strong{font-size:24px;font-weight:780;letter-spacing:-.035em;color:var(--text)}
+:root[data-theme=light] .page-header{background:linear-gradient(115deg,#eff6f0,#fbfcff)}
+:root[data-theme=light] .page-header[data-page=garden]{background:linear-gradient(115deg,#e7f4f1,#f8fbff)}
+:root[data-theme=light] .page-header[data-page=gallery]{background:linear-gradient(115deg,#faedf4,#f6f9ff)}
+:root[data-theme=light] .page-header[data-page=more]{background:linear-gradient(115deg,#eef2fa,#f6faf8)}
+:root[data-theme=light] .page-header:is([data-page=env],[data-page=plant]){background:linear-gradient(115deg,var(--tent-bg,#eef2fa),#fbfcff)}
+:root[data-theme=light] .header-kicker{color:#526a61}
+:root[data-theme=light] .header-fact{background:#ffffffa8;border-color:#bbcbd666}
+:root[data-theme=light] .header-fact.attention strong{color:#956418}
+:root[data-theme=light] .header-return{background:#ffffffb8}
+:root[data-theme=light] .page-header::after{opacity:1}
+
+@media(min-width:900px){.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 24px}.page-header{padding:24px 28px 26px}}
+@media(max-width:899px){.page-header{padding:16px 16px 18px}.page-header::after{left:16px;right:16px}.header-top{margin-bottom:17px;gap:7px}.header-logo{width:32px;height:32px;border-radius:9px}.header-identity{gap:8px}.header-kicker{font-size:9px;letter-spacing:.09em}.header-crumb{font-size:10px}.header-actions{gap:6px}.header-actions .btn{width:39px;height:39px;padding:9px;min-height:39px}.header-actions .btn .action-label{display:none}.header-body{display:block}.header-title{font-size:29px}.header-subtitle{font-size:12px;margin-top:7px;max-width:42ch}.header-facts{margin-top:16px;gap:6px}.header-fact{min-width:0;flex:1;padding:9px 10px;border-radius:11px}.header-fact strong{font-size:20px}.header-fact span{font-size:10px}.header-fact.textual strong{font-size:14px}.header-return{width:29px;height:32px;font-size:20px}.header-cover{display:none}}
+
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=40;
+const APP_VERSION=41;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -587,9 +637,9 @@ function render(){
  if(window._cd)drawCharts();applyColorRoles();
 }
 function tabbar(){const r=rootOf(),T=(k,l,svg)=>`<button class="tb ${r===k?'on':''}" onclick="tab('${k}')">${svg}<span>${l}</span></button>`;
- return `<nav class="tabbar"><div class="brand">🌱 Grow with Jonny</div>${T('today','Heute',IC.home)}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
-const head=(title,menu)=>`<header class="top"><button class="ib" onclick="back()" aria-label="Zurück">‹</button><div class="ttl">${esc(title)}</div>${menu?`<button class="ib" onclick="${menu}" aria-label="Menü">⋯</button>`:'<span class="ib"></span>'}</header>`;
-const bighead=(title,sub,right='')=>`<header class="top big"><div class="ttl">${title}${sub?`<div class="sub">${sub}</div>`:''}</div>${right}</header>`;
+ return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',IC.home)}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
+const head=(title,menu)=>makeHeader(title,'','',menu,true);
+const bighead=(title,sub,right='')=>makeHeader(title,sub,right);
 const tabs=(list,on)=>`<div class="tabs">${list.map(([k,l])=>`<button data-tab="${k}" class="tab ${k==on?'on':''}" onclick="R.tab='${k}';render()">${l}</button>`).join('')}</div>`;
 function ctx(){if(R.v==='env')return{envId:R.id};if(R.v==='plant'){const p=get(R.id);return{envId:p.envId,plantIds:[p.id]}}return{}}
 
@@ -871,7 +921,7 @@ function vCal(){const m=R.month||ymd().slice(0,7),sel=R.sel||ymd();const[y,mo]=m
  for(let d=1;d<=days;d++){const ds=m+'-'+z2(d);g+=`<button class="${ds===ymd()?'today':''} ${ds===sel?'sel':''}" onclick="R.sel='${ds}';render()">${d}<span class="dots">${logs[ds]?'<i style="background:#7bd389"></i>':''}${tasks[ds]?'<i style="background:#f2c14e"></i>':''}</span></button>`}
  const tl=all('task').filter(t=>t.due===sel).sort((a,b)=>a.done-b.done),ll=all('log').filter(l=>l.date.slice(0,10)===sel).sort(byDate);
  const title=new Date(y,mo-1,15).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
- let h=`<header class="top"><button class="ib" onclick="back()" aria-label="Zurück">‹</button><div class="ttl">Kalender</div><button data-color="reminder" class="ib" onclick="editTask(null,null,'${sel}')" aria-label="Erinnerung">＋</button></header>`+`<div class="wrap"><div class="calwrap"><div><div class="calhead"><button class="ib" onclick="calMove(-1)">‹</button><b>${title}</b><button class="ib" onclick="calMove(1)">›</button></div><div class="cal">${g}</div>
+ let h=makeHeader('Kalender','','',null,true)+`<div class="wrap"><div class="calwrap"><div><div class="calhead"><button class="ib" onclick="calMove(-1)">‹</button><b>${title}</b><button class="ib" onclick="calMove(1)">›</button></div><div class="cal">${g}</div>
  <div class="muted tiny" style="margin:8px 4px">🟢 Einträge · 🟡 Erinnerungen</div></div>
  <div><div class="h2">${fmtDay(sel)}<button data-color="reminder" onclick="editTask(null,null,'${sel}')">+ Erinnerung</button></div>`;
  if(!tl.length&&!ll.length)h+=`<div class="card muted small">Nichts an diesem Tag.</div>`;
@@ -1514,6 +1564,41 @@ function applyColorRoles(){
  for(const el of $$('[data-env],[data-pid]')){const p=el.dataset.pid&&get(el.dataset.pid),e=get(el.dataset.env||(p&&p.envId));if(e)el.dataset.tone=envTone(e);}
 }
 new MutationObserver(applyColorRoles).observe(document.body,{childList:true,subtree:true});
+
+const HEADER_ICON='icon-192.png?v=41';
+const HEADER_LABELS={today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};
+const headerButton=(label,icon,onclick,primary=false)=>`<button class="btn ${primary?'primary':''}" onclick="${onclick}" aria-label="${esc(label)}">${icon}<span class="action-label">${esc(label)}</span></button>`;
+function makeHeader(title,sub='',right='',menu='',withBack=false){
+ const view=R.v,env=view==='env'?get(R.id):view==='plant'?get((get(R.id)||{}).envId):null,p=view==='plant'?get(R.id):null;
+ const tone=env?envTone(env):'steel';const accents={teal:'#72cec5',indigo:'#b0b8ff',olive:'#d0de85',steel:'#9bbfdf',brown:'#e4b583'};
+ let facts=[],subtitle=sub||'',actions=right||'';
+ const fact=(value,label,textual=false,attention=false)=>({value,label,textual,attention});
+ if(view==='today'){
+  const due=all('task').filter(t=>!t.done&&(!t.due||t.due<=ymd())).length+envs().filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).reduce((n,e)=>n+addonsOf(e).filter(a=>addonStatus(e,a).due).length,0);
+  facts=[fact(due,'heute fällig',false,due>0),fact(envs().length,'Zelte'),fact(activePlants().length,'Pflanzen')];
+  subtitle=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · Dein Garten auf einen Blick';
+  actions=headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
+ }else if(view==='garden'){
+  const grow=envs().filter(e=>e.kind!=='dry').length;
+  facts=[fact(activePlants().length,'aktive Pflanzen'),fact(grow,'Growzelte'),fact(dryEnvs().length,'Trockenzelt')];subtitle='Deine Zelte, Pflanzen und ihr Fortschritt.';
+  actions=headerButton('Zelt hinzufügen',IC.plus,'editEnv()',true);
+ }else if(view==='gallery'){
+  const ids=new Set(all('log').flatMap(l=>l.photos||[]));facts=[fact(ids.size,'Fotos'),fact(all('log').filter(l=>(l.photos||[]).length).length,'Fotoeinträge')];subtitle='Dein Grow in Bildern – nach Zelt, Pflanze oder Phase.';
+  actions=headerButton('Foto hinzufügen',IC.plus,"editLog({acts:['photo']})",true);
+ }else if(view==='more'){
+  title='Deine App';subtitle='Düngepläne, Einstellungen und deine Datensicherung.';facts=[fact(plans().length,'Düngepläne'),fact(mixes().length,'Nährstoff-Mixe'),fact(session?'Aktiv':'Lokal','Cloud-Sync',true)];actions=headerButton('Backup exportieren',IC.more,'exportData()');
+ }else if(view==='env'&&env){
+  const ph=envPhase(env),c=lastClimate(env);subtitle=(env.kind==='dry'?'Trockenzelt':'Growzelt')+' · '+([env.size,env.schedule,env.light,env.medium].filter(Boolean).join(' · ')||'Deine Umgebung');
+  facts=[fact(plantsIn(env.id).length,'Pflanzen'),fact(ph?PH[ph].l:'Bereit','aktuelle Phase',true)];
+  if(c&&c.env.temp!=null)facts.push(fact(fmtN(c.env.temp)+' °C','letzter Messwert',true));
+ }else if(view==='plant'&&p){const a=ageAt(p);subtitle=[p.strain,env?env.name:'Gläser (Curing)'].filter(Boolean).join(' · ');facts=[fact(a.age,'Tage gesamt'),fact(a.ph.l,'aktuelle Phase',true),fact(a.pday,'Tag dieser Phase')];
+ }else if(view==='cal'){subtitle='Einträge und Erinnerungen nach Datum.';facts=[fact(all('task').filter(t=>!t.done).length,'offene Aufgaben')];
+ } else {const subtitles={plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
+ if(menu)actions+=headerButton('Menü',IC.more,menu);
+ const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
+ const cover=view==='env'?envCover(R.id):view==='plant'?plantCover(R.id):null;
+ return `<header class="page-header" data-page="${view}" data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title">${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(f=>`<div class="header-fact ${f.textual?'textual':''} ${f.attention?'attention':''}"><strong>${esc(f.value)}</strong><span>${esc(f.label)}</span></div>`).join('')}</div>`:''}</div></div></header>`;
+}
 
 /* ================= Start ================= */
 (async()=>{await initStore();migrate();render();initSync();

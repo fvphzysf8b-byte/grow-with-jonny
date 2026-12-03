@@ -58,3 +58,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Beim Ernten **kein Nassgewicht** abfragen, nur Pflanzen auswählen (Anzahl wird angezeigt).
 - Beim Umfüllen ins Glas **ein Trockengewicht gesamt** pro Durchgang, keine Einzelgewichte. Gespeichert im Log `harvest:{dry,n}`.
 - Anteil pro Pflanze/Sorte = Gesamt ÷ Anzahl (Durchschnitt, „Ø“). Künftig nur eine Sorte pro Run.
+
+## Freigegebene Kopfbereiche und Appsymbol (03.12.2026)
+- Seitenbezogene Kopfbereiche mit Titel, Kontext, Kennzahlen und passenden Aktionen; für Heute, Garten, Galerie, Mehr sowie Zelt/Pflanze und Unterseiten.
+- Cannabisblatt mit J als Appsymbol, vollständiger Name in der Navigation daneben. App-, Apple-Touch- und Browser-Icons verwenden dieselbe Gestaltung.
+- Vorhandene Titelbilder bleiben als Vorschaubild im Detailkopf erhalten.
