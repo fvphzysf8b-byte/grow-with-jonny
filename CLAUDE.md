@@ -1,0 +1,34 @@
+# Grow with Jonny – feste Entscheidungen des Nutzers
+
+Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder „reparieren“**, ohne ihn vorher zu fragen.
+
+## Gießen / Düngen
+- Es wird **immer mit Dünger gegossen**. Ein separates „Gießen“ gibt es nicht:
+  keine Gießen-/Wasser-Knöpfe (Zelt-Karten, Sofortmaßnahmen, Plus-Menü, Erinnerungen, Aktions-Kacheln).
+- Im Eintrag-Formular erscheint beim Düngen **kein** Abschnitt „Wasser“ (keine Wassermenge).
+  Der Abschnitt `data-sec="water"` ist nur für alte reine Gieß-Einträge sichtbar:
+  `acts.has('water') && !acts.has('feed')`.
+- pH, EC, Runoff pH und Runoff EC stehen **im Düngen-Abschnitt** unter den Produkten.
+- Dünge-Einträge speichern intern weiterhin `acts:['water','feed']` (für pH/EC-Verläufe) – das ist gewollt.
+- Einheiten für Produkte: ml/L, g/L, % (Pflanzenschutz zusätzlich „Stück“).
+- Nährstoff-Mixe haben einen pH-Wert, der beim Laden in den Eintrag übernommen wird.
+
+## Messwerte
+- **EC in µS/cm** (z. B. 1400), nicht mS/cm.
+- **Kein PPFD, kein DLI, kein CO₂** in Eingaben, Anzeige und Diagrammen.
+- Klima = Temperatur + Luftfeuchte, VPD wird berechnet.
+
+## Bedienung
+- Sofortmaßnahme **Beschneiden** öffnet das Eintrag-Fenster mit Training-Methoden (keine Ein-Tipp-Buchung).
+- Einträge lassen sich über den 🗑️-Knopf oben im Eintrag-Fenster löschen.
+- Phasen-Daten sind im Zelt-Bearbeiten (für alle Pflanzen) und im Pflanze-Bearbeiten editierbar.
+
+## Farben (feste Zuordnung, nicht doppelt vergeben)
+- Knöpfe: Düngen grün, Klima himmelblau, Foto pink, Notiz grau, Aktion gelb, Erinnern orange, Abwehr rot, Beschneiden violett.
+- Zelte: türkis, indigo, oliv, stahlblau; Trockenzelt braun (`envTone()`).
+- Reiter im Zelt je eigene Farbe; Flächen ohne Funktion neutral.
+
+## Veröffentlichen
+- GitHub Pages veröffentlicht vom Branch `claude/growlogs-app-clone-doqfj1`.
+- Bei jeder Änderung `APP_VERSION` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen.
+- Daten liegen in Supabase (Tabelle `items`, Soft-Delete über `deleted=true`).
