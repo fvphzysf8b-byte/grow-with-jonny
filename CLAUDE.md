@@ -18,7 +18,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Der Athena-Pro-Plan (40 L, Coco) stammt aus dem PDF des Nutzers; EC dort in mS/cm → in der App ×1000.
 - „Späte Blüte“ gilt ab Blütewoche 7. Frühe Vegetation = Woche 1–2, normale ab Woche 3 (Annahme, im Plan nicht festgelegt).
 - Die bisherigen Nährstoff-Mixe (z. B. „Peters Bloom“) bleiben **parallel** bestehen.
-- Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser).
+- Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser). Neue Dünge-Einträge sind vorbelegt mit **Ausgangs-EC 500** und **pH 5,8** (`DEF_ECIN`, `DEF_PH`), auch bei Erinnerungen/Sofortmaßnahmen.
 - Reiter im Zelt bleiben farbig gefüllt (Nutzer wollte sie **nicht** neutral).
 - Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
 - Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt).

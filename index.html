@@ -425,7 +425,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--violet);outli
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=28;
+const APP_VERSION=29;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -718,6 +718,7 @@ function buildQuick(kind,envId,plantIds,opts={}){
   l.acts=['water','feed'];l.water={};l.nutrients=pv.nutrients.map(n=>({...n}));if(pv.mixName)l.mixName=pv.mixName;label='🧪 Gedüngt'+(pv.mixName?' · '+pv.mixName:' wie zuletzt')}}
  if(kind==='pest'){const px=opts.pestId&&get(opts.pestId);if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
  if(kind==='prune'){l.acts=['train'];l.training=['Beschneiden'];label='✂️ Beschnitten'}
+ if((l.acts||[]).includes('feed'))l.water=Object.assign({ecin:DEF_ECIN,ph:DEF_PH},l.water||{});
  return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}
 function quickAct(kind,envId,plantIds){
  if(kind==='prune'){const ids=plantIds&&plantIds.length?plantIds:plantsIn(envId).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
@@ -936,6 +937,7 @@ const planOf=e=>e&&e.planId?get(e.planId):null;
 const rng=(a,u='',d=1)=>a&&a.length===2&&a[0]!=null?(a[0]===a[1]?fmtN(a[0],d):fmtN(a[0],d)+'–'+fmtN(a[1],d))+u:'–';
 const PGROUPS=[['germination,seedling','Keimung / Steckling / Sämling'],['veg','Wachstum'],['flower','Blüte']];
 function stageFor(pl,k,w){return(pl.stages||[]).find(st=>(st.phases||[]).includes(k)&&w>=(st.from||1)&&(st.to==null||w<=st.to))||null}
+const DEF_ECIN=500,DEF_PH=5.8;
 const planPct=e=>e&&e.planPct?e.planPct:100;
 function scaleStage(pl,st,pct){if(!st||!pct||pct===100)return st;const f=pct/100,b=pl.baseEc||0,am={};
  Object.entries(st.amounts||{}).forEach(([n,r])=>{if(r&&r[0]!=null)am[n]=[r[0]*f,r[1]*f]});
@@ -1230,6 +1232,7 @@ function editLog(seed={}){
   if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;const sl=$('[data-stage]',o);if(sl)sl.value='';upEC()}ev.target.value=''};
  const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid),dl=calcDli(num($('[name=v_ppfd]',o).value),schedHours(e));vo.innerHTML=(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
  $('[name=w_ec]',o).addEventListener('input',upEC);$('[name=w_ph]',o).addEventListener('input',upEC);drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
+ if(!ex){const fi=$('[name=w_ecin]',o),fp=$('[name=w_ph]',o);if(!fi.value)fi.value=(planOf(get(eid))||{}).baseEc||DEF_ECIN;if(!fp.value)fp.value=DEF_PH;upEC()}
  $('[name=v_temp]',o).oninput=upV;$('[name=v_ppfd]',o).oninput=upV;$('[name=v_rh]',o).oninput=upV;upV();
  const phs=$('#phs',o);
  const drawPh=()=>{phs.innerHTML=photos.map((id,i)=>`<div class="ph">${img(id)}<button class="x" data-i="${i}">✕</button></div>`).join('')+`<label class="addph">＋<input type="file" accept="image/*" multiple hidden></label>`;hydrate(phs);
