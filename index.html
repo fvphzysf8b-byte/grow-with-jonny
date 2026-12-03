@@ -483,7 +483,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=52;
+const APP_VERSION=53;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -502,7 +502,6 @@ Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a",
 const TASK_ACTS=[['','Keine (nur Erinnerung)'],['feed','🧪 Nährstoffe'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima']];
 const EQUIP=[['fan','🌀','Abluft / Lüfter'],['circ','🌬️','Umluftventilator'],['filter','🧪','Aktivkohlefilter'],['hum','💧','Luftbefeuchter'],['dehum','🏜️','Entfeuchter'],['heat','🔥','Heizung'],['ac','❄️','Klimagerät'],['light','💡','Zusatzlicht'],['irrig','🚿','Bewässerung'],['ctrl','🎛️','Controller / Sensor'],['other','🔧','Sonstiges']];
 const EQ=Object.fromEntries(EQUIP.map(([k,i,l])=>[k,{i,l}]));
-const DLI_T={germination:[5,15],seedling:[10,20],veg:[20,40],flower:[30,45]};
 const ACTI={...Object.fromEntries(ACTS.map(a=>[a.k,a])),harvest:{k:'harvest',l:'Ernte',i:'⚖️'}};
 const TRAININGS=['Beschneiden','Topping','FIM','LST','HST','Supercropping','Entlauben','Lollipopping','SCROG','Mainlining','Stecklinge genommen','Spülen'];
 const PROBLEMS=['Stickstoffmangel','Kaliummangel','Magnesiummangel','Calciummangel','Überdüngung','Überwässerung','Unterwässerung','Lichtstress','Hitzestress','Spinnmilben','Thripse','Trauermücken','Blattläuse','Mehltau','Schimmel / Botrytis','Wurzelfäule','pH-Problem'];
@@ -603,9 +602,6 @@ const lastLog=(p,act)=>logsOfPlant(p.id).find(l=>(l.acts||[]).includes(act));
 function photosOf(list){const out=[];list.forEach(l=>(l.photos||[]).forEach(id=>out.push({id,date:l.date})));return out}
 function plantCover(pid){const p=get(pid);if(p&&p.cover)return p.cover;const l=logsOfPlant(pid).find(l=>l.photos&&l.photos.length);return l?l.photos[0]:null}
 function envCover(eid){const e=get(eid);if(e&&e.cover)return e.cover;const l=logsOfEnv(eid).find(l=>l.photos&&l.photos.length);return l?l.photos[0]:null}
-const schedHours=e=>{const m=e&&String(e.schedule||'').match(/^(\d+)\//);return m?Number(m[1]):null};
-const calcDli=(ppfd,h)=>ppfd!=null&&h?ppfd*h*0.0036:null;
-function dliHint(v,ph){const t=DLI_T[ph];if(v==null)return'';return `DLI ≈ <b>${fmtN(v,1)} mol/m²/Tag</b>`+(t?` <span class="muted">(Ziel ${PH[ph].l}: ${t[0]}–${t[1]})</span>`:'')}
 function vpd(t,rh){if(t==null||rh==null)return null;const svp=x=>.6108*Math.exp(17.27*x/(x+237.3));return Math.max(0,svp(t-2)-svp(t)*rh/100)}
 function nutrientNames(){const s=new Set();all('log').forEach(l=>(l.nutrients||[]).forEach(n=>n.name&&s.add(n.name)));mixes().forEach(m=>(m.items||[]).forEach(n=>n.name&&s.add(n.name)));return[...s].sort()}
 function envPhase(e){if(e.kind==='dry')return'drying';const c={};plantsIn(e.id).forEach(p=>{const k=curPhase(p).k;if(k==='drying'||k==='curing')return;c[k]=(c[k]||0)+1});let b=null;for(const k in c)if(!b||c[k]>c[b])b=k;return b}
@@ -645,7 +641,11 @@ function tabbar(){const r=rootOf(),T=(k,l,svg)=>`<button class="tb ${r===k?'on':
  return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',IC.home)}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
 const head=(title,menu)=>makeHeader(title,'','',menu,true);
 const bighead=(title,sub,right='')=>makeHeader(title,sub,right);
-const tabs=(list,on)=>`<div class="tabs">${list.map(([k,l])=>`<button data-tab="${k}" class="tab ${k==on?'on':''}" onclick="R.tab='${k}';render()">${l}</button>`).join('')}</div>`;
+const tabs=(list,on)=>`<div class="tabs">${list.map(([k,l])=>`<button data-tab="${k}" class="tab ${k==on?'on':''}" onclick="tabTo('${k}')">${l}</button>`).join('')}</div>`;
+const PAGE=60;
+function tabTo(k){R.tab=k;R.lim=0;R.glim=0;render()}
+function filterTo(k){R.lf=k;R.lim=0;render()}
+function showMore(key,n){R[key]=n;render()}
 function ctx(){if(R.v==='env')return{envId:R.id};if(R.v==='plant'){const p=get(R.id);return{envId:p.envId,plantIds:[p.id]}}return{}}
 
 /* ================= Heute ================= */
@@ -848,11 +848,12 @@ async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','P
 /* ================= Tagebuch-Ansichten ================= */
 const LF=[['all','Alle'],['acts','⚡ Aktionen'],['photos','📷 Fotos'],['notes','📝 Notizen'],['env','🌡️ Klima']];
 function filterLogs(ls){const f=R.lf||'all';return f==='all'?ls:ls.filter(l=>f==='acts'?(l.acts||[]).some(a=>a!=='env'):f==='photos'?(l.photos||[]).length:f==='notes'?!!l.note:(l.acts||[]).includes('env'))}
-function logFilterBar(ls){if(ls.length<2)return'';const f=R.lf||'all';return `<div class="lfbar">${LF.map(([k,l])=>`<button class="chip ${f===k?'on':''}" onclick="R.lf='${k}';render()">${l}</button>`).join('')}</div>`}
+function logFilterBar(ls){if(ls.length<2)return'';const f=R.lf||'all';return `<div class="lfbar">${LF.map(([k,l])=>`<button class="chip ${f===k?'on':''}" onclick="filterTo('${k}')">${l}</button>`).join('')}</div>`}
 function timeline(ls,cx,p){
  if(!ls.length)return `<div class="empty"><div class="big">📓</div>${R.lf&&R.lf!=='all'?'Keine passenden Einträge.':'Noch keine Einträge. Tippe unten auf ＋.'}</div>`;
- let h='',last='';
- ls.forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=logCard(l,cx)});
+ const lim=R.lim||PAGE;let h='',last='';
+ ls.slice(0,lim).forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=logCard(l,cx)});
+ if(ls.length>lim)h+=`<button class="btn block" style="margin-top:10px" onclick="showMore('lim',${lim+PAGE})">Weitere Einträge anzeigen <span class="muted">· ${lim} von ${ls.length}</span></button>`;
  return h}
 function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`;
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ecin!=null)p.push(k('Ausgang')+' '+fmtN(w.ecin,0)+' µS');if(w.ec!=null)p.push('EC '+fmtN(w.ec,0)+' µS');
@@ -876,8 +877,9 @@ function logCard(l,cx){const e=get(l.envId),ps=(l.plantIds||[]).map(get).filter(
  return `<button data-color="action" class="entry log-entry" onclick="editLog(get('${l.id}'))"><div class="etop"><span class="etime">${l.date.slice(11,16)}</span><span class="eicons">${icons}</span><span class="grow1"></span><span class="plist">${who.join('')}</span></div>
  ${logLines(l).map(x=>`<div class="eline">${x}</div>`).join('')}${l.note?`<div class="enote">${esc(l.note)}</div>`:''}${(l.photos||[]).length?`<div class="strip">${l.photos.map(id=>img(id)).join('')}</div>`:''}</button>`}
 function gallery(list,p){if(!list.length)return `<div class="empty"><div class="big">📷</div>Noch keine Fotos.</div>`;
- window._lb=list.map(x=>({id:x.id,cap:fmtDay(x.date)+(p&&x.date.slice(0,10)>=plantStart(p)?' · Tag '+ageAt(p,x.date.slice(0,10)).age:'')}));
- return `<div class="gallery">${list.map((x,i)=>`<button onclick="lightbox(window._lb,${i})">${img(x.id,'loading="lazy"')}<span>${p&&x.date.slice(0,10)>=plantStart(p)?'T'+ageAt(p,x.date.slice(0,10)).age:fmtShort(x.date)}</span></button>`).join('')}</div>`}
+ const lim=R.glim||PAGE,shown=list.slice(0,lim);
+ window._lb=shown.map(x=>({id:x.id,cap:fmtDay(x.date)+(p&&x.date.slice(0,10)>=plantStart(p)?' · Tag '+ageAt(p,x.date.slice(0,10)).age:'')}));
+ return `<div class="gallery">${shown.map((x,i)=>`<button onclick="lightbox(window._lb,${i})">${img(x.id,'loading="lazy"')}<span>${p&&x.date.slice(0,10)>=plantStart(p)?'T'+ageAt(p,x.date.slice(0,10)).age:fmtShort(x.date)}</span></button>`).join('')}</div>`+(list.length>lim?`<button class="btn block" style="margin-top:10px" onclick="showMore('glim',${lim+PAGE})">Weitere Fotos anzeigen <span class="muted">· ${lim} von ${list.length}</span></button>`:'')}
 
 /* ================= Verlauf / Diagramme ================= */
 const X=l=>(utc(l.date)+(Number(l.date.slice(11,13))||0)*36e5+(Number(l.date.slice(14,16))||0)*6e4)/864e5;
@@ -924,7 +926,7 @@ function vCal(){const m=R.month||ymd().slice(0,7),sel=R.sel||ymd();const[y,mo]=m
  const logs={},tasks={};all('log').forEach(l=>{const d=l.date.slice(0,10);logs[d]=(logs[d]||0)+1});all('task').forEach(t=>{if(t.due&&!t.done)tasks[t.due]=(tasks[t.due]||0)+1});
  let g=['Mo','Di','Mi','Do','Fr','Sa','So'].map(d=>`<div class="dow">${d}</div>`).join('')+'<div></div>'.repeat(startDow);
  for(let d=1;d<=days;d++){const ds=m+'-'+z2(d);g+=`<button class="${ds===ymd()?'today':''} ${ds===sel?'sel':''}" onclick="R.sel='${ds}';render()">${d}<span class="dots">${logs[ds]?'<i style="background:#7bd389"></i>':''}${tasks[ds]?'<i style="background:#f2c14e"></i>':''}</span></button>`}
- const tl=all('task').filter(t=>t.due===sel).sort((a,b)=>a.done-b.done),ll=all('log').filter(l=>l.date.slice(0,10)===sel).sort(byDate);
+ const tl=all('task').filter(t=>t.due===sel).sort((a,b)=>(a.done?1:0)-(b.done?1:0)),ll=all('log').filter(l=>l.date.slice(0,10)===sel).sort(byDate);
  const title=new Date(y,mo-1,15).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
  let h=makeHeader('Kalender','','',null,true)+`<div class="wrap"><div class="calwrap"><div><div class="calhead"><button class="ib" onclick="calMove(-1)">‹</button><b>${title}</b><button class="ib" onclick="calMove(1)">›</button></div><div class="cal">${g}</div>
  <div class="muted tiny" style="margin:8px 4px">🟢 Einträge · 🟡 Erinnerungen</div></div>
@@ -940,7 +942,8 @@ function taskRow(t){const late=t.due&&t.due<ymd()&&!t.done,e=get(t.envId),rep=RE
  return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" style="${c?(t.done?`background:${c};border-color:${c}`:`border-color:${c}`):''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt">${t.done?'✓':''}</button><button data-color="reminder" class="grow1" style="text-align:left" onclick="editTask(get('${t.id}'))"><div class="tt">${esc(t.title)}</div><div class="due ${late?'late':''}">${dueLabel(t)}${e?' · '+esc(e.name):''}${t.act&&t.act!=='env'?' · wird beim Abhaken geloggt':''}${t.repeat?' · 🔁 '+(rep?rep[1]:''):''}</div></button></div>`}
 function completeTask(t,logId){
  t.done=true;if(logId)t.logId=logId;
- if(t.repeat&&!t.nextId){const n={...t,id:uid(),done:false,due:addDays(t.due||ymd(),t.repeat)};delete n.nextId;delete n.logId;t.nextId=n.id;put(n);toast('Erledigt · nächste am '+fmtShort(n.due))}
+ if(t.repeat&&!t.nextId){let nd=addDays(t.due||ymd(),t.repeat);while(nd<=ymd())nd=addDays(nd,t.repeat);
+  const n={...t,id:uid(),done:false,due:nd};delete n.nextId;delete n.logId;t.nextId=n.id;put(n);toast('Erledigt · nächste am '+fmtShort(n.due))}
  put(t);render()}
 function toggleTask(id){const t=get(id);if(!t)return;
  if(t.done){
@@ -1332,22 +1335,19 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
  <div class="lbl">Zelt</div><div class="chips" id="qenv">${es.map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${e.kind==='dry'?'🍂':'⛺'} ${esc(e.name)}</button>`).join('')}</div>
  <div class="grid2" style="margin-top:14px">${nf('t','Temperatur °C')}${nf('h','Luftfeuchte %')}</div>
  <div class="vpd" id="qv"></div>
- <input type="hidden" name="ppfd"><input type="hidden" name="co2">
- <div id="qdli" hidden></div>
  <div class="lbl">Notiz</div><input name="note" placeholder="optional">
  <button class="btn block" style="margin-top:16px" data-next></button></div></div>`);
  const T=$('[name=t]',o),H=$('[name=h]',o),qv=$('#qv',o),nx=$('[data-next]',o);
  const upd=()=>{const e=get(eid),ph=envPhase(e),t=num(T.value),h=num(H.value),v=vpd(t,h);
   qv.innerHTML=(v!=null&&e.kind!=='dry'?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(t!=null||h!=null?statusHTML(t,h,ph):'')+`<div class="muted tiny" style="margin-top:4px">${ph?targetText(ph):'Keine Pflanzen im Zelt – kein Zielbereich.'}</div>`;
-  const dl=calcDli(num($('[name=ppfd]',o).value),schedHours(e));$('#qdli',o).innerHTML=dl!=null?dliHint(dl,ph):(num($('[name=ppfd]',o).value)!=null&&!schedHours(e)?'<span class="muted small">Für den DLI beim Zelt einen Lichtzyklus eintragen.</span>':'');
   const i=es.findIndex(x=>x.id===eid);nx.style.display=i<es.length-1?'':'none';if(i<es.length-1)nx.textContent=`Sichern & weiter zu „${es[i+1].name}“`};
  const pick=id=>{eid=id;$$('[data-env]',o).forEach(b=>b.classList.toggle('on',b.dataset.env===id));upd()};
- $$('[data-env]',o).forEach(b=>b.onclick=()=>pick(b.dataset.env));T.oninput=upd;H.oninput=upd;$('[name=ppfd]',o).oninput=upd;upd();setTimeout(()=>T.focus(),250);
- const save=()=>{const v={temp:num(T.value),rh:num(H.value),ppfd:num($('[name=ppfd]',o).value),co2:num($('[name=co2]',o).value)};const dl=calcDli(v.ppfd,schedHours(get(eid)));if(dl!=null)v.dli=Math.round(dl*10)/10;Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
+ $$('[data-env]',o).forEach(b=>b.onclick=()=>pick(b.dataset.env));T.oninput=upd;H.oninput=upd;upd();setTimeout(()=>T.focus(),250);
+ const save=()=>{const v={temp:num(T.value),rh:num(H.value)};Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
   if(!Object.keys(v).length){toast('Bitte Temperatur oder Luftfeuchte eintragen');return false}
   const l={id:uid(),type:'log',envId:eid,plantIds:[],date:nowLocal(),acts:['env'],env:v,note:$('[name=note]',o).value.trim(),photos:[]};put(l);if(onSave)onSave(l);return true};
  $('[data-s]',o).onclick=()=>{if(save()){closeOverlay(o);render();toast('Gespeichert')}};
- nx.onclick=()=>{if(!save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','ppfd','co2','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()}}
+ nx.onclick=()=>{if(!save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()}}
 
 /* ================= Eintrag-Editor ================= */
 function editLog(seed={}){
@@ -1365,7 +1365,7 @@ function editLog(seed={}){
   <div class="lbl">Was hast du gemacht?</div><div class="acts">${ACTS.filter(a=>a.k!=='water'||acts.has('water')&&!acts.has('feed')).map(a=>`<button class="act ${acts.has(a.k)?'on':''}" data-act="${a.k}"><span>${a.i}</span>${a.l}</button>`).join('')}</div>
   <div class="sec" data-sec="water"><h4>💧 Wasser</h4><div class="grid2">${nf('w_amount','L je Pflanze',W.amount)}</div></div>
   <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><div id="planbox"></div><div id="addonbox"></div><select data-mix style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ecin','Ausgangs-EC µS/cm',W.ecin,'Leitungswasser')}</div><div class="grid2" style="margin-top:8px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC µS/cm',W.ec,'z. B. 1400')}</div><div class="vpd" id="ecchk"></div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC µS/cm',W.rec)}</div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
-  <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><input type="hidden" name="v_ppfd" value="${V.ppfd??''}"><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><input type="hidden" name="v_co2" value="${V.co2??''}"><div class="vpd" id="vpdout"></div></div>
+  <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><div class="vpd" id="vpdout"></div></div>
   <div class="sec" data-sec="train"><h4>✂️ Training</h4><div class="chips" data-multi="training">${TRAININGS.map(t=>`<button class="chip ${(e0.training||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
@@ -1407,7 +1407,7 @@ function editLog(seed={}){
   if(v==='last'){const l=logsOfEnv(eid).find(l=>l.nutrients&&l.nutrients.length&&(!ex||l.id!==ex.id));if(!l){toast('In diesem Zelt wurde noch nicht gedüngt');ev.target.value='';return}items=l.nutrients;mixName=l.mixName||''}
   else if(v){const m=get(v);items=m.items||[];mixName=m.name;if(m.ph!=null)$('[name=w_ph]',o).value=m.ph}
   if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;const sl=$('[data-stage]',o);if(sl)sl.value='';upEC()}ev.target.value=''};
- const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid),dl=calcDli(num($('[name=v_ppfd]',o).value),schedHours(e));vo.innerHTML=(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
+ const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid);vo.innerHTML=(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
  $('[name=w_ec]',o).addEventListener('input',upEC);$('[name=w_ph]',o).addEventListener('input',upEC); const abox=$('#addonbox',o);let addSel={};
  const applyAddons=()=>{const e=get(eid);addonsOf(e).forEach(a=>{const names=(a.options||[]).map(x=>x.name.toLowerCase());
    $$('.nrow',box).forEach(r=>{if(names.includes($('[name=nname]',r).value.trim().toLowerCase()))r.remove()});
@@ -1424,7 +1424,7 @@ function editLog(seed={}){
 drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
  drawAddons(true);
  if(!ex){const fi=$('[name=w_ecin]',o),fp=$('[name=w_ph]',o);if(!fi.value)fi.value=(planOf(get(eid))||{}).baseEc||DEF_ECIN;if(!fp.value)fp.value=DEF_PH;upEC()}
- $('[name=v_temp]',o).oninput=upV;$('[name=v_ppfd]',o).oninput=upV;$('[name=v_rh]',o).oninput=upV;upV();
+ $('[name=v_temp]',o).oninput=upV;$('[name=v_rh]',o).oninput=upV;upV();
  const phs=$('#phs',o);
  const drawPh=()=>{phs.innerHTML=photos.map((id,i)=>`<div class="ph">${img(id)}<button class="x" data-i="${i}">✕</button></div>`).join('')+`<label class="addph">＋<input type="file" accept="image/*" multiple hidden></label>`;hydrate(phs);
   $$('.x',phs).forEach(b=>b.onclick=()=>{const[id]=photos.splice(+b.dataset.i,1);removed.push(id);drawPh()});
@@ -1441,7 +1441,7 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
   const out={id:ex?ex.id:uid(),type:'log',envId:eid,date:$('[name=date]',o).value||nowLocal(),plantIds:[...sel],acts:[...acts],photos,note:$('[name=note]',o).value.trim()};
   if(acts.has('water'))out.water=pack({amount:val('w_amount'),ph:val('w_ph'),ecin:val('w_ecin'),ec:val('w_ec'),rph:val('w_rph'),rec:val('w_rec')})||{};
   if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));if(ad.length)out.addons=ad}
-  if(acts.has('env')){const dl=calcDli(val('v_ppfd'),schedHours(get(eid)));out.env=pack({temp:val('v_temp'),rh:val('v_rh'),ppfd:val('v_ppfd'),co2:val('v_co2'),dli:dl!=null?Math.round(dl*10)/10:null})}
+  if(acts.has('env')){const o0=e0.env||{};out.env=pack({temp:val('v_temp'),rh:val('v_rh'),ppfd:o0.ppfd??null,co2:o0.co2??null,dli:o0.dli??null})}
   if(acts.has('measure')){const h=val('height');if(h!=null)out.height=h}
   if(acts.has('train'))out.training=$$('[data-multi=training] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('pest')){const n=$('[name=p_name]',o).value.trim();if(n){const m=$('[data-single=pmethod] .chip.on',o);out.pest={name:n,dose:val('p_dose'),unit:$('[name=p_unit]',o).value,method:m?m.dataset.v:null}}}
@@ -1578,16 +1578,20 @@ applyTheme();
 const COLOR_ALIASES={env:'climate',train:'prune',task:'reminder',plant:'phase',problem:'pest',water:'feed',gallery:'photo',charts:'measure',log:'note',info:'note',equip:'note',plants:'phase',more:'note'};
 const COLOR_ROLES=new Set(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net']);
 function ensureEnvColors(){envs().forEach(e=>{if(!['teal','indigo','olive','steel','brown'].includes(e.colorTone)){e.colorTone=envTone(e);put(e)}})}
-function applyColorRoles(){
- for(const el of $$('button,.sec')){
+const ROLE_SEL='button,.sec',TONE_SEL='[data-env],[data-pid]';
+const withSelf=(sel,root)=>root.nodeType===1&&root.matches(sel)?[root,...$$(sel,root)]:$$(sel,root);
+function applyColorRoles(root=document){
+ for(const el of withSelf(ROLE_SEL,root)){
   let key=el.dataset.action||el.dataset.act||el.dataset.a||el.dataset.tab||el.dataset.sec||el.dataset.color;
   if(!key&&el.closest('.pgrid'))key=el.dataset.k;
   key=COLOR_ALIASES[key]||key;if(COLOR_ROLES.has(key)&&el.dataset.color!==key)el.dataset.color=key;
   if(el.hasAttribute('data-new-item')&&el.classList.contains('btn'))el.classList.add('primary');
  }
- for(const el of $$('[data-env],[data-pid]')){const p=el.dataset.pid&&get(el.dataset.pid),e=get(el.dataset.env||(p&&p.envId));if(e)el.dataset.tone=envTone(e);}
+ for(const el of withSelf(TONE_SEL,root)){const p=el.dataset.pid&&get(el.dataset.pid),e=get(el.dataset.env||(p&&p.envId));if(e)el.dataset.tone=envTone(e);}
 }
-new MutationObserver(applyColorRoles).observe(document.body,{childList:true,subtree:true});
+/* Nur neu eingefuegte Teilbaeume pruefen statt bei jeder Aenderung das ganze Dokument. */
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)applyColorRoles(n)})
+ .observe(document.body,{childList:true,subtree:true});
 
 const HEADER_ICON='icon-192.png?v=41';
 const HEADER_LABELS={today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};

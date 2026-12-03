@@ -194,6 +194,78 @@ test('Service worker keeps a valid offline page after an HTTP error', async () =
   assert.equal(await response, fallback);
 });
 
+test('Tagebuch und Galerie laden seitenweise nach', () => isolated(async page => {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 150; i++) await put({ id: 'big' + i, type: 'log', envId: 'a', plantIds: ['plant'], date: addDays(ymd(), -i) + 'T08:00', acts: [], note: 'E' + i, photos: [] });
+    R = { v: 'plant', id: 'plant', tab: 'log' };
+    render();
+  });
+  const entries = () => page.locator('.log-entry').count();
+  assert.equal(await entries(), 60, 'Erste Seite zeigt 60 Einträge');
+  const more = page.locator('button:has-text("Weitere Einträge anzeigen")');
+  assert.equal(await more.count(), 1, 'Nachladen wird angeboten');
+  await more.click();
+  assert.equal(await entries(), 120, 'Nachladen zeigt die nächsten 60');
+  await more.click();
+  assert.equal(await entries(), 151, 'Letzte Seite zeigt alle Einträge');
+  assert.equal(await more.count(), 0, 'Am Ende verschwindet der Knopf');
+  await page.locator('.lfbar .chip').first().click();
+  assert.equal(await page.evaluate(() => R.lim), 0, 'Ein Filterwechsel beginnt wieder auf Seite 1');
+  await page.evaluate(() => { R.lim = 120; render(); });
+  await page.locator('.tabs .tab:has-text("Galerie")').click();
+  assert.equal(await page.evaluate(() => R.lim), 0, 'Ein Reiterwechsel beginnt wieder auf Seite 1');
+}));
+
+test('Wiederholte Erinnerungen rücken in die Zukunft', () => isolated(async page => {
+  const next = await page.evaluate(async () => {
+    await put({ id: 'rep', type: 'task', title: 'Enzyme', done: false, due: addDays(ymd(), -30), repeat: 7, created: nowLocal() });
+    await toggleTask('rep');
+    const created = all('task').find(t => t.id !== 'rep');
+    return { due: created && created.due, today: ymd() };
+  });
+  assert.ok(next.due > next.today, `Nächste Fälligkeit ${next.due} muss nach ${next.today} liegen`);
+}));
+
+test('Klima speichert nur Temperatur und Luftfeuchte', () => isolated(async page => {
+  const saved = await page.evaluate(async () => {
+    quickClimate('a');
+    await new Promise(r => setTimeout(r, 200));
+    const overlay = document.querySelector('.overlay');
+    overlay.querySelector('[name=t]').value = '24';
+    overlay.querySelector('[name=h]').value = '55';
+    overlay.querySelector('[data-s]').click();
+    await new Promise(r => setTimeout(r, 300));
+    const log = all('log').filter(l => l.env).sort((x, y) => y.date.localeCompare(x.date))[0];
+    return log.env;
+  });
+  assert.deepEqual(saved, { temp: 24, rh: 55 }, 'Keine PPFD-, CO₂- oder DLI-Werte mehr');
+}));
+
+test('Messwerte alter Einträge bleiben beim Bearbeiten erhalten', () => isolated(async page => {
+  const kept = await page.evaluate(async () => {
+    await put({ id: 'alt', type: 'log', envId: 'a', plantIds: [], date: ymd() + 'T10:00', acts: ['env'], env: { temp: 20, rh: 50, ppfd: 600, co2: 900, dli: 25 }, photos: [] });
+    editLog(get('alt'));
+    await new Promise(r => setTimeout(r, 250));
+    const overlay = document.querySelector('.overlay');
+    overlay.querySelector('[name=v_temp]').value = '21';
+    overlay.querySelector('[data-s]').click();
+    await new Promise(r => setTimeout(r, 350));
+    return get('alt').env;
+  });
+  assert.deepEqual(kept, { temp: 21, rh: 50, ppfd: 600, co2: 900, dli: 25 }, 'Alte Zusatzwerte werden nicht stillschweigend gelöscht');
+}));
+
+test('Farbrollen greifen auch in neu geöffneten Fenstern', () => isolated(async page => {
+  const colored = await page.evaluate(async () => {
+    editLog({ envId: 'a' });
+    await new Promise(r => setTimeout(r, 250));
+    const sections = [...document.querySelectorAll('.overlay .sec')].filter(x => x.dataset.color).length;
+    const buttons = [...document.querySelectorAll('.overlay button[data-act]')].filter(x => x.dataset.color).length;
+    return { sections, buttons };
+  });
+  assert.ok(colored.sections > 0 && colored.buttons > 0, `Abschnitte und Aktionen bekommen ihre Farbe: ${JSON.stringify(colored)}`);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
