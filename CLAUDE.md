@@ -66,8 +66,13 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Vorhandene Titelbilder bleiben als Vorschaubild im Detailkopf erhalten.
 
 ## Freigegebene Picsart-Symbole und Stoffgestaltung (06.12.2026)
-- Farbige, weich plastische Picsart-Bildsymbole verwenden, keine schlichten Linien-Icons. Die 47 lokalen WebP-Dateien liegen unter `assets/icons`; die Herkunft steht in `provenance.json`.
+- Farbige, weich plastische Picsart-Bildsymbole verwenden, keine schlichten Linien-Icons. Die lokalen WebP-Dateien liegen unter `assets/icons`; die Herkunft steht in `provenance.json`.
 - Sorten / Strains: stilisierte RNA-Helix. Growzelt und Trockenzelt haben jeweils eigene Motive; Training zeigt eine gebundene Pflanze, Beschneiden eine Schere.
 - Hellmodus: deutlich sichtbare Stoffstruktur in den bestehenden Zeltfarben Türkis, Indigo, Oliv und Beige. Dunkelmodus: schwarzer HOMEBOX-Stoff für Growzelte, silbrige Struktur ohne Schriftzug für Trockenzelte.
 - Schrift etwas kräftiger, die bestehende Schriftfamilie beibehalten. Die Funktionsfarben bleiben bestehen.
 - Symbolersetzung ist rein visuell; gespeicherte Werte, Nutzernotizen und native Formularoptionen nicht in HTML-Symbole umschreiben. Alle Bildsymbole offline mitliefern.
+
+## Sichtbarkeit und Phasenauswahl (06.12.2026)
+- Klima: kräftig rotes Thermometer. Nährlösungs-/pH-/EC-Messwerte und die frühere Wassertropfen-Aktion zeigen einen blauen Tropfen; nicht die Düngerflasche.
+- Licht-an-/Zeitplan-Markierung: deutlich goldgelbe Sonne. Das LED-Panel bleibt das Ausrüstungssymbol für Zusatzlicht.
+- Phasenauswahlen verwenden eine grafische, tastaturbedienbare Liste mit den neuen Bildsymbolen. Die ursprünglichen Select-Werte bleiben für Formularverarbeitung und Speicherung erhalten. Eine Auswahl alleine speichert keine Pflanzenänderung.
