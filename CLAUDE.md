@@ -76,3 +76,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Klima: kräftig rotes Thermometer. Nährlösungs-/pH-/EC-Messwerte und die frühere Wassertropfen-Aktion zeigen einen blauen Tropfen; nicht die Düngerflasche.
 - Licht-an-/Zeitplan-Markierung: deutlich goldgelbe Sonne. Das LED-Panel bleibt das Ausrüstungssymbol für Zusatzlicht.
 - Phasenauswahlen verwenden eine grafische, tastaturbedienbare Liste mit den neuen Bildsymbolen. Die ursprünglichen Select-Werte bleiben für Formularverarbeitung und Speicherung erhalten. Eine Auswahl alleine speichert keine Pflanzenänderung.
+
+## Lesbarkeit der Zeltkarten (06.12.2026)
+- Größe/Licht/Medium sowie Messzeitpunkt/Lichtzustand größer und kontrastreich auf ruhigen, leicht getönten Flächen über der Stofftextur anzeigen.
+- Messzeitpunkt/Lichtzustand als eigene Zeile unter den Klimawerten; Phasenanzeige größer rechts oben neben dem Zeltnamen, ohne Überdeckung auf schmalen Bildschirmen.
