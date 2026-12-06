@@ -1,0 +1,197 @@
+{
+  "provider": "Picsart",
+  "generationModel": "gemini-3.1-flash-image",
+  "backgroundRemovalModel": "picsart-sod-v8-2",
+  "date": "2026-12-06",
+  "processing": "Background removed with Picsart; technical slicing, label cropping, alpha trimming and downsampling to 128x128 lossless WebP.",
+  "assets": [
+    {
+      "file": "tent.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "enzyme.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "lightOff.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "action.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "defense.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "phase.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "transplant.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "training.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "dryingTent.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/9359ab19-0694-4112-ac5f-aa1346976bde.png"
+    },
+    {
+      "file": "feed.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "climate.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "photo.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "note.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "reminder.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "measure.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "prune.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "net.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ec5d6a28-85ff-4e65-aeb9-7c0b778b0c92.png"
+    },
+    {
+      "file": "germination.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "seedling.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "veg.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "flower.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "drying.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "curing.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "harvest.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "problem.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/dfc52cbb-832e-4e47-849a-d75bd51e1a10.png"
+    },
+    {
+      "file": "calendar.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "plan.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "archive.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "export.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "import.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "delete.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "sync.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/233de01f-fd5f-4653-997f-10416fda1a5e.png"
+    },
+    {
+      "file": "fan.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "circ.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "filter.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "hum.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "dehum.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "heat.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "ac.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "lightOn.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/cff6f4c7-f405-4357-8273-00cca3efc319.png"
+    },
+    {
+      "file": "irrig.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/3dcc1c2d-6772-43b6-a07d-a58cfd93d52e.png"
+    },
+    {
+      "file": "ctrl.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/3dcc1c2d-6772-43b6-a07d-a58cfd93d52e.png"
+    },
+    {
+      "file": "tools.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/3dcc1c2d-6772-43b6-a07d-a58cfd93d52e.png"
+    },
+    {
+      "file": "inspect.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/3dcc1c2d-6772-43b6-a07d-a58cfd93d52e.png"
+    },
+    {
+      "file": "repeat.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/3dcc1c2d-6772-43b6-a07d-a58cfd93d52e.png"
+    },
+    {
+      "file": "offline.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/3dcc1c2d-6772-43b6-a07d-a58cfd93d52e.png"
+    },
+    {
+      "file": "strains.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/2c56300f-74a0-464a-9832-9201f6d8ef5c.png"
+    }
+  ]
+}
