@@ -204,6 +204,11 @@
     {
       "file": "light-on-sun.webp",
       "sourceUrl": "https://gcdn.picsart.com/pipeline-output/9813215e-da9c-4d8d-9ae9-491a826c7515.png"
+    },
+    {
+      "file": "climate-thermometer.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/1bf591d6-4b46-4d50-8835-bc820fcb6509.png",
+      "processing": "Thermometer cropped from the existing transparent icon; humidity uses the separate blue water asset."
     }
   ]
 }

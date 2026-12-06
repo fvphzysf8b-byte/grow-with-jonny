@@ -513,7 +513,8 @@ test('Messwerte, Nährstoffe und Beleuchtung behalten unterscheidbare Symbole', 
   await entry.locator('.eicons [data-symbol=water]').waitFor();
   assert.deepEqual(await entry.locator('.eicons img').evaluateAll(imgs => imgs.map(img => img.dataset.symbol)), ['water', 'feed', 'note'], 'Wassertropfen und Düngerflasche sind verschieden');
   assert.ok(await entry.locator('[data-symbol=water]').count() >= 2, 'Auch die pH-/EC-Zeile zeigt den Tropfen');
-  assert.match(await page.locator('.ecard .clim [data-symbol=climate]').first().getAttribute('src'), /climate-red\.webp$/);
+  assert.match(await page.locator('.ecard .clim [data-symbol=climate]').first().getAttribute('src'), /climate-thermometer\.webp$/);
+  assert.equal(await page.locator('.ecard .clim [data-symbol=humidity]').count(), await page.locator('.ecard .clim [data-symbol=climate]').count(), 'Jedes Thermometer hat einen sichtbaren Luftfeuchte-Tropfen');
   assert.match(await page.locator('.ehead [data-symbol=lightOn]').first().getAttribute('src'), /light-on-sun\.webp$/);
   await page.evaluate(() => go({ v: 'env', id: 'a', tab: 'equip' }));
   await page.locator('.eqrow [data-symbol=growLight]').waitFor();
