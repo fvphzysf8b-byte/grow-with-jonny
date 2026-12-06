@@ -320,6 +320,188 @@ test('Ohne Cloud-Anmeldung bleiben die Zeltfarben trotzdem erhalten', () => isol
   assert.equal(bereit, true, 'Ohne Cloud wartet die App nicht auf einen Abruf');
 }));
 
+// ---- Sync zwischen Geräten: gespielte Cloud im Browser ----
+async function withCloud(page, rows, offset = 0) {
+  await page.evaluate(({ rows, offset }) => {
+    const now = () => new Date(Date.now() + offset).toISOString();
+    const copy = v => JSON.parse(JSON.stringify(v));
+    const table = new Map(rows.map(r => [r.id, { type: (r.data && r.data.type) || 'x', deleted: false, ...copy(r), updated_at: now() }]));
+    const log = { upserts: [] };
+    function builder() {
+      const st = { filters: [] };
+      const b = {
+        select(cols, o) { st.head = !!(o && o.head); return b; },
+        eq(c, v) { st.filters.push(r => String(r[c]) === String(v)); return b; },
+        in(c, vs) { st.filters.push(r => vs.includes(r[c])); return b; },
+        gt(c, v) { st.filters.push(r => r[c] > v); return b; },
+        order() { return b; },
+        range(a, z) { st.range = [a, z]; return b; },
+        upsert(rs) { st.up = rs; return b; },
+        then(res, rej) { try { res(run()); } catch (e) { rej(e); } },
+      };
+      function run() {
+        if (st.up) return { error: null, data: st.up.map(r => { const row = { ...copy(r), updated_at: now() }; table.set(r.id, row); log.upserts.push(row); return { updated_at: row.updated_at }; }) };
+        let list = [...table.values()].filter(r => st.filters.every(f => f(r))).sort((x, y) => (x.updated_at < y.updated_at ? -1 : 1));
+        if (st.head) return { count: list.filter(r => !r.deleted).length, data: null, error: null };
+        if (st.range) list = list.slice(st.range[0], st.range[1] + 1);
+        return { data: copy(list), error: null };
+      }
+      return b;
+    }
+    window.cloud = { table, log };
+    sb = {
+      from: () => builder(),
+      channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+      storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }), download: async () => ({ data: null, error: 'x' }) }) },
+      auth: {},
+    };
+    session = { user: { id: 'u1' } };
+    outbox.clear();
+  }, { rows, offset });
+}
+const settle = page => page.evaluate(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  await wait(1600);
+  while (syncing) await wait(50);
+});
+
+test('Erneutes Anmelden lädt keinen alten Gerätestand hoch', () => isolated(async page => {
+  await withCloud(page, [{ id: 'a', data: { id: 'a', type: 'env', kind: 'grow', name: 'Zelt A (Mac)', colorTone: 'teal', planId: 'plan_neu', updated: Date.now() + 1000 } }]);
+  await page.evaluate(async () => {
+    await localPut({ ...get('a'), name: 'Zelt A (iPhone, alt)', planId: null, updated: Date.now() - 7 * 864e5 });
+    ls.set('gwj.syncedUser', 'u1');
+    await afterLogin();
+  });
+  await settle(page);
+  const r = await page.evaluate(() => ({ hoch: cloud.log.upserts.map(x => x.id), cloud: cloud.table.get('a').data, lokal: get('a') }));
+  assert.deepEqual(r.hoch, [], 'Beim erneuten Anmelden wird nichts pauschal hochgeladen');
+  assert.equal(r.cloud.name, 'Zelt A (Mac)', 'Die neueren Mac-Daten bleiben in der Cloud');
+  assert.equal(r.lokal.name, 'Zelt A (Mac)', 'Das iPhone übernimmt den neueren Stand');
+  assert.equal(r.lokal.planId, 'plan_neu');
+}));
+
+test('Eine ältere Änderung aus der Warteschlange überschreibt keinen neueren Cloud-Stand', () => isolated(async page => {
+  await withCloud(page, [{ id: 'a', data: { id: 'a', type: 'env', kind: 'grow', name: 'Neu aus der Cloud', colorTone: 'teal', updated: Date.now() + 5000 } }]);
+  const r = await page.evaluate(async () => {
+    await localPut({ ...get('a'), name: 'Alt vom Gerät', updated: Date.now() - 60000 });
+    enqueue({ key: 'i:a', k: 'i', id: 'a' });
+    await syncNow();
+    return { hoch: cloud.log.upserts.map(x => x.id), cloud: cloud.table.get('a').data.name, lokal: get('a').name, wartend: [...outbox.keys()] };
+  });
+  assert.deepEqual(r.hoch, [], 'Der ältere Stand wird nicht hochgeladen');
+  assert.equal(r.cloud, 'Neu aus der Cloud');
+  assert.equal(r.lokal, 'Neu aus der Cloud', 'Das Gerät übernimmt den neueren Cloud-Stand');
+  assert.deepEqual(r.wartend, [], 'Die Warteschlange ist danach leer');
+}));
+
+test('Eine neuere lokale Änderung wird weiterhin hochgeladen', () => isolated(async page => {
+  await withCloud(page, [{ id: 'a', data: { id: 'a', type: 'env', kind: 'grow', name: 'Alt in der Cloud', updated: 3000 } }]);
+  const r = await page.evaluate(async () => {
+    const e = get('a'); e.name = 'Neu vom Gerät'; await put(e);
+    await syncNow();
+    return { cloud: cloud.table.get('a').data.name, lokal: get('a').name };
+  });
+  assert.equal(r.cloud, 'Neu vom Gerät');
+  assert.equal(r.lokal, 'Neu vom Gerät');
+}));
+
+test('Löschen auf einem veralteten Gerät entfernt keinen neueren Cloud-Stand', () => isolated(async page => {
+  await withCloud(page, [
+    { id: 'a', data: { id: 'a', type: 'env', kind: 'grow', name: 'Später bearbeitet', updated: Date.now() + 60000 } },
+    { id: 'b', data: { id: 'b', type: 'env', kind: 'grow', name: 'Zelt B', updated: 1000 } },
+  ]);
+  const r = await page.evaluate(async () => {
+    await localPut({ ...get('a'), updated: 1000 });
+    await localPut({ ...get('b'), updated: 1000 });
+    await del('a'); await del('b');
+    await syncNow();
+    return { a: get('a') && get('a').name, aCloud: cloud.table.get('a').deleted, b: !!get('b'), bCloud: cloud.table.get('b') };
+  });
+  assert.equal(r.a, 'Später bearbeitet', 'Der neuere Stand kommt zurück');
+  assert.equal(r.aCloud, false, 'In der Cloud wird nichts gelöscht');
+  assert.equal(r.b, false, 'Eine normale Löschung bleibt gelöscht');
+  assert.equal(r.bCloud.deleted, true);
+  assert.ok(r.bCloud.data.updated > 1000, 'Die Löschung trägt einen Zeitstempel');
+}));
+
+test('Backup-Import überschreibt keine neueren Einträge und behält die Zeitstempel', () => isolated(async page => {
+  const backup = await page.evaluate(() => {
+    const e = get('a'); e.name = 'Neu auf dem Gerät'; put(e);
+    return JSON.stringify({ app: 'growbuch', version: 2, items: [
+      { id: 'a', type: 'env', kind: 'grow', name: 'Alt aus dem Backup', updated: 1000 },
+      { id: 'x', type: 'plant', name: 'Nur im Backup', envId: 'a', phases: {}, updated: 2000 },
+    ], photos: {} });
+  });
+  await page.evaluate(json => { outbox.clear(); window.importPromise = importData(new File([json], 'backup.json', { type: 'application/json' })); }, backup);
+  await page.locator('.dlgbg [data-k=ok]').click();
+  const r = await page.evaluate(async () => { await window.importPromise; return { a: get('a').name, x: get('x'), aWartet: outbox.has('i:a'), xWartet: outbox.has('i:x') }; });
+  assert.equal(r.a, 'Neu auf dem Gerät', 'Der neuere Eintrag bleibt erhalten');
+  assert.equal(r.aWartet, false, 'Der übersprungene Eintrag geht nicht in die Cloud');
+  assert.equal(r.x.updated, 2000, 'Importierte Einträge behalten ihren Zeitstempel');
+  assert.ok(r.xWartet, 'Neue Einträge aus dem Backup werden hochgeladen');
+}));
+
+test('Backup bringt Gelöschtes zurück, überschreibt aber keinen neueren Cloud-Stand', () => isolated(async page => {
+  await withCloud(page, [
+    { id: 'x', deleted: true, data: { id: 'x', updated: 5000 } },
+    { id: 'y', data: { id: 'y', type: 'plant', name: 'Neuer in der Cloud', envId: 'a', phases: {}, updated: 9000 } },
+  ]);
+  const backup = JSON.stringify({ app: 'growbuch', version: 2, items: [
+    { id: 'x', type: 'plant', name: 'Gelöscht, aus Backup', envId: 'a', phases: {}, updated: 2000 },
+    { id: 'y', type: 'plant', name: 'Alt aus dem Backup', envId: 'a', phases: {}, updated: 2000 },
+  ], photos: {} });
+  await page.evaluate(json => { window.importPromise = importData(new File([json], 'backup.json', { type: 'application/json' })); }, backup);
+  await page.locator('.dlgbg [data-k=ok]').click();
+  const r = await page.evaluate(async () => {
+    await window.importPromise; await syncNow();
+    return { x: get('x') && get('x').name, xCloud: cloud.table.get('x').deleted, y: get('y').name, yCloud: cloud.table.get('y').data.name };
+  });
+  assert.equal(r.x, 'Gelöscht, aus Backup');
+  assert.equal(r.xCloud, false, 'Der gelöschte Eintrag ist wiederhergestellt');
+  assert.equal(r.yCloud, 'Neuer in der Cloud', 'Der neuere Cloud-Stand bleibt');
+  assert.equal(r.y, 'Neuer in der Cloud', 'Das Gerät übernimmt den neueren Cloud-Stand');
+}));
+
+test('Eine Änderung schlägt immer den Stand, auf dem sie beruht, auch wenn die Uhr nachgeht', () => isolated(async page => {
+  const r = await page.evaluate(async () => {
+    const vorgehend = Date.now() + 3600e3;
+    await localPut({ ...get('a'), updated: vorgehend });
+    const e = get('a'); e.name = 'Bearbeitet'; await put(e);
+    await del('b');
+    return { neu: get('a').updated, vorgehend, loeschung: outbox.get('i:b').at, b: 0 };
+  });
+  assert.ok(r.neu > r.vorgehend, 'Die Bearbeitung ist neuer als der Stand vom Gerät mit vorgehender Uhr');
+  assert.ok(r.loeschung > 0);
+}));
+
+test('Die Geräteuhr wird mit der Serverzeit abgeglichen', () => isolated(async page => {
+  await withCloud(page, [], 2 * 3600e3);
+  const r = await page.evaluate(async () => {
+    const e = get('a'); e.name = 'x'; await put(e); await syncNow();
+    const b = get('b'); b.name = 'y'; await put(b);
+    return { abweichung: get('b').updated - Date.now(), gespeichert: +ls.get('gwj.skew') };
+  });
+  assert.ok(Math.abs(r.abweichung - 2 * 3600e3) < 5000, `Zeitstempel in Serverzeit (Abweichung ${r.abweichung} ms)`);
+  assert.ok(Math.abs(r.gespeichert - 2 * 3600e3) < 5000, 'Der Uhrabgleich bleibt gespeichert');
+}));
+
+test('Zeltfarben warten nach dem Anmelden auf den ersten Abruf', () => isolated(async page => {
+  await withCloud(page, [{ id: 'a', data: { id: 'a', type: 'env', kind: 'grow', name: 'Zelt A (Cloud)', colorTone: 'indigo', planId: 'plan_neu', updated: Date.now() + 1000 } }]);
+  await page.evaluate(async () => {
+    const alt = { ...get('a'), name: 'Zelt A (alt)', updated: Date.now() - 864e5 }; delete alt.colorTone;
+    await localPut(alt);
+    cloudReady = true;
+    ls.set('gwj.syncedUser', 'u1');
+    await afterLogin();
+  });
+  await settle(page);
+  const r = await page.evaluate(() => ({ cloud: cloud.table.get('a').data, lokal: get('a'), hoch: cloud.log.upserts.map(x => x.id) }));
+  assert.ok(!r.hoch.includes('a'), 'Das veraltete Zelt wird nicht hochgeladen');
+  assert.equal(r.cloud.name, 'Zelt A (Cloud)');
+  assert.equal(r.lokal.name, 'Zelt A (Cloud)');
+  assert.equal(r.lokal.colorTone, 'indigo', 'Die Zeltfarbe kommt aus der Cloud');
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
