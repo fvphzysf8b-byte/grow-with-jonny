@@ -491,13 +491,36 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 }
 :root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone][data-tent-kind=dry] .ename{color:var(--tc)!important}
 :root[data-theme=dark] .ecard.tent-surface[data-tone][data-tent-kind=dry] .pill{background:#edf1f3e8;color:#35434c}
+/* Light-mode fabric preview: preserve the established text and action colors. */
+:root[data-theme=light] .tent-surface[data-tone=teal]{--tent-fabric:url('assets/tent-light-teal.jpg')}
+:root[data-theme=light] .tent-surface[data-tone=indigo]{--tent-fabric:url('assets/tent-light-indigo.jpg')}
+:root[data-theme=light] .tent-surface[data-tone=olive]{--tent-fabric:url('assets/tent-light-olive.jpg')}
+:root[data-theme=light] .tent-surface[data-tone=brown]{--tent-fabric:url('assets/tent-light-brown.jpg')}
+:root[data-theme=light] .tent-surface:is([data-tone=teal],[data-tone=indigo],[data-tone=olive],[data-tone=brown]){
+ background-image:linear-gradient(color-mix(in srgb,var(--tent-bg) 30%,transparent),color-mix(in srgb,var(--tent-bg) 30%,transparent)),var(--tent-fabric);
+ background-size:cover;background-position:center
+}
+/* Locally bundled transparent Picsart icons in the existing emoji-like style. */
+.ui-symbol{display:inline-block;width:1.45em;height:1.45em;object-fit:contain;vertical-align:-.34em;flex-shrink:0}
+.ename>.ui-symbol{width:28px;height:28px;margin-right:3px;vertical-align:-.35em}
+.qa4>button>span>.ui-symbol,.acts .act>span>.ui-symbol{width:30px;height:30px}
+.hero>.ui-symbol{width:82px;height:82px}
+.pill>.ui-symbol{width:17px;height:17px}
+/* Keep the existing type family; strengthen text over the fabric. */
+html,body{font-weight:500}
+:is(.ename,.pname,.pn,.header-title,.hname){font-weight:750;letter-spacing:-.015em}
+:is(.tent-surface .small,.tent-surface .tiny,.tent-surface .clim,.tent-surface .muted){font-weight:600}
+:is(.btn,.chip,.act,.tab,.eqa button,.qa4 button,.pgrid button){font-weight:700!important}
+.pill{font-weight:650}
+.tb .ui-symbol{width:25px;height:25px;vertical-align:0}
+.ico>.ui-symbol,.ei>.ui-symbol{width:30px;height:30px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=57;
+const APP_VERSION=60;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -703,12 +726,12 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
  const total=groups.reduce((a,g)=>a+g.ps.length,0);
  let h=`<div class="filters"><select onchange="R.fph=this.value;render()"><option value="">Alle Phasen</option>${PHASES.map(x=>`<option value="${x.k}" ${fph===x.k?'selected':''}>${x.i} ${x.l}</option>`).join('')}</select><select onchange="R.fenv=this.value;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${fenv===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}<option value="jar" ${fenv==='jar'?'selected':''}>Gläser</option></select></div><div class="muted small" style="margin:0 2px 4px">${total} Pflanze${total==1?'':'n'}</div>`;
  if(!total)h+=`<div class="empty"><div class="big">🌱</div>${fph||fenv?'Keine Pflanzen für diesen Filter.':'Noch keine Pflanzen.'}</div>`;
- groups.forEach(g=>{const c=collapsed.has(g.key);h+=`<button class="ghead" onclick="collapsed.has('${g.key}')?collapsed.delete('${g.key}'):collapsed.add('${g.key}');render()"><span>${esc(g.name)}</span><span class="cnt">${g.ps.length}</span><span class="grow1"></span><span class="muted">${c?'⌄':'⌃'}</span></button>`;
+ groups.forEach(g=>{const c=collapsed.has(g.key);h+=`<button class="ghead" data-env-group="${g.key}" onclick="collapsed.has('${g.key}')?collapsed.delete('${g.key}'):collapsed.add('${g.key}');render()"><span>${esc(g.name)}</span><span class="cnt">${g.ps.length}</span><span class="grow1"></span><span class="muted">${c?'⌄':'⌃'}</span></button>`;
   if(!c)h+=`<div class="cards2">`+g.ps.map(p=>{const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water');return `<button class="prow" data-tone="${get(p.envId)?envTone(get(p.envId)):'steel'}" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="grow1"><div class="pn">${esc(p.name)}${p.strain?` <span class="muted" style="font-weight:400;font-size:13px">· ${esc(p.strain)}</span>`:''}</div><div class="ps"><span style="color:${a.ph.c}">${a.ph.i}</span> ${a.ph.l} · Tag ${a.pday} (Woche ${a.pweek})</div></div>${lw?`<span class="tiny muted">💧 ${ago(lw.date)}</span>`:''}</button>`}).join('')+`</div>`});
  const ge=envs().find(e=>e.kind!=='dry');if(ge)h+=`<button data-new-item class="btn block" style="margin-top:14px" onclick="editPlant(null,'${fenv&&fenv!=='jar'?fenv:ge.id}')">+ Pflanze hinzufügen</button>`;
  return h}
 function phasePills(ps){const c={},d={};ps.forEach(p=>{const a=ageAt(p),k=a.ph.k;c[k]=(c[k]||0)+1;d[k]=Math.max(d[k]||0,a.pday)});
- return PHASES.filter(x=>c[x.k]).map(x=>`<span class="pill"><i style="background:${x.c}"></i>${c[x.k]}× ${x.l} · T${d[x.k]}</span>`).join('')}
+ return PHASES.filter(x=>c[x.k]).map(x=>`<span class="pill">${picsartIcon(x.k,PH[x.k].i)}<i style="background:${x.c}"></i>${c[x.k]}× ${x.l} · T${d[x.k]}</span>`).join('')}
 function envTone(e){if(['teal','indigo','olive','steel','brown'].includes(e.colorTone))return e.colorTone;if(e.kind==='dry')return'brown';const g=envs().filter(x=>x.kind!=='dry');return['teal','indigo','olive','steel'][Math.max(0,g.findIndex(x=>x.id===e.id))%4]}
 function envMeta(e){const dry=e.kind==='dry';return[dry&&!/trocken/i.test(e.name||'')?'Trockenzelt':null,e.size,!dry&&e.schedule?'☀️ '+e.schedule+(e.lightOn&&e.lightOff?' ('+e.lightOn+'–'+e.lightOff+') · jetzt '+(lightAt(e,ymd()+'T'+nowTime())==='on'?'☀️ an':'🌙 aus'):''):null,e.light?e.light+(e.watt?' '+e.watt+' W':''):null,e.medium].filter(Boolean).map(esc).join(' · ')}
 function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button data-action="note" onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
@@ -740,7 +763,7 @@ function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id),dry=e.kin
  if(t==='gallery')h+=gallery(photosOf(ls));
  return h+`</div>`}
 function equipView(e){const it=e.equipment||[];
- return `<div class="card" style="margin-top:14px">${it.length?it.map(x=>`<button data-color="note" class="eqrow" onclick="editEquip('${e.id}','${x.id}')"><span class="ei">${(EQ[x.type]||EQ.other).i}</span><span class="grow1"><b>${esc(x.name||(EQ[x.type]||EQ.other).l)}</b><div class="muted small">${esc((EQ[x.type]||EQ.other).l)}${x.note?' · '+esc(x.note):''}</div></span><span class="muted">›</span></button>`).join(''):`<div class="muted small" style="padding:4px 0 10px">Noch keine Ausrüstung eingetragen. Lüfter, Filter, Befeuchter & Co. helfen dir später, Klima-Probleme einzuordnen.</div>`}</div><button data-color="note" class="btn block" style="margin-top:10px" onclick="editEquip('${e.id}')">+ Ausrüstung hinzufügen</button>`}
+ return `<div class="card" style="margin-top:14px">${it.length?it.map(x=>`<button data-color="note" class="eqrow" data-equip-type="${x.type}" onclick="editEquip('${e.id}','${x.id}')"><span class="ei">${(EQ[x.type]||EQ.other).i}</span><span class="grow1"><b>${esc(x.name||(EQ[x.type]||EQ.other).l)}</b><div class="muted small">${esc((EQ[x.type]||EQ.other).l)}${x.note?' · '+esc(x.note):''}</div></span><span class="muted">›</span></button>`).join(''):`<div class="muted small" style="padding:4px 0 10px">Noch keine Ausrüstung eingetragen. Lüfter, Filter, Befeuchter & Co. helfen dir später, Klima-Probleme einzuordnen.</div>`}</div><button data-color="note" class="btn block" style="margin-top:10px" onclick="editEquip('${e.id}')">+ Ausrüstung hinzufügen</button>`}
 function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.find(y=>y.id===xid):null;let type=x?x.type:'fan';
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Ausrüstung':'Neue Ausrüstung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Art</div><div class="chips">${EQUIP.map(([k,i,l])=>`<button class="chip ${k===type?'on':''}" data-t="${k}">${i} ${l}</button>`).join('')}</div>
@@ -1609,6 +1632,46 @@ if(darkMQ&&darkMQ.addEventListener)darkMQ.addEventListener('change',()=>{if(them
 applyTheme();
 
 
+/* Visual replacements only: stored emoji values and native form options stay intact. */
+const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
+function picsartIcon(key,fallback=''){
+ if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);
+ return '<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+key+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
+}
+const PICSART_EMOJI={"⛺": "tent", "🏕️": "tent", "🧫": "enzyme", "🌙": "lightOff", "⚡": "action", "🐞": "defense", "🛡️": "defense", "🔄": "phase", "🪴": "transplant", "✂️": "prune", "🍂": "drying", "🧪": "feed", "🌡️": "climate", "📷": "photo", "📝": "note", "📓": "note", "🔔": "reminder", "📏": "measure", "🕸️": "net", "🫘": "germination", "🌱": "seedling", "🌿": "veg", "🌸": "flower", "🫙": "curing", "🌾": "harvest", "⚖️": "harvest", "🐛": "problem", "📅": "calendar", "🧬": "strains", "📋": "plan", "📦": "archive", "💾": "export", "📥": "import", "🗑️": "delete", "☁️": "sync", "🌀": "fan", "🌬️": "circ", "🏜️": "dehum", "🔥": "heat", "❄️": "ac", "💡": "lightOn", "☀️": "lightOn", "🚿": "irrig", "🎛️": "ctrl", "🔧": "tools", "🔍": "inspect", "🔁": "repeat", "⟳": "repeat", "📴": "offline", "💧": "feed", "🪣": "feed"};
+const PICSART_MATCH=/⛺|🏕️|🧫|🌙|⚡|🐞|🛡️|🔄|🪴|✂️|🍂|🧪|🌡️|📷|📝|📓|🔔|📏|🕸️|🫘|🌱|🌿|🌸|🫙|🌾|⚖️|🐛|📅|🧬|📋|📦|💾|📥|🗑️|☁️|🌀|🌬️|🏜️|🔥|❄️|💡|☀️|🚿|🎛️|🔧|🔍|🔁|⟳|📴|💧|🪣/gu;
+function applyPicsartIcons(root){
+ if(!root||root.nodeType!==1||root.closest('svg,img,input,textarea,select,script,style,[contenteditable=true]'))return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
+ while(walker.nextNode())nodes.push(walker.currentNode);
+ for(const n of nodes){
+  const parent=n.parentElement;
+  if(parent.closest('svg,img,textarea,select,script,style,[contenteditable=true],.enote,.pname,.pn,.pmname,.header-title,.cap,[data-icon-fallback]'))continue;
+  const text=n.textContent,matches=[...text.matchAll(PICSART_MATCH)];if(!matches.length)continue;
+  const frag=document.createDocumentFragment();let pos=0,changed=false;
+  for(const m of matches){
+   let key=PICSART_EMOJI[m[0]];
+   if(m[0]==='🍂'){
+    const envButton=parent.closest('[data-env],[data-env-group]'),envId=envButton&&(envButton.dataset.env||envButton.dataset.envGroup);
+    const dryName=parent.closest('.ename')&&parent.closest('[data-tent-kind=dry]');
+    const dryHero=parent.closest('.hero')&&R.v==='env'&&get(R.id)&&get(R.id).kind==='dry';
+    if(dryName||dryHero||envId&&get(envId)&&get(envId).kind==='dry'||/Trockenzelt/.test(text))key='dryingTent';
+   }
+   if(m[0]==='✂️'&&(parent.closest('[data-act=train],[data-sec=train],[data-k=train]')||/Training/.test(text)))key='training';
+   const eq=parent.closest('[data-equip-type],[data-t]');
+   if(eq){const type=eq.dataset.equipType||eq.dataset.t;const ek={fan:'fan',circ:'circ',filter:'filter',hum:'hum',dehum:'dehum',heat:'heat',ac:'ac',light:'lightOn',irrig:'irrig',ctrl:'ctrl',other:'tools'}[type];if(ek)key=ek;}
+   if(m[0]==='☁️'&&/nicht erreichbar|offline|lokal|verbinden/i.test(parent.textContent))key='offline';
+   frag.append(document.createTextNode(text.slice(pos,m.index)));
+   const control=parent.closest('button');
+   if(control&&!control.hasAttribute('aria-label')&&!control.textContent.replace(PICSART_MATCH,'').trim())control.setAttribute('aria-label',PICSART_ICONS[key]);
+   const t=document.createElement('template');t.innerHTML=picsartIcon(key,m[0]);frag.append(t.content);pos=m.index+m[0].length;changed=true;
+  }
+  if(changed){frag.append(document.createTextNode(text.slice(pos)));n.replaceWith(frag);}
+ }
+}
+
+Object.assign(IC,{home:picsartIcon('calendar','📅'),leaf:picsartIcon('veg','🌿'),cal:picsartIcon('calendar','📅'),gallery:picsartIcon('photo','📷')});
+
 /* Shared semantic color roles across all views and dynamically created forms. */
 const COLOR_ALIASES={env:'climate',train:'prune',task:'reminder',plant:'phase',problem:'pest',water:'feed',gallery:'photo',charts:'measure',log:'note',info:'note',equip:'note',plants:'phase',more:'note'};
 const COLOR_ROLES=new Set(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net']);
@@ -1618,6 +1681,7 @@ function ensureEnvColors(){if(!cloudReady)return;
 const ROLE_SEL='button,.sec',TONE_SEL='[data-env],[data-pid]';
 const withSelf=(sel,root)=>root.nodeType===1&&root.matches(sel)?[root,...$$(sel,root)]:$$(sel,root);
 function applyColorRoles(root=document){
+ applyPicsartIcons(root===document?document.body:root);
  for(const el of withSelf(ROLE_SEL,root)){
   let key=el.dataset.action||el.dataset.act||el.dataset.a||el.dataset.tab||el.dataset.sec||el.dataset.color;
   if(!key&&el.closest('.pgrid'))key=el.dataset.k;
@@ -1627,7 +1691,7 @@ function applyColorRoles(root=document){
  for(const el of withSelf(TONE_SEL,root)){const p=el.dataset.pid&&get(el.dataset.pid),e=get(el.dataset.env||(p&&p.envId));if(e)el.dataset.tone=envTone(e);}
 }
 /* Nur neu eingefuegte Teilbaeume pruefen statt bei jeder Aenderung das ganze Dokument. */
-new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)applyColorRoles(n)})
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)applyColorRoles(n);else if(n.nodeType===3&&n.parentElement)applyPicsartIcons(n.parentElement)})
  .observe(document.body,{childList:true,subtree:true});
 
 const HEADER_ICON='icon-192.png?v=41';

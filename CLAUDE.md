@@ -64,3 +64,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Seitenbezogene Kopfbereiche mit Titel, Kontext, Kennzahlen und passenden Aktionen; für Heute, Garten, Galerie, Mehr sowie Zelt/Pflanze und Unterseiten.
 - Cannabisblatt mit J als Appsymbol, vollständiger Name in der Navigation daneben. App-, Apple-Touch- und Browser-Icons verwenden dieselbe Gestaltung.
 - Vorhandene Titelbilder bleiben als Vorschaubild im Detailkopf erhalten.
+
+## Freigegebene Picsart-Symbole und Stoffgestaltung (06.12.2026)
+- Farbige, weich plastische Picsart-Bildsymbole verwenden, keine schlichten Linien-Icons. Die 47 lokalen WebP-Dateien liegen unter `assets/icons`; die Herkunft steht in `provenance.json`.
+- Sorten / Strains: stilisierte RNA-Helix. Growzelt und Trockenzelt haben jeweils eigene Motive; Training zeigt eine gebundene Pflanze, Beschneiden eine Schere.
+- Hellmodus: deutlich sichtbare Stoffstruktur in den bestehenden Zeltfarben Türkis, Indigo, Oliv und Beige. Dunkelmodus: schwarzer HOMEBOX-Stoff für Growzelte, silbrige Struktur ohne Schriftzug für Trockenzelte.
+- Schrift etwas kräftiger, die bestehende Schriftfamilie beibehalten. Die Funktionsfarben bleiben bestehen.
+- Symbolersetzung ist rein visuell; gespeicherte Werte, Nutzernotizen und native Formularoptionen nicht in HTML-Symbole umschreiben. Alle Bildsymbole offline mitliefern.
