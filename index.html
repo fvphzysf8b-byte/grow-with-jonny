@@ -514,13 +514,31 @@ html,body{font-weight:500}
 .pill{font-weight:650}
 .tb .ui-symbol{width:25px;height:25px;vertical-align:0}
 .ico>.ui-symbol,.ei>.ui-symbol{width:30px;height:30px}
+.clim>.ui-symbol[data-symbol=climate]{width:22px;height:22px;vertical-align:-.4em}
+/* Phase menus show the same image symbols as cards and logs. */
+select[hidden]{display:none!important}
+.phase-dropdown{position:relative;width:100%}
+.phase-trigger{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--text);font-weight:600;text-align:left}
+.phase-trigger:focus-visible,.phase-option:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phase-chevron{margin-left:auto;color:var(--muted)}
+.phase-options{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 10px 30px #0003;max-height:300px;overflow:auto}
+.phase-options[hidden]{display:none}
+.phase-option{display:flex;align-items:center;gap:9px;min-height:44px;width:100%;padding:8px 10px;border-radius:9px;color:var(--text);text-align:left;font-weight:600}
+.phase-option:hover,.phase-option:focus-visible{background:var(--card2)}
+.phase-option[aria-selected=true]{background:var(--card2);box-shadow:inset 3px 0 var(--accent)}
+.phase-check{margin-left:auto;color:var(--accent)}
+.phase-dropdown .ui-symbol{width:24px;height:24px}
+.phase-dropdown .phase-trigger>span:not(.phase-chevron),.phase-dropdown .phase-option>span{display:inline;margin:0;font:inherit;color:inherit}
+.filters .phase-dropdown{width:auto;min-width:160px}
+.filters .phase-trigger{min-height:42px;padding:8px 12px;border-radius:20px;font-size:14px}
+.phase-dropdown .phase-option>.phase-check{margin-left:auto}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=60;
+const APP_VERSION=61;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1633,12 +1651,12 @@ applyTheme();
 
 
 /* Visual replacements only: stored emoji values and native form options stay intact. */
-const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
+const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "water": "Nährlösung", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "growLight": "Zusatzlicht", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);
- return '<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+key+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
+ return '<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+({climate:'climate-red',lightOn:'light-on-sun',growLight:'lightOn'}[key]||key)+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
 }
-const PICSART_EMOJI={"⛺": "tent", "🏕️": "tent", "🧫": "enzyme", "🌙": "lightOff", "⚡": "action", "🐞": "defense", "🛡️": "defense", "🔄": "phase", "🪴": "transplant", "✂️": "prune", "🍂": "drying", "🧪": "feed", "🌡️": "climate", "📷": "photo", "📝": "note", "📓": "note", "🔔": "reminder", "📏": "measure", "🕸️": "net", "🫘": "germination", "🌱": "seedling", "🌿": "veg", "🌸": "flower", "🫙": "curing", "🌾": "harvest", "⚖️": "harvest", "🐛": "problem", "📅": "calendar", "🧬": "strains", "📋": "plan", "📦": "archive", "💾": "export", "📥": "import", "🗑️": "delete", "☁️": "sync", "🌀": "fan", "🌬️": "circ", "🏜️": "dehum", "🔥": "heat", "❄️": "ac", "💡": "lightOn", "☀️": "lightOn", "🚿": "irrig", "🎛️": "ctrl", "🔧": "tools", "🔍": "inspect", "🔁": "repeat", "⟳": "repeat", "📴": "offline", "💧": "feed", "🪣": "feed"};
+const PICSART_EMOJI={"⛺": "tent", "🏕️": "tent", "🧫": "enzyme", "🌙": "lightOff", "⚡": "action", "🐞": "defense", "🛡️": "defense", "🔄": "phase", "🪴": "transplant", "✂️": "prune", "🍂": "drying", "🧪": "feed", "🌡️": "climate", "📷": "photo", "📝": "note", "📓": "note", "🔔": "reminder", "📏": "measure", "🕸️": "net", "🫘": "germination", "🌱": "seedling", "🌿": "veg", "🌸": "flower", "🫙": "curing", "🌾": "harvest", "⚖️": "harvest", "🐛": "problem", "📅": "calendar", "🧬": "strains", "📋": "plan", "📦": "archive", "💾": "export", "📥": "import", "🗑️": "delete", "☁️": "sync", "🌀": "fan", "🌬️": "circ", "🏜️": "dehum", "🔥": "heat", "❄️": "ac", "💡": "growLight", "☀️": "lightOn", "🚿": "irrig", "🎛️": "ctrl", "🔧": "tools", "🔍": "inspect", "🔁": "repeat", "⟳": "repeat", "📴": "offline", "💧": "water", "🪣": "feed"};
 const PICSART_MATCH=/⛺|🏕️|🧫|🌙|⚡|🐞|🛡️|🔄|🪴|✂️|🍂|🧪|🌡️|📷|📝|📓|🔔|📏|🕸️|🫘|🌱|🌿|🌸|🫙|🌾|⚖️|🐛|📅|🧬|📋|📦|💾|📥|🗑️|☁️|🌀|🌬️|🏜️|🔥|❄️|💡|☀️|🚿|🎛️|🔧|🔍|🔁|⟳|📴|💧|🪣/gu;
 function applyPicsartIcons(root){
  if(!root||root.nodeType!==1||root.closest('svg,img,input,textarea,select,script,style,[contenteditable=true]'))return;
@@ -1659,7 +1677,7 @@ function applyPicsartIcons(root){
    }
    if(m[0]==='✂️'&&(parent.closest('[data-act=train],[data-sec=train],[data-k=train]')||/Training/.test(text)))key='training';
    const eq=parent.closest('[data-equip-type],[data-t]');
-   if(eq){const type=eq.dataset.equipType||eq.dataset.t;const ek={fan:'fan',circ:'circ',filter:'filter',hum:'hum',dehum:'dehum',heat:'heat',ac:'ac',light:'lightOn',irrig:'irrig',ctrl:'ctrl',other:'tools'}[type];if(ek)key=ek;}
+   if(eq){const type=eq.dataset.equipType||eq.dataset.t;const ek={fan:'fan',circ:'circ',filter:'filter',hum:'hum',dehum:'dehum',heat:'heat',ac:'ac',light:'growLight',irrig:'irrig',ctrl:'ctrl',other:'tools'}[type];if(ek)key=ek;}
    if(m[0]==='☁️'&&/nicht erreichbar|offline|lokal|verbinden/i.test(parent.textContent))key='offline';
    frag.append(document.createTextNode(text.slice(pos,m.index)));
    const control=parent.closest('button');
@@ -1669,6 +1687,49 @@ function applyPicsartIcons(root){
   if(changed){frag.append(document.createTextNode(text.slice(pos)));n.replaceWith(frag);}
  }
 }
+
+/* Native values remain the source of truth; phase choices use accessible image buttons. */
+const phaseDropdowns=new WeakMap();
+function upgradePhaseSelects(root){
+ if(!root||root.nodeType!==1)return;
+ const candidates=root.matches('select')?[root]:[...root.querySelectorAll('select')];
+ const enclosing=root.closest('select');if(enclosing&&!candidates.includes(enclosing))candidates.push(enclosing);
+ for(const select of candidates){
+  const options=[...select.options],phases=options.filter(o=>o.value);
+  if(phases.length<2||!phases.every(o=>Object.hasOwn(PH,o.value)))continue;
+  const signature=JSON.stringify([select.value,select.disabled,options.map(o=>[o.value,o.text,o.disabled])]);
+  let state=phaseDropdowns.get(select);if(state&&state.signature===signature)continue;
+  if(!state){
+   const box=document.createElement('div');box.className='phase-dropdown';
+   const trigger=document.createElement('button');trigger.type='button';trigger.className='phase-trigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+   const list=document.createElement('div');list.className='phase-options';list.id='phase-options-'+uid();list.setAttribute('role','listbox');list.setAttribute('aria-label','Phase auswählen');list.hidden=true;
+   trigger.setAttribute('aria-controls',list.id);box.append(trigger,list);select.after(box);select.hidden=true;select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+   state={box,trigger,list,signature:null};phaseDropdowns.set(select,state);
+   const buttons=()=>[...list.querySelectorAll('[role=option]:not([disabled])')];
+   const close=(focus=false)=>{list.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus()};
+   const open=(edge)=>{if(select.disabled)return;list.hidden=false;trigger.setAttribute('aria-expanded','true');const bs=buttons();const b=edge==='first'?bs[0]:edge==='last'?bs.at(-1):bs.find(b=>b.dataset.value===select.value)||bs[0];b&&b.focus({preventScroll:true})};
+   state.close=close;
+   trigger.onclick=()=>list.hidden?open():close();
+   trigger.onkeydown=e=>{if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();open(e.key==='Home'?'first':e.key==='End'?'last':undefined)}else if(e.key==='Escape')close()};
+   list.onkeydown=e=>{const bs=buttons(),i=bs.indexOf(document.activeElement);let n;
+    if(e.key==='ArrowDown')n=(i+1)%bs.length;else if(e.key==='ArrowUp')n=(i-1+bs.length)%bs.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=bs.length-1;
+    else if(e.key==='Escape'){e.preventDefault();close(true);return}else if(e.key==='Tab'){close();return}
+    if(n!==undefined&&bs[n]){e.preventDefault();bs[n].focus()}
+   };
+   list.onclick=e=>{const option=e.target.closest('[role=option]');if(!option||option.disabled)return;select.value=option.dataset.value;state.signature=null;upgradePhaseSelects(select);close(true);select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}))};
+   box.onfocusout=e=>{if(!box.contains(e.relatedTarget))close()};
+   select.addEventListener('change',()=>{state.signature=null;upgradePhaseSelects(select)});
+  }
+  state.signature=signature;state.trigger.disabled=select.disabled;
+  const label=select.getAttribute('aria-label')||select.closest('label')?.querySelector('span')?.textContent||(select.name==='startPhase'?'Startphase':select.name==='phase'?'Phase':'Phase filtern');
+  const selected=options.find(o=>o.value===select.value)||options[0];
+  const content=o=>o.value?picsartIcon(o.value,PH[o.value].i)+'<span>'+esc(PH[o.value].l)+'</span>':'<span>'+esc(o.text)+'</span>';
+  state.trigger.innerHTML=content(selected)+'<span class="phase-chevron" aria-hidden="true">⌄</span>';
+  state.trigger.setAttribute('aria-label',label+': '+(selected.value?PH[selected.value].l:selected.text));
+  state.list.innerHTML=options.map(o=>'<button type="button" class="phase-option" role="option" tabindex="-1" data-value="'+esc(o.value)+'" aria-selected="'+String(o.value===select.value)+'"'+(o.disabled?' disabled':'')+'>'+content(o)+'<span class="phase-check" aria-hidden="true">'+(o.value===select.value?'✓':'')+'</span></button>').join('');
+ }
+}
+document.addEventListener('click',e=>{for(const box of document.querySelectorAll('.phase-dropdown'))if(!box.contains(e.target)){const trigger=box.querySelector('.phase-trigger');box.querySelector('.phase-options').hidden=true;trigger.setAttribute('aria-expanded','false')}});
 
 Object.assign(IC,{home:picsartIcon('calendar','📅'),leaf:picsartIcon('veg','🌿'),cal:picsartIcon('calendar','📅'),gallery:picsartIcon('photo','📷')});
 
@@ -1681,6 +1742,7 @@ function ensureEnvColors(){if(!cloudReady)return;
 const ROLE_SEL='button,.sec',TONE_SEL='[data-env],[data-pid]';
 const withSelf=(sel,root)=>root.nodeType===1&&root.matches(sel)?[root,...$$(sel,root)]:$$(sel,root);
 function applyColorRoles(root=document){
+ upgradePhaseSelects(root===document?document.body:root);
  applyPicsartIcons(root===document?document.body:root);
  for(const el of withSelf(ROLE_SEL,root)){
   let key=el.dataset.action||el.dataset.act||el.dataset.a||el.dataset.tab||el.dataset.sec||el.dataset.color;

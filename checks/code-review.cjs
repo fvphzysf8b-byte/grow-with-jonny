@@ -502,6 +502,45 @@ test('Zeltfarben warten nach dem Anmelden auf den ersten Abruf', () => isolated(
   assert.equal(r.lokal.colorTone, 'indigo', 'Die Zeltfarbe kommt aus der Cloud');
 }));
 
+
+test('Messwerte, Nährstoffe und Beleuchtung behalten unterscheidbare Symbole', () => isolated(async page => {
+  await page.evaluate(async () => {
+    await put({ ...get('a'), schedule: '12/12', lightOn: '17:00', lightOff: '05:00', equipment: [{ id: 'led', type: 'light', name: 'Zusatzlicht' }, { id: 'humidifier', type: 'hum', name: 'Befeuchter' }] });
+    await put({ id: 'symbol-log', type: 'log', envId: 'a', plantIds: ['plant'], date: nowLocal(), acts: ['water', 'feed'], water: { ph: 5.8, ec: 1400 }, nutrients: [{ name: 'Testmix', dose: 2, unit: 'ml/L' }], note: 'Symbolprüfung', photos: [] });
+    setTheme('light'); go({ v: 'today' });
+  });
+  const entry = page.locator('.log-entry').filter({ hasText: 'Symbolprüfung' });
+  await entry.locator('.eicons [data-symbol=water]').waitFor();
+  assert.deepEqual(await entry.locator('.eicons img').evaluateAll(imgs => imgs.map(img => img.dataset.symbol)), ['water', 'feed', 'note'], 'Wassertropfen und Düngerflasche sind verschieden');
+  assert.ok(await entry.locator('[data-symbol=water]').count() >= 2, 'Auch die pH-/EC-Zeile zeigt den Tropfen');
+  assert.match(await page.locator('.ecard .clim [data-symbol=climate]').first().getAttribute('src'), /climate-red\.webp$/);
+  assert.match(await page.locator('.ehead [data-symbol=lightOn]').first().getAttribute('src'), /light-on-sun\.webp$/);
+  await page.evaluate(() => go({ v: 'env', id: 'a', tab: 'equip' }));
+  await page.locator('.eqrow [data-symbol=growLight]').waitFor();
+  assert.match(await page.locator('.eqrow [data-symbol=growLight]').getAttribute('src'), /lightOn\.webp$/, 'Zusatzlicht bleibt ein LED-Panel');
+  assert.equal(await page.locator('.eqrow [data-symbol=hum]').count(), 1, 'Luftbefeuchter bleibt ein eigenes Gerät');
+}));
+
+
+test('Phasenauswahl zeigt Bildsymbole und speichert erst beim Sichern', () => isolated(async page => {
+  await page.evaluate(() => { setTheme('dark'); editLog({ envId: 'a', plantIds: ['plant'], acts: ['phase'] }); });
+  const dropdown = page.locator('.overlay [data-sec=phase] .phase-dropdown');
+  await dropdown.locator('.phase-trigger').waitFor();
+  await dropdown.locator('.phase-trigger').click();
+  assert.equal(await dropdown.locator('[role=option] img').count(), 6);
+  assert.equal(await dropdown.locator('[role=option][data-value=flower] [data-symbol=flower]').count(), 1);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.overlay [name=phase]').inputValue(), 'curing');
+  assert.equal(await page.evaluate(() => !!get('plant').phases.curing), false, 'Auswählen allein ändert keine Pflanzendaten');
+  await dropdown.locator('.phase-trigger').click();
+  await dropdown.locator('[role=option][data-value=flower] img').click();
+  assert.equal(await page.locator('.overlay [name=phase]').inputValue(), 'flower');
+  assert.equal(await dropdown.locator('.phase-trigger').getAttribute('aria-expanded'), 'false');
+  await page.locator('.overlay [data-s]').click();
+  assert.equal(await page.evaluate(() => all('log').find(l => l.acts.includes('phase')).phase), 'flower');
+  assert.ok(await page.evaluate(() => get('plant').phases.flower));
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
