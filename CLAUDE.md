@@ -80,3 +80,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Lesbarkeit der Zeltkarten (06.12.2026)
 - Größe/Licht/Medium sowie Messzeitpunkt/Lichtzustand größer und kontrastreich auf ruhigen, leicht getönten Flächen über der Stofftextur anzeigen.
 - Messzeitpunkt/Lichtzustand als eigene Zeile unter den Klimawerten; Phasenanzeige größer rechts oben neben dem Zeltnamen, ohne Überdeckung auf schmalen Bildschirmen.
+
+- Klima als deutlich sichtbares Paar aus rotem Thermometer und eigenständigem blauem Luftfeuchte-Tropfen anzeigen, auch in kleinen Anzeigen und Knöpfen.

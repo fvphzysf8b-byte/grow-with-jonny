@@ -547,13 +547,16 @@ select[hidden]{display:none!important}
 .tent-phase .pill{padding:5px 10px;font-size:14px;font-weight:700;line-height:1.4;white-space:normal;text-align:right}
 .tent-phase .ui-symbol{width:20px;height:20px}
 .tent-open{align-self:flex-start;margin-top:8px}
+.ui-symbol.climate-humidity{width:.9em;height:1.3em;vertical-align:-.32em;margin-left:-.15em;margin-right:.1em}
+.clim>.ui-symbol.climate-humidity{width:15px;height:20px;vertical-align:-.34em}
+.acts .act>span>.climate-humidity,.qa4>button>span>.climate-humidity{width:18px;height:26px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=62;
+const APP_VERSION=63;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1669,7 +1672,8 @@ applyTheme();
 const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "water": "Nährlösung", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "growLight": "Zusatzlicht", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);
- return '<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+({climate:'climate-red',lightOn:'light-on-sun',growLight:'lightOn'}[key]||key)+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
+ const image='<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+({climate:'climate-thermometer',lightOn:'light-on-sun',growLight:'lightOn'}[key]||key)+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
+ return key==='climate'?image+picsartIcon('water','💧').replace('class="ui-symbol"','class="ui-symbol climate-humidity"').replace('data-symbol="water"','data-symbol="humidity"'):image;
 }
 const PICSART_EMOJI={"⛺": "tent", "🏕️": "tent", "🧫": "enzyme", "🌙": "lightOff", "⚡": "action", "🐞": "defense", "🛡️": "defense", "🔄": "phase", "🪴": "transplant", "✂️": "prune", "🍂": "drying", "🧪": "feed", "🌡️": "climate", "📷": "photo", "📝": "note", "📓": "note", "🔔": "reminder", "📏": "measure", "🕸️": "net", "🫘": "germination", "🌱": "seedling", "🌿": "veg", "🌸": "flower", "🫙": "curing", "🌾": "harvest", "⚖️": "harvest", "🐛": "problem", "📅": "calendar", "🧬": "strains", "📋": "plan", "📦": "archive", "💾": "export", "📥": "import", "🗑️": "delete", "☁️": "sync", "🌀": "fan", "🌬️": "circ", "🏜️": "dehum", "🔥": "heat", "❄️": "ac", "💡": "growLight", "☀️": "lightOn", "🚿": "irrig", "🎛️": "ctrl", "🔧": "tools", "🔍": "inspect", "🔁": "repeat", "⟳": "repeat", "📴": "offline", "💧": "water", "🪣": "feed"};
 const PICSART_MATCH=/⛺|🏕️|🧫|🌙|⚡|🐞|🛡️|🔄|🪴|✂️|🍂|🧪|🌡️|📷|📝|📓|🔔|📏|🕸️|🫘|🌱|🌿|🌸|🫙|🌾|⚖️|🐛|📅|🧬|📋|📦|💾|📥|🗑️|☁️|🌀|🌬️|🏜️|🔥|❄️|💡|☀️|🚿|🎛️|🔧|🔍|🔁|⟳|📴|💧|🪣/gu;
