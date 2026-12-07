@@ -778,13 +778,18 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .lamp-total{margin-left:auto;color:var(--muted);font-weight:650;overflow-wrap:anywhere;text-align:right}
 .lamp-details{padding:4px 0 6px}
 .lamp-summary>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.pest-product-name{display:flex;align-items:center;gap:8px;min-width:0}
+.pest-product-name>.ui-symbol{width:30px;height:30px;flex:none}
+.pest-product-name>span{min-width:0;overflow-wrap:anywhere}
+.pest-preview{display:flex;align-items:center;gap:8px;min-height:36px;font-weight:650;overflow-wrap:anywhere}
+.pest-preview>.ui-symbol{width:30px;height:30px;flex:none}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=78;
+const APP_VERSION=79;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1219,6 +1224,7 @@ function quickAct(kind,envId,plantIds){
  if(r.err)return toast(r.err);if(r.editor){toast(r.msg);return editLog(r.editor)}
  put(r.l);render();toast(r.label,[['Bearbeiten',()=>editLog(get(r.l.id))],['Rückgängig',()=>{del(r.l.id);render()}]])}
 function logActionIcon(l,a){
+ if(a==='pest')return pestIcon(l.pest);
  const pruning=['Beschneiden','Topping','FIM','Entlauben','Lollipopping','Stecklinge genommen'];
  const training=l.training||[];
  const key=a==='train'?(training.length&&training.every(t=>pruning.includes(t))?'prune':'training'):
@@ -1303,7 +1309,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,te
  if(l.phase)L.push(line('🔄','Phase → <b>'+(PH[l.phase]?PH[l.phase].i+' '+PH[l.phase].l:esc(l.phase))+'</b>'));
  if(l.lighting)L.push(line('💡',lightingLogLines(l)));
  if(l.move)L.push(line('⛺',esc(get(l.move.from)?.name||l.move.fromName||'Anzuchtzelt')+' → <b>'+esc(get(l.move.to)?.name||l.move.toName||'Blütezelt')+'</b>'));
- if(l.pest&&l.pest.name)L.push(line('🐞',esc(l.pest.name)+(l.pest.dose!=null?' '+k(fmtN(l.pest.dose,2)+' '+(l.pest.unit||'ml/L')):'')+(l.pest.method?' · '+esc(l.pest.method):'')));
+ if(l.pest&&l.pest.name)L.push(line(pestIcon(l.pest),esc(l.pest.name)+(l.pest.dose!=null?' '+k(fmtN(l.pest.dose,2)+' '+(l.pest.unit||'ml/L')):'')+(l.pest.method?' · '+esc(l.pest.method):'')));
  if(l.problems&&l.problems.length)L.push(line('🐛',l.problems.map(esc).join(', ')));
  if(l.harvest){const p=[];if(l.harvest.wet)p.push('nass '+fmtN(l.harvest.wet,0)+' g');if(l.harvest.dry)p.push('trocken '+fmtN(l.harvest.dry,0)+' g');if(p.length&&l.harvest.n)p.push(l.harvest.n+' Pfl.');if(p.length)L.push(line('⚖️',p.join(' · ')))}
  return L}
@@ -1400,7 +1406,7 @@ function calMove(n){const m=R.month||ymd().slice(0,7);let[y,mo]=m.split('-').map
 /* ================= Aufgaben / Erinnerungen ================= */
 function dueLabel(t){if(!t.due)return'Ohne Datum';const d=dayDiff(ymd(),t.due);return d<0&&!t.done?'Überfällig · '+fmtDay(t.due):d===0?'Heute':d===1?'Morgen':fmtDay(t.due)}
 function taskRow(t){const late=t.due&&t.due<ymd()&&!t.done,e=get(t.envId),rep=REPEATS.find(r=>r[0]===t.repeat),c=t.act?ACOL[t.act]:null;
- return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" style="${c?(t.done?`background:${c};border-color:${c}`:`border-color:${c}`):''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt">${t.done?'✓':''}</button><button data-color="reminder" class="grow1" style="text-align:left" onclick="editTask(get('${t.id}'))"><div class="tt">${esc(t.title)}</div><div class="due ${late?'late':''}">${dueLabel(t)}${e?' · '+esc(e.name):''}${t.act&&t.act!=='env'?' · wird beim Abhaken geloggt':''}${t.repeat?' · 🔁 '+(rep?rep[1]:''):''}</div></button></div>`}
+ return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" style="${c?(t.done?`background:${c};border-color:${c}`:`border-color:${c}`):''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt">${t.done?'✓':''}</button><button data-color="reminder" class="grow1" style="text-align:left" onclick="editTask(get('${t.id}'))"><div class="tt">${taskTitleHTML(t)}</div><div class="due ${late?'late':''}">${dueLabel(t)}${e?' · '+esc(e.name):''}${t.act&&t.act!=='env'?' · wird beim Abhaken geloggt':''}${t.repeat?' · 🔁 '+(rep?rep[1]:''):''}</div></button></div>`}
 function completeTask(t,logId){
  t.done=true;if(logId)t.logId=logId;
  if(t.repeat&&!t.nextId){let nd=addDays(t.due||ymd(),t.repeat);while(nd<=ymd())nd=addDays(nd,t.repeat);
@@ -1453,20 +1459,34 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
   :`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>iPhone & Mac abgleichen</b><div class="muted small">${sb?'Mit demselben Konto auf beiden Geräten anmelden – Einträge und Fotos erscheinen dann überall.':'Cloud gerade nicht erreichbar (offline?). Die App funktioniert trotzdem.'}</div></div></div>${sb?`<button class="btn primary block" style="margin-top:12px" onclick="authSheet()">Anmelden / Konto erstellen</button>`:''}</div>`}
  <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','📱 Wie iPhone/Mac']].map(([k,l])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div></div>
  <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${envs().length} Zelte · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
+function pestSymbolKey(product){
+ const name=(typeof product==='string'?product:product?.name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/gelbtafel|blautafel|klebtafel/.test(name))return'pestTraps';
+ if(/knoblauch/.test(name))return'pestGarlic';
+ if(/neem/.test(name))return'pestNeem';
+ if(/schwefel/.test(name))return'pestSulfur';
+ if(/nikotin|nicotin/.test(name))return'pestNicotine';
+ if(/purolyt/.test(name))return'pestPurolyte';
+ return'defense';
+}
+function pestIcon(product){const key=pestSymbolKey(product);return picsartIcon(Object.hasOwn(PICSART_ICONS,key)?key:'defense','🐞')}
+function pestPreview(product){return `<span class="pest-preview">${pestIcon(product)}<span>${esc(product?.name||'Abwehrmittel')}</span></span>`}
+function taskTitleHTML(t){const product=t.act==='pest'&&get(t.pestId);return product?pestIcon(product)+' '+esc(t.title.replace(/^🐞\s*/,'')):esc(t.title)}
 const pestProducts=()=>all('pestp').sort(byName);
 const pestText=x=>esc(x.name)+(x.dose!=null?' '+fmtN(x.dose,2)+' '+(x.unit||'ml/L'):'')+(x.method?' · '+esc(x.method):'');
 function vPests(){const ps=pestProducts();
  return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehr“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
- (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(get('${x.id}'))"><div class="pname">🐞 ${esc(x.name)}</div><div class="eline muted">${pestText(x)}${x.notes?' · '+esc(x.notes):''}</div></button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
+ (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(get('${x.id}'))"><div class="pname pest-product-name">${pestIcon(x)}<span>${esc(x.name)}</span></div><div class="eline muted" data-user-text>${pestText(x)}${x.notes?' · '+esc(x.notes):''}</div></button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
  `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
 function editPest(x){let method=x?x.method||'':'';
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Mittel bearbeiten':'Neues Mittel'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div class="lbl">Name</div><input name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
+ <div data-product-preview>${pestPreview(x)}</div><div class="lbl">Name</div><input name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
  <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(x&&x.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div>
  <div class="lbl">Methode</div><div class="chips">${PEST_METHODS.map(m=>`<button class="chip ${method===m?'on':''}" data-m="${m}">${m}</button>`).join('')}</div>
  <div class="lbl">Notiz</div><input name="notes" value="${esc(x?x.notes||'':'')}" placeholder="z. B. nur bis Blüte-Woche 2, abends sprühen">
  <datalist id="pestlist2">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Mittel löschen</button>`:''}</div></div>`);
+ $('[name=name]',o).addEventListener('input',()=>{$('[data-product-preview]',o).innerHTML=pestPreview({name:$('[name=name]',o).value.trim()})});
  $$('[data-m]',o).forEach(b=>b.onclick=()=>{method=method===b.dataset.m?'':b.dataset.m;$$('[data-m]',o).forEach(y=>y.classList.toggle('on',y.dataset.m===method))});
  const d=$('[data-del]',o);if(d)d.onclick=()=>{del(x.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
@@ -1841,7 +1861,7 @@ function editLog(seed={}){
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
   <div class="sec" data-sec="problem"><h4>🐛 Problem</h4><div class="chips" data-multi="problems">${PROBLEMS.map(t=>`<button class="chip ${(e0.problems||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
-  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel / Pflanzenschutz</h4>${pestProducts().length?`<select data-pestp style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):''}</option>`).join('')}</select>`:''}<div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel / Pflanzenschutz</h4>${pestProducts().length?`<select data-pestp style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):''}</option>`).join('')}</select>`:''}<div data-log-pest-preview ${e0.pest?.name?'':'hidden'}>${e0.pest?.name?pestPreview(e0.pest):''}</div><div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="sec" data-sec="phase"><h4>🔄 Phase</h4><select name="phase"></select><div class="muted small" style="margin-top:6px">Setzt bei den gewählten Pflanzen das Startdatum dieser Phase.</div></div>
   <div class="sec" data-sec="move"><h4>⛺ Ins Zelt verschieben</h4><label class="field"><span>Zielzelt</span><select name="moveTo"></select></label><div class="muted small" style="margin-top:6px">Die ausgewählten Pflanzen ziehen mit ihren Einträgen und Fotos um. Ihre Phase bleibt unverändert.</div></div>
   <div class="lbl">Fotos</div><div class="photos" id="phs"></div>
@@ -1867,7 +1887,8 @@ function editLog(seed={}){
   $$('[data-env]',o).forEach(x=>x.classList.toggle('on',x===b));sel=new Set(defSel(eid));drawPlants();drawPhaseSel();if(e0.lighting)$$('[data-env],[data-pid],[data-all],[name=date]',o).forEach(b=>b.disabled=true);drawMoveTargets();drawActions();upV();planSel=null;drawPlan(!ex);drawAddons(true)});
  $$('[data-multi] .chip',o).forEach(b=>b.onclick=()=>b.classList.toggle('on'));
  $$('[data-single] .chip',o).forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');$$('.chip',b.parentElement).forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on')});
- const pp=$('[data-pestp]',o);if(pp)pp.onchange=ev=>{const x=get(ev.target.value);ev.target.value='';if(!x)return;$('[name=p_name]',o).value=x.name;$('[name=p_dose]',o).value=x.dose??'';$('[name=p_unit]',o).value=x.unit||'ml/L';$$('[data-single=pmethod] .chip',o).forEach(b=>b.classList.toggle('on',b.dataset.v===x.method))};
+ const drawPestPreview=()=>{const preview=$('[data-log-pest-preview]',o),name=$('[name=p_name]',o).value.trim();preview.hidden=!name;preview.innerHTML=name?pestPreview({name}):''};$('[name=p_name]',o).addEventListener('input',drawPestPreview);
+ const pp=$('[data-pestp]',o);if(pp)pp.onchange=ev=>{const x=get(ev.target.value);ev.target.value='';if(!x)return;$('[name=p_name]',o).value=x.name;$('[name=p_dose]',o).value=x.dose??'';$('[name=p_unit]',o).value=x.unit||'ml/L';$$('[data-single=pmethod] .chip',o).forEach(b=>b.classList.toggle('on',b.dataset.v===x.method));drawPestPreview()};
  if(seed.focusNote)setTimeout(()=>{const t=$('[name=note]',o);t&&t.focus()},300);
  const box=$('#nrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  let mixName=e0.mixName||'';
@@ -2091,6 +2112,7 @@ applyTheme();
 
 /* Visual replacements only: stored emoji values and native form options stay intact. */
 const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "water": "Nährlösung", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "growLight": "Zusatzlicht", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
+Object.assign(PICSART_ICONS,{"pestTraps": "Gelbtafeln & Blautafeln", "pestGarlic": "Knoblauchsud", "pestNeem": "Neemöl", "pestSulfur": "Netzschwefel", "pestNicotine": "Nikotin", "pestPurolyte": "Purolyte"});
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);
  const image='<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+({climate:'climate-thermometer',lightOn:'light-on-sun',growLight:'lightOn'}[key]||key)+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
@@ -2099,12 +2121,12 @@ function picsartIcon(key,fallback=''){
 const PICSART_EMOJI={"⛺": "tent", "🏕️": "tent", "🧫": "enzyme", "🌙": "lightOff", "⚡": "action", "🐞": "defense", "🛡️": "defense", "🔄": "phase", "🪴": "transplant", "✂️": "prune", "🍂": "drying", "🧪": "feed", "🌡️": "climate", "📷": "photo", "📝": "note", "📓": "note", "🔔": "reminder", "📏": "measure", "🕸️": "net", "🫘": "germination", "🌱": "seedling", "🌿": "veg", "🌸": "flower", "🫙": "curing", "🌾": "harvest", "⚖️": "harvest", "🐛": "problem", "📅": "calendar", "🧬": "strains", "📋": "plan", "📦": "archive", "💾": "export", "📥": "import", "🗑️": "delete", "☁️": "sync", "🌀": "fan", "🌬️": "circ", "🏜️": "dehum", "🔥": "heat", "❄️": "ac", "💡": "growLight", "☀️": "lightOn", "🚿": "irrig", "🎛️": "ctrl", "🔧": "tools", "🔍": "inspect", "🔁": "repeat", "⟳": "repeat", "📴": "offline", "💧": "water", "🪣": "feed"};
 const PICSART_MATCH=/⛺|🏕️|🧫|🌙|⚡|🐞|🛡️|🔄|🪴|✂️|🍂|🧪|🌡️|📷|📝|📓|🔔|📏|🕸️|🫘|🌱|🌿|🌸|🫙|🌾|⚖️|🐛|📅|🧬|📋|📦|💾|📥|🗑️|☁️|🌀|🌬️|🏜️|🔥|❄️|💡|☀️|🚿|🎛️|🔧|🔍|🔁|⟳|📴|💧|🪣/gu;
 function applyPicsartIcons(root){
- if(!root||root.nodeType!==1||root.closest('svg,img,input,textarea,select,script,style,[contenteditable=true]'))return;
+ if(!root||root.nodeType!==1||root.closest('svg,img,input,textarea,select,script,style,[contenteditable=true],[data-user-text]'))return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
  while(walker.nextNode())nodes.push(walker.currentNode);
  for(const n of nodes){
   const parent=n.parentElement;
-  if(parent.closest('svg,img,textarea,select,script,style,[contenteditable=true],.enote,.pname,.pn,.pmname,.header-title,.cap,[data-icon-fallback]'))continue;
+  if(parent.closest('svg,img,textarea,select,script,style,[contenteditable=true],.enote,.pname,.pn,.pmname,.header-title,.cap,[data-icon-fallback],[data-user-text]'))continue;
   const text=n.textContent,matches=[...text.matchAll(PICSART_MATCH)];if(!matches.length)continue;
   const frag=document.createDocumentFragment();let pos=0,changed=false;
   for(const m of matches){
