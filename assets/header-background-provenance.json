@@ -1,0 +1,16 @@
+{
+  "file": "header-botanical-v75.webp",
+  "provider": "Picsart",
+  "model": "gpt-image-2.6-sunburst",
+  "date": "2026-12-07",
+  "source": "https://gcdn.picsart.com/pipeline-output/ab32a415-2f2c-4ed3-a78a-b6291d024a47.webp",
+  "prompt": "Create a wide decorative botanical background for the header of the Grow with Jonny garden journal app, landscape 16:9. Refined soft flowing botanical illustration with a few recognizable cannabis leaf silhouettes and fine curved leaf veins confined to the far left and right outer edges, subtle organic paper-like grain, gentle pale mint, sage green and muted teal palette with a tiny hint of cool blue. The central 70 percent must remain nearly empty, uniform pale mint, very low contrast and calm for readable interface text. Elegant cohesive app artwork, softly layered, no dramatic lighting. No lettering, no logo, no icons, no UI, no border, no watermark. It must crop well into a shallow wide header and also a taller mobile header, with edge leaves still visible but never competing with foreground text.",
+  "optimization": {
+    "tool": "cwebp",
+    "quality": 82,
+    "dimensions": [
+      1824,
+      1024
+    ]
+  }
+}
