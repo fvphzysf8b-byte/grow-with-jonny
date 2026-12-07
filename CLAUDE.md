@@ -146,3 +146,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Kopfbereiche nutzen ein lokales, mit Picsart erzeugtes botanisches Randmotiv. Im Dunkelmodus zurückhaltend abdunkeln, im Hellmodus sanft einblenden; die Mitte bleibt ruhig. Bild im Offline-Cache mitliefern.
 
 - Aufgaben im Header ausdrücklich als schmale, transparente Zeilen mit Trennlinien darstellen. Titel und Metadaten wo möglich nebeneinander; keine großen Erinnerungskarten. Schrift lesbar halten und beide Aktionen direkt bedienbar lassen.
+
+
+## Kalender-Meilensteine (08.12.2026)
+- Aktive Blüteziele als ungefähre Ernteplanung aus derselben Pflanzen-/Sortendauer bzw. 60 Tagen zeigen. Nach Trocknungs-/Curingstart oder Archivierung keine geplanten Ernten mehr ableiten. Keine automatische Ernte.
+- Curing auf Nutzerwunsch nicht als zusätzlichen Kalendertermin anzeigen. Erfasste Phasenstarts bis zur Trocknung (auch historisch/archiviert), Lichtänderungen und Zeltumzüge im Kalender markieren. Keine unbestätigten Trocknungs-/Curingtermine schätzen.
+- Ziele nach Zelt/Datum/Dauer gruppieren, Phasenstarts nach Phase/Datum. Beim Antippen betroffene Pflanzen zeigen; heutige Zeltzuordnung nicht als historischen Standort behaupten.
+- Kalenderlegende mit verständlichen Texten und farbigen Markern; Tagesauswahl benennt Marker auch für Screenreader. Nächstes Blüteziel direkt anspringbar.

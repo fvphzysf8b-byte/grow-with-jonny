@@ -952,6 +952,59 @@ test('Compact task header fits both themes and keeps long lists accessible',()=>
  assert.match(await page.locator('.overlay [name=title]').inputValue(),/Netz spannen/);
 }));
 
+
+async function calendarFixture(page){
+ await page.evaluate(async()=>{
+  await put({...get('plant'),phases:{veg:addDays(ymd(),-40),flower:addDays(ymd(),-22)}});
+  await put({id:'cal-flower',type:'plant',name:'Zweite Blüte',envId:'a',phases:{flower:addDays(ymd(),-22)}});
+  go({v:'cal'});
+ });
+}
+test('Calendar groups harvest planning, jumps to its month and opens the affected plants',()=>isolated(async page=>{
+ await calendarFixture(page);const target=await page.evaluate(()=>flowerTarget(get('plant')).date);
+ assert.equal(await page.evaluate(()=>calendarPlantDates().find(e=>e.kind==='goal').plantIds.length),2);
+ await page.locator('.calendar-next-goal').click();assert.equal(await page.evaluate(()=>R.sel),target);assert.equal(await page.evaluate(()=>R.month),target.slice(0,7));
+ assert.equal(await page.locator(`[data-calendar-date="${target}"] .cal-dot-goal`).count(),1);
+ assert.match(await page.locator(`[data-calendar-date="${target}"]`).getAttribute('aria-label'),/Ungefähres Blüteziel für 2 Pflanzen/);
+ assert.equal(await page.locator('[data-calendar-kind=goal]').count(),1);assert.doesNotMatch(await page.locator('.calwrap').innerText(),/Nichts an diesem Tag/);
+ await page.locator('[data-calendar-kind=goal]').click();assert.equal(await page.locator('[data-calendar-plant]').count(),2);
+ assert.match(await page.locator('.overlay').innerText(),/keine automatische Ernte/);
+ await page.locator('[data-calendar-plant="plant"]').click();assert.equal(await page.evaluate(()=>R.id),'plant');
+ assert.equal(await page.evaluate(()=>get('plant').phases.drying),undefined);
+}));
+test('Calendar respects strain and plant goals and stops planning after drying or archive',()=>isolated(async page=>{
+ await calendarFixture(page);await page.evaluate(async()=>{
+  await put({id:'cal-strain',type:'strain',name:'Kalendersorte',flowerWeeks:9});
+  await put({...get('plant'),strain:'Kalendersorte'});await put({...get('cal-flower'),flowerDays:55});render();
+ });
+ assert.deepEqual(await page.evaluate(()=>calendarPlantDates().filter(e=>e.kind==='goal').map(e=>e.detail).sort()),['Zelt A · 55 Blütetage','Zelt A · 63 Blütetage']);
+ await page.evaluate(async()=>{await put({...get('plant'),phases:{...get('plant').phases,drying:ymd()}});await put({...get('cal-flower'),archived:true});render();});
+ assert.equal(await page.locator('.calendar-next-goal').count(),0);assert.equal(await page.evaluate(()=>calendarPlantDates().filter(e=>e.kind==='goal').length),0);
+ assert.match(await page.locator('.calendar-event').innerText(),/Trocknungsstart/);
+}));
+test('Calendar shows recorded phase and important changes without Curing milestones',()=>isolated(async page=>{
+ await calendarFixture(page);await page.evaluate(async()=>{
+  await put({...get('plant'),phases:{flower:addDays(ymd(),-22),drying:ymd(),curing:addDays(ymd(),1)}});
+  await put({id:'cal-light',type:'log',date:nowLocal(),envId:'a',acts:['light'],plantIds:['plant'],note:'Lampe geändert',photos:[]});
+  await put({id:'cal-move',type:'log',date:nowLocal(),envId:'a',acts:['move'],plantIds:['plant'],note:'Zelt gewechselt',photos:[]});
+  await put({id:'cal-curing-log',type:'log',date:addDays(ymd(),1)+'T12:00',envId:'a',acts:['harvest','phase'],phase:'curing',plantIds:['plant'],photos:[]});
+  selectCalendarDate(ymd());
+ });
+ assert.match(await page.locator('.calwrap').innerText(),/Trocknungsstart/);assert.match(await page.locator('.calwrap').innerText(),/Lampe geändert/);assert.match(await page.locator('.calwrap').innerText(),/Zelt gewechselt/);
+ assert.equal(await page.locator('.cal-dot-phase').count()>0,true);
+ assert.equal(await page.evaluate(()=>calendarPlantDates().some(e=>e.title.includes('Curing'))),false);
+ await page.evaluate(()=>selectCalendarDate(addDays(ymd(),1)));assert.equal(await page.locator('.calendar-event').count(),0);assert.equal(await page.locator('.cal button.sel .cal-dot-phase').count(),0);
+}));
+test('Calendar milestones fit both themes and narrow screens, including a busy day',()=>isolated(async page=>{
+ await calendarFixture(page);await page.evaluate(async()=>{const d=flowerTarget(get('plant')).date;await put({id:'cal-task',type:'task',title:'Kontrolle',due:d});await put({id:'cal-note',type:'log',date:d+'T12:00',envId:'a',acts:[],note:'Kontrolle',photos:[]});await put({id:'cal-dry',type:'plant',name:'Trocknung',envId:'dry',phases:{drying:d}});selectCalendarDate(d);});
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);render()},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Calendar fits '+width+' '+theme);
+  assert.equal(await page.locator('.cal button.sel .dots i').count(),4);
+  if(width===665)await page.screenshot({path:'/private/tmp/calendar-milestones-'+theme+'.png',fullPage:true});
+ }
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
