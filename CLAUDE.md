@@ -94,3 +94,6 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Kompakte Übersicht (07.12.2026)
 - Ohne fällige Aufgaben/Zusätze zeigt Heute eine schmale Statuszeile mit „+ Erinnerung“. Fällige Aufgaben und kommende Erinnerungen bleiben vollständig erhalten.
 - Zeltkarten bündeln Klima, Messzeitpunkt und Enzymstatus in einer gemeinsamen, passend getönten ruhigen Innenfläche. Stoffstruktur bleibt um die Fläche sichtbar; Hell-/Dunkel- und silbrige Trockenzeltgestaltung beachten.
+- Klimawerte in eigenen Spalten für Temperatur, Luftfeuchte und VPD; Trockenzelte zeigen nur Temperatur und Luftfeuchte. Vorhandene Warnlogik bleibt erhalten, Hinweise stehen beim betroffenen Wert. Fehlende Werte als Gedankenstrich.
+- Zelt-Metadaten: Lichtplan und aktueller Lichtzustand in einer Zeile, Größe/LED/Medium darunter. Alle vorhandenen Angaben erhalten.
+- Die drei Aktionsknöpfe der Zeltkarten bleiben auch mobil gleich groß in einer gemeinsamen Reihe; Funktionsfarben und Picsart-Motive erhalten.

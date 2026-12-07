@@ -627,13 +627,32 @@ select[hidden]{display:none!important}
 .tent-info>.clim{margin-top:0;font-size:15px;line-height:1.55}
 :root[data-theme] .tent-surface .tent-info .clim>.muted.small{padding:0;margin-top:3px;background:none;border-radius:0;color:var(--muted);font-weight:600}
 .tent-info>.small{line-height:1.6}
+
+/* Clear metric columns, two metadata lines and equally sized card actions. */
+.climate-grid{display:grid;grid-template-columns:repeat(var(--climate-columns,3),minmax(0,1fr));gap:10px}
+.climate-metric{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.climate-label{font-size:13px;font-weight:600;color:var(--muted)}
+.climate-metric>b{font-size:20px;line-height:1.3;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.climate-metric b small{font-size:13px;font-weight:600}
+.climate-warning{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.climate-status{display:block;margin-top:4px}
+:root[data-theme] .tent-surface .tent-info .clim>.climate-stamp{margin-top:8px;line-height:1.6}
+.climate-stamp>.ui-symbol{width:22px;height:22px;vertical-align:-.4em}
+.climate-stamp>.climate-humidity{width:15px;height:20px;margin-left:-3px}
+.tent-light-line,.tent-details-line{display:block}
+.tent-details-line{margin-top:3px;color:var(--muted);font-weight:600}
+.ecard>.eqa{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.ecard>.eqa button{min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;padding:8px 4px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.ecard>.eqa button>.ui-symbol{width:23px;height:23px;vertical-align:0}
+.ecard>.eqa button>.climate-humidity{width:16px;height:22px;margin-left:-3px;margin-right:0}
+@media(max-width:359px){.climate-grid{gap:6px}.climate-metric>b{font-size:18px}.climate-label{font-size:12px}.climate-metric b small{font-size:12px}.ecard>.eqa button{flex-direction:column}.ecard>.eqa button[data-action=climate]{display:block}.ecard>.eqa button[data-action=climate]>.ui-symbol{vertical-align:-.4em}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=67;
+const APP_VERSION=68;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -770,8 +789,9 @@ function lightAt(e,date){if(!e||e.kind==='dry'||!e.lightOn||!e.lightOff||!date||
  return (a<b?(x>=a&&x<b):(x>=a||x<b))?'on':'off'}
 const lightTag=s=>s==='on'?'☀️ Licht an':s==='off'?'🌙 Licht aus':'';
 function climLine(e){const l=lastClimate(e);if(!l)return `<div class="clim muted">🌡️ Noch kein Klima eingetragen</div>`;
- const t=l.env.temp,h=l.env.rh,v=vpd(t,h);const parts=[t!=null?fmtN(t)+' °C':null,h!=null?fmtN(h,0)+' %':null,v!=null&&e.kind!=='dry'?'VPD '+fmtN(v,2):null].filter(Boolean).join(' · ');
- const st=statusHTML(t,h,envPhase(e));const lt=lightAt(e,l.date);return `<div class="clim">🌡️ <b>${parts}</b> <span class="muted small">${agoT(l.date)}${lt?' · gemessen bei '+(lt==='on'?'☀️ Licht an':'🌙 Licht aus'):''}</span>${st?'<br>'+st:''}</div>`}
+ const t=l.env.temp,h=l.env.rh,v=vpd(t,h),dry=e.kind==='dry',phase=envPhase(e),check=climateCheck(t,h,phase),lt=lightAt(e,l.date);
+ const metric=(label,value,unit,issues)=>`<div class="climate-metric"><span class="climate-label">${label}</span><b>${value==null?'—':fmtN(value,label==='VPD'?2:label==='Luftfeuchte'?0:1)}${value==null?'':` <small>${unit}</small>`}</b>${issues.length?`<span class="climate-warning st bad">⚠︎ ${issues.join(', ')}</span>`:''}</div>`;
+ return `<div class="clim"><div class="climate-grid" style="--climate-columns:${dry?2:3}">${metric('Temperatur',t,'°C',check.iss.filter(x=>x==='zu kalt'||x==='zu warm'))}${metric('Luftfeuchte',h,'%',check.iss.filter(x=>x.startsWith('RLF')).map(x=>x.replace('RLF ','')))}${dry?'':metric('VPD',v,'kPa',check.iss.filter(x=>x.startsWith('VPD')).map(x=>x.replace('VPD ','')))}</div><span class="muted small climate-stamp">🌡️ ${agoT(l.date)}${lt?' · gemessen bei '+lightTag(lt):''}</span>${check.tg&&!check.iss.length?`<span class="climate-status st ok">✓ Im Zielbereich (${PH[phase].l})</span>`:''}</div>`}
 
 /* ================= Navigation ================= */
 const ROOTS=['today','garden','gallery','more'];
@@ -854,7 +874,10 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
 function phasePills(ps){const c={},d={};ps.forEach(p=>{const a=ageAt(p),k=a.ph.k;c[k]=(c[k]||0)+1;d[k]=Math.max(d[k]||0,a.pday)});
  return PHASES.filter(x=>c[x.k]).map(x=>`<span class="pill">${picsartIcon(x.k,PH[x.k].i)}<i style="background:${x.c}"></i>${c[x.k]}× ${x.l} · T${d[x.k]}</span>`).join('')}
 function envTone(e){if(['teal','indigo','olive','steel','brown'].includes(e.colorTone))return e.colorTone;if(e.kind==='dry')return'brown';const g=envs().filter(x=>x.kind!=='dry');return['teal','indigo','olive','steel'][Math.max(0,g.findIndex(x=>x.id===e.id))%4]}
-function envMeta(e){const dry=e.kind==='dry';return[dry&&!/trocken/i.test(e.name||'')?'Trockenzelt':null,e.size,!dry&&e.schedule?'☀️ '+e.schedule+(e.lightOn&&e.lightOff?' ('+e.lightOn+'–'+e.lightOff+') · jetzt '+(lightAt(e,ymd()+'T'+nowTime())==='on'?'☀️ an':'🌙 aus'):''):null,e.light?e.light+(e.watt?' '+e.watt+' W':''):null,e.medium].filter(Boolean).map(esc).join(' · ')}
+function envMeta(e){const dry=e.kind==='dry';
+ const details=[dry&&!/trocken/i.test(e.name||'')?'Trockenzelt':null,e.size,e.light?e.light+(e.watt?' '+e.watt+' W':''):null,e.medium].filter(Boolean).map(esc).join(' · ');
+ const light=!dry&&e.schedule?'☀️ '+esc(e.schedule)+(e.lightOn&&e.lightOff?' ('+esc(e.lightOn)+'–'+esc(e.lightOff)+') · jetzt '+(lightAt(e,ymd()+'T'+nowTime())==='on'?'☀️ an':'🌙 aus'):''):'';
+ return (light?'<span class="tent-light-line">'+light+'</span>':'')+(details?'<span class="tent-details-line">'+details+'</span>':'');}
 function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button data-action="note" onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
 function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry';
  let h=`<div class="ecard tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}"><button class="ehead" onclick="go({v:'env',id:'${e.id}',tab:'plants'})"><div class="grow1"><div class="tent-heading"><div class="ename">${dry?'🍂':'⛺'} ${esc(e.name)}</div><div class="pills tent-phase">${phasePills(ps)}${ps.length?'':`<span class="pill">${dry?'Leer':'Keine Pflanzen'}</span>`}</div></div><div class="muted small">${envMeta(e)||'Tippen zum Einrichten'}</div></div><span class="muted tent-open">›</span></button>
