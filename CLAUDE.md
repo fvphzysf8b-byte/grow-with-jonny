@@ -102,3 +102,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Zelt-, Pflanzen-, Eintrags- und Klimaformulare bestätigen erst nach abgeschlossenem IndexedDB-Commit. Zusammengehörige Datensätze und ihre Outbox-Einträge werden atomar geschrieben; die Anzeige wird erst danach aktualisiert.
 - Bei fehlgeschlagener Formularspeicherung bleiben Eingaben offen und unverändert. Mehrfachklicks während des Speicherns abfangen. Tests warten auf den sichtbaren Abschluss des Formulars, ohne künstliche Speicher-Barrieren.
 - Klimaeingaben: Luftfeuchte 0–100 %, Temperatur oberhalb des absoluten Nullpunkts. Vorhandene importierte Altdaten nicht automatisch verändern.
+
+## Anzucht ins Blütezelt (07.12.2026)
+- Im Anzuchtzelt ersetzt „Ins Zelt verschieben“ die Phase-Aktion für neue Einträge. Pflanzen auswählen, anschließend eines der anderen Grow-/Blütezelte als Ziel wählen; Trockenzelte und weitere Anzuchtzelte sind keine Ziele.
+- Anzuchtzelte werden an ihrer Art `nursery` oder Namen mit Anzucht/Steckling/Jungpflanzen erkannt. Die Art lässt sich im Zeltformular wählen.
+- Verschieben ändert ausschließlich den Standort, nicht die Phase oder Phasendaten. Pflanzen-IDs, Einträge und Fotos bleiben erhalten; die Pflanzenhistorie erscheint auch in Tagebuch/Galerie des aktuellen Zelts. Zeltklima bleibt dem ursprünglichen Messort zugeordnet.
+- Pflanzen und Umzugseintrag (`acts:['move']`, `move:{from,to,fromName,toName}`) atomar speichern. Bearbeiten eines alten Umzugseintrags darf den Umzug nicht erneut ausführen.

@@ -586,6 +586,90 @@ test('Climate editors reject humidity outside 0–100 percent', () => isolated(a
     await saveSheet(page);
   }
 }));
+async function nurseryFixture(page){
+  await page.evaluate(async()=>{
+    await put({id:'nursery',type:'env',kind:'grow',name:'Anzuchtzelt',schedule:'18/6'});
+    for(const id of ['a','b'])await put({...get(id),name:id==='a'?'Blütezelt 1':'Blütezelt 2'});
+    await put({...get('plant'),envId:'nursery',cover:'nursery-photo'});
+    await put({id:'stay',type:'plant',name:'Bleibt in der Anzucht',envId:'nursery',phases:{veg:ymd()},archived:false});
+    await put({...get('log'),envId:'nursery',plantIds:['plant','stay'],photos:['nursery-photo'],note:'Gemeinsame Anzuchtnotiz'});
+    await put({id:'nursery-climate',type:'log',envId:'nursery',plantIds:[],date:nowLocal(),acts:['env'],env:{temp:24,rh:65},photos:[]});
+    await putPhoto(new Blob(['photo'],{type:'image/jpeg'}),'nursery-photo');
+    editLog({envId:'nursery'});
+  });
+}
+for(const target of ['a','b'])test(`Nursery transfer to ${target} keeps selection, phase, shared history and photos`,()=>isolated(async page=>{
+  await nurseryFixture(page);
+  assert.equal(await page.locator('.overlay [data-act=phase]').count(),0);
+  await page.locator('.overlay [data-act=move]').click();
+  assert.deepEqual(await page.locator('.overlay [name=moveTo] option').evaluateAll(os=>os.map(o=>o.value)),['','a','b']);
+  await page.locator('.overlay [name=moveTo]').selectOption(target);
+  await page.locator('.overlay [data-pid=stay]').click();
+  const before=await page.evaluate(()=>({phases:get('plant').phases,history:get('log')}));
+  await saveSheet(page);
+  const state=await page.evaluate(target=>({where:get('plant').envId,stay:get('stay').envId,phases:get('plant').phases,cover:get('plant').cover,history:get('log'),logs:logsOfEnv(target,true).map(l=>l.id),climate:lastClimate(get(target)),transfer:all('log').find(l=>l.move),outbox:[...outbox.keys()]}),target);
+  assert.equal(state.where,target);assert.equal(state.stay,'nursery');assert.deepEqual(state.phases,before.phases);assert.deepEqual(state.history,before.history);
+  assert.equal(state.cover,'nursery-photo');assert.ok(state.logs.includes('log'));assert.ok(!state.logs.includes('nursery-climate'));assert.equal(state.climate,undefined);
+  assert.deepEqual(state.transfer.plantIds,['plant']);assert.equal(state.transfer.move.from,'nursery');assert.equal(state.transfer.move.to,target);assert.ok(!state.transfer.acts.includes('phase'));
+  assert.ok(state.outbox.includes('i:plant')&&state.outbox.includes('i:'+state.transfer.id));
+  await page.evaluate(target=>go({v:'env',id:target,tab:'log'}),target);
+  assert.ok(await page.getByText('Gemeinsame Anzuchtnotiz',{exact:true}).isVisible());
+  await page.evaluate(target=>go({v:'env',id:target,tab:'gallery'}),target);
+  assert.equal(await page.locator('.gallery button').count(),1);
+  await page.evaluate(target=>go({v:'gallery',gf:{env:target,plant:'',ph:''}}),target);
+  assert.equal(await page.locator('.gallery button').count(),1,'Galerie-Zeltfilter zeigt mitgezogene Pflanzenfotos');
+  await page.reload();await page.locator('.tabbar').waitFor();
+  assert.equal(await page.evaluate(()=>get('plant').envId),target);
+  // Editing an old transfer must not move a plant again or reset a later phase.
+  await page.evaluate(async({id,target})=>{await put({...get('plant'),envId:target==='a'?'b':'a',phases:{flower:ymd()}});editLog(get(id));},{id:state.transfer.id,target});
+  assert.ok(await page.locator('.overlay [name=moveTo]').isDisabled());
+  await page.locator('.overlay [name=note]').fill('Umzug notiert');await saveSheet(page);
+  assert.equal(await page.evaluate(()=>get('plant').envId),target==='a'?'b':'a');
+  assert.deepEqual(await page.evaluate(()=>get('plant').phases),{flower:await page.evaluate(()=>ymd())});
+}));
+test('Nursery transfer validates destination and selection and supports cancel',()=>isolated(async page=>{
+  await nurseryFixture(page);await page.locator('.overlay [data-act=move]').click();
+  await page.locator('.overlay [data-s]').click();
+  await page.getByText('Bitte ein Blütezelt als Ziel auswählen',{exact:true}).waitFor();
+  await page.locator('.overlay [name=moveTo]').selectOption('b');await page.locator('.overlay [data-all]').click();
+  await page.locator('.overlay [data-s]').click();await page.getByText('Bitte mindestens eine Pflanze auswählen',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>get('plant').envId),'nursery');
+  await page.locator('.overlay [data-all]').click();await page.locator('.overlay [data-x]').click();
+  assert.equal(await page.evaluate(()=>all('log').filter(l=>l.move).length),0);
+  await page.evaluate(()=>editLog({envId:'a'}));assert.equal(await page.locator('.overlay [data-act=phase]').count(),1);
+  await page.locator('.overlay [data-env=nursery]').click();assert.equal(await page.locator('.overlay [data-act=phase]').count(),0);
+  await page.locator('.overlay [data-act=move]').click();await page.locator('.overlay [data-env=b]').click();
+  assert.equal(await page.locator('.overlay [data-act=move]').count(),0);assert.equal(await page.locator('.overlay [data-act=phase]').count(),1);
+  assert.equal(await page.locator('.overlay [data-sec=move]').isVisible(),false);
+}));
+test('Nursery plant phase shortcut opens transfer and explicit nursery kind survives renaming',()=>isolated(async page=>{
+  await nurseryFixture(page);await page.locator('.overlay [data-x]').click();
+  await page.evaluate(async()=>{await put({...get('nursery'),kind:'nursery',name:'Junge Pflanzen'});go({v:'plant',id:'plant',tab:'log'});});
+  assert.equal(await page.getByText('Weiter zu „Blüte“',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Ins Zelt verschieben',exact:true}).click();
+  assert.equal(await page.locator('.overlay [data-act=move].on').count(),1);
+  assert.equal(await page.locator('.overlay [data-pid=plant].on').count(),1);
+  assert.equal(await page.locator('.overlay [data-pid=stay].on').count(),0);
+  await page.locator('.overlay [data-x]').click();await page.evaluate(()=>nextPhase('plant'));
+  assert.equal(await page.locator('.overlay [data-act=move].on').count(),1);
+  assert.equal(await page.evaluate(()=>get('plant').phases.flower),undefined);
+  await page.locator('.overlay [data-x]').click();
+  await page.evaluate(async()=>{for(const id of ['a','b'])await put({...get(id),kind:'nursery'});editLog({envId:'nursery',acts:['move']});});
+  assert.equal(await page.locator('.overlay [name=moveTo] option').count(),1,'Trockenzelt und andere Anzuchtzelte sind keine Ziele');
+  await page.locator('.overlay [data-s]').click();await page.getByText('Bitte ein Blütezelt als Ziel auswählen',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>get('plant').envId),'nursery');
+}));
+test('Nursery transfer is atomic on storage failure and retry moves all selected plants',()=>isolated(async page=>{
+  await nurseryFixture(page);await page.locator('.overlay [data-act=move]').click();await page.locator('.overlay [name=moveTo]').selectOption('a');
+  await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;}});
+  await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!document.querySelector('.overlay').dataset.saving);
+  assert.deepEqual(await page.evaluate(()=>[get('plant').envId,get('stay').envId,all('log').filter(l=>l.move).length]),['nursery','nursery',0]);
+  assert.equal(await page.locator('.overlay [name=moveTo]').inputValue(),'a');
+  await page.evaluate(()=>{idb.transaction=originalTransaction;});await saveSheet(page);
+  await page.reload();await page.locator('.tabbar').waitFor();
+  assert.deepEqual(await page.evaluate(()=>[get('plant').envId,get('stay').envId,all('log').filter(l=>l.move).length]),['a','a',1]);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
