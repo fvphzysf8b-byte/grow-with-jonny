@@ -670,6 +670,86 @@ test('Nursery transfer is atomic on storage failure and retry moves all selected
   assert.deepEqual(await page.evaluate(()=>[get('plant').envId,get('stay').envId,all('log').filter(l=>l.move).length]),['a','a',1]);
 }));
 
+async function lampFixture(page){await page.evaluate(async()=>{await put({...get('a'),kind:'nursery',name:'Anzuchtzelt',light:'LED',watt:540});});}
+test('Lamp defaults preserve unknown dimming and legacy data',()=>isolated(async page=>{
+ await lampFixture(page);
+ const result=await page.evaluate(()=>({nursery:configuredLamps(get('a')),bloom:configuredLamps({id:'bloom',name:'Blühzelt 2',kind:'grow',light:'LED',watt:700}),legacy:get('a').watt,total:lampTotal(effectiveLamps(get('a')))}));
+ assert.deepEqual(result.nursery.map(l=>[l.maxWatt,l.dimmable,l.percent]),[[240,false,100],[300,true,null]]);
+ assert.deepEqual(result.bloom.map(l=>[l.maxWatt,l.dimmable,l.percent]),[[720,true,null]]);assert.equal(result.legacy,540);assert.equal(result.total,null);
+ await page.evaluate(()=>editEnv(get('a')));await page.locator('.overlay [name=name]').fill('Umbenannte Anzucht');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.lighting).length),0);
+ assert.deepEqual(await page.evaluate(()=>configuredLamps(get('a')).map(l=>l.maxWatt)),[240,300]);
+}));
+test('Tent lamp fields save two lamps and plant phase markers atomically',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(()=>editEnv(get('a')));
+ assert.equal(await page.locator('.overlay [data-lamp-id]').count(),2);
+ await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('50');await saveSheet(page);
+ const result=await page.evaluate(()=>{const l=lightingEvents(get('a'))[0];return {total:lampTotal(effectiveLamps(get('a'))),ids:l.plantIds,stages:l.lighting.plants,log:l.id}});
+ assert.equal(result.total,390);assert.deepEqual(result.ids,['plant']);assert.equal(result.stages[0].phase,'veg');assert.equal(result.stages[0].day,21);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),390);
+ await page.evaluate(()=>editLighting('a'));await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('75');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),465);
+ assert.equal(await page.evaluate(id=>lampTotal(get(id).lighting.after),result.log),390);
+ await page.evaluate(async()=>{await putFormItems([{...get('plant'),envId:'b'}]);go({v:'plant',id:'plant',tab:'log'});});
+ assert.ok(await page.locator('.log-entry .eline-content').filter({hasText:'390 W'}).count());
+ await page.evaluate(id=>editLog(get(id)),result.log);
+ assert.equal(await page.locator('.overlay [name=date]').isDisabled(),true);assert.equal(await page.locator('.overlay [data-pid=plant]').isDisabled(),true);
+ await page.locator('.overlay [name=note]').fill('Historische Lichtnotiz');await saveSheet(page);
+ assert.equal(await page.evaluate(id=>lampTotal(get(id).lighting.after),result.log),390);
+ assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),465);
+}));
+test('Backdated and future lighting snapshots do not overwrite the current setting',()=>isolated(async page=>{
+ await lampFixture(page);
+ const result=await page.evaluate(async()=>{const e=get('a'),lamps=configuredLamps(e);lamps[1].percent=25;await putFormItems(lightingRecords(e,lamps,addDays(ymd(),-2)+'T12:00',['plant']));
+ const newer=effectiveLamps(get('a'));newer[1].percent=60;await putFormItems(lightingRecords(get('a'),newer,addDays(ymd(),-1)+'T12:00',['plant']));
+ const future=effectiveLamps(get('a'));future[1].percent=100;await putFormItems(lightingRecords(get('a'),future,addDays(ymd(),1)+'T12:00',['plant']));
+ const back=effectiveLamps(get('a'),addDays(ymd(),-3)+'T12:00');back[1].percent=10;await putFormItems(lightingRecords(get('a'),back,addDays(ymd(),-3)+'T12:00',['plant']));
+ return [lampTotal(effectiveLamps(get('a'))),lampTotal(effectiveLamps(get('a'),addDays(ymd(),2)+'T12:00'))];});
+ assert.deepEqual(result,[420,540]);
+}));
+test('Measured watts override estimates and are cleared when dimming changes',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(()=>editLighting('a'));const second=page.locator('.overlay [data-lamp-id]').nth(1);
+ await second.locator('[data-lamp-percent]').fill('50');await second.locator('[data-lamp-measured]').fill('160');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),400);
+ await page.evaluate(()=>editLighting('a'));await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('75');
+ assert.equal(await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-measured]').inputValue(),'');
+ await saveSheet(page);assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),465);
+ await page.evaluate(()=>editLighting('a'));await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-enabled]').uncheck();await saveSheet(page);
+ assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),240);
+}));
+test('Lighting validates dimming, retains input after storage abort and prevents partial markers',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(()=>editLighting('a'));const dim=page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]');
+ await dim.fill('101');await page.locator('.overlay [data-s]').click();await page.getByText('Bitte Dimmung zwischen 0 und 100 % angeben',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.lighting).length),0);await dim.fill('50');
+ await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};});
+ await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!document.querySelector('.overlay').dataset.saving);
+ assert.equal(await dim.inputValue(),'50');assert.equal(await page.evaluate(()=>get('a').lamps),undefined);assert.equal(await page.evaluate(()=>all('log').filter(l=>l.lighting).length),0);
+ await page.evaluate(()=>{idb.transaction=originalTransaction;});await saveSheet(page);assert.equal(await page.evaluate(()=>lightingEvents(get('a')).length),1);
+}));
+test('Backdated plant selection follows recorded moves and lamp deletion restores the prior state',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(async()=>{const yesterday=addDays(ymd(),-1)+'T12:00';await putFormItems([{...get('plant'),envId:'b'},{id:'recorded-move',type:'log',date:nowLocal(),envId:'a',plantIds:['plant'],acts:['move'],move:{from:'a',to:'b'},photos:[]}]);const lamps=configuredLamps(get('a'));lamps[1].percent=50;await putFormItems(lightingRecords(get('a'),lamps,yesterday,['plant']));});
+ assert.deepEqual(await page.evaluate(()=>plantsAtLightingDate(get('a'),addDays(ymd(),-1)+'T12:00')),['plant']);
+ const id=await page.evaluate(()=>lightingEvents(get('a'))[0].id);await page.evaluate(async id=>{await del(id);},id);
+ assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),null);
+}));
+test('Lamp editor and lighting action fit narrow screens in both themes',()=>isolated(async page=>{
+ await lampFixture(page);
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});await page.evaluate(t=>{setTheme(t);go({v:'today'});},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Lamp card fits '+width+' '+theme);
+  for(const editor of ['tent','light']){
+   await page.evaluate(k=>k==='tent'?editEnv(get('a')):editLighting('a'),editor);
+   assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth),'Lamp editor fits '+width+' '+theme+' '+editor);
+   await page.locator('.overlay [data-x]').click();
+  }
+ }
+}));
+
+test('All individually disabled lamps override an active common schedule',()=>isolated(async page=>{
+ await lampFixture(page);
+ const result=await page.evaluate(async()=>{const e={...get('a'),lightOn:'00:00',lightOff:'23:59'},lamps=configuredLamps(e);lamps.forEach(l=>{l.enabled=false});await putFormItems(lightingRecords(e,lamps,ymd()+'T00:00',[]));return [lightAt(get('a'),ymd()+'T12:00'),lightAt(get('a'),addDays(ymd(),-1)+'T12:00')];});
+ assert.deepEqual(result,['off','on']);
+}));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

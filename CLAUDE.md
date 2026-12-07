@@ -108,3 +108,11 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Anzuchtzelte werden an ihrer Art `nursery` oder Namen mit Anzucht/Steckling/Jungpflanzen erkannt. Die Art lässt sich im Zeltformular wählen.
 - Verschieben ändert ausschließlich den Standort, nicht die Phase oder Phasendaten. Pflanzen-IDs, Einträge und Fotos bleiben erhalten; die Pflanzenhistorie erscheint auch in Tagebuch/Galerie des aktuellen Zelts. Zeltklima bleibt dem ursprünglichen Messort zugeordnet.
 - Pflanzen und Umzugseintrag (`acts:['move']`, `move:{from,to,fromName,toName}`) atomar speichern. Bearbeiten eines alten Umzugseintrags darf den Umzug nicht erneut ausführen.
+
+## Lampen und Dimmung (07.12.2026)
+- Bestätigte Ausstattung: Anzuchtzelt mit 240 W fester Leistung und 300 W dimmbar; Blühzelte jeweils eine dimmbare 720-W-Lampe. Diese Vorgaben bei fehlender Lampenliste darstellen, vorhandene Altangaben erhalten und unbekannte frühere Dimmwerte nicht als 100 % erfinden.
+- Lampen im Zeltformular einzeln mit stabiler ID, Name, Maximalleistung, Dimmfähigkeit, Prozentwert, Einsatzstatus, Einsatzdatum und optional gemessenen Watt erfassen. Gemeinsamen Lichtplan beibehalten.
+- „Licht einstellen“ am Zelt und im Plus-Menü erzeugt datierte Log-Einträge (`acts:['light']`, `lighting`) mit vollständigen Vorher-/Nachher-Snapshots, ausgewählten Pflanzen und damaligem Phasentag. Neue Lampen und Zuschalten werden dort markiert. Standort-Historie für rückdatierte Pflanzenauswahl verwenden.
+- Aktuelle Einstellungen aus dem zeitlich letzten gültigen Licht-Eintrag ableiten. Rückdatierte oder zukünftige Einträge dürfen den heutigen Stand nicht überschreiben. Marker bleiben nach Pflanzenumzügen erhalten; historische Einstellungen nicht nachträglich mit aktuellen Werten überschreiben.
+- Watt aus Dimmung als Schätzung markieren. Optionale Messwerte haben Vorrang; beim Ändern der Dimmung/Leistung/Einsatzstatus alte Messwerte leeren. 240 W + 300 W bei 50 % entsprechen rechnerisch ca. 390 W.
+- Einstellungen und Marker atomar speichern. Historische Lichtmarker können als Notiz bearbeitet oder gelöscht werden; ihre damaligen Lampenwerte und Pflanzenauswahl bleiben beim Bearbeiten unverändert. Normales Speichern anderer Zeltangaben erzeugt keinen neuen Lichtmarker.
