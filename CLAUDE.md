@@ -90,3 +90,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Training zeigt die gebundene Pflanze; reine Schnittmaßnahmen zeigen die Schere. Gleiche Zuordnung in Tagebüchern und Tagesaktionen. Erfasste Tagesaktionen bleiben lesbar und werden nicht durchgestrichen.
 - Mobile Kopfbereiche nutzen bei 600–899 px Kennzahlen neben dem Titel; auf kleineren Geräten kompakte Kennzahlen darunter. Aktionen bleiben mindestens 44 px groß, Beschriftungen mindestens 12 px.
 - Phasentage im Wochenkopf als normaler kontrastreicher Text mit farbigem Phasensymbol. Dunkle Aktionsbeschriftungen und Warntexte auf dem silbrigen Trockenzelt brauchen jeweils passende helle bzw. dunkle Schriftfarben.
+
+## Kompakte Übersicht (07.12.2026)
+- Ohne fällige Aufgaben/Zusätze zeigt Heute eine schmale Statuszeile mit „+ Erinnerung“. Fällige Aufgaben und kommende Erinnerungen bleiben vollständig erhalten.
+- Zeltkarten bündeln Klima, Messzeitpunkt und Enzymstatus in einer gemeinsamen, passend getönten ruhigen Innenfläche. Stoffstruktur bleibt um die Fläche sichtbar; Hell-/Dunkel- und silbrige Trockenzeltgestaltung beachten.
