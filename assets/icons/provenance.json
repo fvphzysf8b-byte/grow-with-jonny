@@ -209,6 +209,49 @@
       "file": "climate-thermometer.webp",
       "sourceUrl": "https://gcdn.picsart.com/pipeline-output/1bf591d6-4b46-4d50-8835-bc820fcb6509.png",
       "processing": "Thermometer cropped from the existing transparent icon; humidity uses the separate blue water asset."
+    },
+    {
+      "file": "pestTraps.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "pestGarlic.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "pestNeem.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "pestSulfur.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "pestNicotine.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "pestPurolyte.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
     }
-  ]
+  ],
+  "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding."
 }

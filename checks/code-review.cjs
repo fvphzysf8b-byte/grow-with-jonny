@@ -1047,6 +1047,40 @@ test('UI audit: lamp panel collapses, remembers its state and still opens the li
  assert.equal(await panel().locator('button').isVisible(),false);
 }));
 
+
+test('Pest icons: names map to distinct designs and unknown products keep a safe fallback',()=>isolated(async page=>{
+ assert.deepEqual(await page.evaluate(()=>['Gelbtafeln & Blautafeln','Knoblauchsud','Neemöl','Netzschwefel','Nikotin','Purolyte','Neues Mittel'].map(pestSymbolKey)),['pestTraps','pestGarlic','pestNeem','pestSulfur','pestNicotine','pestPurolyte','defense']);
+ assert.equal(await page.evaluate(()=>pestSymbolKey({name:' NEEMÖL biologisch '})),'pestNeem');assert.equal(await page.evaluate(()=>pestSymbolKey(null)),'defense');
+}));
+test('Pest icons: list and editor preserve names, notes and product settings',()=>isolated(async page=>{
+ await page.evaluate(async()=>{for(const [i,name] of ['Gelbtafeln & Blautafeln','Knoblauchsud','Neemöl','Netzschwefel','Nikotin','Purolyte'].entries())await put({id:'pest-'+i,type:'pestp',name,method:'Sprühen',dose:2,unit:'ml/L',notes:'Notiz 🐞 <b>literal</b>'});go({v:'pests'});});
+ assert.equal(await page.locator('.pest-product-name>.ui-symbol').count(),6);assert.match(await page.locator('.wrap').innerText(),/Notiz 🐞 <b>literal<\/b>/);
+ await page.locator('.entry').filter({hasText:'Neemöl'}).click();assert.equal(await page.locator('.overlay [name=name]').inputValue(),'Neemöl');
+ await page.locator('.overlay [name=name]').fill('Knoblauchsud');assert.equal(await page.locator('[data-product-preview]').innerText(),'Knoblauchsud');
+ await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(()=>get('pest-2').name),'Neemöl');
+}));
+test('Pest icons: selected product preview and saved historical entry retain original measurements',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'pest-product',type:'pestp',name:'Neemöl',dose:2,unit:'ml/L',method:'Sprühen'});editLog({envId:'a',acts:['pest']});});
+ await page.locator('.overlay [data-pestp]').selectOption('pest-product');assert.equal(await page.locator('[data-log-pest-preview]').innerText(),'Neemöl');await saveSheet(page);
+ const saved=await page.evaluate(()=>all('log').find(l=>l.pest?.name==='Neemöl'));assert.equal(saved.pest.dose,2);assert.equal(saved.pest.method,'Sprühen');
+ await page.evaluate(async()=>{await put({...get('pest-product'),name:'Knoblauchsud'});});assert.equal(await page.evaluate(l=>pestSymbolKey(l.pest),saved),'pestNeem');
+}));
+
+
+test('Pest icons: six images stay distinct across themes, lists, reminders and historical logs',()=>isolated(async page=>{
+ await page.evaluate(async()=>{for(const [i,name] of ['Gelbtafeln & Blautafeln','Knoblauchsud','Neemöl','Netzschwefel','Nikotin','Purolyte'].entries())await put({id:'symbol-pest-'+i,type:'pestp',name});});
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);go({v:'pests'})},theme);
+  const icons=page.locator('.pest-product-name>.ui-symbol');await icons.evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
+  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol))).size,6);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(width===665)await page.screenshot({path:'/private/tmp/gwj-pest-icons-'+theme+'.png',fullPage:true});
+ }
+ await page.evaluate(async()=>{await put({id:'pest-reminder',type:'task',title:'🐞 Neemöl prüfen',act:'pest',pestId:'symbol-pest-2',due:ymd(),done:false});go({v:'today'});});
+ assert.equal(await page.locator('.header-task-panel .tt>.ui-symbol').getAttribute('data-symbol'),'pestNeem');assert.equal(await page.evaluate(()=>get('pest-reminder').title),'🐞 Neemöl prüfen');
+ const icons=await page.evaluate(()=>{const l={pest:{name:'Neemöl'}};return [logActionIcon(l,'pest'),logLines(l).join('')]});for(const html of icons)assert.match(html,/data-symbol="pestNeem"/);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
