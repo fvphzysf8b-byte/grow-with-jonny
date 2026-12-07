@@ -153,3 +153,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Curing auf Nutzerwunsch nicht als zusätzlichen Kalendertermin anzeigen. Erfasste Phasenstarts bis zur Trocknung (auch historisch/archiviert), Lichtänderungen und Zeltumzüge im Kalender markieren. Keine unbestätigten Trocknungs-/Curingtermine schätzen.
 - Ziele nach Zelt/Datum/Dauer gruppieren, Phasenstarts nach Phase/Datum. Beim Antippen betroffene Pflanzen zeigen; heutige Zeltzuordnung nicht als historischen Standort behaupten.
 - Kalenderlegende mit verständlichen Texten und farbigen Markern; Tagesauswahl benennt Marker auch für Screenreader. Nächstes Blüteziel direkt anspringbar.
+
+
+## Große UI-Prüfung (08.12.2026)
+- Bestehende Picsart-Motive und Schriftfamilie beibehalten; alle 49 Symboldefinitionen lokal/offline verfügbar. Thermometer und Tropfen gemeinsam gut erkennbar darstellen.
+- Auf Übersichtskarten die komplette Größen-/Medium-/Lampenzeile entfernen; unter dem Namen nur Lichtzeiten zeigen. Lampenleistung/Dimmung im einklappbaren Lichtbereich belassen. Größen-/Mediumangaben im Formular und der Zelt-Detailansicht behalten.
+- Aktionsauswahl und Plus-Menü mit kleineren Abständen und gut lesbaren Symbolen/Texten. Auf schmalen Displays drei statt vier Spalten; Eingabespalten mit `minmax(0,1fr)` gegen Überlauf.
+- Funktionsfarben auch in dunklen Untermenüs verwenden. Kontrast für Löschknöpfe, Kalenderwochentage und aktive Zelt-Reiter verstärken.
+- Kalenderzellen auf 44–58 px Höhe begrenzen, sekundäre Listenzeilen kompakter darstellen. Kleinen Text nicht zur Platzersparnis weiter verkleinern.
+- Dialoge und Formulare erhalten einen zugänglichen Namen, initialen Fokus und Tab-Begrenzung. Beim Schließen Fokus zurückgeben; Escape schließt zuerst offene Phasenauswahl und anschließend das Formular. Bewegungen bei Systemwunsch reduzieren.
+
+- Der Lichtbereich ist standardmäßig eingeklappt: „Licht“ plus bekannte/ungefähre Gesamtleistung oder „Einstellung offen“. Einzelne Lampen und Bearbeitung erst aufgeklappt zeigen; Zustand während der Sitzung pro Zelt behalten.

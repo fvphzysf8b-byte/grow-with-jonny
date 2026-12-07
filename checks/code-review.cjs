@@ -1005,6 +1005,48 @@ test('Calendar milestones fit both themes and narrow screens, including a busy d
  }
 }));
 
+
+test('UI audit: all Picsart symbols decode and are bundled for offline use',()=>isolated(async page=>{
+ await page.evaluate(()=>openOverlay('<div class="shead"><button data-x>Schließen</button><b>Symbole</b></div><div class="sbody">'+Object.keys(PICSART_ICONS).map(k=>'<div>'+picsartIcon(k)+' '+PICSART_ICONS[k]+'</div>').join('')+'</div>'));
+ const icons=page.locator('.overlay .ui-symbol');await icons.evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
+ assert.equal(await icons.count(),await page.evaluate(()=>Object.keys(PICSART_ICONS).length+1));assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth>0)));
+ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');for(const src of await icons.evaluateAll(ns=>[...new Set(ns.map(n=>'./'+new URL(n.src).pathname.slice(1)))]))assert.ok(sw.includes('"'+src+'"'),'Offline symbol '+src);
+}));
+test('UI audit: compact action menus and editor columns fit narrow and wide layouts',()=>isolated(async page=>{
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:610});await page.evaluate(t=>{setTheme(t);go({v:'env',id:'a'});plusMenu()},theme);
+  await page.locator('.pgrid').waitFor();await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
+  assert.ok(await page.locator('.dlg').evaluate(n=>n.scrollWidth<=n.clientWidth));
+  assert.equal(await page.locator('.pgrid button[data-color]').count(),12);
+  await page.locator('.pgrid [data-k=feed]').click();await page.locator('.overlay').waitFor();
+  assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
+  assert.ok(await page.locator('.acts .act').evaluateAll(ns=>ns.every(n=>n.getBoundingClientRect().height>=44)));
+  if(width===665)assert.ok(await page.locator('.acts').evaluate(n=>n.getBoundingClientRect().height<200),'Action grid uses less height');
+  await page.locator('.overlay [data-x]').click();
+ }
+}));
+test('UI audit: keyboard stays in menus, Escape closes only the phase picker first',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'env',id:'a'});document.querySelector('.header-actions button').focus();editLog({envId:'a',acts:['phase']})});
+ const overlay=page.locator('.overlay');assert.equal(await overlay.getAttribute('role'),'dialog');assert.equal(await overlay.getAttribute('aria-modal'),'true');
+ const first=overlay.locator('[data-x]');await first.focus();await page.keyboard.press('Shift+Tab');assert.ok(await page.evaluate(()=>document.activeElement.closest('.overlay')!==null));
+ const trigger=overlay.locator('.phase-trigger');await trigger.click();await page.keyboard.press('Escape');assert.equal(await overlay.count(),1);assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+ await page.keyboard.press('Escape');assert.equal(await overlay.count(),0);assert.ok(await page.evaluate(()=>document.activeElement.closest('.header-actions')!==null));
+}));
+test('UI audit: tent heading avoids duplicate lamp specs while settings remain visible',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({...get('a'),size:'120x240x200',medium:'Coco',lightOn:'17:00',lightOff:'05:00',lamps:[{id:'led',name:'LED 720',maxWatt:720,dimmable:true,percent:100,enabled:true}]});go({v:'today'});});
+ const card=page.locator('.ecard').first(),meta=await card.locator('.ehead').innerText();assert.doesNotMatch(meta,/120x240x200|Coco|720|Lampe/);assert.match(meta,/18\/6/);assert.match(await card.locator('.lamp-summary').innerText(),/720/);assert.equal(await card.locator('.lamp-summary button').count(),1);
+}));
+
+test('UI audit: lamp panel collapses, remembers its state and still opens the lighting editor',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({...get('a'),lamps:[{id:'one',maxWatt:240,enabled:true,dimmable:false},{id:'two',maxWatt:300,enabled:false,dimmable:true,percent:100}]});go({v:'today'});});const panel=()=>page.locator('.lamp-summary').first();
+ assert.equal(await panel().getAttribute('open'),null);assert.equal(await panel().locator('button').isVisible(),false);
+ await panel().locator('summary').click();await page.waitForFunction(()=>expandedLampPanels.has('a'));assert.equal(await panel().locator('button').isVisible(),true);
+ await page.evaluate(()=>render());assert.equal(await panel().locator('button').isVisible(),true);
+ await panel().locator('button').click();assert.match(await page.locator('.overlay .shead').innerText(),/Licht einstellen/);
+ await page.locator('.overlay [data-x]').click();await panel().locator('summary').focus();await page.keyboard.press('Enter');
+ assert.equal(await panel().locator('button').isVisible(),false);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
