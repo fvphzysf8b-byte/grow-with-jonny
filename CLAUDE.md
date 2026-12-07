@@ -121,4 +121,12 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Bei rückdatierten Lichtmarkern zusätzlich passende Pflanzen anderer/unklarer Standorte manuell über „Weitere Pflanzen auswählen“ anbieten. Nur historisch zuordenbare Pflanzen vorauswählen; unbekannte Standortwechsel nicht erfinden.
 - Im geöffneten Licht- oder Zeltformular neu eingegangene Lampenänderungen vor dem Speichern erkennen und ein Überschreiben des neueren Stands verhindern. Unabhängige Zeltnotiz-Änderungen bleiben bei einer Lichtänderung erhalten.
 - Zwischenzeitlich gelöschte Pflanzen vor dem Speichern von Lichtmarkern abfangen.
-- Die vorgeschlagene Standard-Blütedauer von 60 Tagen ist noch nicht freigegeben/umgesetzt. Vorhandene Sortenangaben zur Blütedauer in Wochen bei späterer Umsetzung berücksichtigen.
+- Standard-Blütedauer und Zieldatum sind inzwischen freigegeben; siehe Blüteziel-Anzeige unten.
+
+
+## Blüteziel-Anzeige (07.12.2026)
+- In der Blüteanzeige „11× Blüte · T23/60“ und darunter ein ungefähres Datum („Blüteziel ca. 13. Jan. 2027“) zeigen, keinen Resttage-Countdown.
+- Vorrang: positive individuelle Pflanzenangabe `plant.flowerDays`, sonst positive Sortenangabe `strain.flowerWeeks` × 7 (auf Tage gerundet), sonst 60 Tage. Leeres individuelles Feld übernimmt Sorte/Standard.
+- Nutzer hat gemeinsame Blütestarts. Bestehende Phasendaten nicht ändern. Gleiche Starts/Zieldauern gruppieren, abweichende Sortendauern getrennt anzeigen.
+- Der erste Blütetag ist T1; das Zieldatum ist Startdatum + Zieldauer − 1. Bei Jahreswechsel das Jahr mit anzeigen.
+- Das Blüteziel bleibt eine Planungshilfe. Beim Erreichen nur „Blüteziel erreicht“ anzeigen; keine automatische Ernte, Archivierung oder Phasenänderung auslösen.

@@ -663,13 +663,23 @@ select[hidden]{display:none!important}
 .env-lamps[hidden]{display:none!important}.env-lamps{margin:0 0 12px}.env-lamps h3{margin:0 0 10px;font-size:17px}
 .lamp-editor .field{min-width:0}.lamp-editor input{min-width:0}
 @media(max-width:359px){.lamp-editor .grid2{grid-template-columns:1fr}.lamp-editor{padding:9px}}
+
+/* Flowering goals use each plant's start and strain duration, with 60 days as default. */
+.pill.flower-pill{flex-direction:column;align-items:flex-end;gap:2px;white-space:normal;max-width:100%}
+.flower-pill-main{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;max-width:100%}
+.flower-pill-main>.ui-symbol{width:20px;height:20px;flex:none}
+.flower-pill-main>i{flex:none}
+.flower-target-date,.flower-target-status{font-size:12px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.flower-target-status{font-weight:750}
+.plant-flower-target .flower-target-date,.plant-flower-target .flower-target-status{font-size:14px}
+.plant-flower-target .flower-target-status{display:block}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=72;
+const APP_VERSION=73;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -908,8 +918,30 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
   if(!c)h+=`<div class="cards2">`+g.ps.map(p=>{const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water');return `<button class="prow" data-tone="${get(p.envId)?envTone(get(p.envId)):'steel'}" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="grow1"><div class="pn">${esc(p.name)}${p.strain?` <span class="muted" style="font-weight:400;font-size:13px">· ${esc(p.strain)}</span>`:''}</div><div class="ps"><span style="color:${a.ph.c}">${a.ph.i}</span> ${a.ph.l} · Tag ${a.pday} (Woche ${a.pweek})</div></div>${lw?`<span class="tiny muted">💧 ${ago(lw.date)}</span>`:''}</button>`}).join('')+`</div>`});
  const ge=envs().find(e=>e.kind!=='dry');if(ge)h+=`<button data-new-item class="btn block" style="margin-top:14px" onclick="editPlant(null,'${fenv&&fenv!=='jar'?fenv:ge.id}')">+ Pflanze hinzufügen</button>`;
  return h}
-function phasePills(ps){const c={},d={};ps.forEach(p=>{const a=ageAt(p),k=a.ph.k;c[k]=(c[k]||0)+1;d[k]=Math.max(d[k]||0,a.pday)});
- return PHASES.filter(x=>c[x.k]).map(x=>`<span class="pill">${picsartIcon(x.k,PH[x.k].i)}<i style="background:${x.c}"></i>${c[x.k]}× ${x.l} · T${d[x.k]}</span>`).join('')}
+const DEFAULT_FLOWER_DAYS=60;
+function flowerDuration(p){
+ const own=num(p.flowerDays);if(Number.isSafeInteger(own)&&own>0)return{days:own,source:'Pflanzenangabe'};
+ const weeks=num(strainByName(p.strain)?.flowerWeeks),days=weeks>0?Math.round(weeks*7):0;
+ return Number.isSafeInteger(days)&&days>0?{days,source:'Sortenangabe'}:{days:DEFAULT_FLOWER_DAYS,source:'Standard'};
+}
+function flowerTarget(p,today=ymd()){
+ const start=p.phases?.flower;if(p.archived||typeof start!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(start)||start>today||phaseAt(p,today).k!=='flower')return null;
+ try{if(addDays(start,0)!==start)return null;const duration=flowerDuration(p),date=addDays(start,duration.days-1);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+  return{...duration,start,date,day:dayDiff(start,today)+1,reached:today>=date};
+ }catch(e){return null}
+}
+function fmtFlowerTarget(date,today=ymd()){return new Date(date+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short',year:date.slice(0,4)!==today.slice(0,4)?'numeric':undefined})}
+function flowerDateHTML(target){return `<span class="flower-target-date">Blüteziel ca. <time datetime="${target.date}">${fmtFlowerTarget(target.date)}</time></span>${target.reached?'<span class="flower-target-status">Blüteziel erreicht</span>':''}`}
+function phasePills(ps){
+ const groups=new Map();ps.forEach(p=>{const a=ageAt(p),target=a.ph.k==='flower'?flowerTarget(p):null,key=target?'flower:'+target.start+':'+target.days:a.ph.k;
+  if(!groups.has(key))groups.set(key,{phase:a.ph,count:0,day:a.pday,target});const g=groups.get(key);g.count++;g.day=Math.max(g.day,a.pday);
+ });
+ return [...groups.values()].sort((a,b)=>PHASES.indexOf(a.phase)-PHASES.indexOf(b.phase)||(a.target?.date||'').localeCompare(b.target?.date||'')||b.day-a.day).map(g=>{
+  const ph=g.phase,content=`${picsartIcon(ph.k,ph.i)}<i style="background:${ph.c}"></i>${g.count}× ${ph.l} · T${g.day}`;
+  return g.target?`<span class="pill flower-pill" title="${g.target.days} Tage · ${g.target.source}"><span class="flower-pill-main">${content}/${g.target.days}</span>${flowerDateHTML(g.target)}</span>`:`<span class="pill">${content}</span>`;
+ }).join('');
+}
+
 function envTone(e){if(['teal','indigo','olive','steel','brown'].includes(e.colorTone))return e.colorTone;if(e.kind==='dry')return'brown';const g=envs().filter(x=>x.kind!=='dry');return['teal','indigo','olive','steel'][Math.max(0,g.findIndex(x=>x.id===e.id))%4]}
 function envMeta(e){const dry=e.kind==='dry';
  const hardware=effectiveLamps(e);const hardwareText=hardware.length?hardware.length+'× Lampe · '+(hardware.every(l=>l.maxWatt!=null)?'max. '+fmtN(hardware.reduce((n,l)=>n+l.maxWatt,0),0)+' W':'Leistung offen'):Array.isArray(e.lamps)?null:e.light?e.light+(e.watt?' '+e.watt+' W':''):null;
@@ -1518,9 +1550,8 @@ function strainStats(st){const ps=all('plant').filter(p=>(p.strain||'').trim().t
  const sh=ps.map(p=>plantShare(p,'dry')).filter(Boolean),done=sh,avg=sh.length?sh.reduce((a,x)=>a+x.v,0)/sh.length:null;
  const fl=ps.filter(p=>p.phases&&p.phases.flower&&p.phases.drying).map(p=>dayDiff(p.phases.flower,p.phases.drying));
  return{n:ps.length,active:ps.filter(p=>!p.archived).length,avg,done:done.length,flowerDays:fl.length?Math.round(fl.reduce((a,b)=>a+b,0)/fl.length):null}}
-function harvestETA(p){if(p.archived)return'';const st=strainByName(p.strain),fl=p.phases&&p.phases.flower;if(!st||!st.flowerWeeks||!fl||(p.phases.drying))return'';
- const eta=addDays(fl,Math.round(st.flowerWeeks*7)),d=dayDiff(ymd(),eta);
- return `<div class="small" style="margin-top:6px">🌾 Ernte ca. <b>${fmtShort(eta)}</b> <span class="muted">${d>0?'(in '+d+' Tagen)':d===0?'(heute)':'(seit '+(-d)+' Tagen fällig)'} · Blüte ${fmtN(st.flowerWeeks)} Wo.</span></div>`}
+function harvestETA(p){const target=flowerTarget(p);if(!target)return'';
+ return `<div class="small plant-flower-target" style="margin-top:6px">🌸 ${flowerDateHTML(target)}<span class="muted"> · ${target.days} Tage (${target.source})</span></div>`}
 function vStrains(){const ss=strains(),known=new Set(ss.map(x=>x.name.trim().toLowerCase()));
  const missing=[...new Map(all('plant').filter(p=>p.strain&&!known.has(p.strain.trim().toLowerCase())).map(p=>[p.strain.trim().toLowerCase(),p])).values()];
  let h=head('Sorten-Bibliothek')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Leg jede Sorte einmal an. Beim Anlegen einer Pflanze wird sie vorgeschlagen, und aus der Blütedauer berechnet die App den Erntetermin.</p>`;
@@ -1597,10 +1628,11 @@ function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().fi
   [{n:'name',l:'Name',d:isNew?(short?short+'-':'P')+n0:''},...(isNew?[{n:'count',l:'Anzahl',t:'select',noEmpty:true,o:[1,2,3,4,5,6,8,9,10,12,16],d:1}]:[])],
   [{n:'strain',l:'Sorte',ph:'z. B. Northern Lights',list:'strainlist'},{n:'breeder',l:'Breeder / Samenbank'}],
   [{n:'ptype',l:'Typ',t:'select',o:PTYPES},{n:'pot',l:'Topf',ph:'z. B. 11 L Stofftopf'}],
+  {n:'flowerDays',l:'Abweichendes Blüteziel (Tage, optional)',t:'number',ph:'Leer = Sortenangabe oder 60 Tage'},
   {n:'envId',l:'Zelt',t:'select',noEmpty:true,o:[...(!isNew?[['','Gläser (Curing) / ohne Zelt']]:[]),...envs().map(e=>[e.id,e.name])],d:eid},
   ...(isNew?[[{n:'startPhase',l:'Startet in Phase',t:'select',noEmpty:true,o:PHASES.slice(0,4).map(x=>[x.k,x.l]),d:'germination'},{n:'startDate',l:'seit',t:'date',d:ymd()}]]:[]),
   {n:'notes',l:'Notizen',t:'textarea'}],p,async v=>{
-   const{startPhase,startDate,count,...rest}=v;rest.envId=rest.envId||null;if(!rest.name){toast('Bitte einen Namen eingeben');return false}
+   const{startPhase,startDate,count,...rest}=v;rest.envId=rest.envId||null;const flowerDays=num(rest.flowerDays);if(rest.flowerDays!==''&&(!Number.isSafeInteger(flowerDays)||flowerDays<1)){toast('Bitte eine positive ganze Anzahl Blütetage angeben oder das Feld leer lassen');return false}rest.flowerDays=flowerDays;if(!rest.name){toast('Bitte einen Namen eingeben');return false}
    const writes=[];if(rest.strain&&!strainByName(rest.strain))writes.push({id:uid(),type:'strain',name:rest.strain,breeder:rest.breeder||'',ptype:rest.ptype||'',created:new Date().toISOString()});
    const phv={};Object.keys(rest).forEach(k=>{if(k.startsWith('ph_')){phv[k.slice(3)]=rest[k];delete rest[k]}});
    if(!isNew){p=structuredClone(p);Object.assign(p,rest);p.phases=p.phases||{};Object.entries(phv).forEach(([k,v])=>{if(v)p.phases[k]=v;else delete p.phases[k]});await putFormItems([...writes,p]);render();return}

@@ -793,6 +793,56 @@ test('Lighting save rejects plant IDs removed after opening the editor',()=>isol
  assert.deepEqual(await page.evaluate(()=>lightingEvents(get('a'))[0].plantIds),[]);
 }));
 
+test('Flower duration uses plant override, strain weeks or 60-day default',()=>isolated(async page=>{
+ const result=await page.evaluate(async()=>{
+  await put({id:'s9',type:'strain',name:'Long Flower',flowerWeeks:9});await put({id:'s85',type:'strain',name:'Half Week',flowerWeeks:8.5});await put({id:'sBad',type:'strain',name:'Invalid',flowerWeeks:-2});
+  return [flowerDuration({}),flowerDuration({strain:' long flower '}),flowerDuration({strain:'Half Week'}),flowerDuration({strain:'Long Flower',flowerDays:55}),flowerDuration({strain:'Long Flower',flowerDays:0}),flowerDuration({strain:'Invalid'})];
+ });
+ assert.deepEqual(result.map(x=>x.days),[60,63,60,55,63,60]);assert.deepEqual(result.map(x=>x.source),['Standard','Sortenangabe','Sortenangabe','Pflanzenangabe','Sortenangabe','Standard']);
+}));
+test('Flower target date follows day-one counting across year, leap day and DST',()=>isolated(async page=>{
+ const result=await page.evaluate(()=>{
+  const target=(start,days,today)=>flowerTarget({phases:{flower:start},flowerDays:days},today);
+  return {example:target('2026-11-15',60,'2026-12-07'),leap:target('2024-02-01',29,'2024-02-02'),dst:target('2026-03-20',20,'2026-03-22'),one:target('2026-12-07',1,'2026-12-07'),format:fmtFlowerTarget('2027-01-13','2026-12-07')};
+ });
+ assert.equal(result.example.day,23);assert.equal(result.example.date,'2027-01-13');assert.equal(result.leap.date,'2024-02-29');assert.equal(result.dst.date,'2026-04-08');assert.equal(result.one.date,'2026-12-07');assert.equal(result.one.reached,true);assert.match(result.format,/2027/);
+}));
+test('Shared flower starts group by target duration without changing phase dates',()=>isolated(async page=>{
+ const result=await page.evaluate(async()=>{await put({id:'s9',type:'strain',name:'Long Flower',flowerWeeks:9});const start=addDays(ymd(),-22),ps=[{id:'one',phases:{flower:start}},{id:'two',phases:{flower:start}},{id:'three',strain:'Long Flower',phases:{flower:start}}],before=JSON.stringify(ps),root=document.createElement('div');root.innerHTML=phasePills(ps);return {count:root.querySelectorAll('.flower-pill').length,texts:[...root.querySelectorAll('.flower-pill-main')].map(n=>n.textContent),dates:[...root.querySelectorAll('time')].map(n=>n.dateTime),unchanged:JSON.stringify(ps)===before,expected:[addDays(start,59),addDays(start,62)]};});
+ assert.equal(result.count,2);assert.match(result.texts[0],/2× Blüte · T23\/60/);assert.match(result.texts[1],/1× Blüte · T23\/63/);assert.deepEqual(result.dates,result.expected);assert.equal(result.unchanged,true);
+}));
+test('Flower target is only shown during active flowering and never harvests automatically',()=>isolated(async page=>{
+ const result=await page.evaluate(async()=>{
+  const phases={flower:'2026-11-15',drying:'2026-12-10'};
+  const before=flowerTarget({phases},'2026-12-07'),after=flowerTarget({phases},'2026-12-10'),archived=flowerTarget({phases:{flower:'2026-11-15'},archived:true},'2026-12-07'),veg=flowerTarget({phases:{veg:'2026-11-15'}},'2026-12-07');
+  const p={...get('plant'),phases:{flower:addDays(ymd(),-80)}};await put(p);const saved=JSON.stringify(get('plant'));go({v:'today'});
+  return {before:!!before,after,archived,veg,reached:flowerTarget(get('plant')).reached,unchanged:JSON.stringify(get('plant'))===saved,harvest:all('log').some(l=>l.harvest)};
+ });
+ assert.equal(result.before,true);assert.equal(result.after,null);assert.equal(result.archived,null);assert.equal(result.veg,null);assert.equal(result.reached,true);assert.equal(result.unchanged,true);assert.equal(result.harvest,false);
+}));
+test('Optional plant flowering days persist and clearing restores the strain duration',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'s9',type:'strain',name:'Long Flower',flowerWeeks:9});await put({...get('plant'),strain:'Long Flower'});editPlant(get('plant'));});
+ await page.locator('.overlay [name=flowerDays]').fill('55');await saveSheet(page);await page.reload();await page.locator('.tabbar').waitFor();
+ assert.equal(await page.evaluate(()=>flowerDuration(get('plant')).days),55);
+ await page.evaluate(()=>editPlant(get('plant')));await page.locator('.overlay [name=flowerDays]').fill('');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>flowerDuration(get('plant')).days),63);
+ await page.evaluate(()=>editPlant(get('plant')));await page.locator('.overlay [name=flowerDays]').fill('0');await page.locator('.overlay [data-s]').click();await page.getByText('Bitte eine positive ganze Anzahl Blütetage angeben oder das Feld leer lassen',{exact:true}).waitFor();
+ assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.evaluate(()=>flowerDuration(get('plant')).days),63);
+}));
+test('Flower target badges and plant details show dates without countdown on mobile and desktop',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({...get('plant'),phases:{flower:addDays(ymd(),-22)}});});
+ for(const width of [320,390,665,899,900,1280])for(const theme of ['light','dark'])for(const route of [{v:'today'},{v:'garden',gt:'envs'},{v:'env',id:'a',tab:'plants'}]){
+  await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route);},{theme,route});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Flower badge fits '+width+' '+theme+' '+route.v);
+  if(await page.locator('.flower-pill').count()){
+   assert.match(await page.locator('.flower-pill').first().innerText(),/T23\/60/);assert.equal(await page.locator('.flower-pill time').first().getAttribute('datetime'),await page.evaluate(()=>addDays(ymd(),37)));
+   assert.equal(await page.locator('.flower-pill').first().innerText().then(s=>/verbleibend|bis zum|in \d+ Tagen/.test(s)),false);
+  }
+  if(route.v==='today'&&[390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/flower-'+theme+'-'+width+'.png'});}
+ }
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'info'}));assert.ok(await page.locator('.plant-flower-target time').count());assert.equal(await page.locator('.plant-flower-target').innerText().then(s=>/in \d+ Tagen/.test(s)),false);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
