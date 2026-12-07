@@ -144,3 +144,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Abhaken, Bearbeiten und neue Erinnerung verwenden dieselben bestehenden Funktionen. Längere Listen im Header scrollbar halten, damit die Zelte weiter oben beginnen.
 
 - Kopfbereiche nutzen ein lokales, mit Picsart erzeugtes botanisches Randmotiv. Im Dunkelmodus zurückhaltend abdunkeln, im Hellmodus sanft einblenden; die Mitte bleibt ruhig. Bild im Offline-Cache mitliefern.
+
+- Aufgaben im Header ausdrücklich als schmale, transparente Zeilen mit Trennlinien darstellen. Titel und Metadaten wo möglich nebeneinander; keine großen Erinnerungskarten. Schrift lesbar halten und beide Aktionen direkt bedienbar lassen.

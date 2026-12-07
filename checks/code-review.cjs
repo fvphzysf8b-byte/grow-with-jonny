@@ -942,8 +942,8 @@ test('Compact task header fits both themes and keeps long lists accessible',()=>
  for(const width of [320,390,665,899,900,1280])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);go({v:'today'});},theme);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Task header fits '+width+' '+theme);
-  assert.ok(await page.locator('.header-task-panel .chk').first().evaluate(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44}));
-  if(width===665){assert.ok((await page.locator('.ecard').first().boundingBox()).y<430,'Tents are higher than the former 550px position');}
+  assert.ok(await page.locator('.header-task-panel .chk').first().evaluate(n=>{const r=n.getBoundingClientRect();return r.width>=32&&r.height>=32}));
+  if(width===665){assert.ok((await page.locator('.ecard').first().boundingBox()).y<330,'Slim task rows bring tents higher than the former 375px position');}
   if([390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/tasks-header-'+theme+'-'+width+'.png'});}
  }
  await page.evaluate(async()=>{for(let i=0;i<30;i++)await put({id:'many'+i,type:'task',title:'Eine längere Kontrolle mit Zusatzinformationen '+i,due:ymd(),done:false});render();});
