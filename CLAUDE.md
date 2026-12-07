@@ -130,3 +130,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzer hat gemeinsame Blütestarts. Bestehende Phasendaten nicht ändern. Gleiche Starts/Zieldauern gruppieren, abweichende Sortendauern getrennt anzeigen.
 - Der erste Blütetag ist T1; das Zieldatum ist Startdatum + Zieldauer − 1. Bei Jahreswechsel das Jahr mit anzeigen.
 - Das Blüteziel bleibt eine Planungshilfe. Beim Erreichen nur „Blüteziel erreicht“ anzeigen; keine automatische Ernte, Archivierung oder Phasenänderung auslösen.
+
+## Blüteinfos in Kopfbereichen (07.12.2026)
+- Heute: drei Kennzahlen für heute fällige Aufgaben, aktive Pflanzen in Blüte und das früheste offene Blüteziel. Zelt-/Gesamtpflanzenzahl in der Datums-Unterzeile. Das Ziel ist ein Link zum betreffenden Zelt.
+- Im Blütezelt: Pflanzenzahl, aktueller Blütetag/Zieldauer und ungefähres Blütezieldatum. Temperatur bleibt im Klimabereich. Mehrere Ziele zeigen das früheste Datum und eine aufklappbare Zielgruppenliste.
+- Anzuchtköpfe zeigen Pflanzenzahl, Phase und Phasentag. Trockenzeltköpfe zeigen Pflanzenzahl, Trocknungsdauer und Startdatum; tatsächlich erfasstes Trockengewicht kann das Startdatum ersetzen. Keine Gewichte oder Zeitpunkte erfinden.
+- Erreichte Blüteziele als solche kennzeichnen; keine automatische Ernte oder Phasenänderung auslösen. Dieselbe Berechnung wie in den Zeltkarten verwenden.

@@ -843,6 +843,41 @@ test('Flower target badges and plant details show dates without countdown on mob
  await page.evaluate(()=>go({v:'plant',id:'plant',tab:'info'}));assert.ok(await page.locator('.plant-flower-target time').count());assert.equal(await page.locator('.plant-flower-target').innerText().then(s=>/in \d+ Tagen/.test(s)),false);
 }));
 
+async function headerGoalsFixture(page){await page.evaluate(async()=>{await put({...get('plant'),phases:{flower:addDays(ymd(),-22)}});await put({id:'goal2',type:'plant',name:'Zweite Pflanze',envId:'b',flowerDays:55,phases:{flower:addDays(ymd(),-22)},created:nowLocal()});go({v:'today'});});}
+test('Today header counts flowering plants and links the nearest goal to its tent',()=>isolated(async page=>{
+ await headerGoalsFixture(page);
+ await page.evaluate(async()=>{await put({id:'archived-goal',type:'plant',name:'Archiviert',envId:'a',archived:true,phases:{flower:addDays(ymd(),-50)}});await put({id:'dry-goal',type:'plant',name:'Im Trockenzelt',envId:'dry',phases:{flower:addDays(ymd(),-40)}});await put({id:'due-header',type:'task',title:'Kontrolle',due:ymd(),done:false});render();});
+ const header=page.locator('.page-header'),values=await header.locator('.header-fact strong').allTextContents();
+ assert.equal(values[0],'1');assert.equal(values[1],'2');assert.match(values[2],/^ca\./);assert.match(await header.locator('.header-subtitle').innerText(),/3 Zelte · 4 Pflanzen/);
+ assert.equal(await header.locator('.header-fact-detail').innerText(),'Zelt B');await header.locator('button.header-fact').click();
+ assert.equal(await page.evaluate(()=>R.id),'b');assert.match(await page.locator('.page-header').innerText(),/T23\/55/);
+}));
+test('Tent header shows flowering day and grouped goals without repeating temperature',()=>isolated(async page=>{
+ await headerGoalsFixture(page);await page.evaluate(async()=>{await put({...get('goal2'),envId:'a',flowerDays:63});await put({id:'header-climate',type:'log',envId:'a',plantIds:[],date:nowLocal(),acts:['env'],env:{temp:24,rh:45},photos:[]});go({v:'env',id:'a',tab:'plants'});});
+ const header=page.locator('.page-header');assert.deepEqual((await header.locator('.header-fact strong').allTextContents()).slice(0,2),['2','T23']);assert.match(await header.innerText(),/2 Blüteziele/);assert.doesNotMatch(await header.innerText(),/24 °C/);
+ await header.locator('button.header-fact').click();assert.equal(await page.locator('.overlay .goal-header-row').count(),2);assert.match(await page.locator('.overlay').innerText(),/T23\/60/);assert.match(await page.locator('.overlay').innerText(),/T23\/63/);
+ await page.locator('.overlay .goal-header-row').first().click();assert.equal(await page.locator('.overlay').count(),0);assert.equal(await page.evaluate(()=>R.id),'a');
+}));
+test('Headers handle empty goals, nursery phases and actual drying information',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'today'}));assert.deepEqual((await page.locator('.header-fact strong').allTextContents()).slice(1),['0','—']);
+ await page.evaluate(async()=>{await put({...get('a'),kind:'nursery',name:'Anzuchtzelt'});go({v:'env',id:'a'});});assert.match(await page.locator('.page-header').innerText(),/Wachstum/);assert.match(await page.locator('.page-header').innerText(),/T21/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel/);
+ await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{flower:addDays(ymd(),-40),drying:addDays(ymd(),-4)}});go({v:'env',id:'dry'});});
+ assert.match(await page.locator('.page-header').innerText(),/T5/);assert.match(await page.locator('.page-header').innerText(),/Trocknungsstart/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel|Trockengewicht/);
+ await page.evaluate(async()=>{await put({id:'actual-dry-weight',type:'log',envId:'dry',plantIds:['plant'],date:nowLocal(),acts:['harvest'],harvest:{dry:123,n:1},photos:[]});render();});assert.match(await page.locator('.page-header').innerText(),/123 g/);assert.match(await page.locator('.page-header').innerText(),/Trockengewicht/);
+}));
+test('Reached flowering goals stay visible without automatically harvesting',()=>isolated(async page=>{
+ await headerGoalsFixture(page);await page.evaluate(async()=>{await put({...get('goal2'),flowerDays:10});render();});assert.match(await page.locator('.page-header').innerText(),/Blüteziel erreicht/);assert.equal(await page.evaluate(()=>get('goal2').phases.drying),undefined);assert.equal(await page.evaluate(()=>get('goal2').archived),undefined);
+}));
+test('Goal headers and clickable goal lists fit mobile and desktop in both themes',()=>isolated(async page=>{
+ await headerGoalsFixture(page);
+ for(const width of [320,390,665,899,900,1280])for(const theme of ['light','dark'])for(const route of [{v:'today'},{v:'env',id:'a'},{v:'env',id:'dry'}]){
+  await page.setViewportSize({width,height:610});await page.evaluate(({theme,route})=>{setTheme(theme);go(route);},{theme,route});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Goal header fits '+width+' '+theme+' '+route.v);
+  if([390,665].includes(width)&&route.id!=='dry'){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/goal-header-'+theme+'-'+width+'-'+route.v+'.png'});}
+ }
+ await page.setViewportSize({width:320,height:610});await page.evaluate(()=>showFlowerGoals());assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

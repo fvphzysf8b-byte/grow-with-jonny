@@ -673,13 +673,21 @@ select[hidden]{display:none!important}
 .flower-target-status{font-weight:750}
 .plant-flower-target .flower-target-date,.plant-flower-target .flower-target-status{font-size:14px}
 .plant-flower-target .flower-target-status{display:block}
+
+.header-fact{text-align:left;overflow-wrap:anywhere;justify-content:flex-start}
+.header-fact-detail{font-size:12px;line-height:1.35;color:var(--muted)}
+button.header-fact:hover{box-shadow:inset 0 0 0 1px var(--header-accent)}
+button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.goal-header-row{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;margin-bottom:10px;text-align:left}
+.goal-header-row .flower-target-date{font-size:14px}
+@media(max-width:899px){.header-fact strong{max-width:100%}.header-fact-detail{font-size:12px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=73;
+const APP_VERSION=74;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2069,15 +2077,21 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nod
 const HEADER_ICON='icon-192.png?v=41';
 const HEADER_LABELS={today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};
 const headerButton=(label,icon,onclick,primary=false)=>`<button class="btn ${primary?'primary':''}" onclick="${onclick}" aria-label="${esc(label)}">${icon}<span class="action-label">${esc(label)}</span></button>`;
+function headerFlowerGroups(ps){const groups=new Map();for(const p of ps){const e=get(p.envId),target=flowerTarget(p);if(!e||e.kind==='dry'||!target)continue;const key=e.id+':'+target.start+':'+target.days;if(!groups.has(key))groups.set(key,{envId:e.id,envName:e.name,count:0,target});groups.get(key).count++}return [...groups.values()].sort((a,b)=>a.target.date.localeCompare(b.target.date)||a.envName.localeCompare(b.envName)||a.target.days-b.target.days)}
+function headerPhaseDay(ps,phase){const days=ps.map(p=>ageAt(p)).filter(a=>a.ph.k===phase&&Number.isFinite(a.pday)).map(a=>a.pday);if(!days.length)return'—';const lo=Math.min(...days),hi=Math.max(...days);return 'T'+lo+(hi!==lo?'–'+hi:'')}
+function showFlowerGoals(eid){const ps=eid?plantsIn(eid):activePlants(),groups=headerFlowerGroups(ps);const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Blüteziele</b></div><div class="sbody"><div class="in">${groups.length?groups.map(g=>`<button class="card goal-header-row" data-goal-env="${esc(g.envId)}"><b>${esc(g.envName)}</b><span>${g.count}× Blüte · T${g.target.day}/${g.target.days}</span>${flowerDateHTML(g.target)}</button>`).join(''):'<p class="muted">Keine aktiven Blüteziele.</p>'}<p class="muted small">Ungefähre Blüteziele aus Pflanzen- oder Sortenangabe, sonst 60 Tage.</p></div></div>`);$$('[data-goal-env]',o).forEach(b=>b.onclick=()=>{closeOverlay(o);go({v:'env',id:b.dataset.goalEnv,tab:'plants'})})}
+function renderHeaderFact(f){const tag=f.action?'button':'div';return `<${tag} class="header-fact ${f.textual?'textual':''} ${f.attention?'attention':''}" ${f.action?`type="button" onclick="${esc(f.action)}" aria-label="${esc([f.value,f.label,f.detail].filter(Boolean).join(' · '))}"`:''}><strong>${esc(f.value)}</strong><span>${esc(f.label)}</span>${f.detail?`<small class="header-fact-detail">${esc(f.detail)}</small>`:''}</${tag}>`}
+
 function makeHeader(title,sub='',right='',menu='',withBack=false){
  const view=R.v,env=view==='env'?get(R.id):view==='plant'?get((get(R.id)||{}).envId):null,p=view==='plant'?get(R.id):null;
  const tone=env?envTone(env):'steel';const accents={teal:'#72cec5',indigo:'#b0b8ff',olive:'#d0de85',steel:'#9bbfdf',brown:'#e4b583'};
  let facts=[],subtitle=sub||'',actions=right||'';
- const fact=(value,label,textual=false,attention=false)=>({value,label,textual,attention});
+ const fact=(value,label,textual=false,attention=false,action='',detail='')=>({value,label,textual,attention,action,detail});
  if(view==='today'){
   const due=all('task').filter(t=>!t.done&&(!t.due||t.due<=ymd())).length+envs().filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).reduce((n,e)=>n+addonsOf(e).filter(a=>(a.interval||7)!==1&&addonStatus(e,a).due).length,0);
-  facts=[fact(due,'heute fällig',false,due>0),fact(envs().length,'Zelte'),fact(activePlants().length,'Pflanzen')];
-  subtitle=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · Dein Garten auf einen Blick';
+  const goals=headerFlowerGroups(activePlants()),next=goals[0],flowering=goals.reduce((n,g)=>n+g.count,0);
+  facts=[fact(due,'heute fällig',false,due>0),fact(flowering,flowering===1?'Pflanze in Blüte':'Pflanzen in Blüte'),next?fact('ca. '+fmtFlowerTarget(next.target.date),next.target.reached?'Blüteziel erreicht':'Nächstes Blüteziel',true,false,'go('+JSON.stringify({v:'env',id:next.envId,tab:'plants'})+')',next.envName):fact('—','Blüteziel',true,false,'','Keine Blüte aktiv')];
+  subtitle=new Date().toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' · '+envs().length+(envs().length===1?' Zelt':' Zelte')+' · '+activePlants().length+(activePlants().length===1?' Pflanze':' Pflanzen');
   actions=headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
  }else if(view==='garden'){
   const grow=envs().filter(e=>e.kind!=='dry').length;
@@ -2089,16 +2103,24 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  }else if(view==='more'){
   title='Deine App';subtitle='Düngepläne, Einstellungen und deine Datensicherung.';facts=[fact(plans().length,'Düngepläne'),fact(mixes().length,'Nährstoff-Mixe'),fact(session?'Aktiv':'Lokal','Cloud-Sync',true)];actions=headerButton('Backup exportieren',IC.more,'exportData()');
  }else if(view==='env'&&env){
-  const ph=envPhase(env),c=lastClimate(env);subtitle=(env.kind==='dry'?'Trockenzelt':'Growzelt')+' · '+([env.size,env.schedule,env.light,env.medium].filter(Boolean).join(' · ')||'Deine Umgebung');
-  facts=[fact(plantsIn(env.id).length,'Pflanzen'),fact(ph?PH[ph].l:'Bereit','aktuelle Phase',true)];
-  if(c&&c.env.temp!=null)facts.push(fact(fmtN(c.env.temp)+' °C','letzter Messwert',true));
+  const ps=plantsIn(env.id),ph=envPhase(env),goals=headerFlowerGroups(ps),next=goals[0];
+  if(env.kind==='dry'){
+   const drying=ps.filter(p=>curPhase(p).k==='drying'),starts=drying.map(p=>p.phases.drying).filter(Boolean).sort(),dryWeight=batchWeight(ps,'dry');
+   subtitle='Trockenzelt'+(env.size?' · '+env.size:'');facts=[fact(ps.length,ps.length===1?'Pflanze':'Pflanzen'),fact(headerPhaseDay(drying,'drying'),'Trocknung',true),dryWeight!=null?fact(fmtN(dryWeight,0)+' g','Trockengewicht',true):fact(starts.length?fmtFlowerTarget(starts[0]):'—','Trocknungsstart',true,false,'',starts.length?'':'Noch nicht erfasst')];
+  }else if(next){
+   const count=goals.reduce((n,g)=>n+g.count,0),day=goals.length===1?'T'+next.target.day+'/'+next.target.days:headerPhaseDay(ps,'flower');
+   subtitle='Blüte'+(goals.every(g=>g.target.day===next.target.day)?' · Woche '+Math.ceil(next.target.day/7):'');
+   facts=[fact(ps.length,ps.length===1?'Pflanze':'Pflanzen'),fact(day,'Blütetag',true,false,'',count<ps.length?count+' in Blüte':''),fact('ca. '+fmtFlowerTarget(next.target.date),goals.length>1?'Frühestes Blüteziel':'Blüteziel',true,false,goals.length>1?'showFlowerGoals('+JSON.stringify(env.id)+')':'',goals.length>1?goals.length+' Blüteziele'+(next.target.reached?' · Blüteziel erreicht':''):next.target.reached?'Blüteziel erreicht':'')];
+  }else{
+   subtitle=isNurseryEnv(env)?'Anzuchtzelt':'Growzelt';facts=[fact(ps.length,ps.length===1?'Pflanze':'Pflanzen'),fact(ph?PH[ph].l:'Bereit','aktuelle Phase',true),fact(ph?headerPhaseDay(ps,ph):'—','Tag in Phase',true)];
+  }
  }else if(view==='plant'&&p){const a=ageAt(p);subtitle=[p.strain,env?env.name:'Gläser (Curing)'].filter(Boolean).join(' · ');facts=[fact(a.age,'Tage gesamt'),fact(a.ph.l,'aktuelle Phase',true),fact(a.pday,'Tag dieser Phase')];
  }else if(view==='cal'){subtitle='Einträge und Erinnerungen nach Datum.';facts=[fact(all('task').filter(t=>!t.done).length,'offene Aufgaben')];
  } else {const subtitles={plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
  if(menu)actions+=headerButton('Menü',IC.more,menu);
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
  const cover=view==='env'?envCover(R.id):view==='plant'?plantCover(R.id):null;
- return `<header class="page-header" data-page="${view}" data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title">${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(f=>`<div class="header-fact ${f.textual?'textual':''} ${f.attention?'attention':''}"><strong>${esc(f.value)}</strong><span>${esc(f.label)}</span></div>`).join('')}</div>`:''}</div></div></header>`;
+ return `<header class="page-header" data-page="${view}" data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title">${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(renderHeaderFact).join('')}</div>`:''}</div></div></header>`;
 }
 
 /* ================= Start ================= */
