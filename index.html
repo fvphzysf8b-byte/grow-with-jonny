@@ -652,7 +652,7 @@ select[hidden]{display:none!important}
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=68;
+const APP_VERSION=69;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -735,6 +735,22 @@ function enqueue(op){op.v=Date.now()+Math.random();outbox.set(op.key,op);req('ou
 let clockSkew=0;try{clockSkew=+localStorage.getItem('gwj.skew')||0}catch(e){}
 function stamp(prev){return Math.max(Math.round(Date.now()+clockSkew),(+prev||0)+1)}
 function put(o){const p=mem.items.get(o.id);o.updated=stamp(Math.max(+o.updated||0,p&&+p.updated||0));const r=localPut(o);enqueue({key:'i:'+o.id,k:'i',id:o.id});return r}
+/* Form saves commit their records and sync queue together before confirming. */
+async function putFormItems(items){
+ if(!idb||!storeOK)throw new Error('Lokaler Speicher nicht verfügbar');
+ const records=items.map(o=>({...structuredClone(o),updated:stamp(Math.max(+o.updated||0,+(get(o.id)?.updated||0)))}));
+ const ops=records.map(o=>({key:'i:'+o.id,k:'i',id:o.id,v:Date.now()+Math.random()}));
+ await new Promise((resolve,reject)=>{const tx=idb.transaction(['items','outbox'],'readwrite');
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('Speichertransaktion abgebrochen'));tx.onerror=()=>{};
+  try{records.forEach(o=>tx.objectStore('items').put(o));ops.forEach(o=>tx.objectStore('outbox').put(o))}catch(e){tx.abort();reject(e)}
+ });
+ records.forEach(o=>mem.items.set(o.id,o));ops.forEach(o=>outbox.set(o.key,o));scheduleSync();
+}
+function saveAction(o,fn){return async()=>{if(o.dataset.saving)return;o.dataset.saving='1';
+ const buttons=$$('[data-s],[data-next],[data-x]',o),states=buttons.map(b=>b.disabled);buttons.forEach(b=>b.disabled=true);
+ try{await fn()}catch(e){saveErr(e)}finally{delete o.dataset.saving;buttons.forEach((b,i)=>b.disabled=states[i])}
+}}
+function validClimate(t,h){if(h!=null&&(h<0||h>100)){toast('Luftfeuchte muss zwischen 0 und 100 % liegen');return false}if(t!=null&&t<=-273.15){toast('Bitte eine gültige Temperatur eingeben');return false}return true}
 function del(id){const o=mem.items.get(id);const r=localDel(id);enqueue({key:'i:'+id,k:'i',id,del:true,type:o?o.type:'x',at:stamp(o&&o.updated)});return r}
 async function putPhoto(blob,id=uid()){const old=urlCache.get(id);if(old){URL.revokeObjectURL(old);urlCache.delete(id)}mem.photos.set(id,blob);await req('photos','readwrite',s=>s.put(blob,id)).catch(saveErr);enqueue({key:'p:'+id,k:'p',id});return id}
 function delPhoto(id){if([...mem.items.values()].some(o=>o.cover===id))return Promise.resolve();mem.photos.delete(id);const u=urlCache.get(id);if(u){URL.revokeObjectURL(u);urlCache.delete(id)}enqueue({key:'p:'+id,k:'p',id,del:true});return req('photos','readwrite',s=>s.delete(id)).catch(()=>{})}
@@ -1441,10 +1457,10 @@ function field(f,v){const val=v??f.d??'';
 function formSheet(title,fields,obj,onSave){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${title}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><form class="in">${fields.map(r=>Array.isArray(r)?`<div class="grid2" style="margin-bottom:10px">${r.map(f=>field(f,obj&&obj[f.n])).join('')}</div>`:`<div style="margin-bottom:10px">${field(r,obj&&obj[r.n])}</div>`).join('')}</form></div>`);
  const form=$('form',o);
- $('[data-s]',o).onclick=()=>{const v=Object.fromEntries(new FormData(form));Object.keys(v).forEach(k=>v[k]=typeof v[k]==='string'?v[k].trim():v[k]);if(onSave(v)!==false)closeOverlay(o)};
+ $('[data-s]',o).onclick=saveAction(o,async()=>{const v=Object.fromEntries(new FormData(form));Object.keys(v).forEach(k=>v[k]=typeof v[k]==='string'?v[k].trim():v[k]);if(await onSave(v)!==false)closeOverlay(o)});
  form.onsubmit=e=>{e.preventDefault();$('[data-s]',o).click()};return o}
 function editEnv(e){
- const eps=e?plantsIn(e.id):[],common={};
+ const eps=e?plantsIn(e.id).map(p=>structuredClone(p)):[],common={};
  PHASES.forEach(x=>{const vals=[...new Set(eps.map(p=>(p.phases&&p.phases[x.k])||''))];common[x.k]=vals.length===1?vals[0]:(vals.length?null:'')});
  const fo=formSheet(e?'Zelt bearbeiten':'Neues Zelt',[
   {n:'name',l:'Name',ph:'z. B. Zelt 1',d:e?'':'Zelt '+(envs().filter(x=>x.kind!=='dry').length+1)},
@@ -1453,14 +1469,14 @@ function editEnv(e){
   [{n:'schedule',l:'Lichtzyklus',t:'select',o:SCHEDULES},{n:'medium',l:'Medium',t:'select',o:MEDIA}],
   [{n:'lightOn',l:'☀️ Licht an',t:'time'},{n:'lightOff',l:'🌙 Licht aus',t:'time'}],
   [{n:'planId',l:'Düngeplan',t:'select',o:plans().map(x=>[x.id,x.name])},{n:'planPct',l:'Plan-Stärke %',t:'number',d:100}],
-  {n:'notes',l:'Notizen (Lüfter, Filter, Befeuchter …)',t:'textarea'}],e,v=>{
+  {n:'notes',l:'Notizen (Lüfter, Filter, Befeuchter …)',t:'textarea'}],e,async v=>{
    if(!v.name){toast('Bitte einen Namen eingeben');return false}
    const ph={};Object.keys(v).forEach(k=>{if(k.startsWith('ph_')){ph[k.slice(3)]=v[k];delete v[k]}});
    const adIds=[];Object.keys(v).forEach(k=>{if(k.startsWith('ad_')){adIds.push(k.slice(3));delete v[k]}});v.addonIds=adIds;
-   const o=e||{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{watt:num(v.watt),planId:v.planId||null,planPct:(n=>n&&n>0&&n!==100?n:null)(num(v.planPct))});put(o);
+   const o=e?structuredClone(e):{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{watt:num(v.watt),planId:v.planId||null,planPct:(n=>n&&n>0&&n!==100?n:null)(num(v.planPct))});
    let changed=0;Object.entries(ph).forEach(([k,val])=>{const before=common[k]??'';if(val===before||(common[k]===null&&!val))return;
     eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
-   if(changed)[...new Set(eps)].forEach(pl=>put(pl));
+   await putFormItems([o,...(changed?eps:[])]);
    render();if(changed)toast(`Phasen bei ${eps.length} Pflanzen aktualisiert`)});
  if(addons().length){const pr=$('[name=planPct]',fo).closest('.grid2'),cur=(e&&e.addonIds)||[];
   pr.insertAdjacentHTML('afterend',`<div style="margin-bottom:10px"><div class="lbl" style="margin-top:0">🧫 Zusatzpläne <span class="muted" style="font-weight:400">· mehrere möglich</span></div><div class="chips">${addons().map(a=>`<label class="chip ${cur.includes(a.id)?'on':''}" style="cursor:pointer"><input type="checkbox" name="ad_${a.id}" ${cur.includes(a.id)?'checked':''} style="display:none" onchange="this.parentNode.classList.toggle('on',this.checked)">🧫 ${esc(a.name)}</label>`).join('')}</div></div>`)}
@@ -1476,13 +1492,14 @@ function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().fi
   [{n:'ptype',l:'Typ',t:'select',o:PTYPES},{n:'pot',l:'Topf',ph:'z. B. 11 L Stofftopf'}],
   {n:'envId',l:'Zelt',t:'select',noEmpty:true,o:[...(!isNew?[['','Gläser (Curing) / ohne Zelt']]:[]),...envs().map(e=>[e.id,e.name])],d:eid},
   ...(isNew?[[{n:'startPhase',l:'Startet in Phase',t:'select',noEmpty:true,o:PHASES.slice(0,4).map(x=>[x.k,x.l]),d:'germination'},{n:'startDate',l:'seit',t:'date',d:ymd()}]]:[]),
-  {n:'notes',l:'Notizen',t:'textarea'}],p,v=>{
+  {n:'notes',l:'Notizen',t:'textarea'}],p,async v=>{
    const{startPhase,startDate,count,...rest}=v;rest.envId=rest.envId||null;if(!rest.name){toast('Bitte einen Namen eingeben');return false}
-   if(rest.strain&&!strainByName(rest.strain))put({id:uid(),type:'strain',name:rest.strain,breeder:rest.breeder||'',ptype:rest.ptype||'',created:new Date().toISOString()});
+   const writes=[];if(rest.strain&&!strainByName(rest.strain))writes.push({id:uid(),type:'strain',name:rest.strain,breeder:rest.breeder||'',ptype:rest.ptype||'',created:new Date().toISOString()});
    const phv={};Object.keys(rest).forEach(k=>{if(k.startsWith('ph_')){phv[k.slice(3)]=rest[k];delete rest[k]}});
-   if(!isNew){Object.assign(p,rest);p.phases=p.phases||{};Object.entries(phv).forEach(([k,v])=>{if(v)p.phases[k]=v;else delete p.phases[k]});put(p);render();return}
+   if(!isNew){p=structuredClone(p);Object.assign(p,rest);p.phases=p.phases||{};Object.entries(phv).forEach(([k,v])=>{if(v)p.phases[k]=v;else delete p.phases[k]});await putFormItems([...writes,p]);render();return}
    const c=Number(count)||1,m=rest.name.match(/^(.*?)(\d+)$/);const base=m?m[1]:rest.name+' ',start=m?Number(m[2]):1;
-   for(let i=0;i<c;i++){const o={id:uid(),type:'plant',created:new Date().toISOString(),archived:false,phases:{[startPhase||'germination']:startDate||ymd()},...rest};if(c>1||m)o.name=base+(start+i);put(o)}
+   for(let i=0;i<c;i++){const o={id:uid(),type:'plant',created:new Date().toISOString(),archived:false,phases:{[startPhase||'germination']:startDate||ymd()},...rest};if(c>1||m)o.name=base+(start+i);writes.push(o)}
+   await putFormItems(writes);
    toast(c>1?c+' Pflanzen angelegt':'Pflanze angelegt');render()});
  const form=$('form',fo);if(!isNew)form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" name="ph_${x.k}" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}"></div>`).join('')}<div class="muted tiny">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div></div>`);
  form.insertAdjacentHTML('beforeend',`<datalist id="strainlist">${strains().map(x=>`<option value="${esc(x.name)}">${esc(x.breeder||'')}</option>`).join('')}</datalist>`);
@@ -1534,11 +1551,11 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
   const i=es.findIndex(x=>x.id===eid);nx.style.display=i<es.length-1?'':'none';if(i<es.length-1)nx.textContent=`Sichern & weiter zu „${es[i+1].name}“`};
  const pick=id=>{eid=id;$$('[data-env]',o).forEach(b=>b.classList.toggle('on',b.dataset.env===id));upd()};
  $$('[data-env]',o).forEach(b=>b.onclick=()=>pick(b.dataset.env));T.oninput=upd;H.oninput=upd;upd();setTimeout(()=>T.focus(),250);
- const save=()=>{const v={temp:num(T.value),rh:num(H.value)};Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
+ const save=async()=>{const v={temp:num(T.value),rh:num(H.value)};if(!validClimate(v.temp,v.rh))return false;Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
   if(!Object.keys(v).length){toast('Bitte Temperatur oder Luftfeuchte eintragen');return false}
-  const l={id:uid(),type:'log',envId:eid,plantIds:[],date:nowLocal(),acts:['env'],env:v,note:$('[name=note]',o).value.trim(),photos:[]};put(l);if(onSave)onSave(l);return true};
- $('[data-s]',o).onclick=()=>{if(save()){closeOverlay(o);render();toast('Gespeichert')}};
- nx.onclick=()=>{if(!save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()}}
+  const l={id:uid(),type:'log',envId:eid,plantIds:[],date:nowLocal(),acts:['env'],env:v,note:$('[name=note]',o).value.trim(),photos:[]};await putFormItems([l]);if(onSave)onSave(l);return true};
+ $('[data-s]',o).onclick=saveAction(o,async()=>{if(await save()){closeOverlay(o);render();toast('Gespeichert')}});
+ nx.onclick=saveAction(o,async()=>{if(!await save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()})}
 
 /* ================= Eintrag-Editor ================= */
 function editLog(seed={}){
@@ -1626,22 +1643,22 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
  $('[data-x]',o).onclick=()=>{added.forEach(delPhoto);closeOverlay(o)};
  const dt=$('[data-del-top]',o);if(dt)dt.onclick=()=>$('[data-del]',o).click();
  const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg('Diesen Eintrag mit Fotos löschen?','Löschen',true))return;[...photos,...removed].forEach(delPhoto);del(ex.id);closeOverlay(o);render()};
- $('[data-s]',o).onclick=()=>{
-  const val=n=>num($(`[name=${n}]`,o).value),pack=x=>{Object.keys(x).forEach(k=>x[k]==null&&delete x[k]);return Object.keys(x).length?x:null};
+ $('[data-s]',o).onclick=saveAction(o,async()=>{
+  const writes=[];const val=n=>num($(`[name=${n}]`,o).value),pack=x=>{Object.keys(x).forEach(k=>x[k]==null&&delete x[k]);return Object.keys(x).length?x:null};
   if(acts.has('feed'))acts.add('water');
   const out={id:ex?ex.id:uid(),type:'log',envId:eid,date:$('[name=date]',o).value||nowLocal(),plantIds:[...sel],acts:[...acts],photos,note:$('[name=note]',o).value.trim()};
   if(acts.has('water'))out.water=pack({amount:val('w_amount'),ph:val('w_ph'),ecin:val('w_ecin'),ec:val('w_ec'),rph:val('w_rph'),rec:val('w_rec')})||{};
   if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));if(ad.length)out.addons=ad}
-  if(acts.has('env')){const o0=e0.env||{};out.env=pack({temp:val('v_temp'),rh:val('v_rh'),ppfd:o0.ppfd??null,co2:o0.co2??null,dli:o0.dli??null})}
+  if(acts.has('env')){if(!validClimate(val('v_temp'),val('v_rh')))return;const o0=e0.env||{};out.env=pack({temp:val('v_temp'),rh:val('v_rh'),ppfd:o0.ppfd??null,co2:o0.co2??null,dli:o0.dli??null})}
   if(acts.has('measure')){const h=val('height');if(h!=null)out.height=h}
   if(acts.has('train'))out.training=$$('[data-multi=training] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('pest')){const n=$('[name=p_name]',o).value.trim();if(n){const m=$('[data-single=pmethod] .chip.on',o);out.pest={name:n,dose:val('p_dose'),unit:$('[name=p_unit]',o).value,method:m?m.dataset.v:null}}}
   if(acts.has('problem'))out.problems=$$('[data-multi=problems] .chip.on',o).map(b=>b.dataset.v);
-  if(acts.has('transplant')){const pot=$('[name=pot]',o).value.trim();if(pot){out.pot=pot;sel.forEach(pid=>{const p=get(pid);if(p){p.pot=pot;put(p)}})}}
-  if(acts.has('phase')){out.phase=$('[name=phase]',o).value;sel.forEach(pid=>{const p=get(pid);if(p){p.phases=p.phases||{};p.phases[out.phase]=out.date.slice(0,10);put(p)}})}
+  if(acts.has('transplant')){const pot=$('[name=pot]',o).value.trim();if(pot){out.pot=pot;sel.forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.pot=pot;writes.push(p)}})}}
+  if(acts.has('phase')){out.phase=$('[name=phase]',o).value;sel.forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.phases=p.phases||{};p.phases[out.phase]=out.date.slice(0,10);if(!writes.includes(p))writes.push(p)}})}
   if(e0.harvest)out.harvest=e0.harvest;
   if(!out.acts.length&&!out.photos.length&&!out.note){toast('Wähle eine Aktion, ein Foto oder eine Notiz');return}
-  removed.forEach(delPhoto);put(out);closeOverlay(o);render();toast('Gespeichert');if(seed.onSave)seed.onSave(out)}}
+  await putFormItems([...writes,out]);await Promise.all(removed.map(delPhoto));closeOverlay(o);render();toast('Gespeichert');if(seed.onSave)seed.onSave(out)})}
 
 /* ================= Backup ================= */
 function blobToB64(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}

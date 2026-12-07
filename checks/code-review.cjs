@@ -41,6 +41,8 @@ async function isolated(run) {
   } finally { await context.close(); }
 }
 
+async function saveSheet(page){await page.locator('.overlay [data-s]').click();await page.locator('.overlay').waitFor({state:'hidden'});}
+
 // Parse every inline script as well as the service worker before browser work.
 test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
@@ -61,11 +63,11 @@ test('Navigation, views and light/dark layouts', () => isolated(async page => {
 test('Create/edit/reload tents and plants', () => isolated(async page => {
   await page.evaluate(() => editEnv());
   await page.locator('.overlay [name=name]').fill('Neues Zelt <A>');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   const eid = await page.evaluate(() => envs().find(e => e.name === 'Neues Zelt <A>').id);
   await page.evaluate(id => editPlant(null, id), eid);
   await page.locator('.overlay [name=name]').fill('Neue Pflanze');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   await page.reload();
   await page.locator('.tabbar').waitFor();
   assert.ok(await page.evaluate(id => all('plant').some(p => p.name === 'Neue Pflanze' && p.envId === id), eid));
@@ -73,20 +75,20 @@ test('Create/edit/reload tents and plants', () => isolated(async page => {
 test('Changing a task tent clears its old plant scope', () => isolated(async page => {
   await page.evaluate(async () => { await put({ id: 'task', type: 'task', title: 'Kontrolle', envId: 'a', plantIds: ['plant'], done: false }); editTask(get('task')); });
   await page.locator('.overlay [name=env]').selectOption('b');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.equal(await page.evaluate(() => get('task').envId), 'b');
   assert.ok(await page.evaluate(() => !get('task').plantIds?.length), 'Alte Pflanzenauswahl darf nicht im neuen Zelt verbleiben');
 }));
 test('Editing a curing plant keeps its location', () => isolated(async page => {
   await page.evaluate(() => editPlant(get('jar')));
   await page.locator('.overlay [name=notes]').fill('Neue Notiz');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.equal(await page.evaluate(() => get('jar').envId), null, 'Bearbeiten darf keine Pflanze aus den Gläsern in ein Zelt verschieben');
 }));
 test('Curing notes keep their plant and no-tent context', () => isolated(async page => {
   await page.evaluate(() => editLog({ envId: null, plantIds: ['jar'] }));
   await page.locator('.overlay [name=note]').fill('Curing-Kontrolle');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.note === 'Curing-Kontrolle'); return [l.envId, l.plantIds]; }), [null, ['jar']]);
 }));
 test('Feeding editor preserves the configured measurements without water volume', () => isolated(async page => {
@@ -97,7 +99,7 @@ test('Feeding editor preserves the configured measurements without water volume'
   await page.locator('.overlay [name=nname]').fill('Testdünger');
   await page.locator('.overlay [name=ndose]').fill('2');
   await page.locator('.overlay [name=w_ec]').fill('1400');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   await page.reload(); await page.locator('.tabbar').waitFor();
   assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.acts.includes('feed')); return [l.water.ph, l.water.ec, l.nutrients[0].dose]; }), [5.8, 1400, 2]);
 }));
@@ -115,7 +117,7 @@ test('Task editor cancellation, completion, repetition and undo', () => isolated
   await page.evaluate(() => toggleTask('task'));
   await page.locator('.overlay [name=nname]').fill('Testdünger');
   await page.locator('.overlay [name=ndose]').fill('2');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.ok(await page.evaluate(() => { const t = get('task'); return t.done && get(t.logId)?.acts.includes('feed') && get(t.nextId)?.due === addDays(t.due, 7); }));
   await page.evaluate(() => toggleTask('task'));
   assert.equal(await page.evaluate(() => all('task').length), 1);
@@ -141,7 +143,7 @@ test('Climate reminders finish only after saving their tent', () => isolated(asy
   await page.evaluate(() => toggleTask('task'));
   await page.locator('.overlay [name=t]').fill('24');
   await page.locator('.overlay [name=h]').fill('60');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.ok(await page.evaluate(() => get('task').done && get(get('task').logId)?.env?.temp === 24));
 }));
 test('Backup round-trip includes separately uploaded cover photos', () => isolated(async page => {
@@ -159,7 +161,7 @@ test('Backup round-trip includes separately uploaded cover photos', () => isolat
 test('Removing a log photo preserves an explicitly selected cover', () => isolated(async page => {
   await page.evaluate(async () => { await putPhoto(new Blob(['cover'],{type:'image/png'}),'cover'); const e=get('a');e.cover='cover';await put(e);const l=get('log');l.photos=['cover'];await put(l);editLog(l); });
   await page.locator('.overlay .photos .x').click();
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.ok(await page.evaluate(async()=>!!(await getPhoto(get('a').cover))), 'Das Titelbild darf nicht mit dem Tagebuchfoto verschwinden');
 }));
 test('Replacing an imported photo invalidates its displayed URL', () => isolated(async page => {
@@ -537,11 +539,53 @@ test('Phasenauswahl zeigt Bildsymbole und speichert erst beim Sichern', () => is
   await dropdown.locator('[role=option][data-value=flower] img').click();
   assert.equal(await page.locator('.overlay [name=phase]').inputValue(), 'flower');
   assert.equal(await dropdown.locator('.phase-trigger').getAttribute('aria-expanded'), 'false');
-  await page.locator('.overlay [data-s]').click();
+  await saveSheet(page);
   assert.equal(await page.evaluate(() => all('log').find(l => l.acts.includes('phase')).phase), 'flower');
   assert.ok(await page.evaluate(() => get('plant').phases.flower));
 }));
 
+
+test('Form save waits for commit and ignores duplicate clicks', () => isolated(async page => {
+  await page.evaluate(() => {window.originalFormPut=putFormItems;putFormItems=async items=>{await new Promise(resolve=>window.releaseFormSave=resolve);return originalFormPut(items)};editLog({envId:'a'});});
+  await page.locator('.overlay [name=note]').fill('Commit-Probe');
+  await page.locator('.overlay [data-s]').click();
+  assert.equal(await page.locator('.overlay [data-s]').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>all('log').some(l=>l.note==='Commit-Probe')),false);
+  await page.evaluate(()=>{document.querySelector('.overlay [data-s]').click();window.releaseFormSave();});
+  await page.locator('.overlay').waitFor({state:'hidden'});
+  await page.reload();await page.locator('.tabbar').waitFor();
+  assert.equal(await page.evaluate(()=>all('log').filter(l=>l.note==='Commit-Probe').length),1);
+}));
+test('Failed form transaction preserves editor, records and sync queue', () => isolated(async page => {
+  await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};editLog({envId:'a',plantIds:['plant'],acts:['phase']});});
+  const old=await page.evaluate(()=>JSON.stringify(get('plant')));
+  await page.locator('.overlay .phase-trigger').click();
+  await page.locator('.overlay [role=option][data-value=flower]').click();
+  await page.locator('.overlay [name=note]').fill('Darf nicht gespeichert sein');
+  await page.locator('.overlay [data-s]').click();
+  await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
+  assert.equal(await page.locator('.overlay').count(),1);
+  assert.equal(await page.locator('.overlay [name=note]').inputValue(),'Darf nicht gespeichert sein');
+  assert.equal(await page.evaluate(()=>JSON.stringify(get('plant'))),old);
+  assert.equal(await page.evaluate(()=>all('log').some(l=>l.note==='Darf nicht gespeichert sein')),false);
+  await page.evaluate(()=>{idb.transaction=originalTransaction;});
+  const disk=await page.evaluate(async()=>({plant:JSON.stringify(await req('items','readonly',s=>s.get('plant'))),logs:(await req('items','readonly',s=>s.getAll())).filter(l=>l.note==='Darf nicht gespeichert sein').length}));
+  assert.equal(disk.plant,old);assert.equal(disk.logs,0);
+  await saveSheet(page);
+  assert.equal(await page.evaluate(()=>all('log').filter(l=>l.note==='Darf nicht gespeichert sein').length),1);
+}));
+test('Climate editors reject humidity outside 0–100 percent', () => isolated(async page => {
+  for(const quick of [true,false]){
+    await page.evaluate(q=>q?quickClimate('a'):editLog({envId:'a',acts:['env']}),quick);
+    await page.locator(quick?'.overlay [name=h]':'.overlay [name=v_rh]').fill('150');
+    await page.locator('.overlay [data-s]').click();
+    await page.getByText('Luftfeuchte muss zwischen 0 und 100 % liegen',{exact:true}).waitFor();
+    assert.equal(await page.locator('.overlay').count(),1);
+    assert.equal(await page.evaluate(()=>all('log').some(l=>l.env?.rh===150)),false);
+    await page.locator(quick?'.overlay [name=h]':'.overlay [name=v_rh]').fill('100');
+    await saveSheet(page);
+  }
+}));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

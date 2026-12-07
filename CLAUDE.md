@@ -97,3 +97,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Klimawerte in eigenen Spalten für Temperatur, Luftfeuchte und VPD; Trockenzelte zeigen nur Temperatur und Luftfeuchte. Vorhandene Warnlogik bleibt erhalten, Hinweise stehen beim betroffenen Wert. Fehlende Werte als Gedankenstrich.
 - Zelt-Metadaten: Lichtplan und aktueller Lichtzustand in einer Zeile, Größe/LED/Medium darunter. Alle vorhandenen Angaben erhalten.
 - Die drei Aktionsknöpfe der Zeltkarten bleiben auch mobil gleich groß in einer gemeinsamen Reihe; Funktionsfarben und Picsart-Motive erhalten.
+
+## Speicherprüfung (07.12.2026)
+- Zelt-, Pflanzen-, Eintrags- und Klimaformulare bestätigen erst nach abgeschlossenem IndexedDB-Commit. Zusammengehörige Datensätze und ihre Outbox-Einträge werden atomar geschrieben; die Anzeige wird erst danach aktualisiert.
+- Bei fehlgeschlagener Formularspeicherung bleiben Eingaben offen und unverändert. Mehrfachklicks während des Speicherns abfangen. Tests warten auf den sichtbaren Abschluss des Formulars, ohne künstliche Speicher-Barrieren.
+- Klimaeingaben: Luftfeuchte 0–100 %, Temperatur oberhalb des absoluten Nullpunkts. Vorhandene importierte Altdaten nicht automatisch verändern.
