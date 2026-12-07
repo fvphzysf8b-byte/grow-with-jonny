@@ -651,6 +651,7 @@ select[hidden]{display:none!important}
 .lamp-summary .row{justify-content:space-between;flex-wrap:wrap;gap:7px;margin-top:5px}
 .lamp-summary .btn{min-height:44px;padding:8px 10px;font-size:13px}
 .lamp-editor{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);margin-bottom:10px}
+.lamp-plant{max-width:100%;overflow-wrap:anywhere}.lamp-other-plants{margin-top:8px}.lamp-other-plants summary{min-height:44px;padding:10px 0;font-weight:650;cursor:pointer}.lamp-other-plants .chips{margin-top:5px}
 .lamp-editor .grow1{overflow-wrap:anywhere}.lamp-editor>.grid2{margin-top:10px}
 .lamp-editor .row>.btn{padding:7px 10px;min-height:44px;font-size:13px}
 .lamp-checks{flex-wrap:wrap;margin-top:10px;gap:12px}
@@ -668,7 +669,7 @@ select[hidden]{display:none!important}
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=71;
+const APP_VERSION=72;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -950,6 +951,8 @@ function lightingLogLines(l){const x=l.lighting,total=lampTotal(x.after),old=new
  return changes.join('<br>')+(total!=null?'<br><b>Gesamt: '+(x.after.some(l=>l.enabled)&&x.after.filter(l=>l.enabled).every(l=>l.measuredWatt!=null)?'gemessen ':'ca. ')+fmtN(total,0)+' W</b>':'')+(stages.length?'<br><span class="k">'+stages.map(esc).join(' · ')+'</span>':'');
 }
 function lampFingerprint(lamps){return JSON.stringify(lamps.map(l=>[l.id,l.name,l.maxWatt,l.dimmable,l.enabled,l.dimmable?l.percent:100,l.started||'',l.measuredWatt??null]))}
+function lightingRevision(e){return e?JSON.stringify([e.kind,lampFingerprint(e.lightingBase||configuredLamps(e)),lightingEvents(e).map(l=>[l.id,l.date,l.lighting.order||0,lampFingerprint(l.lighting.after)])]):''}
+function lightingEditIsCurrent(e,revision){if(lightingRevision(e)===revision)return true;toast('Die Lichteinstellung wurde inzwischen geändert. Bitte neu öffnen.');return false}
 function lightingRecords(e,after,date,plantIds,note=''){
  const before=effectiveLamps(e,date);after=after.map(l=>({...l,started:l.started||(!before.some(b=>b.id===l.id&&b.enabled)&&l.enabled?date.slice(0,10):'')}));const env={...structuredClone(e),lamps:structuredClone(after)};
  if(!env.lightingBase)env.lightingBase=structuredClone(effectiveLamps(e,'0000-01-01T00:00'));
@@ -976,15 +979,21 @@ function mountLampEditor(root,initial){
 }
 function lampField(key,label,value,type='number'){return `<label class="field"><span>${label}</span><input type="${type}" ${type==='number'?'step="any" inputmode="decimal"':''} data-lamp-${key} value="${esc(value??'')}" ${key==='percent'?'min="0" max="100"':''} ${key==='max'?'min="0.01"':''} ${key==='measured'?'min="0"':''}></label>`}
 function validateLamps(lamps,date){for(const l of lamps){if(!l.name||l.maxWatt==null||l.maxWatt<=0){toast('Bitte Lampenname und eine positive maximale Leistung angeben');return false}if(l.dimmable&&l.enabled&&(l.percent==null||l.percent<0||l.percent>100)){toast('Bitte Dimmung zwischen 0 und 100 % angeben');return false}if(l.percent!=null&&(l.percent<0||l.percent>100)||l.measuredWatt!=null&&l.measuredWatt<0){toast('Dimmung oder gemessener Verbrauch ist ungültig');return false}if(l.started&&l.started>date.slice(0,10)&&l.enabled){toast('Die Lampe ist erst nach dem gewählten Zeitpunkt im Einsatz');return false}}return true}
-function lampSelectionHTML(e,date){const ids=plantsAtLightingDate(e,date);return `<div class="chips">${ids.map(id=>{const p=get(id);return `<label class="chip lamp-plant"><input type="checkbox" data-light-plant="${id}" checked> ${esc(p.name)}</label>`}).join('')}</div><p class="muted small">Vorauswahl nach vorhandener Standort-Historie. Bei älteren, nicht protokollierten Umzügen bitte anpassen. Der Marker bleibt später bei diesen Pflanzen.</p>`}
-function plantsAtLightingDate(e,date){return all('plant').filter(p=>{if(plantStart(p)>date.slice(0,10)||p.phases?.done&&p.phases.done<date.slice(0,10))return false;let envId=p.envId;const moves=all('log').filter(l=>l.move&&(l.plantIds||[]).includes(p.id)&&l.date>date).sort(byDate);for(const l of moves)envId=l.move.from;return envId===e.id}).map(p=>p.id)}
+function validateLightingPlants(ids){if(ids.every(id=>get(id)?.type==='plant'))return true;toast('Eine ausgewählte Pflanze wurde inzwischen gelöscht. Bitte die Auswahl prüfen.');return false}
+function lightingPlantEligible(p,date){return plantStart(p)<=date.slice(0,10)&&(!p.phases?.done||p.phases.done>=date.slice(0,10))}
+function lampSelectionHTML(e,date){
+ const ids=new Set(plantsAtLightingDate(e,date)),others=all('plant').filter(p=>!ids.has(p.id)&&lightingPlantEligible(p,date)).sort(byName);
+ const choice=(p,checked)=>`<label class="chip lamp-plant"><input type="checkbox" data-light-plant="${esc(p.id)}" ${checked?'checked':''}> ${esc(p.name)}</label>`;
+ return `<div class="chips">${[...ids].map(id=>choice(get(id),true)).join('')}</div>${others.length?`<details class="lamp-other-plants"><summary>Weitere Pflanzen auswählen (${others.length})</summary><div class="chips">${others.map(p=>choice(p,false)).join('')}</div></details>`:''}<p class="muted small">Vorauswahl nach vorhandener Standort-Historie. Bei älteren, nicht protokollierten Umzügen kannst du weitere Pflanzen auswählen. Der Marker bleibt später bei diesen Pflanzen.</p>`;
+}
+function plantsAtLightingDate(e,date){return all('plant').filter(p=>{if(!lightingPlantEligible(p,date))return false;let envId=p.envId;const moves=all('log').filter(l=>l.move&&(l.plantIds||[]).includes(p.id)&&l.date>date).sort(byDate);for(const l of moves)envId=l.move.from;return envId===e.id}).map(p=>p.id)}
 function editLighting(eid){let env=get(eid)||envs().find(e=>e.kind!=='dry');if(!env||env.kind==='dry'){toast('Bitte ein Grow- oder Anzuchtzelt auswählen');return}
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>💡 Licht einstellen</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in"><label class="field"><span>Zelt</span><select data-light-env>${envs().filter(e=>e.kind!=='dry').map(e=>`<option value="${e.id}" ${e.id===env.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><div class="lbl">Datum & Uhrzeit</div><input type="datetime-local" data-light-date value="${nowLocal()}"><div class="lbl">Lampen und Einstellung</div><div data-light-editor></div><div class="lbl">Betroffene Pflanzen</div><div data-light-plants></div><div class="lbl">Notiz</div><textarea data-light-note placeholder="z. B. zweite Lampe zugeschaltet"></textarea></div></div>`);
- let editor;const draw=()=>{editor=mountLampEditor($('[data-light-editor]',o),effectiveLamps(env,$('[data-light-date]',o).value||nowLocal()));$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};draw();
+ let editor,revision;const draw=()=>{revision=lightingRevision(env);editor=mountLampEditor($('[data-light-editor]',o),effectiveLamps(env,$('[data-light-date]',o).value||nowLocal()));$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};draw();
  $('[data-light-env]',o).onchange=ev=>{env=get(ev.target.value);draw()};$('[data-light-date]',o).onchange=()=>{$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};
- $('[data-s]',o).onclick=saveAction(o,async()=>{const date=$('[data-light-date]',o).value;if(!date||!$('[data-light-date]',o).checkValidity()){toast('Bitte ein gültiges Datum mit Uhrzeit angeben');return}const after=editor.read();if(!validateLamps(after,date))return;
+ $('[data-s]',o).onclick=saveAction(o,async()=>{const date=$('[data-light-date]',o).value;if(!date||!$('[data-light-date]',o).checkValidity()){toast('Bitte ein gültiges Datum mit Uhrzeit angeben');return}const after=editor.read();if(!validateLamps(after,date))return;if(!lightingEditIsCurrent(get(env.id),revision))return;
   const note=$('[data-light-note]',o).value.trim(),before=effectiveLamps(env,date);if(lampFingerprint(before)===lampFingerprint(after)&&!note){toast('Keine Änderung an der Lichteinstellung');return}
-  const ids=$$('[data-light-plant]:checked',o).map(x=>x.dataset.lightPlant);await putFormItems(lightingRecords(get(env.id),after,date,ids,note));closeOverlay(o);render();toast('Lichteinstellung und Pflanzenmarker gespeichert');
+  const ids=$$('[data-light-plant]:checked',o).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return;await putFormItems(lightingRecords(get(env.id),after,date,ids,note));closeOverlay(o);render();toast('Lichteinstellung und Pflanzenmarker gespeichert');
  });
 }
 
@@ -1550,7 +1559,7 @@ function formSheet(title,fields,obj,onSave){
  $('[data-s]',o).onclick=saveAction(o,async()=>{const v=Object.fromEntries(new FormData(form));Object.keys(v).forEach(k=>v[k]=typeof v[k]==='string'?v[k].trim():v[k]);if(await onSave(v)!==false)closeOverlay(o)});
  form.onsubmit=e=>{e.preventDefault();$('[data-s]',o).click()};return o}
 function editEnv(e){
- const initialLamps=effectiveLamps(e||{id:'new',kind:'grow'});let lampEditor;
+ const initialLamps=effectiveLamps(e||{id:'new',kind:'grow'}),initialLampRevision=lightingRevision(e);let lampEditor;
  const eps=e?plantsIn(e.id).map(p=>structuredClone(p)):[],common={};
  PHASES.forEach(x=>{const vals=[...new Set(eps.map(p=>(p.phases&&p.phases[x.k])||''))];common[x.k]=vals.length===1?vals[0]:(vals.length?null:'')});
  const fo=formSheet(e?'Zelt bearbeiten':'Neues Zelt',[
@@ -1567,8 +1576,8 @@ function editEnv(e){
    let changed=0;Object.entries(ph).forEach(([k,val])=>{const before=common[k]??'';if(val===before||(common[k]===null&&!val))return;
     eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
    const lamps=lampEditor.read(),lampChanged=v.kind!=='dry'&&lampFingerprint(lamps)!==lampFingerprint(initialLamps);let records=[o];if(!Array.isArray(o.lamps)&&initialLamps.length){o.lamps=structuredClone(initialLamps);o.lightingBase=structuredClone(initialLamps)}
-   if(lampChanged){const date=$('[data-env-light-date]',fo).value;if(!date||!$('[data-env-light-date]',fo).checkValidity()){toast('Bitte ein gültiges Datum für die Lichtänderung angeben');return false}if(!validateLamps(lamps,date))return false;
-    if(!o.lightingBase)o.lightingBase=structuredClone(initialLamps);records=lightingRecords(o,lamps,date,$$('[data-light-plant]:checked',fo).map(x=>x.dataset.lightPlant));records[0].watt=lamps.reduce((n,l)=>n+l.maxWatt,0);records[0].light=o.light||'LED';
+   if(lampChanged){if(e&&!lightingEditIsCurrent(get(e.id),initialLampRevision))return false;const date=$('[data-env-light-date]',fo).value;if(!date||!$('[data-env-light-date]',fo).checkValidity()){toast('Bitte ein gültiges Datum für die Lichtänderung angeben');return false}if(!validateLamps(lamps,date))return false;
+    if(!o.lightingBase)o.lightingBase=structuredClone(initialLamps);const ids=$$('[data-light-plant]:checked',fo).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return false;records=lightingRecords(o,lamps,date,ids);records[0].watt=lamps.reduce((n,l)=>n+l.maxWatt,0);records[0].light=o.light||'LED';
    }
    await putFormItems([...records,...(changed?eps:[])]);
    render();if(changed)toast(`Phasen bei ${eps.length} Pflanzen aktualisiert`)});
