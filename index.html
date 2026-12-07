@@ -614,13 +614,26 @@ select[hidden]{display:none!important}
 .wkd b{width:min(38px,100%)}
 .wkhead{flex-wrap:wrap;line-height:1.5}
 .qa4 button{min-width:0;overflow-wrap:anywhere}
+
+/* Compact empty task state; due tasks keep their complete action list. */
+.tasks-clear{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;min-height:44px;margin:0 2px;color:var(--muted);font-size:14px;line-height:1.5}
+.tasks-clear button{min-height:44px;color:var(--accent);font-weight:700;white-space:nowrap}
+.tasks-clear+.h2{margin-top:12px}
+/* One calm information surface keeps the surrounding tent fabric visible. */
+.tent-info{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text)}
+:root[data-theme=light] .tent-info{background:color-mix(in srgb,var(--tent-bg) 65%,white);border-color:var(--tent-edge)}
+:root[data-theme=dark] .tent-info{background:#17251ff2;border-color:#63786b80}
+:root[data-theme=dark] .tent-surface[data-tent-kind=dry] .tent-info{background:#edf1f3f5;border-color:#a4b0b8}
+.tent-info>.clim{margin-top:0;font-size:15px;line-height:1.55}
+:root[data-theme] .tent-surface .tent-info .clim>.muted.small{padding:0;margin-top:3px;background:none;border-radius:0;color:var(--muted);font-weight:600}
+.tent-info>.small{line-height:1.6}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=66;
+const APP_VERSION=67;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -801,8 +814,9 @@ function vToday(){
  if(!storeOK)h+=`<div class="banner">Speichern ist in dieser Ansicht nicht möglich. Öffne die App in Safari und lege sie auf den Home-Bildschirm.</div>`;
  if(sb&&!session&&ls.get('gwj.hideSync')!=='1')h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:26px">☁️</span><div class="grow1 small"><b>Cloud-Sync ist aus.</b> Melde dich an, damit iPhone und Mac dieselben Daten haben.<div class="row" style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="authSheet()">Anmelden</button><button class="btn" style="padding:8px 14px" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div></div></div>`;
  if(!es.length)return h+`<section class="welcome-art"><div class="eyebrow">Grow with Jonny</div><h2>Dein Garten. Dein Rhythmus.</h2><p>Beobachtungen sammeln. Fortschritte sehen. Alles an einem Ort.</p></section>`+setupCard()+`</div>`;
- h+=`<div class="h2">Aufgaben<button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>`;
- const adue=addonDueRows(es);h+=(due.length||adue)?due.map(taskRow).join('')+adue:`<div class="card muted small">✓ Heute ist nichts fällig.</div>`;
+ const adue=addonDueRows(es);
+ if(due.length||adue)h+=`<div class="h2">Aufgaben<button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>`+due.map(taskRow).join('')+adue;
+ else h+=`<div class="tasks-clear"><span role="status">✓ Heute ist nichts fällig.</span><button onclick="editTask()">+ Erinnerung</button></div>`;
  if(soon.length)h+=`<div class="muted small" style="margin:10px 4px 6px">Demnächst</div>`+soon.map(taskRow).join('');
  h+=`<div class="h2">Deine Zelte</div><div class="egrid">`+es.map(e=>envCard(e,false)).join('')+`</div>`;
  const jars=jarPlants();if(jars.length)h+=`<div class="card small">🫙 <b>${jars.length}</b> im Glas (Curing) · <button style="color:var(--accent)" onclick="tab('garden')">ansehen</button></div>`;
@@ -844,7 +858,7 @@ function envMeta(e){const dry=e.kind==='dry';return[dry&&!/trocken/i.test(e.name
 function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button data-action="note" onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
 function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry';
  let h=`<div class="ecard tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}"><button class="ehead" onclick="go({v:'env',id:'${e.id}',tab:'plants'})"><div class="grow1"><div class="tent-heading"><div class="ename">${dry?'🍂':'⛺'} ${esc(e.name)}</div><div class="pills tent-phase">${phasePills(ps)}${ps.length?'':`<span class="pill">${dry?'Leer':'Keine Pflanzen'}</span>`}</div></div><div class="muted small">${envMeta(e)||'Tippen zum Einrichten'}</div></div><span class="muted tent-open">›</span></button>
- ${climLine(e)}${dry?dryTotals(e):''}${planBox(e,false)}${addonLine(e)}${envQuick(e)}`;
+ <div class="tent-info">${climLine(e)}${addonLine(e)}</div>${dry?dryTotals(e):''}${planBox(e,false)}${envQuick(e)}`;
  if(full&&(ps.length||!dry))h+=`<div class="pstrip">${ps.map(plantMini).join('')}${dry?'':`<button data-new-item class="pmini add" onclick="editPlant(null,'${e.id}')"><div class="pthumb">＋</div><div class="pmname">Pflanze</div></button>`}</div>`;
  return h+`</div>`}
 function plantMini(p){const a=ageAt(p),cov=plantCover(p.id);
@@ -856,7 +870,7 @@ function plantCard(p){const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water'
 /* ================= Zelt ================= */
 function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id),dry=e.kind==='dry',t=R.tab||'plants',cov=envCover(e.id),ph=envPhase(e);
  let h=head(e.name,'envMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):(dry?'🍂':'⛺')}<div class="hname">${esc(e.name)}</div><div class="hchips"><span class="hchip">${dry?'🍂 Trockenzelt':'⛺ Growzelt'}</span>${!dry&&e.schedule?`<span class="hchip">☀️ ${esc(e.schedule)}</span>`:''}${e.light?`<span class="hchip">💡 ${esc(e.light)}${e.watt?' · '+e.watt+' W':''}</span>`:''}<span class="hchip">🌱 ${ps.length} Pflanze${ps.length==1?'':'n'}</span></div></div>
- `+weekStrip(null,e)+`<div class="card tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div>${climLine(e)}${dry?dryTotals(e):''}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:4px 10px;font-size:12px;min-height:0;border-radius:9px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
+ `+weekStrip(null,e)+`<div class="card tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div><div class="tent-info">${climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}</div>${dry?dryTotals(e):''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:4px 10px;font-size:12px;min-height:0;border-radius:9px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
  h+=dayActionsEnv(e);
  h+=tabs([['plants','Pflanzen'],['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['equip','Ausrüstung']],t);
