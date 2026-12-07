@@ -82,3 +82,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Messzeitpunkt/Lichtzustand als eigene Zeile unter den Klimawerten; Phasenanzeige größer rechts oben neben dem Zeltnamen, ohne Überdeckung auf schmalen Bildschirmen.
 
 - Klima als deutlich sichtbares Paar aus rotem Thermometer und eigenständigem blauem Luftfeuchte-Tropfen anzeigen, auch in kleinen Anzeigen und Knöpfen.
+
+- „Zuletzt“ zeigt Einträge von heute und den 29 vorherigen Tagen, neueste zuerst: zehn direkt sichtbar, weitere in einem aufklappbaren Bereich.
