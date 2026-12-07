@@ -711,13 +711,23 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
  .header-task-list{max-height:144px}
  .page-header[data-task-header] .header-fact{padding:7px 9px}
 }
+
+.calendar-legend{display:flex;flex-wrap:wrap;gap:7px 14px;margin:10px 4px;line-height:1.5}
+.calendar-legend>span{display:inline-flex;align-items:center;gap:6px}
+.calendar-legend i{width:8px;height:8px;border-radius:50%;flex:none}
+.cal-dot-log{background:#7bd389}.cal-dot-task{background:#f2c14e}.cal-dot-goal{background:#dc77a3}.cal-dot-phase{background:#a190e5}
+.calendar-event{display:flex;align-items:center;gap:10px;text-align:left;width:100%;margin-bottom:8px;padding:12px;border-left:3px solid #a190e5}
+.calendar-event[data-calendar-kind=goal]{border-left-color:#dc77a3}
+.calendar-event b,.calendar-event .small{display:block;overflow-wrap:anywhere}
+.calendar-event b{font-size:14px}.calendar-event .small{margin-top:3px}
+.calendar-next-goal{font-size:14px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;margin-top:12px;white-space:normal}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=76;
+const APP_VERSION=77;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1291,18 +1301,41 @@ function vGallery(){const f=R.gf||(R.gf={env:'',plant:'',ph:''});
  list.forEach(({id,l},i)=>{const m=l.date.slice(0,7);if(m!==last){last=m;h+=`<div style="grid-column:1/-1;padding:14px 6px 4px;font-weight:700">${new Date(m+'-15T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</div>`}
   h+=`<button onclick="lightbox(window._lb,${i})">${img(id,'loading="lazy"')}<span>${fmtShort(l.date)}</span></button>`});
  return h+`</div></div>`}
+function calendarPlantDates(){
+ const groups=new Map(),add=(key,event,p)=>{if(!groups.has(key))groups.set(key,{...event,key,plantIds:[]});groups.get(key).plantIds.push(p.id)};
+ for(const p of all('plant')){
+  const e=get(p.envId),target=e&&e.kind!=='dry'?flowerTarget(p):null;
+  if(target)add('goal:'+e.id+':'+target.date+':'+target.days,{kind:'goal',date:target.date,title:'Ernteplanung · ca. '+fmtFlowerTarget(target.date),detail:e.name+' · '+target.days+' Blütetage',icon:'🌸'},p);
+  for(const ph of PHASES.filter(ph=>ph.k!=='curing')){const date=p.phases?.[ph.k];if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+   try{if(addDays(date,0)!==date)continue}catch(e){continue}
+   const title=({drying:'Trocknungsstart',curing:'Curingstart',done:'Abgeschlossen'})[ph.k]||ph.l+' gestartet';
+   add('phase:'+ph.k+':'+date,{kind:'phase',date,title:(date>ymd()?'Geplant: ':'')+title,detail:'Erfasster Phasenbeginn',icon:ph.i},p);
+  }
+ }
+ return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind)||a.title.localeCompare(b.title));
+}
+function showCalendarEvent(key){const event=calendarPlantDates().find(x=>x.key===key);if(!event)return toast('Dieser Termin hat sich inzwischen geändert.');
+ const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>${esc(event.title)}</b></div><div class="sbody"><div class="in"><p>${esc(event.detail)} · ${fmtDay(event.date)}</p>${event.kind==='goal'?'<p class="muted small">Ungefähres Blüteziel für die Ernteplanung. Reife prüfen; keine automatische Ernte oder Phasenänderung.</p>':''}${event.plantIds.map(id=>get(id)).filter(Boolean).map(p=>`<button class="card goal-header-row" data-calendar-plant="${esc(p.id)}"><b>${esc(p.name)}</b><span class="muted small">${esc([p.strain,get(p.envId)?.name,p.archived?'Archiv':''].filter(Boolean).join(' · '))}</span></button>`).join('')}</div></div>`);
+ $$('[data-calendar-plant]',o).forEach(b=>b.onclick=()=>{closeOverlay(o);go({v:'plant',id:b.dataset.calendarPlant,tab:'log'})});
+}
+function calendarDateRow(event){return `<button class="card calendar-event" data-calendar-kind="${event.kind}" onclick="showCalendarEvent(${esc(JSON.stringify(event.key))})"><span>${event.icon}</span><span class="grow1"><b>${esc(event.title)}</b><span class="muted small">${event.plantIds.length} Pflanze${event.plantIds.length===1?'':'n'} · ${esc(event.detail)}</span></span><span aria-hidden="true">›</span></button>`}
+function selectCalendarDate(date){R.month=date.slice(0,7);R.sel=date;render()}
 function vCal(){const m=R.month||ymd().slice(0,7),sel=R.sel||ymd();const[y,mo]=m.split('-').map(Number);
- const startDow=(new Date(y,mo-1,1).getDay()+6)%7,days=new Date(y,mo,0).getDate();
- const logs={},tasks={};all('log').forEach(l=>{const d=l.date.slice(0,10);logs[d]=(logs[d]||0)+1});all('task').forEach(t=>{if(t.due&&!t.done)tasks[t.due]=(tasks[t.due]||0)+1});
+ const startDow=(new Date(y,mo-1,1).getDay()+6)%7,days=new Date(y,mo,0).getDate(),events=calendarPlantDates();
+ const logs={},tasks={},goals={},milestones={};
+ all('log').forEach(l=>{if(!l.date)return;const d=l.date.slice(0,10);logs[d]=(logs[d]||0)+1;if((l.acts||[]).some(a=>['light','move'].includes(a)||(['phase','harvest'].includes(a)&&l.phase!=='curing')))milestones[d]=true});
+ all('task').forEach(t=>{if(t.due&&!t.done)tasks[t.due]=(tasks[t.due]||0)+1});
+ events.forEach(e=>{if(e.kind==='goal')goals[e.date]=(goals[e.date]||0)+e.plantIds.length;else milestones[e.date]=true});
  let g=['Mo','Di','Mi','Do','Fr','Sa','So'].map(d=>`<div class="dow">${d}</div>`).join('')+'<div></div>'.repeat(startDow);
- for(let d=1;d<=days;d++){const ds=m+'-'+z2(d);g+=`<button class="${ds===ymd()?'today':''} ${ds===sel?'sel':''}" onclick="R.sel='${ds}';render()">${d}<span class="dots">${logs[ds]?'<i style="background:#7bd389"></i>':''}${tasks[ds]?'<i style="background:#f2c14e"></i>':''}</span></button>`}
- const tl=all('task').filter(t=>t.due===sel).sort((a,b)=>(a.done?1:0)-(b.done?1:0)),ll=all('log').filter(l=>l.date.slice(0,10)===sel).sort(byDate);
- const title=new Date(y,mo-1,15).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
- let h=makeHeader('Kalender','','',null,true)+`<div class="wrap"><div class="calwrap"><div><div class="calhead"><button class="ib" onclick="calMove(-1)">‹</button><b>${title}</b><button class="ib" onclick="calMove(1)">›</button></div><div class="cal">${g}</div>
- <div class="muted tiny" style="margin:8px 4px">🟢 Einträge · 🟡 Erinnerungen</div></div>
+ for(let d=1;d<=days;d++){const ds=m+'-'+z2(d),labels=[fmtDay(ds),logs[ds]?logs[ds]+' Einträge':'',tasks[ds]?tasks[ds]+' Erinnerungen':'',goals[ds]?'Ungefähres Blüteziel für '+goals[ds]+' Pflanzen':'',milestones[ds]?'Phasen oder Änderungen':''].filter(Boolean).join(' · ');
+  g+=`<button data-calendar-date="${ds}" aria-label="${esc(labels)}" aria-pressed="${ds===sel}" class="${ds===ymd()?'today':''} ${ds===sel?'sel':''}" onclick="selectCalendarDate('${ds}')">${d}<span class="dots">${logs[ds]?'<i class="cal-dot-log"></i>':''}${tasks[ds]?'<i class="cal-dot-task"></i>':''}${goals[ds]?'<i class="cal-dot-goal"></i>':''}${milestones[ds]?'<i class="cal-dot-phase"></i>':''}</span></button>`}
+ const tl=all('task').filter(t=>t.due===sel).sort((a,b)=>(a.done?1:0)-(b.done?1:0)),ll=all('log').filter(l=>l.date&&l.date.slice(0,10)===sel).sort(byDate),dayEvents=events.filter(e=>e.date===sel);
+ const title=new Date(y,mo-1,15).toLocaleDateString('de-DE',{month:'long',year:'numeric'}),goalEvents=events.filter(e=>e.kind==='goal'),next=goalEvents.find(e=>e.date>=ymd())||goalEvents[0];
+ let h=makeHeader('Kalender','','',null,true)+`<div class="wrap"><div class="calwrap"><div><div class="calhead"><button class="ib" onclick="calMove(-1)" aria-label="Vorheriger Monat">‹</button><b>${title}</b><button class="ib" onclick="calMove(1)" aria-label="Nächster Monat">›</button></div><div class="cal">${g}</div>
+ <div class="calendar-legend muted small"><span><i class="cal-dot-log"></i>Einträge</span><span><i class="cal-dot-task"></i>Erinnerungen</span><span><i class="cal-dot-goal"></i>Ernteplanung (ca.)</span><span><i class="cal-dot-phase"></i>Phasen & Änderungen</span></div>${next?`<button class="btn block calendar-next-goal" onclick="selectCalendarDate('${next.date}')"><span>🌸 ${next.date<ymd()?'Blüteziel erreicht':'Nächstes Blüteziel'} · ca. ${fmtFlowerTarget(next.date)}</span><span class="muted small">${esc(next.detail)}</span></button>`:''}</div>
  <div><div class="h2">${fmtDay(sel)}<button data-color="reminder" onclick="editTask(null,null,'${sel}')">+ Erinnerung</button></div>`;
- if(!tl.length&&!ll.length)h+=`<div class="card muted small">Nichts an diesem Tag.</div>`;
- h+=tl.map(taskRow).join('');if(ll.length)h+=ll.map(l=>logCard(l,'all')).join('');
+ if(!tl.length&&!ll.length&&!dayEvents.length)h+=`<div class="card muted small">Nichts an diesem Tag.</div>`;
+ h+=dayEvents.map(calendarDateRow).join('')+tl.map(taskRow).join('');if(ll.length)h+=ll.map(l=>logCard(l,'all')).join('');
  return h+`</div></div></div>`}
 function calMove(n){const m=R.month||ymd().slice(0,7);let[y,mo]=m.split('-').map(Number);mo+=n;if(mo<1){mo=12;y--}if(mo>12){mo=1;y++}R.month=y+'-'+z2(mo);R.sel=R.month+'-01';render()}
 
@@ -2147,7 +2180,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
    subtitle=isNurseryEnv(env)?'Anzuchtzelt':'Growzelt';facts=[fact(ps.length,ps.length===1?'Pflanze':'Pflanzen'),fact(ph?PH[ph].l:'Bereit','aktuelle Phase',true),fact(ph?headerPhaseDay(ps,ph):'—','Tag in Phase',true)];
   }
  }else if(view==='plant'&&p){const a=ageAt(p);subtitle=[p.strain,env?env.name:'Gläser (Curing)'].filter(Boolean).join(' · ');facts=[fact(a.age,'Tage gesamt'),fact(a.ph.l,'aktuelle Phase',true),fact(a.pday,'Tag dieser Phase')];
- }else if(view==='cal'){subtitle='Einträge und Erinnerungen nach Datum.';facts=[fact(all('task').filter(t=>!t.done).length,'offene Aufgaben')];
+ }else if(view==='cal'){subtitle='Ernteplanung, Phasen, Einträge und Erinnerungen.';facts=[fact(all('task').filter(t=>!t.done).length,'offene Aufgaben')];
  } else {const subtitles={plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
  if(menu)actions+=headerButton('Menü',IC.more,menu);
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
