@@ -750,6 +750,49 @@ test('All individually disabled lamps override an active common schedule',()=>is
  const result=await page.evaluate(async()=>{const e={...get('a'),lightOn:'00:00',lightOff:'23:59'},lamps=configuredLamps(e);lamps.forEach(l=>{l.enabled=false});await putFormItems(lightingRecords(e,lamps,ymd()+'T00:00',[]));return [lightAt(get('a'),ymd()+'T12:00'),lightAt(get('a'),addDays(ymd(),-1)+'T12:00')];});
  assert.deepEqual(result,['off','on']);
 }));
+test('Backdated lighting permits manually selecting plants without complete move records',()=>isolated(async page=>{
+ await lampFixture(page);
+ await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{veg:addDays(ymd(),-20),flower:addDays(ymd(),-15),drying:addDays(ymd(),-2)}});editLighting('a');});
+ const date=await page.evaluate(()=>addDays(ymd(),-5)+'T12:00');
+ await page.locator('.overlay [data-light-date]').fill(date);await page.locator('.overlay [data-light-date]').dispatchEvent('change');
+ assert.equal(await page.locator('.overlay [data-light-plant=plant]').count(),1,'Pflanze muss auch ohne rekonstruierbaren Umzug manuell auswählbar sein');
+ assert.equal(await page.locator('.overlay [data-light-plant=plant]').isChecked(),false);
+ await page.locator('.overlay details').filter({has:page.locator('[data-light-plant=plant]')}).locator('summary').click();
+ await page.locator('.overlay [data-light-plant=plant]').check();await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('50');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>lightingEvents(get('a'))[0].plantIds),['plant']);
+}));
+test('Open lighting editor rejects a newer setting received while editing',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(async()=>{const lamps=configuredLamps(get('a'));lamps[1].percent=50;await putFormItems(lightingRecords(get('a'),lamps,nowLocal(),['plant']));editLighting('a');});
+ await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('60');
+ await page.evaluate(async()=>{const lamps=effectiveLamps(get('a'));lamps[1].percent=75;await putFormItems(lightingRecords(get('a'),lamps,nowLocal(),['plant']));});
+ await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!document.querySelector('.overlay')?.dataset.saving);
+ assert.equal(await page.locator('.overlay').count(),1,'Veraltete Bearbeitung muss offen bleiben');
+ assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),465,'Die neuere Einstellung darf nicht überschrieben werden');
+ assert.equal(await page.evaluate(()=>lightingEvents(get('a')).length),2);
+}));
+
+
+test('Tent lamp editor rejects newer lighting without overwriting other form input',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(async()=>{const lamps=configuredLamps(get('a'));lamps[1].percent=50;await putFormItems(lightingRecords(get('a'),lamps,nowLocal(),['plant']));editEnv(get('a'));});
+ await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('60');await page.locator('.overlay [name=name]').fill('Meine Eingabe');
+ await page.evaluate(async()=>{const lamps=effectiveLamps(get('a'));lamps[1].percent=75;await putFormItems(lightingRecords(get('a'),lamps,nowLocal(),['plant']));});
+ await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!document.querySelector('.overlay')?.dataset.saving);
+ assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.locator('.overlay [name=name]').inputValue(),'Meine Eingabe');
+ assert.equal(await page.evaluate(()=>get('a').name),'Anzuchtzelt');assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),465);
+}));
+test('Lighting save preserves unrelated tent updates received while editing',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(()=>editLighting('a'));await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('50');
+ await page.evaluate(async()=>{await putFormItems([{...get('a'),notes:'Aktualisierte Zeltnotiz'}]);});await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('a').notes),'Aktualisierte Zeltnotiz');assert.equal(await page.evaluate(()=>lampTotal(effectiveLamps(get('a')))),390);
+}));
+test('Lighting save rejects plant IDs removed after opening the editor',()=>isolated(async page=>{
+ await lampFixture(page);await page.evaluate(()=>editLighting('a'));await page.locator('.overlay [data-lamp-id]').nth(1).locator('[data-lamp-percent]').fill('50');
+ await page.evaluate(async()=>{await del('plant');});await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!document.querySelector('.overlay')?.dataset.saving);
+ assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.evaluate(()=>lightingEvents(get('a')).length),0);
+ await page.locator('.overlay [data-light-plant=plant]').uncheck();await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>lightingEvents(get('a'))[0].plantIds),[]);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

@@ -116,3 +116,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Aktuelle Einstellungen aus dem zeitlich letzten gültigen Licht-Eintrag ableiten. Rückdatierte oder zukünftige Einträge dürfen den heutigen Stand nicht überschreiben. Marker bleiben nach Pflanzenumzügen erhalten; historische Einstellungen nicht nachträglich mit aktuellen Werten überschreiben.
 - Watt aus Dimmung als Schätzung markieren. Optionale Messwerte haben Vorrang; beim Ändern der Dimmung/Leistung/Einsatzstatus alte Messwerte leeren. 240 W + 300 W bei 50 % entsprechen rechnerisch ca. 390 W.
 - Einstellungen und Marker atomar speichern. Historische Lichtmarker können als Notiz bearbeitet oder gelöscht werden; ihre damaligen Lampenwerte und Pflanzenauswahl bleiben beim Bearbeiten unverändert. Normales Speichern anderer Zeltangaben erzeugt keinen neuen Lichtmarker.
+
+## Prüfung Lichtfunktionen (07.12.2026)
+- Bei rückdatierten Lichtmarkern zusätzlich passende Pflanzen anderer/unklarer Standorte manuell über „Weitere Pflanzen auswählen“ anbieten. Nur historisch zuordenbare Pflanzen vorauswählen; unbekannte Standortwechsel nicht erfinden.
+- Im geöffneten Licht- oder Zeltformular neu eingegangene Lampenänderungen vor dem Speichern erkennen und ein Überschreiben des neueren Stands verhindern. Unabhängige Zeltnotiz-Änderungen bleiben bei einer Lichtänderung erhalten.
+- Zwischenzeitlich gelöschte Pflanzen vor dem Speichern von Lichtmarkern abfangen.
+- Die vorgeschlagene Standard-Blütedauer von 60 Tagen ist noch nicht freigegeben/umgesetzt. Vorhandene Sortenangaben zur Blütedauer in Wochen bei späterer Umsetzung berücksichtigen.
