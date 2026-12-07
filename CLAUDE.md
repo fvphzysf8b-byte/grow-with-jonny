@@ -83,4 +83,4 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 - Klima als deutlich sichtbares Paar aus rotem Thermometer und eigenständigem blauem Luftfeuchte-Tropfen anzeigen, auch in kleinen Anzeigen und Knöpfen.
 
-- „Zuletzt“ zeigt Einträge von heute und den 29 vorherigen Tagen, neueste zuerst: zehn direkt sichtbar, weitere in einem aufklappbaren Bereich.
+- „Zuletzt“: standardmäßig letzte 30 Tage, Filter „7 Tage“, „30 Tage“ und „Alle“. Zunächst fünf neueste Einträge, danach jeweils bis zu zehn weitere per Knopf. Filterwechsel setzt die sichtbare Anzahl auf fünf zurück; Tagesgruppierung bleibt.
