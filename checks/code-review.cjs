@@ -878,6 +878,80 @@ test('Goal headers and clickable goal lists fit mobile and desktop in both theme
  await page.setViewportSize({width:320,height:610});await page.evaluate(()=>showFlowerGoals());assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
 }));
 
+
+async function upcomingHeaderFixture(page){
+ await page.evaluate(async()=>{
+  for(const [id,title,repeat] of [['inspect','🔍 Schädlingskontrolle',3],['leaves','✂️ Entlauben',0],['nettask','Netz spannen',0]])
+   await put({id,type:'task',title,envId:id==='inspect'?null:'a',due:addDays(ymd(),1),repeat,done:false});
+  go({v:'today'});
+ });
+}
+test('Today places due and upcoming tasks in its header without duplicates',()=>isolated(async page=>{
+ await upcomingHeaderFixture(page);
+ await page.evaluate(async()=>{
+  await put({id:'due-now',type:'task',title:'Heute prüfen',due:ymd(),done:false});
+  await put({id:'late-task',type:'task',title:'Überfällige Kontrolle',due:addDays(ymd(),-1),done:false});
+  await put({id:'later-task',type:'task',title:'Erst nächste Woche',due:addDays(ymd(),7),done:false});
+  await put({id:'done-task',type:'task',title:'Bereits erledigt',due:ymd(),done:true});render();
+ });
+ const header=page.locator('.page-header');
+ assert.equal(await header.locator('.task').count(),5);assert.equal(await page.locator('.wrap .task').count(),0);
+ const titles=await header.locator('.task .tt').allTextContents();assert.deepEqual(titles.slice(0,2),['Überfällige Kontrolle','Heute prüfen']);
+ assert.equal(await header.locator('.header-task-soon').innerText(),'Demnächst');assert.equal(await header.locator('.header-fact strong').first().innerText(),'2');
+ assert.equal(await header.getByRole('heading',{name:'Heute',exact:true}).count(),1);
+ assert.equal(await header.locator('.header-title').evaluate(n=>n.getBoundingClientRect().height),1);
+}));
+test('Header artwork loads locally and stays available in the offline shell',()=>isolated(async page=>{
+ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+ const config=vm.runInNewContext(sw+';({cache:C,shell:SHELL})',{self:{addEventListener(){}}});
+ const version=appSource.match(/const APP_VERSION=(\d+)/)[1];assert.equal(config.cache,'jonny-v'+version);
+ assert.ok(config.shell.includes('./assets/header-botanical-v75.webp'));
+ assert.ok(await page.evaluate(()=>new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im.naturalWidth>0&&im.naturalHeight>0);im.onerror=()=>resolve(false);im.src='assets/header-botanical-v75.webp';})));
+ assert.match(await page.locator('.page-header').evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
+ assert.equal(await page.locator('.page-header').evaluate(n=>getComputedStyle(n,'::before').pointerEvents),'none');
+}));
+test('Header reminders remain editable and repeating tasks advance after completion',()=>isolated(async page=>{
+ await upcomingHeaderFixture(page);const row=()=>page.locator('.header-task-panel .task').filter({hasText:'Schädlingskontrolle'});
+ await row().locator('.grow1').click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'🔍 Schädlingskontrolle');
+ await page.locator('.overlay [data-x]').click();await row().locator('.chk').click();
+ assert.equal(await page.evaluate(()=>get('inspect').done),true);
+ assert.ok(await page.evaluate(()=>{const t=get(get('inspect').nextId);return t&&!t.done&&t.due===addDays(ymd(),4)}));
+ assert.equal(await row().count(),0,'The repeat lies beyond the three-day upcoming window');
+ await page.locator('.header-task-heading button').click();assert.match(await page.locator('.overlay .shead').innerText(),/Neue Erinnerung/);
+ await page.locator('.overlay [name=title]').fill('Neue Kopf-Erinnerung');await saveSheet(page);
+ assert.equal(await page.locator('.header-task-panel .task').filter({hasText:'Neue Kopf-Erinnerung'}).count(),1);
+}));
+test('Header retains automatic addon reminders and the feeding editor',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await put({id:'due-addon',type:'addon',name:'Test-Enzyme',interval:7,options:[{name:'Test-Enzyme',dose:1}]});
+  await put({...get('a'),addonIds:['due-addon']});render();
+ });
+ assert.match(await page.locator('.header-task-panel').innerText(),/Test-Enzyme geben/);
+ assert.equal(await page.locator('.header-fact strong').first().innerText(),'1');
+ await page.locator('.header-task-panel .chk').click();assert.equal(await page.locator('.overlay .sec[data-sec=feed]').count(),1);
+}));
+test('Empty Today is compact and onboarding keeps its visible title',()=>isolated(async page=>{
+ assert.equal(await page.locator('.header-tasks-clear').innerText(),'✓ Heute ist nichts fällig.');
+ assert.equal(await page.locator('.header-task-list').count(),0);
+ await page.evaluate(async()=>{for(const e of envs())await del(e.id);render();});
+ assert.equal(await page.locator('.header-task-panel').count(),0);assert.equal(await page.locator('.header-title').evaluate(n=>n.getBoundingClientRect().height>10),true);
+ assert.equal(await page.getByRole('button',{name:'3 Zelte + Trockenzelt anlegen'}).count(),1);
+}));
+test('Compact task header fits both themes and keeps long lists accessible',()=>isolated(async page=>{
+ await upcomingHeaderFixture(page);
+ for(const width of [320,390,665,899,900,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);go({v:'today'});},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Task header fits '+width+' '+theme);
+  assert.ok(await page.locator('.header-task-panel .chk').first().evaluate(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44}));
+  if(width===665){assert.ok((await page.locator('.ecard').first().boundingBox()).y<430,'Tents are higher than the former 550px position');}
+  if([390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/tasks-header-'+theme+'-'+width+'.png'});}
+ }
+ await page.evaluate(async()=>{for(let i=0;i<30;i++)await put({id:'many'+i,type:'task',title:'Eine längere Kontrolle mit Zusatzinformationen '+i,due:ymd(),done:false});render();});
+ const list=page.locator('.header-task-list');assert.equal(await list.locator('.task').count(),33);
+ assert.ok(await list.evaluate(n=>n.scrollHeight>n.clientHeight));await list.locator('.task').last().locator('.grow1').click();
+ assert.match(await page.locator('.overlay [name=title]').inputValue(),/Netz spannen/);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

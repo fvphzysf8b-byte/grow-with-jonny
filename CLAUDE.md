@@ -136,3 +136,11 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Im Blütezelt: Pflanzenzahl, aktueller Blütetag/Zieldauer und ungefähres Blütezieldatum. Temperatur bleibt im Klimabereich. Mehrere Ziele zeigen das früheste Datum und eine aufklappbare Zielgruppenliste.
 - Anzuchtköpfe zeigen Pflanzenzahl, Phase und Phasentag. Trockenzeltköpfe zeigen Pflanzenzahl, Trocknungsdauer und Startdatum; tatsächlich erfasstes Trockengewicht kann das Startdatum ersetzen. Keine Gewichte oder Zeitpunkte erfinden.
 - Erreichte Blüteziele als solche kennzeichnen; keine automatische Ernte oder Phasenänderung auslösen. Dieselbe Berechnung wie in den Zeltkarten verwenden.
+
+
+## Aufgaben im Heute-Kopfbereich (07.12.2026)
+- Aufgaben und Erinnerungen der nächsten drei Tage stehen im bisherigen großen Heute-Titelbereich. „Heute“ bleibt als zugängliche Seitenüberschrift erhalten; Datum und Kennzahlen bleiben sichtbar.
+- Fällige Aufgaben zuerst, danach „Demnächst“. Überfällige und automatische Zusatzplan-Erinnerungen erhalten; keine doppelte Liste unter dem Header.
+- Abhaken, Bearbeiten und neue Erinnerung verwenden dieselben bestehenden Funktionen. Längere Listen im Header scrollbar halten, damit die Zelte weiter oben beginnen.
+
+- Kopfbereiche nutzen ein lokales, mit Picsart erzeugtes botanisches Randmotiv. Im Dunkelmodus zurückhaltend abdunkeln, im Hellmodus sanft einblenden; die Mitte bleibt ruhig. Bild im Offline-Cache mitliefern.
