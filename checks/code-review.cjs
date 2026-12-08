@@ -904,7 +904,7 @@ test('Today places due and upcoming tasks in its header without duplicates',()=>
 test('Header artwork loads locally and stays available in the offline shell',()=>isolated(async page=>{
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const config=vm.runInNewContext(sw+';({cache:C,shell:SHELL})',{self:{addEventListener(){}}});
- const version=appSource.match(/const APP_VERSION=(\d+)/)[1];assert.equal(config.cache,'jonny-v'+version);
+ const build=appSource.match(/const APP_BUILD=(\d+)/)[1];assert.equal(config.cache,'jonny-v'+build);
  assert.ok(config.shell.includes('./assets/header-botanical-v75.webp'));
  assert.ok(await page.evaluate(()=>new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im.naturalWidth>0&&im.naturalHeight>0);im.onerror=()=>resolve(false);im.src='assets/header-botanical-v75.webp';})));
  assert.match(await page.locator('.page-header').evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
