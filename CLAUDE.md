@@ -197,3 +197,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 - Für die geöffnete Zelt-Detailansicht ist anschließend Variante 3 „Zeltkante mit Innenfutter“ gewählt: `assets/tent-detail-lining.webp` auf der hellen `.card.tent-surface`. Schwarze Außenkante und silbernes Innenfutter mit den Zeltfarben verbinden; Größen-/Mediumzeile auf einer hellen Lesefläche halten. Dunkelmodus bleibt bestehen. Variante 2 ist weiterhin gespeichert und noch nicht zugeordnet.
 - Nutzer hat die bestehenden Zeltfarben für beide neuen Hintergründe nochmals bestätigt: Türkis, Indigo, Oliv und Beige je Zelt beibehalten; Materialstruktur in diesen Farben tönen.
+
+## Kompakter Infobereich der Übersichtskarten (08.12.2026)
+- Klima, Messzeitpunkt, Status, Enzyme und Licht in den Übersichtskarten mit kleineren Innen- und Zeilenabständen darstellen. Auf `.ecard` begrenzen, beide Farbmodi berücksichtigen.
+- Vorhandene Schrift- und Symbolgrößen erhalten. Alle Werte, Hinweise und Zusatzstatus sichtbar lassen; Licht bleibt aufklappbar und seine Bedienfläche mindestens 44 px hoch.
