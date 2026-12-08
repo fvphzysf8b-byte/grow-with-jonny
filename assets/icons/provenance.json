@@ -3,7 +3,7 @@
   "generationModel": "gemini-3.1-flash-image",
   "backgroundRemovalModel": "picsart-sod-v8-2",
   "date": "2026-12-06",
-  "processing": "Background removed with Picsart; technical slicing, label cropping, alpha trimming and downsampling to 128x128 lossless WebP.",
+  "processing": "Background removed with Picsart; technical slicing, label cropping, alpha trimming and downsampling to 128x128 WebP.",
   "assets": [
     {
       "file": "tent.webp",
@@ -253,5 +253,11 @@
       "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
     }
   ],
-  "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding."
+  "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",
+  "recompression": {
+    "date": "2026-12-08",
+    "change": "All 57 icons re-encoded from lossless to lossy WebP (quality 92, alpha_quality 100) to reduce the offline bundle. Pixel dimensions, motifs and alpha channel unchanged; measured PSNR over light and dark backgrounds 35.9-46 dB.",
+    "sizeBefore": "825 KB",
+    "sizeAfter": "317 KB"
+  }
 }

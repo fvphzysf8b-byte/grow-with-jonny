@@ -7,5 +7,11 @@
   "identityReferences": [],
   "quotedCredits": 3,
   "consent": "User: Ja bitte; approval of quoted 3-credit fractal background generation",
-  "date": "2026-12-02"
+  "date": "2026-12-02",
+  "recompression": {
+    "date": "2026-12-08",
+    "change": "Re-encoded as WebP quality 90 (1024x1024 unchanged). PSNR 39.9 dB, SSIM 0.9992.",
+    "sizeBefore": "944 KB",
+    "sizeAfter": "134 KB"
+  }
 }

@@ -509,23 +509,23 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 
 /* Black tent fabric is exclusive to dark-mode tent surfaces. */
 :root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone]{
- background:linear-gradient(90deg,rgba(8,12,10,.88),rgba(8,12,10,.72) 58%,rgba(8,12,10,.22)),url('assets/tent-fabric-homebox.jpg') right center/cover!important;
+ background:linear-gradient(90deg,rgba(8,12,10,.88),rgba(8,12,10,.72) 58%,rgba(8,12,10,.22)),url('assets/tent-fabric-homebox.webp') right center/cover!important;
  --muted:#b7c4bb;--faint:#a5b6aa;color:var(--text)
 }
 :root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone] .ename{color:color-mix(in srgb,var(--tc) 45%,white)!important}
 :root[data-theme=dark] .ecard.tent-surface[data-tone] .pill{background:#17251fe8;color:#cfddd3}
 /* Drying tents use unbranded silver lining only in dark mode. */
 :root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone][data-tent-kind=dry]{
- background:linear-gradient(90deg,rgba(233,237,240,.85),rgba(223,229,234,.62)),url('assets/tent-fabric-silver.jpg') center/cover!important;
+ background:linear-gradient(90deg,rgba(233,237,240,.85),rgba(223,229,234,.62)),url('assets/tent-fabric-silver.webp') center/cover!important;
  --text:#202c33;--muted:#3b4b55;--faint:#475962;--warn:#7e4c00;--accent:#2f683d;--danger:#a42e44;color:var(--text)
 }
 :root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone][data-tent-kind=dry] .ename{color:var(--tc)!important}
 :root[data-theme=dark] .ecard.tent-surface[data-tone][data-tent-kind=dry] .pill{background:#edf1f3e8;color:#35434c}
 /* Light-mode fabric preview: preserve the established text and action colors. */
-:root[data-theme=light] .tent-surface[data-tone=teal]{--tent-fabric:url('assets/tent-light-teal.jpg')}
-:root[data-theme=light] .tent-surface[data-tone=indigo]{--tent-fabric:url('assets/tent-light-indigo.jpg')}
-:root[data-theme=light] .tent-surface[data-tone=olive]{--tent-fabric:url('assets/tent-light-olive.jpg')}
-:root[data-theme=light] .tent-surface[data-tone=brown]{--tent-fabric:url('assets/tent-light-brown.jpg')}
+:root[data-theme=light] .tent-surface[data-tone=teal]{--tent-fabric:url('assets/tent-light-teal.webp')}
+:root[data-theme=light] .tent-surface[data-tone=indigo]{--tent-fabric:url('assets/tent-light-indigo.webp')}
+:root[data-theme=light] .tent-surface[data-tone=olive]{--tent-fabric:url('assets/tent-light-olive.webp')}
+:root[data-theme=light] .tent-surface[data-tone=brown]{--tent-fabric:url('assets/tent-light-brown.webp')}
 :root[data-theme=light] .tent-surface:is([data-tone=teal],[data-tone=indigo],[data-tone=olive],[data-tone=brown]){
  background-image:linear-gradient(color-mix(in srgb,var(--tent-bg) 30%,transparent),color-mix(in srgb,var(--tent-bg) 30%,transparent)),var(--tent-fabric);
  background-size:cover;background-position:center
@@ -789,7 +789,7 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=79;
+const APP_VERSION=80;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},

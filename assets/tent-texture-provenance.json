@@ -1,0 +1,18 @@
+{
+  "files": [
+    "tent-fabric-homebox.webp",
+    "tent-fabric-silver.webp",
+    "tent-light-teal.webp",
+    "tent-light-indigo.webp",
+    "tent-light-olive.webp",
+    "tent-light-brown.webp"
+  ],
+  "note": "Original source of these tent fabric textures is not recorded in this repository; only the conversion below is documented here.",
+  "conversion": {
+    "date": "2026-12-08",
+    "change": "Converted from JPEG to WebP quality 84 to reduce the offline bundle. Pixel dimensions unchanged.",
+    "measured": "PSNR 37.0-38.1 dB, SSIM 0.988-0.999 against the JPEG originals",
+    "sizeBefore": "2684 KB total",
+    "sizeAfter": "1594 KB total"
+  }
+}
