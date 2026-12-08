@@ -789,7 +789,7 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION=80;
+const APP_VERSION=81;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -802,15 +802,16 @@ const PH=Object.fromEntries(PHASES.map(p=>[p.k,p]));
 const ACTS=[
  {k:'water',l:'Gießen',i:'💧'},{k:'feed',l:'Düngen',i:'🧪'},{k:'env',l:'Klima',i:'🌡️'},{k:'train',l:'Training',i:'✂️'},
  {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehr',i:'🐞'},{k:'net',l:'Netz spannen',i:'🕸️'}];
-const ACOL={light:'#775b0b',water:'#3fa7e0',feed:'#5cb85c',pest:'#e8643a',train:'#8c958e',env:'#e0a030',transplant:'#a0743c',measure:'#7a6ad8',problem:'#c0392b',phase:'#b46ad6',harvest:'#c98500',photo:'#9b6fd0',note:'#9aa59c'};
+const ACOL={inspect:'#e8643a',light:'#775b0b',water:'#3fa7e0',feed:'#5cb85c',pest:'#e8643a',train:'#8c958e',env:'#e0a030',transplant:'#a0743c',measure:'#7a6ad8',problem:'#c0392b',phase:'#b46ad6',harvest:'#c98500',photo:'#9b6fd0',note:'#9aa59c'};
 const PEST_METHODS=['Sprühen','Gießen','Nützlinge','Gelbtafeln'];
 Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a", "note": "#465469", "action": "#775b0b", "reminder": "#93451e", "pest": "#a63838", "prune": "#6842a0", "transplant": "#7b542c", "measure": "#4854a1", "phase": "#276a72", "harvest": "#786021", "water": "#246e37", "env": "#175b98", "train": "#6842a0", "problem": "#a63838", "net": "#5f6a12"});
-const TASK_ACTS=[['','Keine (nur Erinnerung)'],['feed','🧪 Nährstoffe'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima'],['light','💡 Licht']];
+const TASK_ACTS=[['','Keine (nur Erinnerung)'],['inspect','🔍 Schädlingskontrolle'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima'],['transplant','🪴 Umtopfen']];
+const LEGACY_TASK_ACTS=[['feed','🧪 Nährstoffe'],['light','💡 Licht']];
 const EQUIP=[['fan','🌀','Abluft / Lüfter'],['circ','🌬️','Umluftventilator'],['filter','🧪','Aktivkohlefilter'],['hum','💧','Luftbefeuchter'],['dehum','🏜️','Entfeuchter'],['heat','🔥','Heizung'],['ac','❄️','Klimagerät'],['light','💡','Zusatzlicht'],['irrig','🚿','Bewässerung'],['ctrl','🎛️','Controller / Sensor'],['other','🔧','Sonstiges']];
 const EQ=Object.fromEntries(EQUIP.map(([k,i,l])=>[k,{i,l}]));
 const MOVE_ACT={k:'move',l:'Ins Zelt verschieben',i:'⛺'};
 ACOL.move=ACOL.phase;
-const ACTI={...Object.fromEntries(ACTS.map(a=>[a.k,a])),move:MOVE_ACT,light:{k:'light',l:'Licht einstellen',i:'💡'},harvest:{k:'harvest',l:'Ernte',i:'⚖️'}};
+const ACTI={...Object.fromEntries(ACTS.map(a=>[a.k,a])),inspect:{k:'inspect',l:'Schädlingskontrolle',i:'🔍'},move:MOVE_ACT,light:{k:'light',l:'Licht einstellen',i:'💡'},harvest:{k:'harvest',l:'Ernte',i:'⚖️'}};
 const TRAININGS=['Beschneiden','Topping','FIM','LST','HST','Supercropping','Entlauben','Lollipopping','SCROG','Mainlining','Stecklinge genommen','Spülen'];
 const PROBLEMS=['Stickstoffmangel','Kaliummangel','Magnesiummangel','Calciummangel','Überdüngung','Überwässerung','Unterwässerung','Lichtstress','Hitzestress','Spinnmilben','Thripse','Trauermücken','Blattläuse','Mehltau','Schimmel / Botrytis','Wurzelfäule','pH-Problem'];
 const LIGHTS=['LED','HPS / NDL','CMH / LEC','Leuchtstoff / CFL','Gemischt'];
@@ -1213,6 +1214,8 @@ function buildQuick(kind,envId,plantIds,opts={}){
   else{const pv=prev(x=>x.nutrients&&x.nutrients.length);if(!pv)return{editor:{envId,plantIds,acts:['water','feed'],date},msg:'Erstes Mal düngen – bitte Produkte eintragen'};
   l.acts=['water','feed'];l.water={};l.nutrients=pv.nutrients.map(n=>({...n}));if(pv.mixName)l.mixName=pv.mixName;label='🧪 Gedüngt'+(pv.mixName?' · '+pv.mixName:' wie zuletzt')}}
  if(kind==='pest'){const px=opts.pestId&&get(opts.pestId);if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name);if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
+ if(kind==='inspect'){l.acts=['inspect'];label='🔍 Schädlingskontrolle'}
+ if(kind==='transplant')return{editor:{envId,plantIds,acts:['transplant'],date},msg:'Neuen Topf eintragen'};
  if(kind==='prune'){l.acts=['train'];l.training=['Beschneiden'];label='✂️ Beschnitten'}
  if((l.acts||[]).includes('feed'))l.water=Object.assign({ecin:DEF_ECIN,ph:DEF_PH},l.water||{});
  return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}
@@ -1228,13 +1231,14 @@ function logActionIcon(l,a){
  const pruning=['Beschneiden','Topping','FIM','Entlauben','Lollipopping','Stecklinge genommen'];
  const training=l.training||[];
  const key=a==='train'?(training.length&&training.every(t=>pruning.includes(t))?'prune':'training'):
-  ({water:'water',feed:'feed',env:'climate',transplant:'transplant',measure:'measure',problem:'problem',phase:'phase',move:'tent',light:'growLight',pest:'defense',net:'net',harvest:'harvest'})[a];
+  ({inspect:'inspect',water:'water',feed:'feed',env:'climate',transplant:'transplant',measure:'measure',problem:'problem',phase:'phase',move:'tent',light:'growLight',pest:'defense',net:'net',harvest:'harvest'})[a];
  return key?picsartIcon(key,ACTI[a]?.i||''):'';
 }
 function logLabel(l){const P=[];const A=l.acts||[];
  const amt=l.water&&l.water.amount!=null?' '+fmtN(l.water.amount,2)+' L':'';
  if(A.includes('water')&&!A.includes('feed'))P.push('Wasser'+amt);
  if(A.includes('feed'))P.push('Nährstoffe'+(l.mixName?' ('+l.mixName+')':'')+amt);
+ if(A.includes('inspect'))P.push('Schädlingskontrolle');
  if(A.includes('pest'))P.push('Abwehrmittel'+(l.pest&&l.pest.name?': '+l.pest.name:''));
  if(A.includes('train'))P.push((l.training||[]).join(', ')||'Training');
  if(A.includes('env'))P.push('Klima');if(A.includes('transplant'))P.push('Umgetopft');if(A.includes('net'))P.push('Netz gespannt');if(A.includes('measure'))P.push('Gemessen');
@@ -1309,6 +1313,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,te
  if(l.phase)L.push(line('🔄','Phase → <b>'+(PH[l.phase]?PH[l.phase].i+' '+PH[l.phase].l:esc(l.phase))+'</b>'));
  if(l.lighting)L.push(line('💡',lightingLogLines(l)));
  if(l.move)L.push(line('⛺',esc(get(l.move.from)?.name||l.move.fromName||'Anzuchtzelt')+' → <b>'+esc(get(l.move.to)?.name||l.move.toName||'Blütezelt')+'</b>'));
+ if((l.acts||[]).includes('inspect'))L.push(line(picsartIcon('inspect','🔍'),'Schädlingskontrolle durchgeführt'));
  if(l.pest&&l.pest.name)L.push(line(pestIcon(l.pest),esc(l.pest.name)+(l.pest.dose!=null?' '+k(fmtN(l.pest.dose,2)+' '+(l.pest.unit||'ml/L')):'')+(l.pest.method?' · '+esc(l.pest.method):'')));
  if(l.problems&&l.problems.length)L.push(line('🐛',l.problems.map(esc).join(', ')));
  if(l.harvest){const p=[];if(l.harvest.wet)p.push('nass '+fmtN(l.harvest.wet,0)+' g');if(l.harvest.dry)p.push('trocken '+fmtN(l.harvest.dry,0)+' g');if(p.length&&l.harvest.n)p.push(l.harvest.n+' Pfl.');if(p.length)L.push(line('⚖️',p.join(' · ')))}
@@ -1427,22 +1432,23 @@ function toggleTask(id){const t=get(id);if(!t)return;
  put(r.l);finish(r.l);toast(r.label+' · geloggt',[['Bearbeiten',()=>editLog(get(r.l.id))]])}
 
 function editTask(t,envId,due){
+ const taskActs=t&&LEGACY_TASK_ACTS.some(([k])=>k===t.act)?[...TASK_ACTS,...LEGACY_TASK_ACTS.filter(([k])=>k===t.act)]:TASK_ACTS;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${t?'Erinnerung':'Neue Erinnerung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div class="lbl">Was ist zu tun?</div><div class="chips" id="tact">${TASK_ACTS.map(([k,l])=>`<button class="chip ${(t?t.act||'':'')===k?'on':''}" data-a="${k}">${l}</button>`).join('')}</div>
+ <div class="lbl">Was ist zu tun?</div><div class="chips" id="tact">${taskActs.map(([k,l])=>`<button class="chip ${(t?t.act||'':'')===k?'on':''}" data-a="${k}">${l}</button>`).join('')}</div>
  <div id="tpest" style="margin-top:8px;display:none"><select name="pestp"><option value="">Wie zuletzt im Zelt</option>${pestProducts().map(x=>`<option value="${x.id}" ${t&&t.pestId===x.id?'selected':''}>Mittel: ${esc(x.name)}</option>`).join('')}</select></div>
  <div id="tmix" style="margin-top:8px;display:none"><select name="mix"><option value="">Laut Düngeplan des Zelts, sonst wie zuletzt</option>${mixes().map(m=>`<option value="${m.id}" ${t&&t.mixId===m.id?'selected':''}>Mix: ${esc(m.name)}</option>`).join('')}</select></div>
  <div class="muted tiny" style="margin-top:6px">Mit Aktion wird beim Abhaken automatisch ein Eintrag für die Pflanzen im Zelt angelegt.</div>
- <div class="lbl">Titel</div><input name="title" value="${esc(t?t.title:'')}" placeholder="z. B. Wasser ansetzen">
- <div class="chips" style="margin-top:8px">${['🪣 Wasser ansetzen','✂️ Entlauben','🔍 Schädlingskontrolle','🪴 Umtopfen','📏 Höhe messen'].map(s=>`<button class="chip" data-sug="${s}">${s}</button>`).join('')}</div>
+ <div class="lbl">Titel</div><input name="title" value="${esc(t?t.title:'')}" placeholder="z. B. Netz spannen">
+ <div class="chips" style="margin-top:8px">${['✂️ Entlauben','🔍 Schädlingskontrolle','🪴 Umtopfen','🕸️ Netz spannen'].map(s=>`<button class="chip" data-sug="${s}">${s}</button>`).join('')}</div>
  <div class="lbl">Zelt</div><select name="env"><option value="">Kein bestimmtes Zelt</option>${envs().map(e=>`<option value="${e.id}" ${(t?t.envId:envId||ctx().envId)===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
  <div class="grid2" style="margin-top:12px"><label class="field"><span>Datum</span><input type="date" name="due" value="${t?t.due||'':due||ymd()}"></label><label class="field"><span>Wiederholen</span><select name="rep">${REPEATS.map(([v,l])=>`<option value="${v}" ${(t?t.repeat||0:0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
  ${t?`<button class="btn danger block" style="margin-top:20px" data-del>Erinnerung löschen</button>`:''}</div></div>`);
  const ti=$('[name=title]',o);let act=t?t.act||'':'';const tm=$('#tmix',o);
  const setAct=k=>{act=k;$$('[data-a]',o).forEach(b=>b.classList.toggle('on',b.dataset.a===k));tm.style.display=k==='feed'?'':'none';$('#tpest',o).style.display=k==='pest'?'':'none'};setAct(act);
- $$('[data-a]',o).forEach(b=>b.onclick=()=>{setAct(b.dataset.a);const lab=(TASK_ACTS.find(x=>x[0]===b.dataset.a)||[])[1];if(b.dataset.a&&(!ti.value||TASK_ACTS.some(x=>x[1]===ti.value)))ti.value=lab});
+ $$('[data-a]',o).forEach(b=>b.onclick=()=>{setAct(b.dataset.a);const lab=(taskActs.find(x=>x[0]===b.dataset.a)||[])[1];if(b.dataset.a&&(!ti.value||taskActs.some(x=>x[1]===ti.value)))ti.value=lab});
  $$('[data-sug]',o).forEach(b=>b.onclick=()=>{ti.value=b.dataset.sug;setAct('')});
  const d=$('[data-del]',o);if(d)d.onclick=()=>{del(t.id);closeOverlay(o);render()};
- $('[data-s]',o).onclick=()=>{const title=ti.value.trim()||((TASK_ACTS.find(x=>x[0]===act&&act)||[])[1]||'');if(!title){toast('Bitte eine Aktion wählen oder einen Titel eingeben');return}
+ $('[data-s]',o).onclick=()=>{const title=ti.value.trim()||((taskActs.find(x=>x[0]===act&&act)||[])[1]||'');if(!title){toast('Bitte eine Aktion wählen oder einen Titel eingeben');return}
   const oldEnv=t&&t.envId,x=t||{id:uid(),type:'task',done:false,created:new Date().toISOString()};const envSel=$('[name=env]',o).value||null;Object.assign(x,{title,envId:envSel,due:$('[name=due]',o).value||null,repeat:Number($('[name=rep]',o).value),act:act||null,mixId:act==='feed'?($('[name=mix]',o).value||null):null,pestId:act==='pest'?($('[name=pestp]',o).value||null):null});
   if(!t&&R.v==='plant'&&get(R.id)&&get(R.id).envId===envSel)x.plantIds=[R.id];if(t&&t.plantIds&&envSel!==oldEnv)x.plantIds=null;
   put(x);closeOverlay(o);render();toast('Gespeichert')}}
@@ -1879,7 +1885,7 @@ function editLog(seed={}){
  const secs=()=>$$('.sec',o).forEach(s=>s.classList.toggle('on',s.dataset.sec==='water'?(acts.has('water')&&!acts.has('feed')):acts.has(s.dataset.sec)));secs();
  const drawActions=()=>{const nursery=isNurseryEnv(get(eid))&&!ex||!!ex?.move;
   if(nursery&&acts.has('phase')){acts.delete('phase');acts.add('move')}
-  $('[data-actions]',o).innerHTML=ACTS.filter(a=>a.k!=='water'||acts.has('water')&&!acts.has('feed')).map(a=>a.k==='phase'&&nursery?MOVE_ACT:a).map(a=>`<button class="act ${acts.has(a.k)?'on':''}" data-act="${a.k}" ${a.k==='move'&&ex?.move?'disabled':''}><span>${a.i}</span>${a.l}</button>`).join('');
+  $('[data-actions]',o).innerHTML=[...ACTS,...(acts.has('inspect')?[ACTI.inspect]:[])].filter(a=>a.k!=='water'||acts.has('water')&&!acts.has('feed')).map(a=>a.k==='phase'&&nursery?MOVE_ACT:a).map(a=>`<button class="act ${acts.has(a.k)?'on':''}" data-act="${a.k}" ${a.k==='move'&&ex?.move?'disabled':''}><span>${a.i}</span>${a.l}</button>`).join('');
   $$('[data-act]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.act;acts.has(k)?acts.delete(k):acts.add(k);b.classList.toggle('on');secs();if(k==='feed'&&acts.has('feed')&&!ex&&!readRows(o).length&&curStage())applyPlan();else if(k==='feed'&&acts.has('feed')&&!ex)applyAddons()});secs()};
  drawPlants();drawPhaseSel();if(e0.lighting)$$('[data-env],[data-pid],[data-all],[name=date]',o).forEach(b=>b.disabled=true);drawMoveTargets();drawActions();
  if(ex?.move)$$('[data-env],[data-pid],[data-all]',o).forEach(b=>b.disabled=true);
@@ -2196,7 +2202,7 @@ document.addEventListener('click',e=>{for(const box of document.querySelectorAll
 Object.assign(IC,{home:picsartIcon('calendar','📅'),leaf:picsartIcon('veg','🌿'),cal:picsartIcon('calendar','📅'),gallery:picsartIcon('photo','📷')});
 
 /* Shared semantic color roles across all views and dynamically created forms. */
-const COLOR_ALIASES={light:'action',env:'climate',train:'prune',task:'reminder',plant:'phase',move:'phase',problem:'pest',water:'feed',gallery:'photo',charts:'measure',log:'note',info:'note',equip:'note',plants:'phase',more:'note'};
+const COLOR_ALIASES={inspect:'pest',light:'action',env:'climate',train:'prune',task:'reminder',plant:'phase',move:'phase',problem:'pest',water:'feed',gallery:'photo',charts:'measure',log:'note',info:'note',equip:'note',plants:'phase',more:'note'};
 const COLOR_ROLES=new Set(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net']);
 let cloudReady=false;
 function ensureEnvColors(){if(!cloudReady)return;
