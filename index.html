@@ -827,14 +827,25 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
  background-blend-mode:normal,luminosity;background-size:cover;background-position:center
 }
 :root[data-theme=light] .card.tent-surface>.small{background:color-mix(in srgb,var(--tent-bg) 94%,white);padding:6px 8px;border-radius:8px}
+
+/* Compact overview information while keeping type and touch targets readable. */
+.ecard>.tent-info{padding:8px 10px}
+.ecard>.tent-info>.clim{line-height:1.35}
+.ecard .climate-metric{gap:1px}
+.ecard .climate-label{line-height:1.25}
+.ecard .climate-metric>b{line-height:1.2}
+:root[data-theme] .ecard.tent-surface>.tent-info>.clim>.climate-stamp{margin-top:4px;line-height:1.35}
+.ecard .climate-status{margin-top:2px;line-height:1.3}
+.ecard>.tent-info>.small{line-height:1.35}
+.ecard .lamp-summary{margin-top:4px;padding-top:0}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.1';
-const APP_BUILD=84;
+const APP_VERSION='1.0.2';
+const APP_BUILD=85;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
