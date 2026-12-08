@@ -188,3 +188,12 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Blüte zeigt Start, aktuellen Blütetag/Zieldauer und ungefähres Zieldatum nach bestehenden Pflanzen-/Sorten-/60-Tage-Regeln. Gruppen separat; keine automatische Ernte und keine zusätzlichen Curing-Termine.
 - Pflege markiert Umtopfen, Beschneiden, Training, Netz spannen, Schädlingskontrolle und Abwehrmittel. Im Diagramm einen kleinen Marker pro Tag bündeln; beim Antippen die tatsächlichen Einträge öffnen. Pflege-Liste zunächst fünf, danach je bis zu zehn weitere Einträge.
 - Chart.js 4.4.1 lokal unter `assets/vendor` mit MIT-Lizenz mitliefern und im Offline-Shell cachen. Die aufklappbare Messwertliste bleibt auch ohne Diagramm verfügbar.
+
+## Oxfordstoff in der Hauptansicht (08.12.2026)
+- Die gespeicherte Picsart-Variante „Oxfordstoff mit Reißverschluss“ ist für die Zeltkarten der Hauptansicht gewählt: `assets/tent-overview-oxford.webp`, in Heute und Garten über `.ecard.tent-surface`.
+- Umsetzung wie in der hellen Vorschau: schwarzes Gewebe und Reißverschluss sichtbar lassen, bisherige Zeltfarben in Rand und hellen Leseflächen erhalten. Kopf, Plan-/Trocknungshinweise und Pflanzenleiste bekommen helle Flächen, damit Text auf dem Stoff lesbar bleibt.
+- Übersicht auf den Hellmodus begrenzen. HOMEBOX-/silbrige Dunkelgestaltung bleibt bestehen.
+- Bild lokal und im Offline-Shell mitliefern. Herkunft in `assets/tent-texture-provenance.json`; keine erneute Generierung erforderlich.
+
+- Für die geöffnete Zelt-Detailansicht ist anschließend Variante 3 „Zeltkante mit Innenfutter“ gewählt: `assets/tent-detail-lining.webp` auf der hellen `.card.tent-surface`. Schwarze Außenkante und silbernes Innenfutter mit den Zeltfarben verbinden; Größen-/Mediumzeile auf einer hellen Lesefläche halten. Dunkelmodus bleibt bestehen. Variante 2 ist weiterhin gespeichert und noch nicht zugeordnet.
+- Nutzer hat die bestehenden Zeltfarben für beide neuen Hintergründe nochmals bestätigt: Türkis, Indigo, Oliv und Beige je Zelt beibehalten; Materialstruktur in diesen Farben tönen.

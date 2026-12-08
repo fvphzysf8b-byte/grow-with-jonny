@@ -8,6 +8,30 @@
     "tent-light-brown.webp"
   ],
   "note": "Original source of these tent fabric textures is not recorded in this repository; only the conversion below is documented here.",
+  "additionalAssets": [
+    {
+      "file": "tent-overview-oxford.webp",
+      "provider": "Picsart",
+      "model": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/0f9997ff-ccd6-4e94-97aa-4bc853e01bc3.webp",
+      "sourceSha256": "7b6defc2783aebe4de2e2e3ae05200fda5746e3ddfaf08a3dff49520fe22f932",
+      "processing": "Re-encoded locally with cwebp quality 82; original dimensions 1824x1024 retained. Source original remains saved locally and in Picsart Drive.",
+      "scope": "Selected by the user for light-mode tent overview cards on Today and Garden."
+    },
+    {
+      "file": "tent-detail-lining.webp",
+      "provider": "Picsart",
+      "model": "gpt-image-2.6-sunburst",
+      "date": "2026-12-08",
+      "sourceUrl": "https://gcdn.picsart.com/cloud-storage/374d86ea-0fbc-4663-8ec5-452285b568f7.webp",
+      "generationUrl": "https://gcdn.picsart.com/pipeline-output/9e78151e-a835-4702-b99f-7a48d775959d.webp",
+      "sourceSha256": "dd9918341bafbdb995de3b82b265349887db46ef1ed3a5d6be10a884fa1734c9",
+      "generationSha256": "8a90d0c5536c4d97889f3af152d94ebbee7f06032c7b5e1d05d2e6b6bbf089cc",
+      "processing": "Re-encoded locally with cwebp quality 82, retaining the selected Drive image dimensions of 1590x893. The separate full-size generation master remains saved.",
+      "scope": "Selected by the user for the light-mode open tent detail panel."
+    }
+  ],
   "conversion": {
     "date": "2026-12-08",
     "change": "Converted from JPEG to WebP quality 84 to reduce the offline bundle. Pixel dimensions unchanged.",

@@ -808,14 +808,33 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .chart-event-icons{display:flex;flex-wrap:wrap;gap:2px;max-width:60px;flex:none}.chart-event-icons .ui-symbol{width:25px;height:25px}
 .chart-measure-line{display:flex;gap:8px;align-items:flex-start;margin-bottom:14px;font-size:15px;line-height:1.5}.chart-measure-line+.btn{margin-top:10px}
 @media(max-width:359px){.chart-main{padding:10px}.chart-main .chartbox{height:220px}.chart-data th,.chart-data td{padding:6px 3px;font-size:12px}}
+
+/* Selected Oxford exterior for light-mode overview cards. */
+:root[data-theme=light] :is(.ecard,.card).tent-surface[data-tone]{--tent-material:color-mix(in srgb,var(--tent-ink) 24%,var(--tent-bg))}
+:root[data-theme=light] .ecard.tent-surface[data-tone]{
+ background-color:var(--tent-bg);
+ background-image:linear-gradient(90deg,color-mix(in srgb,var(--tent-material) 46%,transparent),color-mix(in srgb,var(--tent-material) 62%,transparent) 65%,color-mix(in srgb,var(--tent-material) 8%,transparent)),url('assets/tent-overview-oxford.webp');
+ background-blend-mode:normal;background-size:cover;background-position:center
+}
+:root[data-theme=light] .ecard.tent-surface>.ehead{background:color-mix(in srgb,var(--tent-bg) 94%,white);padding:9px 10px;border-radius:12px;margin-bottom:10px;box-sizing:border-box}
+:root[data-theme=light] .ecard.tent-surface>.ehead .grow1>.muted.small{padding:3px 0 0;margin-top:3px;background:transparent}
+:root[data-theme=light] .ecard.tent-surface>.small{background:color-mix(in srgb,var(--tent-bg) 94%,white);padding:6px 8px;border-radius:8px}
+:root[data-theme=light] .ecard.tent-surface>.pstrip{background:color-mix(in srgb,var(--tent-bg) 96%,white);border:1px solid var(--tent-edge);border-radius:12px;margin:10px 0 0;padding:10px}
+/* Open-tent lining selected for the light-mode tent detail panel. */
+:root[data-theme=light] .card.tent-surface[data-tone]{
+ background-color:var(--tent-material);
+ background-image:linear-gradient(color-mix(in srgb,var(--tent-bg) 24%,transparent),color-mix(in srgb,var(--tent-bg) 24%,transparent)),url('assets/tent-detail-lining.webp');
+ background-blend-mode:normal,luminosity;background-size:cover;background-position:center
+}
+:root[data-theme=light] .card.tent-surface>.small{background:color-mix(in srgb,var(--tent-bg) 94%,white);padding:6px 8px;border-radius:8px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0';
-const APP_BUILD=83;
+const APP_VERSION='1.0.1';
+const APP_BUILD=84;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
