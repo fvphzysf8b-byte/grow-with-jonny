@@ -171,3 +171,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Symbole anhand des Produktnamens zuordnen, mit generischem Abwehrsymbol für neue/unbekannte Mittel. Zuordnung ist rein visuell: keine Mittel, Dosierungen, Methoden oder Notizen verändern.
 - Liste, Produktformular, ausgewähltes Mittel im Eintragsformular, historische Einträge und Erinnerungen mit zugeordnetem Mittel verwenden dasselbe Motiv. Historische Einträge richten sich nach dem damaligen Namen, nicht nach später umbenannten Stammdaten. Native Auswahloptionen bleiben Text; das ausgewählte Mittel zeigt eine eigene Vorschau.
 - Nutzernotizen/-namen nicht durch allgemeine Emoji-Ersetzung umschreiben.
+
+
+## Erinnerungsoptionen (08.12.2026)
+- Für neue Erinnerungen „Nährstoffe“ und „Licht“ aus der Aktionsauswahl entfernen; durch „Schädlingskontrolle“ und „Umtopfen“ ersetzen. Bereits bestehende Erinnerungen behalten ihre bisherige Aktion beim Bearbeiten.
+- Titelvorschläge: Entlauben, Schädlingskontrolle, Umtopfen, Netz spannen. Wasser ansetzen und Höhe messen entfernen; Vorschläge bleiben einfache Erinnerungen ohne automatische Aktion.
+- Schädlingskontrolle erzeugt beim Abhaken einen eigenen Kontrolleintrag (`inspect`) mit vorhandenem Lupenmotiv; keine Mittelgabe oder unbestätigten Befunde erfinden.
+- Umtopfen öffnet das Eintragsformular; die Erinnerung erst nach gespeichertem Eintrag erledigen. Beim Abbrechen bleibt sie offen.

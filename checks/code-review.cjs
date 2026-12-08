@@ -1081,6 +1081,45 @@ test('Pest icons: six images stay distinct across themes, lists, reminders and h
  const icons=await page.evaluate(()=>{const l={pest:{name:'Neemöl'}};return [logActionIcon(l,'pest'),logLines(l).join('')]});for(const html of icons)assert.match(html,/data-symbol="pestNeem"/);
 }));
 
+
+test('Reminder options: new actions and title suggestions match the requested choices',()=>isolated(async page=>{
+ await page.evaluate(()=>editTask());assert.deepEqual(await page.locator('#tact [data-a]').evaluateAll(ns=>ns.map(n=>n.dataset.a)),['','inspect','pest','prune','env','transplant']);
+ const sug=await page.locator('[data-sug]').evaluateAll(ns=>ns.map(n=>n.dataset.sug));assert.deepEqual(sug,['✂️ Entlauben','🔍 Schädlingskontrolle','🪴 Umtopfen','🕸️ Netz spannen']);
+ await page.locator('[data-sug]').filter({hasText:'Netz spannen'}).click();assert.equal(await page.locator('[name=title]').inputValue(),'🕸️ Netz spannen');await saveSheet(page);
+ const t=await page.evaluate(()=>all('task').find(t=>t.title==='🕸️ Netz spannen'));assert.equal(t.act,null);
+}));
+test('Reminder options: inspection logs only an inspection and supports editing and undo',()=>isolated(async page=>{
+ await page.evaluate(()=>editTask());await page.locator('#tact [data-a=inspect]').click();await page.locator('[name=env]').selectOption('a');await saveSheet(page);
+ const id=await page.evaluate(()=>all('task').find(t=>t.act==='inspect').id);await page.evaluate(id=>toggleTask(id),id);
+ const data=await page.evaluate(id=>{const t=get(id),l=get(t.logId);return{done:t.done,log:l,label:logLabel(l),icon:logActionIcon(l,'inspect')}},id);
+ assert.equal(data.done,true);assert.deepEqual(data.log.acts,['inspect']);assert.equal(data.log.pest,undefined);assert.equal(data.label,'Schädlingskontrolle');assert.match(data.icon,/data-symbol="inspect"/);
+ await page.evaluate(id=>editLog(get(get(id).logId)),id);await page.locator('[name=note]').fill('Kontrolle dokumentiert');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(id=>get(get(id).logId).acts,id),['inspect']);await page.evaluate(id=>toggleTask(id),id);assert.equal(await page.evaluate(id=>get(id).done,id),false);assert.equal(await page.evaluate(id=>get(id),data.log.id),undefined);
+}));
+test('Reminder options: repotting stays pending until the new pot is saved',()=>isolated(async page=>{
+ await page.evaluate(()=>editTask());await page.locator('#tact [data-a=transplant]').click();await page.locator('[name=env]').selectOption('a');await saveSheet(page);
+ const id=await page.evaluate(()=>all('task').find(t=>t.act==='transplant').id);await page.evaluate(id=>toggleTask(id),id);
+ assert.equal(await page.evaluate(id=>get(id).done,id),false);await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(id=>get(id).done,id),false);
+ await page.evaluate(id=>toggleTask(id),id);await page.locator('.overlay [name=pot]').fill('11 L Stofftopf');await saveSheet(page);
+ const data=await page.evaluate(id=>{const t=get(id);return{task:t,log:get(t.logId),pot:get('plant').pot}},id);assert.equal(data.task.done,true);assert.deepEqual(data.log.acts,['transplant']);assert.equal(data.log.pot,'11 L Stofftopf');assert.equal(data.pot,'11 L Stofftopf');
+}));
+test('Reminder options: editing existing nutrient and light reminders preserves their action',()=>isolated(async page=>{
+ for(const act of ['feed','light']){
+  await page.evaluate(async act=>{await put({id:'old-'+act,type:'task',title:'Bestehende Erinnerung',act,envId:'a',mixId:act==='feed'?'saved-mix':null});editTask(get('old-'+act))},act);
+  assert.equal(await page.locator('#tact .on').getAttribute('data-a'),act);await page.locator('[name=title]').fill('Geänderte Erinnerung');await saveSheet(page);
+  assert.equal(await page.evaluate(act=>get('old-'+act).act,act),act);
+ }
+}));
+test('Reminder options: new choices fit both themes and narrow displays',()=>isolated(async page=>{
+ for(const width of [320,390,665,986])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);editTask()},theme);
+  assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
+  await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
+  if(width===986)await page.screenshot({path:'/private/tmp/reminder-options-'+theme+'.png'});
+  await page.locator('.overlay [data-x]').click();
+ }
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
