@@ -46,7 +46,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Veröffentlichen
 - GitHub Pages veröffentlicht vom Branch `claude/growlogs-app-clone-doqfj1`.
-- Bei jeder Änderung `APP_VERSION` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen.
+- Sichtbare Produktversion `APP_VERSION` als String führen, ab jetzt ausgehend von **1.0**. Die bisherige technische Build-Zählung nicht mehr als App-Version anzeigen.
+- Bei jeder Änderung `APP_BUILD` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen; diese internen Nummern getrennt von der Produktversion weiterführen, damit bestehende Installationen aktualisiert werden.
 - Daten liegen in Supabase (Tabelle `items`, Soft-Delete über `deleted=true`).
 
 ## Freigegebenes Farbkonzept (03.12.2026)
