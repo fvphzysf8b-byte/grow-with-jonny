@@ -19,7 +19,7 @@ await ctx.route('**/*', route => {
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   const local = path.join(root, file);
   if (!local.startsWith(root + path.sep) || !fs.existsSync(local)) return route.fulfill({ status: 404 });
-  const ct = file.endsWith('.html') ? 'text/html' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'application/octet-stream';
+  const ct = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.html') ? 'text/html' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'application/octet-stream';
   return route.fulfill({ contentType: ct, body: fs.readFileSync(local) });
 });
 const p = await ctx.newPage();

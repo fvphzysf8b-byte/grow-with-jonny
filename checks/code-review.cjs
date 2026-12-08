@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tests = [];
-const test = (name, run) => tests.push({ name, run });
+const test = (name, run) => { if (!process.env.TEST_FILTER || name.includes(process.env.TEST_FILTER)) tests.push({ name, run }); };
 let browser;
 async function isolated(run) {
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
@@ -17,7 +17,7 @@ async function isolated(run) {
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const localPath = path.join(root, file);
     if (!localPath.startsWith(root + path.sep) || !fs.existsSync(localPath)) return route.fulfill({ status: 404 });
-    const contentType = file.endsWith('.html') ? 'text/html' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'application/octet-stream';
+    const contentType = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.html') ? 'text/html' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'application/octet-stream';
     return route.fulfill({ contentType, body: fs.readFileSync(localPath) });
   });
   const page = await context.newPage();
@@ -1117,6 +1117,82 @@ test('Reminder options: new choices fit both themes and narrow displays',()=>iso
   await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
   if(width===986)await page.screenshot({path:'/private/tmp/reminder-options-'+theme+'.png'});
   await page.locator('.overlay [data-x]').click();
+ }
+}));
+
+
+async function chartDashboardFixture(page){await page.evaluate(async()=>{
+ await put({...get('a'),name:'Blühzelt 1',lightOn:'17:00',lightOff:'05:00'});
+ await put({...get('plant'),phases:{flower:addDays(ymd(),-23)}});
+ for(const [id,date,temp,rh] of [['climate-off',addDays(ymd(),-2)+'T06:00',20,55],['climate-on',addDays(ymd(),-2)+'T18:00',24,45]])await put({id,type:'log',envId:'a',plantIds:[],date,acts:['env'],env:{temp,rh},photos:[]});
+ await put({id:'feed-history',type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-1)+'T12:00',acts:['water','feed'],water:{ph:5.8,ec:1400,rph:6.1,rec:1800},photos:[]});
+ await put({id:'feed-missing',type:'log',envId:'a',plantIds:['plant'],date:ymd()+'T08:00',acts:['water','feed'],water:{ph:5.9,ec:1500},photos:[]});
+ const actions=[['transplant',{pot:'11 L'}],['train',{training:['Entlauben']}],['train',{training:['LST']}],['net',{}],['inspect',{}],['pest',{pest:{name:'Neemöl'}}]];
+ for(const [i,[act,fields]]of actions.entries())await put({id:'care-chart-'+i,type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-2)+'T'+String(10+i).padStart(2,'0')+':00',acts:[act],photos:[],...fields});
+ go({v:'env',id:'a',tab:'charts'});
+});}
+test('Chart dashboard: one area, one real chart and light-state measurement details',()=>isolated(async page=>{
+ await chartDashboardFixture(page);assert.equal(await page.locator('.chart-areas button').count(),4);assert.equal(await page.locator('.chart-main canvas').count(),1);
+ assert.equal(await page.evaluate(()=>charts[0].constructor.version),'4.4.1');
+ const data=await page.evaluate(()=>window._cd[0].sets[0].data);assert.equal(data.length,2);assert.equal(data.find(p=>p.logId==='climate-on').y,24);assert.match(data.find(p=>p.logId==='climate-off').light,/Licht aus/);
+ await page.locator('#ch0').scrollIntoViewIfNeeded();const point=await page.evaluate(()=>{const c=charts[0],i=c.data.datasets[0].data.findIndex(p=>p.logId==='climate-on'),p=c.getDatasetMeta(0).data[i],r=c.canvas.getBoundingClientRect();return{x:r.x+p.x,y:r.y+p.y}});await page.mouse.click(point.x,point.y);
+ assert.match(await page.locator('.overlay').innerText(),/Licht an/);assert.match(await page.locator('.overlay').innerText(),/24/);await page.locator('.overlay [data-x]').click();
+ await page.getByLabel('Verlaufsmesswert').selectOption('vpd');assert.match(await page.locator('.chart-main h3').innerText(),/VPD/);assert.equal(await page.evaluate(()=>window._cd[0].sets[0].data[0].y===vpd(20,55)),true);
+}));
+test('Chart dashboard: feeding compares solution and runoff without invented missing values',()=>isolated(async page=>{
+ await chartDashboardFixture(page);await page.getByRole('button',{name:'Düngung',exact:true}).click();
+ let sets=await page.evaluate(()=>window._cd[0].sets);assert.deepEqual(sets.map(s=>s.label),['Nährlösung','Runoff']);assert.equal(sets[0].data.length,2);assert.equal(sets[1].data.length,1);
+ await page.getByLabel('Verlaufsmesswert').selectOption('ec');sets=await page.evaluate(()=>window._cd[0].sets);assert.equal(sets[0].data[0].y,1400);assert.equal(sets[1].data[0].y,1800);assert.equal(sets[1].data.length,1);
+ assert.match(await page.locator('.chart-main h3').innerText(),/µS\/cm/);assert.equal(await page.locator('.chart-main canvas').count(),1);
+ await page.locator('.chart-data summary').click();assert.match(await page.locator('.chart-data').innerText(),/1.800/);assert.match(await page.locator('.chart-data').innerText(),/—/);
+}));
+test('Chart dashboard: plant climate follows recorded moves and tent measurements stay at source',()=>isolated(async page=>{
+ await chartDashboardFixture(page);await page.evaluate(async()=>{
+  await put({...get('plant'),envId:'b'});await put({id:'chart-move',type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-1)+'T09:00',acts:['move'],move:{from:'a',to:'b'},photos:[]});
+  await put({id:'after-in-b',type:'log',envId:'b',plantIds:[],date:ymd()+'T09:00',acts:['env'],env:{temp:23,rh:48}});
+  await put({id:'after-in-a',type:'log',envId:'a',plantIds:[],date:ymd()+'T09:00',acts:['env'],env:{temp:26,rh:50}});
+  go({v:'plant',id:'plant',tab:'charts'});
+ });
+ let ids=await page.evaluate(()=>window._cd[0].sets[0].data.map(p=>p.logId));assert.ok(ids.includes('climate-on'));assert.ok(ids.includes('after-in-b'));assert.ok(!ids.includes('after-in-a'));
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'charts'}));ids=await page.evaluate(()=>window._cd[0].sets[0].data.map(p=>p.logId));assert.ok(ids.includes('after-in-a'));assert.ok(!ids.includes('after-in-b'));
+}));
+test('Chart dashboard: flower starts, day and estimated goals follow existing duration rules',()=>isolated(async page=>{
+ await chartDashboardFixture(page);await page.evaluate(async()=>{await put({id:'chart-strain',type:'strain',name:'Sortenziel',flowerWeeks:9});await put({...get('plant'),strain:'Sortenziel'});setChartArea('flower')});
+ assert.match(await page.locator('.chart-flower-row').innerText(),/T24\/63/);assert.match(await page.locator('.chart-flower-row').innerText(),/Start/);assert.match(await page.locator('.chart-flower-row').innerText(),/Ziel ca\./);assert.equal(await page.locator('canvas').count(),0);
+ await page.locator('.chart-flower-row').click();assert.match(await page.locator('.overlay').innerText(),/Testpflanze/);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(async()=>{await put({...get('plant'),flowerDays:55});render()});assert.match(await page.locator('.chart-flower-row').innerText(),/T24\/55/);
+ assert.equal(await page.evaluate(()=>get('plant').phases.drying),undefined);assert.equal(await page.evaluate(()=>get('plant').archived),undefined);
+}));
+test('Chart dashboard: care markers open actual actions and the compact list expands',()=>isolated(async page=>{
+ await chartDashboardFixture(page);assert.equal(await page.evaluate(()=>window._cd[0].events.length),1);assert.equal(await page.evaluate(()=>window._cd[0].events[0].logIds.length),6);
+ await page.locator('#ch0').scrollIntoViewIfNeeded();const point=await page.evaluate(()=>{const c=charts[0],i=c.data.datasets.findIndex(d=>d.isCare),p=c.getDatasetMeta(i).data[0],r=c.canvas.getBoundingClientRect();return{x:r.x+p.x,y:r.y+p.y}});await page.mouse.click(point.x,point.y);
+ await page.locator('.overlay .chart-event-row').first().waitFor();assert.equal(await page.locator('.overlay .chart-event-row').count(),6);await page.locator('.overlay .chart-event-row').filter({hasText:'Umtopfen'}).click();assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.locator('.overlay [name=pot]').inputValue(),'11 L');await page.locator('.overlay [data-x]').click();await page.getByRole('button',{name:'Pflege',exact:true}).click();assert.equal(await page.locator('.chart-care-list .chart-event-row').count(),5);
+ await page.getByRole('button',{name:'Weitere 1 anzeigen',exact:true}).click();assert.equal(await page.locator('.chart-care-list .chart-event-row').count(),6);assert.match(await page.locator('.chart-care-list').innerText(),/Netz spannen/);
+ await page.locator('.chart-care-list .chart-event-row').filter({hasText:'Umtopfen'}).click();assert.equal(await page.locator('.overlay [name=pot]').inputValue(),'11 L');
+}));
+test('Chart dashboard: periods, zero readings, gaps and offline values remain honest',()=>isolated(async page=>{
+ await chartDashboardFixture(page);await page.evaluate(async()=>{await put({id:'chart-zero',type:'log',envId:'a',date:ymd()+'T09:00',plantIds:[],acts:['env'],env:{temp:0,rh:0}});await put({id:'chart-old',type:'log',envId:'a',date:addDays(ymd(),-40)+'T10:00',plantIds:[],acts:['env'],env:{temp:18,rh:60}});render()});
+ assert.ok(await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.y===0)));assert.ok(!await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.logId==='chart-old')));
+ await page.getByLabel('Verlaufszeitraum').selectOption('0');assert.ok(await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.logId==='chart-old')));assert.ok(await page.evaluate(()=>charts[0].data.datasets[0].data.some(p=>p.y===null)));
+ await page.evaluate(()=>{window.Chart=undefined;render()});assert.equal(await page.locator('.chart-data').count(),1);await page.locator('.chart-data summary').click();assert.match(await page.locator('.chart-data').innerText(),/18/);
+}));
+test('Chart dashboard: measurement-only histories and drying tents render without care markers',()=>isolated(async page=>{
+ await chartDashboardFixture(page);await page.evaluate(async()=>{for(const l of all('log').filter(l=>chartCareActions(l).length))await del(l.id);render()});
+ for(const area of ['climate','feed']){
+  await page.evaluate(area=>setChartArea(area),area);
+  const metrics=await page.getByLabel('Verlaufsmesswert').locator('option').evaluateAll(ns=>ns.map(n=>n.value));
+  for(const metric of metrics){await page.getByLabel('Verlaufsmesswert').selectOption(metric);assert.equal(await page.evaluate(()=>charts.length),1);assert.equal(await page.evaluate(()=>charts[0].data.datasets.some(d=>d.isCare)),false);}
+ }
+ await page.evaluate(async()=>{await put({id:'dry-climate',type:'log',envId:'dry',plantIds:[],date:ymd()+'T08:00',acts:['env'],env:{temp:19,rh:58}});go({v:'env',id:'dry',tab:'charts'})});
+ assert.deepEqual(await page.getByLabel('Verlaufsmesswert').locator('option').evaluateAll(ns=>ns.map(n=>n.value)),['temp','rh']);await page.getByLabel('Verlaufsmesswert').selectOption('rh');assert.equal(await page.evaluate(()=>window._cd[0].sets[0].data[0].y),58);
+ await page.evaluate(()=>go({v:'plant',id:'jar',tab:'charts'}));assert.match(await page.locator('.chart-empty').innerText(),/Keine Messwerte/);
+}));
+test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ for(const width of [320,390,665,986,1280])for(const theme of ['light','dark'])for(const area of ['climate','feed','flower','care']){
+  await page.setViewportSize({width,height:844});await page.evaluate(({theme,area})=>{setTheme(theme);setChartArea(area)},{theme,area});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Chart fits '+width+' '+theme+' '+area);assert.ok(await page.locator('.chart-main canvas').count()<=1);
+  if(width===665&&area==='climate'){await page.locator('.chart-dashboard').scrollIntoViewIfNeeded();await page.screenshot({path:'/private/tmp/chart-dashboard-'+theme+'.png',animations:'disabled'});}
  }
 }));
 

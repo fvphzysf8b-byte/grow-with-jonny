@@ -178,3 +178,12 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Titelvorschläge: Entlauben, Schädlingskontrolle, Umtopfen, Netz spannen. Wasser ansetzen und Höhe messen entfernen; Vorschläge bleiben einfache Erinnerungen ohne automatische Aktion.
 - Schädlingskontrolle erzeugt beim Abhaken einen eigenen Kontrolleintrag (`inspect`) mit vorhandenem Lupenmotiv; keine Mittelgabe oder unbestätigten Befunde erfinden.
 - Umtopfen öffnet das Eintragsformular; die Erinnerung erst nach gespeichertem Eintrag erledigen. Beim Abbrechen bleibt sie offen.
+
+## Kompakter Verlauf (08.12.2026)
+- Vier Bereiche: Klima, Düngung, Blüte und Pflege. Immer nur einen Bereich und höchstens ein numerisches Diagramm zeigen; Messwertlisten und weitere Gruppen bleiben zunächst eingeklappt. Zeitraum 7 Tage, 30 Tage (Standard) oder gesamter Verlauf.
+- Klima: Temperatur, Luftfeuchte oder berechneter VPD einzeln wählbar; im Trockenzelt kein VPD. Lichtzustand beim Messpunkt und in der Werteliste benennen. Fehlt ein gespeicherter Zustand, die Ableitung aus dem aktuellen Lichtplan ausdrücklich kennzeichnen; keinen historischen Messzustand behaupten.
+- Zeltmessungen bleiben am erfassten Zelt. Pflanzenklima anhand vorhandener Umzugsprotokolle dem damaligen Standort zuordnen; unprotokollierte Umzüge nicht erfinden.
+- Düngung: pH oder EC (µS/cm), jeweils Nährlösung und Runoff vergleichen. Fehlende Werte nicht als Null auffüllen; echte Nullwerte erhalten. Größere Messlücken nicht mit durchgehenden Linien verbinden.
+- Blüte zeigt Start, aktuellen Blütetag/Zieldauer und ungefähres Zieldatum nach bestehenden Pflanzen-/Sorten-/60-Tage-Regeln. Gruppen separat; keine automatische Ernte und keine zusätzlichen Curing-Termine.
+- Pflege markiert Umtopfen, Beschneiden, Training, Netz spannen, Schädlingskontrolle und Abwehrmittel. Im Diagramm einen kleinen Marker pro Tag bündeln; beim Antippen die tatsächlichen Einträge öffnen. Pflege-Liste zunächst fünf, danach je bis zu zehn weitere Einträge.
+- Chart.js 4.4.1 lokal unter `assets/vendor` mit MIT-Lizenz mitliefern und im Offline-Shell cachen. Die aufklappbare Messwertliste bleibt auch ohne Diagramm verfügbar.
