@@ -879,14 +879,54 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   background-size: cover;
   background-blend-mode: normal, luminosity;
 }
+
+/* The desktop navigation shares the canopy palette throughout the light app. */
+@media (min-width: 900px) {
+  :root[data-theme=light] .tabbar {
+    isolation: isolate;
+    background: linear-gradient(160deg, #e6f0e2, #f5f8f2 54%, #eff5ec);
+    border-right-color: #cddccc;
+  }
+  :root[data-theme=light] .tabbar::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: min(57%, 580px);
+    z-index: -1;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, #f5f8f2ef, #f5f8f278 55%, #edf4ea9e),
+      url('assets/today-canopy.webp') right bottom / cover no-repeat;
+    mask-image: linear-gradient(transparent, #000 32%);
+  }
+  :root[data-theme=light] .tabbar .brand-text strong {
+    color: #243f33;
+  }
+  :root[data-theme=light] .tabbar :is(.brand-text small, .tb, .sbsync) {
+    color: #455e51;
+  }
+  :root[data-theme=light] .tabbar .tb:not(.on):hover {
+    background-color: #edf5eb;
+  }
+  :root[data-theme=light] .tabbar .tb.on {
+    background-color: #dcebdd;
+    color: #234a37;
+    box-shadow: inset 3px 0 #719a7c;
+  }
+  :root[data-theme=light] .tabbar .sbsync {
+    background-color: #f5f8f2ed;
+    border: 1px solid #d4dfd1;
+    border-radius: 10px;
+  }
+}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.3';
-const APP_BUILD=86;
+const APP_VERSION='1.0.4';
+const APP_BUILD=87;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},

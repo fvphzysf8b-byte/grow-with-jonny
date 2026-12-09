@@ -204,4 +204,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Blätterdach in der Heute-Ansicht (09.12.2026)
 - Im Hellmodus von Heute das freigegebene Picsart-Blätterdach mit einem Übergang aus Blattschatten hinter „Deine Zelte“ verbinden. Die Nahaufnahme der Blattadern für die Kartenköpfe in der jeweiligen Zeltfarbe tönen.
-- Die drei Motive lokal mitliefern und im Offline-Cache aufnehmen. Das Bildpaket gilt für Heute. Garten, Zelt-Detailansicht und Dunkelmodus behalten ihre eigenen Flächen.
+- Die drei Motive lokal mitliefern und im Offline-Cache aufnehmen. Die Kombination aus Header, Übergang und Kartenköpfen gilt für Heute.
+- Die Desktop-Seitenleiste im Hellmodus greift die Salbeitöne und einen Ausschnitt des Blätterdachs auf. Die Blätter liegen unter den Menüpunkten und laufen hinter der Synchronisierungsanzeige aus. Der aktive Reiter hat eine grüne Fläche und eine sichtbare Seitenmarkierung.
