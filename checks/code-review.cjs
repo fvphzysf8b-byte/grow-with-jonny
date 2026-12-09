@@ -905,10 +905,28 @@ test('Header artwork loads locally and stays available in the offline shell',()=
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const config=vm.runInNewContext(sw+';({cache:C,shell:SHELL})',{self:{addEventListener(){}}});
  const build=appSource.match(/const APP_BUILD=(\d+)/)[1];assert.equal(config.cache,'jonny-v'+build);
- assert.ok(config.shell.includes('./assets/header-botanical-v75.webp'));
- assert.ok(await page.evaluate(()=>new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im.naturalWidth>0&&im.naturalHeight>0);im.onerror=()=>resolve(false);im.src='assets/header-botanical-v75.webp';})));
- assert.match(await page.locator('.page-header').evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
- assert.equal(await page.locator('.page-header').evaluate(n=>getComputedStyle(n,'::before').pointerEvents),'none');
+ const images = ['header-botanical-v75.webp', 'today-canopy.webp', 'today-leaf-shadow.webp', 'today-leaf-detail.webp'];
+ for (const file of images) assert.ok(config.shell.includes('./assets/'+file), file);
+ await page.evaluate(async files => {
+  await Promise.all(files.map(async file => {
+   const image = new Image();
+   image.src = 'assets/'+file;
+   await image.decode();
+  }));
+  setTheme('light');
+  go({v:'today'});
+ }, images);
+ const header = page.locator('.page-header');
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/today-canopy\.webp/);
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::after').backgroundImage),/today-leaf-shadow\.webp/);
+ assert.equal(await header.evaluate(n=>getComputedStyle(n,'::after').pointerEvents),'none');
+ assert.match(await page.locator('.ecard .ehead').first().evaluate(n=>getComputedStyle(n).backgroundImage),/today-leaf-detail\.webp/);
+ await page.evaluate(()=>setTheme('dark'));
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
+ await page.evaluate(()=>{setTheme('light');go({v:'garden',gt:'envs'})});
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
+ assert.equal(await header.evaluate(n=>getComputedStyle(n,'::before').pointerEvents),'none');
+ assert.equal(await page.locator('.ecard .ehead').first().evaluate(n=>getComputedStyle(n).backgroundImage),'none');
 }));
 test('Header reminders remain editable and repeating tasks advance after completion',()=>isolated(async page=>{
  await upcomingHeaderFixture(page);const row=()=>page.locator('.header-task-panel .task').filter({hasText:'Schädlingskontrolle'});

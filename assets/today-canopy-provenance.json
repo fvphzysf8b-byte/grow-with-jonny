@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-09",
+  "provider": "Picsart",
+  "model": "gpt-image-2.6-sunburst",
+  "scope": "Light Today view: canopy header, shadow transition, and tinted tent card headings.",
+  "assets": [
+    {
+      "file": "today-canopy.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a77374ad-fbbb-4818-9fcf-6b8d2d927e73.webp",
+      "jobId": "7335d1aa-c981-4c92-9431-04c74c00ab12",
+      "resizeWidth": 1600,
+      "webpQuality": 85
+    },
+    {
+      "file": "today-leaf-shadow.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/c977e223-fe52-4d1c-8e40-e7decf98b210.webp",
+      "jobId": "86e9ef16-e067-44f1-95d2-669ebede6352",
+      "referenceFile": "today-canopy.webp",
+      "resizeWidth": 1440,
+      "webpQuality": 82
+    },
+    {
+      "file": "today-leaf-detail.webp",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/a18633a9-0216-47e5-9323-56f54ad7c152.webp",
+      "jobId": "67635ed1-e58c-42cd-a0c3-ceee4a5e8026",
+      "referenceFile": "today-canopy.webp",
+      "resizeWidth": 1280,
+      "webpQuality": 84
+    }
+  ]
+}
