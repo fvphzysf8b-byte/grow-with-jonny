@@ -707,8 +707,8 @@ test('Backdated and future lighting snapshots do not overwrite the current setti
  const newer=effectiveLamps(get('a'));newer[1].percent=60;await putFormItems(lightingRecords(get('a'),newer,addDays(ymd(),-1)+'T12:00',['plant']));
  const future=effectiveLamps(get('a'));future[1].percent=100;await putFormItems(lightingRecords(get('a'),future,addDays(ymd(),1)+'T12:00',['plant']));
  const back=effectiveLamps(get('a'),addDays(ymd(),-3)+'T12:00');back[1].percent=10;await putFormItems(lightingRecords(get('a'),back,addDays(ymd(),-3)+'T12:00',['plant']));
- return [lampTotal(effectiveLamps(get('a'))),lampTotal(effectiveLamps(get('a'),addDays(ymd(),2)+'T12:00'))];});
- assert.deepEqual(result,[420,540]);
+ return [lampTotal(effectiveLamps(get('a'))),lampTotal(effectiveLamps(get('a'),addDays(ymd(),2)+'T12:00')),lampTotal(get('a').lamps)];});
+ assert.deepEqual(result,[420,540,420],'Gespeicherte Zeltlampen bleiben beim heutigen Stand');
 }));
 test('Measured watts override estimates and are cleared when dimming changes',()=>isolated(async page=>{
  await lampFixture(page);await page.evaluate(()=>editLighting('a'));const second=page.locator('.overlay [data-lamp-id]').nth(1);

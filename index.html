@@ -1148,9 +1148,12 @@ function lampFingerprint(lamps){return JSON.stringify(lamps.map(l=>[l.id,l.name,
 function lightingRevision(e){return e?JSON.stringify([e.kind,lampFingerprint(e.lightingBase||configuredLamps(e)),lightingEvents(e).map(l=>[l.id,l.date,l.lighting.order||0,lampFingerprint(l.lighting.after)])]):''}
 function lightingEditIsCurrent(e,revision){if(lightingRevision(e)===revision)return true;toast('Die Lichteinstellung wurde inzwischen geändert. Bitte neu öffnen.');return false}
 function lightingRecords(e,after,date,plantIds,note=''){
- const before=effectiveLamps(e,date);after=after.map(l=>({...l,started:l.started||(!before.some(b=>b.id===l.id&&b.enabled)&&l.enabled?date.slice(0,10):'')}));const env={...structuredClone(e),lamps:structuredClone(after)};
+ const before=effectiveLamps(e,date);after=after.map(l=>({...l,started:l.started||(!before.some(b=>b.id===l.id&&b.enabled)&&l.enabled?date.slice(0,10):'')}));const env=structuredClone(e);
  if(!env.lightingBase)env.lightingBase=structuredClone(effectiveLamps(e,'0000-01-01T00:00'));
- env.watt=after.reduce((n,l)=>n+(l.maxWatt||0),0);env.light=env.light||'LED';
+ /* Nur ein Marker, der ab jetzt gilt, setzt die Lampen am Zelt; rück- oder vordatierte Marker lassen den heutigen Stand unverändert */
+ const now=nowLocal(),latest=lightingEvents(e).find(l=>l.date<=now);
+ if(date<=now&&(!latest||date>=latest.date)){env.lamps=structuredClone(after);env.watt=after.reduce((n,l)=>n+(l.maxWatt||0),0)}
+ env.light=env.light||'LED';
  const plants=plantIds.map(get).filter(Boolean).map(p=>{const a=ageAt(p,date.slice(0,10));return{id:p.id,phase:a.ph.k,phaseLabel:a.ph.l,day:a.pday}});
  const order=Math.max(Date.now(),...lightingEvents(e).map(l=>(+l.lighting.order||0)+1));
  return [env,{id:uid(),type:'log',envId:e.id,plantIds:[...plantIds],date,acts:['light'],photos:[],note,lighting:{version:1,before,after:structuredClone(after),plants,order}}];
@@ -1872,7 +1875,7 @@ function editEnv(e){
     eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
    const lamps=lampEditor.read(),lampChanged=v.kind!=='dry'&&lampFingerprint(lamps)!==lampFingerprint(initialLamps);let records=[o];if(!Array.isArray(o.lamps)&&initialLamps.length){o.lamps=structuredClone(initialLamps);o.lightingBase=structuredClone(initialLamps)}
    if(lampChanged){if(e&&!lightingEditIsCurrent(get(e.id),initialLampRevision))return false;const date=$('[data-env-light-date]',fo).value;if(!date||!$('[data-env-light-date]',fo).checkValidity()){toast('Bitte ein gültiges Datum für die Lichtänderung angeben');return false}if(!validateLamps(lamps,date))return false;
-    if(!o.lightingBase)o.lightingBase=structuredClone(initialLamps);const ids=$$('[data-light-plant]:checked',fo).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return false;records=lightingRecords(o,lamps,date,ids);records[0].watt=lamps.reduce((n,l)=>n+l.maxWatt,0);records[0].light=o.light||'LED';
+    if(!o.lightingBase)o.lightingBase=structuredClone(initialLamps);const ids=$$('[data-light-plant]:checked',fo).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return false;records=lightingRecords(o,lamps,date,ids);
    }
    await putFormItems([...records,...(changed?eps:[])]);
    render();if(changed)toast(`Phasen bei ${eps.length} Pflanzen aktualisiert`)});
