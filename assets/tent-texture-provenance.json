@@ -1,11 +1,7 @@
 {
   "files": [
     "tent-fabric-homebox.webp",
-    "tent-fabric-silver.webp",
-    "tent-light-teal.webp",
-    "tent-light-indigo.webp",
-    "tent-light-olive.webp",
-    "tent-light-brown.webp"
+    "tent-fabric-silver.webp"
   ],
   "note": "Original source of these tent fabric textures is not recorded in this repository; only the conversion below is documented here.",
   "additionalAssets": [
