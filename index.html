@@ -883,21 +883,31 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 /* The desktop navigation shares the canopy palette throughout the light app. */
 @media (min-width: 900px) {
   :root[data-theme=light] .tabbar {
+    inset: 12px auto 12px 12px;
+    width: 212px;
+    padding: calc(16px + var(--sat)) 12px 12px;
     isolation: isolate;
     background: linear-gradient(160deg, #e6f0e2, #f5f8f2 54%, #eff5ec);
-    border-right-color: #cddccc;
+    border: 1px solid #cddccc;
+    border-radius: 24px;
+    box-shadow: 0 6px 20px #334c3612;
+    overflow-y: auto;
   }
   :root[data-theme=light] .tabbar::before {
     content: "";
     position: absolute;
-    inset: auto 0 0;
-    height: min(57%, 580px);
+    inset: auto 5px 5px;
+    height: min(54%, 560px);
     z-index: -1;
     pointer-events: none;
+    border-radius: 74% 26% 18px 18px / 21% 9% 18px 18px;
     background:
       linear-gradient(180deg, #f5f8f2ef, #f5f8f278 55%, #edf4ea9e),
       url('assets/today-canopy.webp') right bottom / cover no-repeat;
-    mask-image: linear-gradient(transparent, #000 32%);
+    mask-image: linear-gradient(transparent, #000 26%);
+  }
+  :root[data-theme=light] .tabbar > * {
+    flex-shrink: 0;
   }
   :root[data-theme=light] .tabbar .brand-text strong {
     color: #243f33;
@@ -925,8 +935,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.4';
-const APP_BUILD=87;
+const APP_VERSION='1.0.5';
+const APP_BUILD=88;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
