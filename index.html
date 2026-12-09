@@ -1526,9 +1526,15 @@ function completeTask(t,logId){
  if(t.repeat&&!t.nextId){let nd=addDays(t.due||ymd(),t.repeat);while(nd<=ymd())nd=addDays(nd,t.repeat);
   const n={...t,id:uid(),done:false,due:nd};delete n.nextId;delete n.logId;t.nextId=n.id;put(n);toast('Erledigt · nächste am '+fmtShort(n.due))}
  put(t);render()}
-function toggleTask(id){const t=get(id);if(!t)return;
+async function toggleTask(id){let t=get(id);if(!t)return;
  if(t.done){
-  if(t.logId){if(get(t.logId))del(t.logId);t.logId=null}
+  /* Verknüpfte Einträge können vom Nutzer ausgefüllt sein (Notiz, Fotos, Topf): nie ohne Rückfrage löschen */
+  const log=t.logId&&get(t.logId);let dropLog=false;
+  if(log){const n=(log.photos||[]).length;
+   const choice=await dialog(`<p><b>Erinnerung wieder öffnen?</b></p><p class="muted small">Dazu gehört der Eintrag „${esc(logLabel(log)||'Eintrag')}“ vom ${esc(fmtDay(log.date))}${n?` mit ${n} Foto${n>1?'s':''}`:''}.</p><button class="btn" data-k="keep">Eintrag behalten</button><button class="btn danger" data-k="drop">Eintrag löschen</button><button class="btn" data-k="no">Abbrechen</button>`);
+   if(choice!=='keep'&&choice!=='drop')return;dropLog=choice==='drop';t=get(id);if(!t||!t.done)return}
+  if(dropLog){const l=get(t.logId);if(l){(l.photos||[]).forEach(delPhoto);del(l.id)}}
+  t.logId=null;
   if(t.nextId){const n=get(t.nextId);if(n&&!n.done)del(n.id);t.nextId=null}
   t.done=false;put(t);render();return}
  if(!t.act){completeTask(t);return}
