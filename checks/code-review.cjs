@@ -42,6 +42,7 @@ async function isolated(run) {
 }
 
 async function saveSheet(page){await page.locator('.overlay [data-s]').click();await page.locator('.overlay').waitFor({state:'hidden'});}
+async function answerDialog(page,key){await page.locator(`.dlgbg [data-k=${key}]`).click();await page.locator('.dlgbg').waitFor({state:'detached'});}
 
 // Parse every inline script as well as the service worker before browser work.
 test('JavaScript syntax', async () => {
@@ -119,7 +120,8 @@ test('Task editor cancellation, completion, repetition and undo', () => isolated
   await page.locator('.overlay [name=ndose]').fill('2');
   await saveSheet(page);
   assert.ok(await page.evaluate(() => { const t = get('task'); return t.done && get(t.logId)?.acts.includes('feed') && get(t.nextId)?.due === addDays(t.due, 7); }));
-  await page.evaluate(() => toggleTask('task'));
+  await page.evaluate(() => { toggleTask('task'); });
+  await answerDialog(page, 'drop');
   assert.equal(await page.evaluate(() => all('task').length), 1);
   assert.equal(await page.evaluate(() => all('log').filter(l => l.acts.includes('feed')).length), 0);
 }));
@@ -132,7 +134,8 @@ test('Direct task actions and plain reminders can complete and undo', () => isol
   });
   assert.ok(await page.evaluate(() => get('direct').done && get(get('direct').logId)?.mixName === 'Testmix'));
   assert.ok(await page.evaluate(() => get('plain').done && get(get('plain').nextId)?.due === addDays(ymd(), 1)));
-  await page.evaluate(() => { toggleTask('direct'); toggleTask('plain'); });
+  await page.evaluate(() => { toggleTask('plain'); toggleTask('direct'); });
+  await answerDialog(page, 'drop');
   assert.equal(await page.evaluate(() => all('task').length), 2);
   assert.equal(await page.evaluate(() => all('log').length), 1);
 }));
@@ -704,8 +707,8 @@ test('Backdated and future lighting snapshots do not overwrite the current setti
  const newer=effectiveLamps(get('a'));newer[1].percent=60;await putFormItems(lightingRecords(get('a'),newer,addDays(ymd(),-1)+'T12:00',['plant']));
  const future=effectiveLamps(get('a'));future[1].percent=100;await putFormItems(lightingRecords(get('a'),future,addDays(ymd(),1)+'T12:00',['plant']));
  const back=effectiveLamps(get('a'),addDays(ymd(),-3)+'T12:00');back[1].percent=10;await putFormItems(lightingRecords(get('a'),back,addDays(ymd(),-3)+'T12:00',['plant']));
- return [lampTotal(effectiveLamps(get('a'))),lampTotal(effectiveLamps(get('a'),addDays(ymd(),2)+'T12:00'))];});
- assert.deepEqual(result,[420,540]);
+ return [lampTotal(effectiveLamps(get('a'))),lampTotal(effectiveLamps(get('a'),addDays(ymd(),2)+'T12:00')),lampTotal(get('a').lamps)];});
+ assert.deepEqual(result,[420,540,420],'Gespeicherte Zeltlampen bleiben beim heutigen Stand');
 }));
 test('Measured watts override estimates and are cleared when dimming changes',()=>isolated(async page=>{
  await lampFixture(page);await page.evaluate(()=>editLighting('a'));const second=page.locator('.overlay [data-lamp-id]').nth(1);
@@ -1112,7 +1115,7 @@ test('Reminder options: inspection logs only an inspection and supports editing 
  const data=await page.evaluate(id=>{const t=get(id),l=get(t.logId);return{done:t.done,log:l,label:logLabel(l),icon:logActionIcon(l,'inspect')}},id);
  assert.equal(data.done,true);assert.deepEqual(data.log.acts,['inspect']);assert.equal(data.log.pest,undefined);assert.equal(data.label,'Schädlingskontrolle');assert.match(data.icon,/data-symbol="inspect"/);
  await page.evaluate(id=>editLog(get(get(id).logId)),id);await page.locator('[name=note]').fill('Kontrolle dokumentiert');await saveSheet(page);
- assert.deepEqual(await page.evaluate(id=>get(get(id).logId).acts,id),['inspect']);await page.evaluate(id=>toggleTask(id),id);assert.equal(await page.evaluate(id=>get(id).done,id),false);assert.equal(await page.evaluate(id=>get(id),data.log.id),undefined);
+ assert.deepEqual(await page.evaluate(id=>get(get(id).logId).acts,id),['inspect']);await page.evaluate(id=>{toggleTask(id)},id);await answerDialog(page,'drop');assert.equal(await page.evaluate(id=>get(id).done,id),false);assert.equal(await page.evaluate(id=>get(id),data.log.id),undefined);
 }));
 test('Reminder options: repotting stays pending until the new pot is saved',()=>isolated(async page=>{
  await page.evaluate(()=>editTask());await page.locator('#tact [data-a=transplant]').click();await page.locator('[name=env]').selectOption('a');await saveSheet(page);
@@ -1120,6 +1123,37 @@ test('Reminder options: repotting stays pending until the new pot is saved',()=>
  assert.equal(await page.evaluate(id=>get(id).done,id),false);await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(id=>get(id).done,id),false);
  await page.evaluate(id=>toggleTask(id),id);await page.locator('.overlay [name=pot]').fill('11 L Stofftopf');await saveSheet(page);
  const data=await page.evaluate(id=>{const t=get(id);return{task:t,log:get(t.logId),pot:get('plant').pot}},id);assert.equal(data.task.done,true);assert.deepEqual(data.log.acts,['transplant']);assert.equal(data.log.pot,'11 L Stofftopf');assert.equal(data.pot,'11 L Stofftopf');
+}));
+test('View cache speeds up rendering without serving stale data',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'garden'}));
+ const r=await page.evaluate(async()=>{const out={idle:viewCache===null};
+  const before=logsOfPlant('plant').length;await put({id:'fresh',type:'log',envId:'a',plantIds:['plant','plant'],date:nowLocal(),acts:['note'],note:'neu',photos:[]});
+  out.direct=logsOfPlant('plant').length-before;
+  let inView=null;const orig=vGarden;vGarden=function(){const a=logsOfPlant('plant').length;localPut({...get('fresh'),plantIds:[]});const b=logsOfPlant('plant').length;inView=[a,b,viewCache===null];return orig()};
+  go({v:'garden'});vGarden=orig;out.inView=inView;out.after=viewCache===null;
+  const list=all('plant');list.sort(()=>0);list.length=0;out.copy=all('plant').length>0;
+  out.sorted=[{name:'P10'},{name:'p2'},{name:'Ä1'},{name:'P1'}].sort(byName).map(x=>x.name).join(',');
+  out.dates=[fmtDay('2026-12-09'),fmtN(1400.25,1),fmtN(5.8)];
+  return out});
+ assert.equal(r.idle,true);assert.equal(r.direct,1,'Neuer Eintrag sofort sichtbar, doppelte Pflanzen-ID zählt einmal');
+ assert.deepEqual(r.inView,[ r.inView[0], r.inView[0]-1, true ],'Schreiben während des Aufbaus verwirft den Zwischenspeicher');
+ assert.equal(r.after,true);assert.equal(r.copy,true,'Aufrufer erhalten Kopien');
+ assert.equal(r.sorted,'Ä1,P1,p2,P10');assert.equal(r.dates[1],'1.400,3');assert.equal(r.dates[2],'5,8');
+}));
+test('Unticking a completed reminder asks before deleting its linked entry',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'rt',type:'task',title:'Umtopfen',act:'transplant',envId:'a',plantIds:['plant'],done:false,due:ymd()});toggleTask('rt')});
+ await page.locator('.overlay [name=pot]').fill('11 L Stofftopf');await page.locator('.overlay [name=note]').fill('Wurzeln gesund');await saveSheet(page);
+ const logId=await page.evaluate(async()=>{const l=structuredClone(get(get('rt').logId));const blob=new Blob(['x'],{type:'image/jpeg'});l.photos=[await putPhoto(blob,'rt-photo')];await put(l);return l.id});
+ await page.evaluate(()=>{toggleTask('rt')});await page.locator('.dlgbg').waitFor();
+ const text=await page.locator('.dlgbg').innerText();assert.match(text,/Erinnerung wieder öffnen/);assert.match(text,/1 Foto/);
+ await answerDialog(page,'no');
+ assert.deepEqual(await page.evaluate(id=>({done:get('rt').done,log:!!get(id)}),logId),{done:true,log:true},'Abbrechen ändert nichts');
+ await page.evaluate(()=>{toggleTask('rt')});await answerDialog(page,'keep');
+ assert.deepEqual(await page.evaluate(id=>({done:get('rt').done,logId:get('rt').logId,note:get(id)?.note,photo:mem.photos.has('rt-photo')}),logId),{done:false,logId:null,note:'Wurzeln gesund',photo:true},'Eintrag behalten lässt Eintrag und Foto stehen');
+ await page.evaluate(()=>{toggleTask('rt')});await page.locator('.overlay [name=pot]').fill('15 L Stofftopf');await saveSheet(page);
+ const second=await page.evaluate(async()=>{const l=structuredClone(get(get('rt').logId));l.photos=[await putPhoto(new Blob(['y'],{type:'image/jpeg'}),'rt-photo-2')];await put(l);return l.id});
+ await page.evaluate(()=>{toggleTask('rt')});await answerDialog(page,'drop');
+ assert.deepEqual(await page.evaluate(([a,b])=>({done:get('rt').done,first:!!get(a),second:!!get(b),photo:mem.photos.has('rt-photo-2')}),[logId,second]),{done:false,first:true,second:false,photo:false},'Löschen entfernt nur den verknüpften Eintrag samt Fotos');
 }));
 test('Reminder options: editing existing nutrient and light reminders preserves their action',()=>isolated(async page=>{
  for(const act of ['feed','light']){

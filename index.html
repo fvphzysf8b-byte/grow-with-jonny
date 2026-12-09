@@ -935,8 +935,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.5';
-const APP_BUILD=88;
+const APP_VERSION='1.0.6';
+const APP_BUILD=89;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -989,18 +989,21 @@ const nowLocal=()=>ymd()+'T'+nowTime();
 const utc=s=>{const[y,m,d]=s.slice(0,10).split('-').map(Number);return Date.UTC(y,m-1,d)};
 const dayDiff=(a,b)=>Math.round((utc(b)-utc(a))/864e5);
 const addDays=(s,n)=>new Date(utc(s)+n*864e5).toISOString().slice(0,10);
-const fmtDay=s=>new Date(s.slice(0,10)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short',year:s.slice(0,4)==String(new Date().getFullYear())?undefined:'numeric'});
-const fmtShort=s=>new Date(s.slice(0,10)+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+/* Formatierer einmal anlegen statt bei jedem Aufruf (toLocale…String baut sie jedes Mal neu) */
+const fmtCache=new Map(),deFmt=(opts,Kind=Intl.DateTimeFormat)=>{const k=Kind.name+JSON.stringify(opts);let f=fmtCache.get(k);if(!f){f=new Kind('de-DE',opts);fmtCache.set(k,f)}return f};
+const fmtDay=s=>deFmt(s.slice(0,4)==String(new Date().getFullYear())?{weekday:'short',day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(new Date(s.slice(0,10)+'T12:00'));
+const fmtShort=s=>deFmt({day:'numeric',month:'short'}).format(new Date(s.slice(0,10)+'T12:00'));
 const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(',','.'));return isFinite(n)?n:null};
-const fmtN=(n,d=1)=>n==null?'–':(Math.round(n*10**d)/10**d).toLocaleString('de-DE');
+const fmtN=(n,d=1)=>n==null?'–':deFmt({},Intl.NumberFormat).format(Math.round(n*10**d)/10**d);
 const ago=s=>{const d=dayDiff(s,ymd());return d<=0?'heute':d==1?'gestern':'vor '+d+' Tagen'};
 const agoT=s=>s.slice(0,10)===ymd()?'heute '+s.slice(11,16):ago(s);
-const byName=(a,b)=>(a.name||'').localeCompare(b.name||'','de',{numeric:true});
+const nameCollator=new Intl.Collator('de',{numeric:true}),byName=(a,b)=>nameCollator.compare(a.name||'',b.name||'');
 const byDate=(a,b)=>b.date.localeCompare(a.date);
 const nf=(n,l,v,ph='')=>`<label class="field"><span>${l}</span><input name="${n}" type="number" inputmode="decimal" step="any" value="${v??''}" placeholder="${ph}"></label>`;
 
 /* ================= Speicher (IndexedDB, nur auf dem Gerät) ================= */
 const mem={items:new Map(),photos:new Map()},outbox=new Map();let idb=null,storeOK=false;
+let viewCache=null;/* siehe viewCached() unter Datenzugriff */
 function openDB(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('growbuch',2)}catch(e){return rej(e)}
  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('items'))d.createObjectStore('items',{keyPath:'id'});if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos');if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'key'})};
  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -1014,8 +1017,8 @@ async function initStore(){
  }catch(e){idb=null;storeOK=false}
 }
 const saveErr=e=>toast('Speichern fehlgeschlagen'+(e&&e.name==='QuotaExceededError'?': Speicher voll':''));
-function localPut(o){if(!o||!o.id)return;mem.items.set(o.id,o);return req('items','readwrite',s=>s.put(o)).catch(saveErr)}
-function localDel(id){mem.items.delete(id);return req('items','readwrite',s=>s.delete(id)).catch(saveErr)}
+function localPut(o){if(!o||!o.id)return;viewCache=null;mem.items.set(o.id,o);return req('items','readwrite',s=>s.put(o)).catch(saveErr)}
+function localDel(id){viewCache=null;mem.items.delete(id);return req('items','readwrite',s=>s.delete(id)).catch(saveErr)}
 /* Jede Änderung kommt in die Outbox und wird beim nächsten Sync hochgeladen */
 function enqueue(op){op.v=Date.now()+Math.random();outbox.set(op.key,op);req('outbox','readwrite',s=>s.put(op)).catch(()=>{});scheduleSync()}
 /* Zeitstempel in Serverzeit (Uhrabgleich beim Sync) und immer später als der Stand, auf dem die Änderung beruht */
@@ -1031,7 +1034,7 @@ async function putFormItems(items){
   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('Speichertransaktion abgebrochen'));tx.onerror=()=>{};
   try{records.forEach(o=>tx.objectStore('items').put(o));ops.forEach(o=>tx.objectStore('outbox').put(o))}catch(e){tx.abort();reject(e)}
  });
- records.forEach(o=>mem.items.set(o.id,o));ops.forEach(o=>outbox.set(o.key,o));scheduleSync();
+ viewCache=null;records.forEach(o=>mem.items.set(o.id,o));ops.forEach(o=>outbox.set(o.key,o));scheduleSync();
 }
 function saveAction(o,fn){return async()=>{if(o.dataset.saving)return;o.dataset.saving='1';
  const buttons=$$('[data-s],[data-next],[data-x]',o),states=buttons.map(b=>b.disabled);buttons.forEach(b=>b.disabled=true);
@@ -1057,7 +1060,10 @@ function migrate(){for(const o of [...mem.items.values()]){
  else if((o.type==='plant'||o.type==='task')&&o.growId&&o.envId===undefined){o.envId=o.growId;if(o.type==='plant'&&o.phases&&o.phases.done)o.archived=true;put(o)}}}
 
 /* ================= Datenzugriff ================= */
-const all=t=>[...mem.items.values()].filter(o=>o.type===t);
+/* Während eine Ansicht aufgebaut wird, ändern sich keine Daten: Typlisten und Indizes nur einmal pro Ansicht berechnen.
+   Außerhalb des Aufbaus (Speichern, Klicks) wird immer frisch gelesen. Rückgaben sind Kopien, damit Aufrufer sie gefahrlos sortieren dürfen. */
+function viewCached(key,make){if(!viewCache)return make();if(!viewCache.has(key))viewCache.set(key,make());return viewCache.get(key)}
+const all=t=>viewCached('all:'+t,()=>[...mem.items.values()].filter(o=>o.type===t)).slice();
 const get=id=>id?mem.items.get(id):undefined;
 const envs=()=>all('env').sort((a,b)=>(a.kind==='dry')-(b.kind==='dry')||(a.order??0)-(b.order??0)||byName(a,b));
 const dryEnvs=()=>envs().filter(e=>e.kind==='dry');
@@ -1067,7 +1073,7 @@ const activePlants=()=>all('plant').filter(p=>!p.archived);
 const plantsIn=id=>activePlants().filter(p=>p.envId===id).sort(byName);
 const jarPlants=()=>activePlants().filter(p=>!p.envId).sort(byName);
 const logsOfEnv=(id,withPlantHistory=false)=>{const ids=withPlantHistory?new Set(plantsIn(id).map(p=>p.id)):null;return all('log').filter(l=>l.envId===id||l.move?.to===id||ids&&(l.plantIds||[]).some(pid=>ids.has(pid))).sort(byDate)};
-const logsOfPlant=id=>all('log').filter(l=>(l.plantIds||[]).includes(id)).sort(byDate);
+const logsOfPlant=id=>viewCache?(viewCached('logsByPlant',()=>{const m=new Map();for(const l of all('log'))for(const pid of new Set(l.plantIds||[])){if(!m.has(pid))m.set(pid,[]);m.get(pid).push(l)}m.forEach(ls=>ls.sort(byDate));return m}).get(id)||[]).slice():all('log').filter(l=>(l.plantIds||[]).includes(id)).sort(byDate);
 const mixes=()=>all('mix').sort(byName);
 function plantStart(p){const ds=Object.values(p.phases||{}).filter(Boolean).sort();return ds[0]||(p.created||ymd()).slice(0,10)}
 function phaseAt(p,d){let cur=null;for(const x of PHASES)if(p.phases&&p.phases[x.k]&&p.phases[x.k]<=d)cur=x;if(cur)return cur;for(const x of PHASES)if(p.phases&&p.phases[x.k])return x;return PHASES[0]}
@@ -1111,7 +1117,8 @@ function render(){
  charts.splice(0).forEach(c=>{try{c.destroy()}catch(e){}});window._cd=null;
  if((R.v==='env'||R.v==='plant'||R.v==='plan'||R.v==='addon')&&!get(R.id))R=stack.pop()||{v:'today'};
  const V={today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
- const app=$('#app');app.dataset.view=R.v;const colorEnv=R.v==='env'?get(R.id):R.v==='plant'?get((get(R.id)||{}).envId):null;app.dataset.tone=colorEnv?envTone(colorEnv):'steel';app.innerHTML=V()+tabbar();hydrate(app);
+ const app=$('#app');app.dataset.view=R.v;const colorEnv=R.v==='env'?get(R.id):R.v==='plant'?get((get(R.id)||{}).envId):null;app.dataset.tone=colorEnv?envTone(colorEnv):'steel';
+ let html;viewCache=new Map();try{html=V()+tabbar()}finally{viewCache=null}app.innerHTML=html;hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
  if(window._cd)drawCharts();applyColorRoles();
 }
@@ -1182,7 +1189,7 @@ function flowerTarget(p,today=ymd()){
   return{...duration,start,date,day:dayDiff(start,today)+1,reached:today>=date};
  }catch(e){return null}
 }
-function fmtFlowerTarget(date,today=ymd()){return new Date(date+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short',year:date.slice(0,4)!==today.slice(0,4)?'numeric':undefined})}
+function fmtFlowerTarget(date,today=ymd()){return deFmt(date.slice(0,4)!==today.slice(0,4)?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'}).format(new Date(date+'T12:00'))}
 function flowerDateHTML(target){return `<span class="flower-target-date">Blüteziel ca. <time datetime="${target.date}">${fmtFlowerTarget(target.date)}</time></span>${target.reached?'<span class="flower-target-status">Blüteziel erreicht</span>':''}`}
 function phasePills(ps){
  const groups=new Map();ps.forEach(p=>{const a=ageAt(p),target=a.ph.k==='flower'?flowerTarget(p):null,key=target?'flower:'+target.start+':'+target.days:a.ph.k;
@@ -1217,7 +1224,7 @@ function configuredLamps(e){
  const specs=isNurseryEnv(e)?[[240,false],[300,true]]:/blüh/i.test(e.name||'')?[[720,true]]:e.light||e.watt?[[num(e.watt),false]]:[];
  return specs.map(([maxWatt,dimmable],i)=>({id:(e.id||'new')+'-lamp-'+(i+1),name:(e.light||'LED')+(maxWatt?' '+maxWatt:'')+(specs.length>1?' · Lampe '+(i+1):''),maxWatt,dimmable,percent:dimmable?null:100,enabled:true,started:'',measuredWatt:null}));
 }
-function lightingEvents(e){return all('log').filter(l=>l.envId===e.id&&l.lighting).sort((a,b)=>byDate(a,b)||(+(b.lighting.order)||0)-(+(a.lighting.order)||0)||String(b.id).localeCompare(String(a.id)))}
+function lightingEvents(e){return viewCached('lighting:'+e.id,()=>all('log').filter(l=>l.envId===e.id&&l.lighting).sort((a,b)=>byDate(a,b)||(+(b.lighting.order)||0)-(+(a.lighting.order)||0)||String(b.id).localeCompare(String(a.id)))).slice()}
 function effectiveLamps(e,date=nowLocal()){if(!e||e.kind==='dry')return[];const event=lightingEvents(e).find(l=>l.date<=date);return structuredClone(event?event.lighting.after:e.lightingBase||configuredLamps(e))}
 function lampPower(l){if(!l.enabled)return 0;if(l.measuredWatt!=null)return l.measuredWatt;const pct=l.dimmable?l.percent:100;return l.maxWatt!=null&&pct!=null?l.maxWatt*pct/100:null}
 function lampTotal(lamps){const watts=lamps.map(lampPower);return watts.some(x=>x==null)?null:watts.reduce((a,b)=>a+b,0)}
@@ -1239,9 +1246,12 @@ function lampFingerprint(lamps){return JSON.stringify(lamps.map(l=>[l.id,l.name,
 function lightingRevision(e){return e?JSON.stringify([e.kind,lampFingerprint(e.lightingBase||configuredLamps(e)),lightingEvents(e).map(l=>[l.id,l.date,l.lighting.order||0,lampFingerprint(l.lighting.after)])]):''}
 function lightingEditIsCurrent(e,revision){if(lightingRevision(e)===revision)return true;toast('Die Lichteinstellung wurde inzwischen geändert. Bitte neu öffnen.');return false}
 function lightingRecords(e,after,date,plantIds,note=''){
- const before=effectiveLamps(e,date);after=after.map(l=>({...l,started:l.started||(!before.some(b=>b.id===l.id&&b.enabled)&&l.enabled?date.slice(0,10):'')}));const env={...structuredClone(e),lamps:structuredClone(after)};
+ const before=effectiveLamps(e,date);after=after.map(l=>({...l,started:l.started||(!before.some(b=>b.id===l.id&&b.enabled)&&l.enabled?date.slice(0,10):'')}));const env=structuredClone(e);
  if(!env.lightingBase)env.lightingBase=structuredClone(effectiveLamps(e,'0000-01-01T00:00'));
- env.watt=after.reduce((n,l)=>n+(l.maxWatt||0),0);env.light=env.light||'LED';
+ /* Nur ein Marker, der ab jetzt gilt, setzt die Lampen am Zelt; rück- oder vordatierte Marker lassen den heutigen Stand unverändert */
+ const now=nowLocal(),latest=lightingEvents(e).find(l=>l.date<=now);
+ if(date<=now&&(!latest||date>=latest.date)){env.lamps=structuredClone(after);env.watt=after.reduce((n,l)=>n+(l.maxWatt||0),0)}
+ env.light=env.light||'LED';
  const plants=plantIds.map(get).filter(Boolean).map(p=>{const a=ageAt(p,date.slice(0,10));return{id:p.id,phase:a.ph.k,phaseLabel:a.ph.l,day:a.pday}});
  const order=Math.max(Date.now(),...lightingEvents(e).map(l=>(+l.lighting.order||0)+1));
  return [env,{id:uid(),type:'log',envId:e.id,plantIds:[...plantIds],date,acts:['light'],photos:[],note,lighting:{version:1,before,after:structuredClone(after),plants,order}}];
@@ -1544,7 +1554,7 @@ function chartDashboard(env,plant=null){const scope=chartScope(env,plant),area=C
 }
 function chartGappedData(points){const data=[];for(const p of points){const before=data[data.length-1];if(before&&p.x-before.x>2)data.push({x:(before.x+p.x)/2,y:null});data.push(p)}return data}
 function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedStyle(document.documentElement),light=document.documentElement.dataset.theme==='light',text=cs.getPropertyValue('--text').trim(),muted=cs.getPropertyValue('--muted').trim(),card=cs.getPropertyValue('--card').trim(),line=cs.getPropertyValue('--line').trim(),colors=light?['#2165ad','#b55520']:['#8dbdf1','#f0b484'];
- const dayLabel=x=>new Date(Math.floor(x)*864e5).toLocaleDateString('de-DE',{day:'numeric',month:'numeric',timeZone:'UTC'});
+ const dayLabel=x=>deFmt({day:'numeric',month:'numeric',timeZone:'UTC'}).format(new Date(Math.floor(x)*864e5));
  window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,tension:0,spanGaps:false}));
  if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
  charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point.date);else if(point?.logId)showChartMeasurement(point.logId)},
@@ -1617,9 +1627,15 @@ function completeTask(t,logId){
  if(t.repeat&&!t.nextId){let nd=addDays(t.due||ymd(),t.repeat);while(nd<=ymd())nd=addDays(nd,t.repeat);
   const n={...t,id:uid(),done:false,due:nd};delete n.nextId;delete n.logId;t.nextId=n.id;put(n);toast('Erledigt · nächste am '+fmtShort(n.due))}
  put(t);render()}
-function toggleTask(id){const t=get(id);if(!t)return;
+async function toggleTask(id){let t=get(id);if(!t)return;
  if(t.done){
-  if(t.logId){if(get(t.logId))del(t.logId);t.logId=null}
+  /* Verknüpfte Einträge können vom Nutzer ausgefüllt sein (Notiz, Fotos, Topf): nie ohne Rückfrage löschen */
+  const log=t.logId&&get(t.logId);let dropLog=false;
+  if(log){const n=(log.photos||[]).length;
+   const choice=await dialog(`<p><b>Erinnerung wieder öffnen?</b></p><p class="muted small">Dazu gehört der Eintrag „${esc(logLabel(log)||'Eintrag')}“ vom ${esc(fmtDay(log.date))}${n?` mit ${n} Foto${n>1?'s':''}`:''}.</p><button class="btn" data-k="keep">Eintrag behalten</button><button class="btn danger" data-k="drop">Eintrag löschen</button><button class="btn" data-k="no">Abbrechen</button>`);
+   if(choice!=='keep'&&choice!=='drop')return;dropLog=choice==='drop';t=get(id);if(!t||!t.done)return}
+  if(dropLog){const l=get(t.logId);if(l){(l.photos||[]).forEach(delPhoto);del(l.id)}}
+  t.logId=null;
   if(t.nextId){const n=get(t.nextId);if(n&&!n.done)del(n.id);t.nextId=null}
   t.done=false;put(t);render();return}
  if(!t.act){completeTask(t);return}
@@ -1878,7 +1894,7 @@ function editMix(m){
  $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
   const x=m||{id:uid(),type:'mix'};x.name=name;x.items=readRows(box);x.ph=num($('[name=mph]',o).value);put(x);closeOverlay(o);render()}}
 function plantShare(p,key){if(p[key])return{v:p[key],avg:false};
- const l=all('log').filter(l=>l.harvest&&l.harvest[key]!=null&&(l.plantIds||[]).includes(p.id)).sort(byDate)[0];
+ const l=logsOfPlant(p.id).find(l=>l.harvest&&l.harvest[key]!=null);
  return l&&(l.plantIds||[]).length?{v:l.harvest[key]/l.plantIds.length,avg:true}:null}
 function strainYield(ps){const m={};ps.forEach(p=>{const x=plantShare(p,'dry');if(!x)return;const k=(p.strain||'').trim()||'Ohne Sorte';m[k]=m[k]||{n:0,g:0};m[k].n++;m[k].g+=x.v});
  return Object.entries(m).sort((a,b)=>b[1].g-a[1].g)}
@@ -1957,7 +1973,7 @@ function editEnv(e){
     eps.forEach(pl=>{pl.phases=pl.phases||{};if(val)pl.phases[k]=val;else delete pl.phases[k];changed++})});
    const lamps=lampEditor.read(),lampChanged=v.kind!=='dry'&&lampFingerprint(lamps)!==lampFingerprint(initialLamps);let records=[o];if(!Array.isArray(o.lamps)&&initialLamps.length){o.lamps=structuredClone(initialLamps);o.lightingBase=structuredClone(initialLamps)}
    if(lampChanged){if(e&&!lightingEditIsCurrent(get(e.id),initialLampRevision))return false;const date=$('[data-env-light-date]',fo).value;if(!date||!$('[data-env-light-date]',fo).checkValidity()){toast('Bitte ein gültiges Datum für die Lichtänderung angeben');return false}if(!validateLamps(lamps,date))return false;
-    if(!o.lightingBase)o.lightingBase=structuredClone(initialLamps);const ids=$$('[data-light-plant]:checked',fo).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return false;records=lightingRecords(o,lamps,date,ids);records[0].watt=lamps.reduce((n,l)=>n+l.maxWatt,0);records[0].light=o.light||'LED';
+    if(!o.lightingBase)o.lightingBase=structuredClone(initialLamps);const ids=$$('[data-light-plant]:checked',fo).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return false;records=lightingRecords(o,lamps,date,ids);
    }
    await putFormItems([...records,...(changed?eps:[])]);
    render();if(changed)toast(`Phasen bei ${eps.length} Pflanzen aktualisiert`)});
