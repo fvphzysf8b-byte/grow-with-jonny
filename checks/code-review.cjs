@@ -1254,7 +1254,7 @@ test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=
  }
 }));
 
-test('Design 09.12: climate days grouped, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
+test('Design 09.12: recent entries in tent columns, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{const d=ymd();
   await put({id:'cg1',type:'log',envId:'a',plantIds:[],date:d+'T07:00',acts:['env'],env:{temp:22,rh:55},photos:[]});
@@ -1263,12 +1263,21 @@ test('Design 09.12: climate days grouped, wording, temperature range, focus and 
   await put({id:'cg4',type:'log',envId:'a',plantIds:[],date:d+'T07:20',acts:['env'],env:{temp:23,rh:52},note:'Abluft lauter gestellt',photos:[]});
   await put({id:'cg5',type:'log',envId:'a',plantIds:[],date:addDays(d,-1)+'T07:00',acts:['env'],env:{temp:21,rh:54},photos:[]});
   go({v:'today'})});
- const groups=page.locator('.climate-day');assert.equal(await groups.count(),1,'Nur Tage mit mehreren reinen Klimamessungen werden gebündelt');
- assert.equal(await groups.locator('.climate-day-row').count(),3);const text=await groups.innerText();assert.match(text,/3 Messungen/);assert.match(text,/Trockenzelt/);
- assert.doesNotMatch(await groups.locator('.climate-day-row',{hasText:'Trockenzelt'}).innerText(),/VPD/,'Trockenzelt ohne VPD');assert.match(await page.locator('#app').innerText(),/Abluft lauter gestellt/,'Klima mit Notiz bleibt eigener Eintrag');
- await groups.locator('.climate-day-row').nth(1).click();await page.locator('.overlay').waitFor();assert.equal(await page.evaluate(()=>document.querySelector('.overlay [name=v_temp]')?.value),'24.5','Zeile öffnet die einzelne Messung');
+ await page.evaluate(async()=>{await put({id:'cg6',type:'log',envId:'b',plantIds:[],date:ymd()+'T07:30',acts:['env'],env:{temp:24,rh:51},photos:[]});R.recentLimit=15;render()});
+ const days=page.locator('.recent-activity .tent-cols');assert.equal(await days.count(),2,'Pro Tag eine Spaltenreihe');
+ const heads=async i=>days.nth(i).locator('.tent-col-head').allInnerTexts();
+ assert.deepEqual((await heads(0)).map(t=>t.trim()),['Zelt A','Zelt B','Trockenzelt'],'Spalten in Zeltreihenfolge');
+ assert.deepEqual(await heads(1),await heads(0),'Jeder Tag hat dieselben Zeltspalten');
+ const colA=days.nth(0).locator('.tent-col').nth(0),colB=days.nth(0).locator('.tent-col').nth(1),colDry=days.nth(0).locator('.tent-col').nth(2);
+ assert.equal(await colA.locator('.climate-day-row').count(),1);assert.match(await colA.innerText(),/Abluft lauter gestellt/,'Klima mit Notiz bleibt eigener Eintrag');assert.match(await colA.innerText(),/Testnotiz/);
+ assert.equal(await colB.locator('.climate-day-row').count(),2);assert.match(await colB.innerText(),/2 Messungen/);
+ assert.doesNotMatch(await colDry.innerText(),/VPD/,'Trockenzelt ohne VPD');assert.equal(await page.locator('.recent-activity .climate-day-row .pill').count(),0,'Zeltname steht im Spaltenkopf');
+ assert.match(await days.nth(1).locator('.tent-col').nth(1).innerText(),/Keine Einträge/);
+ await colB.locator('.climate-day-row',{hasText:'07:05'}).click();await page.locator('.overlay').waitFor();assert.equal(await page.evaluate(()=>document.querySelector('.overlay [name=v_temp]')?.value),'24.5','Zeile öffnet die einzelne Messung');
  assert.equal(await page.evaluate(()=>document.activeElement?.closest('.shead')?!!document.activeElement.matches('b'):false),true,'Startfokus auf dem Titel, nicht auf Abbrechen');
  await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'hidden'});
+ const swiped=await page.evaluate(async()=>{const rows=[...document.querySelectorAll('.recent-activity .tent-cols')];rows[0].scrollLeft=rows[0].clientWidth;rows[0].dispatchEvent(new Event('scroll'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const x=rows[0].scrollLeft,others=rows.slice(1).map(r=>r.scrollLeft);render();await new Promise(r=>requestAnimationFrame(r));return {x,others,after:[...document.querySelectorAll('.recent-activity .tent-cols')].map(r=>r.scrollLeft)}});
+ assert.ok(swiped.x>0);assert.deepEqual(swiped.others,swiped.others.map(()=>swiped.x),'Wischen verschiebt alle Tage gemeinsam');assert.deepEqual(swiped.after,swiped.after.map(()=>swiped.x),'Position bleibt nach Neuaufbau');
  await page.evaluate(()=>go({v:'plant',id:'plant',tab:'log'}));const plantText=await page.locator('#app').innerText();
  assert.match(plantText,/Abwehrmittel/);assert.match(plantText,/Düngen/);assert.doesNotMatch(plantText,/Pflanzenlog\b/);assert.equal(await page.locator('.phaselabels .ui-symbol, .phaselabels [role=listitem]').count()>0,true);
  await page.evaluate(()=>{editLog({envId:'a',plantIds:['plant'],acts:['water','feed']})});await page.locator('.overlay .nrow').first().waitFor();
