@@ -207,3 +207,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die drei Motive lokal mitliefern und im Offline-Cache aufnehmen. Die Kombination aus Header, Übergang und Kartenköpfen gilt für Heute.
 - Die Desktop-Seitenleiste im Hellmodus ist leicht abgesetzt und abgerundet. Unter den Menüpunkten bildet das Blätterdach einen geschwungenen Ausschnitt. Der aktive Reiter hat eine grüne Fläche und eine sichtbare Seitenmarkierung.
 - Die Kopfzeile der Zelt-Detailansicht zeigt das ausgewählte Picsart-Motiv „Growzelt von innen“. Es gilt für die Zeltansicht `env` und wird in beiden Farbmodi so getönt, dass Titel und Kennzahlen lesbar bleiben.
+
+## Design-Korrekturen (09.12.2026)
+- Meist 1, höchstens 2 Sorten pro Zelt. Blüteziel-Pillen bleiben je Gruppe getrennt; reicht der Platz nicht, rutschen sie unter den Zeltnamen, der Name bricht nicht um.
+- Einheitliche Begriffe: **„Düngen“** (nicht „Nährstoffe“) und **„Abwehrmittel“** (nicht „Abwehr“). Pflanzen-Knopf heißt „Notiz“ statt „Pflanzenlog“.
+- Düngen-Formular mobil: Produkt in eigener Zeile, darunter Menge und Einheit, damit „Menge“ lesbar bleibt.
+- Phasenleiste der Pflanze zeigt Phasensymbole statt abgeschnittener Wörter; Name für Screenreader bleibt.
+- Temperaturdiagramm zeigt standardmäßig 15–30 °C (Schritte 5 °C); Werte außerhalb erweitern die Achse.
+- „Zuletzt“ in Heute: reine Klimamessungen eines Tages (ohne Notiz, Foto, Pflanzen) in einer Karte „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Einzelne Messungen bleiben normale Einträge.
+- KPI-Kacheln im Kopfbereich mobil einheitlich: Wert oben, Beschriftung darunter.
+- Formulare setzen den Startfokus auf den Titel, nicht auf „Abbrechen“.
+- Zelt-Detailansicht (Reihenfolge, doppelte Aktionen) vorerst **nicht** umbauen.

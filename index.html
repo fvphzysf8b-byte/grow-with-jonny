@@ -108,7 +108,18 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .pname{font-weight:700}
 .phasebar{display:flex;gap:3px;margin-top:12px}
 .phasebar div{flex:1;height:6px;border-radius:3px;background:var(--line)}
-.phaselabels{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:4px}
+.phaselabels{display:flex;gap:3px;margin-top:6px}
+.climate-day .etop{display:flex;align-items:center;gap:8px}
+.climate-day-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;width:100%;min-height:48px;padding:8px 0;margin:0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.climate-day-row:first-of-type{margin-top:8px}
+.climate-day-tent{justify-self:start}
+.climate-day-values{grid-column:2;font-size:16px;font-weight:600;line-height:1.45}
+@media (min-width:600px){.climate-day-row{grid-template-columns:auto auto minmax(0,1fr)}.climate-day-values{grid-column:auto}}
+.phaselabels>span{flex:1;display:flex;justify-content:center}
+.phaselabels .ui-symbol{width:24px;height:24px;opacity:.45;filter:grayscale(.6)}
+.phaselabels .on .ui-symbol{width:30px;height:30px;margin-top:-3px;opacity:1;filter:none}
+.nowrap{white-space:nowrap}
+.shead b[tabindex="-1"]:focus{outline:none}
 /* gallery */
 .gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:14px -14px 0}
 .gallery button{aspect-ratio:1;position:relative;overflow:hidden;background:var(--card2)}
@@ -166,7 +177,15 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .sec{display:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-top:10px}
 .sec.on{display:block}
 .sec h4{margin:0 0 10px;font-size:15px}
-.nrow{display:grid;grid-template-columns:1fr 62px 96px 28px;gap:6px;margin-bottom:6px}
+.nrow{display:grid;grid-template-columns:minmax(0,1fr) 84px 96px 30px;gap:6px;margin-bottom:6px}
+/* Schmale Displays: Produkt in eigener Zeile, darunter Menge und Einheit in voller Breite */
+@media (max-width:599px){
+ .nrow:not(.aorow){grid-template-columns:minmax(0,1fr) 104px 34px;grid-template-areas:"name name rm" "dose unit unit";row-gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+ .nrow:not(.aorow)>[name=nname]{grid-area:name}
+ .nrow:not(.aorow)>[name=ndose]{grid-area:dose}
+ .nrow:not(.aorow)>[name=nunit]{grid-area:unit}
+ .nrow:not(.aorow)>[data-rm]{grid-area:rm;width:34px!important;justify-self:end}
+}
 .nrow select{padding-right:22px;background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%}
 .vpd{margin-top:8px;font-size:14px}
 .photos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -504,7 +523,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
  .header-fact{padding:9px 10px}
 }
 @media(max-width:599px){
- .header-fact:not(.textual){flex-direction:row;align-items:baseline;justify-content:flex-start;flex-wrap:wrap;gap:2px 6px}
+ /* Alle Kennzahlen gleich aufgebaut: Wert oben, Beschriftung darunter */
+ .header-fact{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px}
 }
 
 /* Black tent fabric is exclusive to dark-mode tent surfaces. */
@@ -562,9 +582,10 @@ select[hidden]{display:none!important}
 .tent-surface .clim>.muted.small+br{display:none}
 :root[data-theme=light] .tent-surface .clim>.muted.small{background:color-mix(in srgb,var(--tent-bg) 92%,white)}
 :root[data-theme=dark] .tent-surface[data-tent-kind=dry] .clim>.muted.small{background:#edf1f3eb}
-.tent-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.tent-heading .ename{flex:1;min-width:0;overflow-wrap:anywhere}
-.tent-heading .tent-phase{margin:0;justify-content:flex-end;flex:0 1 auto;max-width:60%;gap:5px}
+.tent-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 8px}
+/* Name bricht nicht mehr um, nur weil die Phasen-/Blütezielanzeige daneben Platz braucht: diese rutscht dann unter den Namen */
+.tent-heading .ename{flex:1 0 auto;max-width:100%;min-width:0;overflow-wrap:break-word}
+.tent-heading .tent-phase{margin:0 0 0 auto;justify-content:flex-end;flex:0 1 auto;max-width:100%;gap:5px}
 .tent-phase .pill{padding:5px 10px;font-size:14px;font-weight:700;line-height:1.4;white-space:normal;text-align:right}
 .tent-phase .ui-symbol{width:20px;height:20px}
 .tent-open{align-self:flex-start;margin-top:8px}
@@ -604,7 +625,7 @@ select[hidden]{display:none!important}
 .wkd{min-width:0}
 .wkd b{width:min(38px,100%)}
 .wkhead{flex-wrap:wrap;line-height:1.5}
-.qa4 button{min-width:0;overflow-wrap:anywhere}
+.qa4 button{min-width:0;overflow-wrap:break-word;hyphens:auto}
 
 /* Compact empty task state; due tasks keep their complete action list. */
 .tasks-clear{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;min-height:44px;margin:0 2px;color:var(--muted);font-size:14px;line-height:1.5}
@@ -949,8 +970,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.8';
-const APP_BUILD=91;
+const APP_VERSION='1.0.9';
+const APP_BUILD=92;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -962,12 +983,12 @@ const PHASES=[
 const PH=Object.fromEntries(PHASES.map(p=>[p.k,p]));
 const ACTS=[
  {k:'water',l:'Gießen',i:'💧'},{k:'feed',l:'Düngen',i:'🧪'},{k:'env',l:'Klima',i:'🌡️'},{k:'train',l:'Training',i:'✂️'},
- {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehr',i:'🐞'},{k:'net',l:'Netz spannen',i:'🕸️'}];
+ {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehrmittel',i:'🐞'},{k:'net',l:'Netz spannen',i:'🕸️'}];
 const ACOL={inspect:'#e8643a',light:'#775b0b',water:'#3fa7e0',feed:'#5cb85c',pest:'#e8643a',train:'#8c958e',env:'#e0a030',transplant:'#a0743c',measure:'#7a6ad8',problem:'#c0392b',phase:'#b46ad6',harvest:'#c98500',photo:'#9b6fd0',note:'#9aa59c'};
 const PEST_METHODS=['Sprühen','Gießen','Nützlinge','Gelbtafeln'];
 Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a", "note": "#465469", "action": "#775b0b", "reminder": "#93451e", "pest": "#a63838", "prune": "#6842a0", "transplant": "#7b542c", "measure": "#4854a1", "phase": "#276a72", "harvest": "#786021", "water": "#246e37", "env": "#175b98", "train": "#6842a0", "problem": "#a63838", "net": "#5f6a12"});
 const TASK_ACTS=[['','Keine (nur Erinnerung)'],['inspect','🔍 Schädlingskontrolle'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima'],['transplant','🪴 Umtopfen']];
-const LEGACY_TASK_ACTS=[['feed','🧪 Nährstoffe'],['light','💡 Licht']];
+const LEGACY_TASK_ACTS=[['feed','🧪 Düngen'],['light','💡 Licht']];
 const EQUIP=[['fan','🌀','Abluft / Lüfter'],['circ','🌬️','Umluftventilator'],['filter','🧪','Aktivkohlefilter'],['hum','💧','Luftbefeuchter'],['dehum','🏜️','Entfeuchter'],['heat','🔥','Heizung'],['ac','❄️','Klimagerät'],['light','💡','Zusatzlicht'],['irrig','🚿','Bewässerung'],['ctrl','🎛️','Controller / Sensor'],['other','🔧','Sonstiges']];
 const EQ=Object.fromEntries(EQUIP.map(([k,i,l])=>[k,{i,l}]));
 const MOVE_ACT={k:'move',l:'Ins Zelt verschieben',i:'⛺'};
@@ -1112,7 +1133,7 @@ function targetText(phase){const tg=TARGET[phase];if(!tg)return'';return `Ziel $
 function lightAt(e,date){if(e&&e.kind!=='dry'&&date?.length>=16){const lamps=effectiveLamps(e,date);if((lamps.length||Array.isArray(e.lamps))&&lamps.every(l=>!l.enabled||l.dimmable&&l.percent===0))return'off'}if(!e||e.kind==='dry'||!e.lightOn||!e.lightOff||!date||date.length<16)return null;
  const m=t=>{const[a,b]=t.split(':').map(Number);return a*60+b},x=m(date.slice(11,16)),a=m(e.lightOn),b=m(e.lightOff);if(a===b)return'on';
  return (a<b?(x>=a&&x<b):(x>=a||x<b))?'on':'off'}
-const lightTag=s=>s==='on'?'☀️ Licht an':s==='off'?'🌙 Licht aus':'';
+const lightTag=s=>s==='on'?'<span class="nowrap">☀️ Licht an</span>':s==='off'?'<span class="nowrap">🌙 Licht aus</span>':'';
 function climLine(e){const l=lastClimate(e);if(!l)return `<div class="clim muted">🌡️ Noch kein Klima eingetragen</div>`;
  const t=l.env.temp,h=l.env.rh,v=vpd(t,h),dry=e.kind==='dry',phase=envPhase(e),check=climateCheck(t,h,phase),lt=lightAt(e,l.date);
  const metric=(label,value,unit,issues)=>`<div class="climate-metric"><span class="climate-label">${label}</span><b>${value==null?'—':fmtN(value,label==='VPD'?2:label==='Luftfeuchte'?0:1)}${value==null?'':` <small>${unit}</small>`}</b>${issues.length?`<span class="climate-warning st bad">⚠︎ ${issues.join(', ')}</span>`:''}</div>`;
@@ -1152,7 +1173,7 @@ function setRecentPeriod(days){R.recentDays=days;R.recentLimit=5;render()}
 function vToday(){
  const es=envs();
  const today=ymd(),days=[7,30,0].includes(R.recentDays)?R.recentDays:30,since=days?addDays(today,1-days):null;
- const recent=all('log').filter(l=>l.date&&(!since||l.date.slice(0,10)>=since)&&l.date.slice(0,10)<=today).sort(byDate);
+ const recent=groupClimateDays(all('log').filter(l=>l.date&&(!since||l.date.slice(0,10)>=since)&&l.date.slice(0,10)<=today).sort(byDate));
  const recentLimit=Math.max(5,R.recentLimit||5),shown=Math.min(recentLimit,recent.length);
  let h=bighead('Heute',new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),`<button class="ib" onclick="go({v:'cal'})" aria-label="Kalender">${IC.cal}</button>`)+`<div class="wrap">`;
  if(!storeOK)h+=`<div class="banner">Speichern ist in dieser Ansicht nicht möglich. Öffne die App in Safari und lege sie auf den Home-Bildschirm.</div>`;
@@ -1353,10 +1374,10 @@ function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.i
  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
  else next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">⏱ ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
- if(!p.archived)h+=`<div class="qa4"><button data-action="action" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp()})"><span>⚡</span>Aktion</button><button data-action="note" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp(),focusNote:1})"><span>📝</span>Pflanzenlog</button><button data-action="photo" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],acts:['photo'],date:dayStamp()})"><span>📷</span>Foto</button><button data-action="more" onclick="plusMenu()"><span>⋯</span>Mehr</button></div>`+(['drying','curing'].includes(a.ph.k)?'':sofort(p.envId?`'${p.envId}'`:'null',`['${p.id}']`,'Sofortmaßnahmen'));
+ if(!p.archived)h+=`<div class="qa4"><button data-action="action" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp()})"><span>⚡</span>Aktion</button><button data-action="note" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp(),focusNote:1})"><span>📝</span>Notiz</button><button data-action="photo" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],acts:['photo'],date:dayStamp()})"><span>📷</span>Foto</button><button data-action="more" onclick="plusMenu()"><span>⋯</span>Mehr</button></div>`+(['drying','curing'].includes(a.ph.k)?'':sofort(p.envId?`'${p.envId}'`:'null',`['${p.id}']`,'Sofortmaßnahmen'));
  h+=dayActions(p)+`
  <div class="card" style="margin-top:10px"><div class="row"><div class="grow1">${p.strain&&strainByName(p.strain)?`<button style="font-weight:700;text-align:left" onclick="editStrain(strainByName(get('${p.id}').strain))">🧬 ${esc(p.strain)} ›</button>`:`<div style="font-weight:700">${esc(p.strain||'Sorte unbekannt')}</div>`}<div class="muted small">${[p.breeder,p.ptype,p.pot].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>${harvestETA(p)}</div>${e&&!p.archived?`<button class="pill" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="pill">${where}</span>`}</div>
- <div class="phasebar">${PHASES.map((x,i)=>`<div style="background:${i<=ci?x.c:''}"></div>`).join('')}</div><div class="phaselabels">${PHASES.map(x=>`<span>${x.l.slice(0,4)}</span>`).join('')}</div>${next}</div>`;
+ <div class="phasebar">${PHASES.map((x,i)=>`<div style="background:${i<=ci?x.c:''}"></div>`).join('')}</div><div class="phaselabels" role="list" aria-label="Phasen">${PHASES.map(x=>`<span role="listitem" class="${x.k===a.ph.k?'on':''}" title="${x.l}"><span class="sr-only">${x.l}${x.k===a.ph.k?' (aktuell)':''}</span>${picsartIcon(x.k,x.i)}</span>`).join('')}</div>${next}</div>`;
  h+=tabs([['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['info','Info']],t);
  if(t==='log')h+=logFilterBar(ls)+timeline(filterLogs(ls),'plant',p);
  if(t==='charts')h+=chartDashboard(e,p);
@@ -1374,7 +1395,7 @@ function weekStrip(p,env){const d=R.day||ymd(),ws=addDays(d,-((new Date(d+'T12:0
  else if(d>=plantStart(p)){const a=ageAt(p,d);right=`<span class="phase-summary">${a.ph.i} TAG ${a.pday} (WOCHE ${a.pweek})</span>`}
  return `<div class="week"><div class="wkhead"><span>${mon}</span>${right}</div><div class="wkdays"><button class="wkarr" onclick="R.day='${addDays(d,-7)}';render()" aria-label="Woche zurück">‹</button>${days.map((x,i)=>{const cols=[...new Set((by[x]||[]).flatMap(logColors))].slice(0,4);
   return `<button class="wkd ${x===d?'sel':''} ${x===ymd()?'today':''} ${x>ymd()?'future':''}" onclick="R.day='${x}';render()"><span>${WD[i]}</span><b>${Number(x.slice(8))}</b><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`}).join('')}<button class="wkarr" onclick="R.day='${addDays(d,7)}';render()" aria-label="Woche vor">›</button></div></div>`}
-function sofort(envArg,plantsArg,title){return `<div class="qa4" style="grid-template-columns:repeat(3,1fr)"><h5>${title}</h5><button data-action="feed" onclick="quickAct('feed',${envArg},${plantsArg})"><span>🧪</span>Nährstoffe</button><button data-action="pest" onclick="quickAct('pest',${envArg},${plantsArg})"><span>🐞</span>Abwehrmittel</button><button data-action="prune" onclick="quickAct('prune',${envArg},${plantsArg})"><span>✂️</span>Beschneiden</button></div>`}
+function sofort(envArg,plantsArg,title){return `<div class="qa4" style="grid-template-columns:repeat(3,1fr)"><h5>${title}</h5><button data-action="feed" onclick="quickAct('feed',${envArg},${plantsArg})"><span>🧪</span>Düngen</button><button data-action="pest" onclick="quickAct('pest',${envArg},${plantsArg})"><span>🐞</span>Abwehrmittel</button><button data-action="prune" onclick="quickAct('prune',${envArg},${plantsArg})"><span>✂️</span>Beschneiden</button></div>`}
 function buildQuick(kind,envId,plantIds,opts={}){
  plantIds=plantIds&&plantIds.length?plantIds:plantsIn(envId).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
  if(!plantIds.length)return{err:'Keine wachsenden Pflanzen in diesem Zelt'};
@@ -1408,7 +1429,7 @@ function logActionIcon(l,a){
 function logLabel(l){const P=[];const A=l.acts||[];
  const amt=l.water&&l.water.amount!=null?' '+fmtN(l.water.amount,2)+' L':'';
  if(A.includes('water')&&!A.includes('feed'))P.push('Wasser'+amt);
- if(A.includes('feed'))P.push('Nährstoffe'+(l.mixName?' ('+l.mixName+')':'')+amt);
+ if(A.includes('feed'))P.push('Düngen'+(l.mixName?' ('+l.mixName+')':'')+amt);
  if(A.includes('inspect'))P.push('Schädlingskontrolle');
  if(A.includes('pest'))P.push('Abwehrmittel'+(l.pest&&l.pest.name?': '+l.pest.name:''));
  if(A.includes('train'))P.push((l.training||[]).join(', ')||'Training');
@@ -1465,19 +1486,29 @@ async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','P
 const LF=[['all','Alle'],['acts','⚡ Aktionen'],['photos','📷 Fotos'],['notes','📝 Notizen'],['env','🌡️ Klima'],['light','💡 Licht']];
 function filterLogs(ls){const f=R.lf||'all';return f==='all'?ls:ls.filter(l=>f==='acts'?(l.acts||[]).some(a=>a!=='env'):f==='photos'?(l.photos||[]).length:f==='notes'?!!l.note:(l.acts||[]).includes(f==='light'?'light':'env'))}
 function logFilterBar(ls){if(ls.length<2)return'';const f=R.lf||'all';return `<div class="lfbar">${LF.map(([k,l])=>`<button class="chip ${f===k?'on':''}" onclick="filterTo('${k}')">${l}</button>`).join('')}</div>`}
+/* „Zuletzt“: reine Klimamessungen eines Tages (ohne Notiz, Foto oder Pflanzenbezug) als eine Karte bündeln */
+const isPlainClimate=l=>!!l.env&&(l.acts||[]).length===1&&l.acts[0]==='env'&&!(l.photos||[]).length&&!(l.note||'').trim()&&!(l.plantIds||[]).length;
+function groupClimateDays(ls){const out=[],groups=new Map();
+ for(const l of ls){if(!isPlainClimate(l)){out.push(l);continue}const d=l.date.slice(0,10);let g=groups.get(d);if(!g){g={id:'climate-day-'+d,climateGroup:true,date:l.date,logs:[]};groups.set(d,g);out.push(g)}g.logs.push(l)}
+ return out.map(x=>x.climateGroup&&x.logs.length===1?x.logs[0]:x)}
+function climateDayCard(g){
+ const rows=g.logs.map(l=>{const e=get(l.envId),v=l.env||{},vp=vpd(v.temp,v.rh),lt=lightAt(e,l.date);
+  const vals=[v.temp!=null?fmtN(v.temp)+' °C':null,v.rh!=null?fmtN(v.rh,0)+' % RLF':null,vp!=null&&e?.kind!=='dry'?'VPD '+fmtN(vp,2):null].filter(Boolean).map(x=>'<span class="nowrap">'+x+'</span>').join(' · ')||'–';
+  return `<button type="button" class="climate-day-row" onclick="editLog(get('${l.id}'))"><span class="etime">${l.date.slice(11,16)}</span><span class="climate-day-tent"><span class="pill">${esc(e?.name||'Ohne Zelt')}</span></span><span class="climate-day-values">${vals}${lt?' · '+lightTag(lt):''}</span></button>`}).join('');
+ return `<section data-color="climate" class="entry log-entry climate-day" aria-label="Klima, ${g.logs.length} Messungen"><div class="etop"><span class="eicons" aria-hidden="true">${logActionIcon(g.logs[0],'env')}</span><b>Klima</b><span class="grow1"></span><span class="muted small">${g.logs.length} Messungen</span></div>${rows}</section>`}
 function timeline(ls,cx,p,limit){
  if(!ls.length)return `<div class="empty"><div class="big">📓</div>${R.lf&&R.lf!=='all'?'Keine passenden Einträge.':'Noch keine Einträge. Tippe unten auf ＋.'}</div>`;
  const lim=limit??(R.lim||PAGE);let h='',last='';
- ls.slice(0,lim).forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=logCard(l,cx)});
+ ls.slice(0,lim).forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=l.climateGroup?climateDayCard(l):logCard(l,cx)});
  if(ls.length>lim)h+=`<button class="btn block" style="margin-top:10px" onclick="showMore('lim',${lim+PAGE})">Weitere Einträge anzeigen <span class="muted">· ${lim} von ${ls.length}</span></button>`;
  return h}
 function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,text)=>`<span class="eline-icon">${icon}</span><span class="eline-content">${text}</span>`;
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ecin!=null)p.push(k('Ausgang')+' '+fmtN(w.ecin,0)+' µS');if(w.ec!=null)p.push('EC '+fmtN(w.ec,0)+' µS');
-  if(w.rph!=null||w.rec!=null)p.push(k('Runoff')+' '+[w.rph!=null?'pH '+fmtN(w.rph,2):'',w.rec!=null?'EC '+fmtN(w.rec,0)+' µS':''].filter(Boolean).join(' '));L.push(line('💧',p.join(' · ')||'Gegossen'))}
+  if(w.rph!=null||w.rec!=null)p.push(k('Runoff')+' '+[w.rph!=null?'pH '+fmtN(w.rph,2):'',w.rec!=null?'EC '+fmtN(w.rec,0)+' µS':''].filter(Boolean).join(' '));L.push(line('💧',p.map(x=>'<span class="nowrap">'+x+'</span>').join(' · ')||'Gegossen'))}
  if(l.nutrients&&l.nutrients.length)L.push(line('🧪',(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' '+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L')):'')).join(', ')));
  if(l.addons&&l.addons.length)L.push(line('🧫',l.addons.map(x=>esc(x.name)+': '+esc(x.product)).join(' · ')));
  if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push(line('📋',esc(q.name)+(q.pct&&q.pct!==100?' · '+q.pct+' %':'')+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':'')))}
- if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push(line('🌡️',p.join(' · ')+(lt?' · '+lightTag(lt):'')))}
+ if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push(line('🌡️',p.map(x=>'<span class="nowrap">'+x+'</span>').join(' · ')+(lt?' · '+lightTag(lt):'')))}
  if(l.height!=null)L.push(line('📏','Höhe '+fmtN(l.height)+' cm'));
  if(l.pot)L.push(line('🪴','Umgetopft in '+esc(l.pot)));
  if(l.training&&l.training.length)L.push(line(logActionIcon(l,'train'),l.training.map(esc).join(', ')));
@@ -1532,7 +1563,7 @@ function chartCareActions(log){const acts=log.acts||[],result=[];
  if(acts.includes('train')){const cuts=['Beschneiden','Topping','FIM','Entlauben','Lollipopping','Stecklinge genommen'],training=log.training||[];if(training.some(t=>cuts.includes(t)))result.push({label:'Beschneiden',icon:'prune'});if(!training.length||training.some(t=>!cuts.includes(t)))result.push({label:'Training',icon:'training'})}
  if(acts.includes('net'))result.push({label:'Netz spannen',icon:'net'});
  if(acts.includes('inspect'))result.push({label:'Schädlingskontrolle',icon:'inspect'});
- if(acts.includes('pest'))result.push({label:log.pest?.name?'Abwehr: '+log.pest.name:'Abwehrmittel',icon:pestSymbolKey(log.pest)});
+ if(acts.includes('pest'))result.push({label:log.pest?.name?'Abwehrmittel: '+log.pest.name:'Abwehrmittel',icon:pestSymbolKey(log.pest)});
  return result;
 }
 function chartCareLogs(scope,range){return scope.logs.filter(l=>chartInPeriod(l,range)&&chartCareActions(l).length).sort(byDate)}
@@ -1572,7 +1603,7 @@ function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedS
  window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,tension:0,spanGaps:false}));
  if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
  charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point.date);else if(point?.logId)showChartMeasurement(point.logId)},
- scales:{x:{type:'linear',min:d.range.min,max:d.range.max,ticks:{color:muted,maxTicksLimit:5,callback:dayLabel},grid:{color:light?'#25364a10':'#ffffff12'},border:{color:line}},y:{ticks:{color:muted},grid:{color:light?'#25364a10':'#ffffff12'},border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
+ scales:{x:{type:'linear',min:d.range.min,max:d.range.max,ticks:{color:muted,maxTicksLimit:5,callback:dayLabel},grid:{color:light?'#25364a10':'#ffffff12'},border:{color:line}},y:{...(d.metric==='temp'?{suggestedMin:15,suggestedMax:30}:{}),ticks:{color:muted,...(d.metric==='temp'?{stepSize:5}:{})},grid:{color:light?'#25364a10':'#ffffff12'},border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
  plugins:{legend:{display:d.sets.length>1,labels:{color:text,usePointStyle:true,boxWidth:8,boxHeight:8,filter:item=>!sets[item.datasetIndex].isCare}},tooltip:{backgroundColor:card,borderColor:line,borderWidth:1,titleColor:text,bodyColor:text,callbacks:{title:items=>{const raw=items[0]?.raw;return raw?.logIds?fmtDay(raw.date):raw?.date?fmtDay(raw.date.slice(0,10))+' · '+raw.date.slice(11,16):''},label:item=>item.dataset.isCare?[...new Set(item.raw.labels)]:item.dataset.label+': '+fmtN(item.parsed.y,2)+(d.unit?' '+d.unit:''),afterBody:items=>items.find(x=>x.raw?.light)?.raw.light||''}}}}}));
  });
 }
@@ -1711,7 +1742,7 @@ function taskTitleHTML(t){const product=t.act==='pest'&&get(t.pestId);return pro
 const pestProducts=()=>all('pestp').sort(byName);
 const pestText=x=>esc(x.name)+(x.dose!=null?' '+fmtN(x.dose,2)+' '+(x.unit||'ml/L'):'')+(x.method?' · '+esc(x.method):'');
 function vPests(){const ps=pestProducts();
- return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehr“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
+ return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehrmittel“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
  (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(get('${x.id}'))"><div class="pname pest-product-name">${pestIcon(x)}<span>${esc(x.name)}</span></div><div class="eline muted" data-user-text>${pestText(x)}${x.notes?' · '+esc(x.notes):''}</div></button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
  `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
 function editPest(x){let method=x?x.method||'':'';
@@ -2228,7 +2259,8 @@ const modalFocus=new WeakMap();
 function prepareModal(scope,label){const previous=document.activeElement;modalFocus.set(scope,previous);scope.setAttribute('role','dialog');scope.setAttribute('aria-modal','true');scope.setAttribute('aria-label',label||'Aktion auswählen');
  const controls=()=>[...scope.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length);
  scope.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const ns=controls(),first=ns[0],last=ns[ns.length-1];if(!first){e.preventDefault();return}if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
- queueMicrotask(()=>{if(scope.isConnected)controls()[0]?.focus({preventScroll:true})});
+ /* Formulare starten am Titel statt auf „Abbrechen“; so öffnet sich auch keine Tastatur ungefragt */
+ queueMicrotask(()=>{if(!scope.isConnected)return;const title=scope.querySelector('.shead b');if(title){title.tabIndex=-1;title.focus({preventScroll:true});return}controls()[0]?.focus({preventScroll:true})});
 }
 function restoreModalFocus(scope){const previous=modalFocus.get(scope);if(previous?.isConnected)previous.focus({preventScroll:true});modalFocus.delete(scope)}
 function openOverlay(html){const o=document.createElement('div');o.className='overlay';o.innerHTML=html;document.body.appendChild(o);document.body.style.overflow='hidden';document.body.classList.add('modal');const x=$('[data-x]',o);if(x)x.onclick=()=>closeOverlay(o);prepareModal(o,$('.shead b',o)?.textContent.trim());return o}
