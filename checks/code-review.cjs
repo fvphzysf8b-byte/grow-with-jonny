@@ -908,7 +908,7 @@ test('Header artwork loads locally and stays available in the offline shell',()=
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const config=vm.runInNewContext(sw+';({cache:C,shell:SHELL})',{self:{addEventListener(){}}});
  const build=appSource.match(/const APP_BUILD=(\d+)/)[1];assert.equal(config.cache,'jonny-v'+build);
- const images = ['header-botanical-v75.webp', 'today-canopy.webp', 'today-leaf-shadow.webp', 'today-leaf-detail.webp'];
+ const images = ['header-botanical-v75.webp', 'today-canopy.webp', 'today-leaf-shadow.webp', 'today-leaf-detail.webp', 'tent-view-header.webp'];
  for (const file of images) assert.ok(config.shell.includes('./assets/'+file), file);
  await page.evaluate(async files => {
   await Promise.all(files.map(async file => {
@@ -930,6 +930,12 @@ test('Header artwork loads locally and stays available in the offline shell',()=
  assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
  assert.equal(await header.evaluate(n=>getComputedStyle(n,'::before').pointerEvents),'none');
  assert.equal(await page.locator('.ecard .ehead').first().evaluate(n=>getComputedStyle(n).backgroundImage),'none');
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/tent-view-header\.webp/);
+ await page.evaluate(()=>setTheme('dark'));
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/tent-view-header\.webp/);
+ await page.evaluate(()=>{setTheme('light');go({v:'plant',id:'plant'})});
+ assert.match(await header.evaluate(n=>getComputedStyle(n,'::before').backgroundImage),/header-botanical-v75\.webp/);
 }));
 test('Header reminders remain editable and repeating tasks advance after completion',()=>isolated(async page=>{
  await upcomingHeaderFixture(page);const row=()=>page.locator('.header-task-panel .task').filter({hasText:'Schädlingskontrolle'});
