@@ -838,14 +838,105 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .ecard .climate-status{margin-top:2px;line-height:1.3}
 .ecard>.tent-info>.small{line-height:1.35}
 .ecard .lamp-summary{margin-top:4px;padding-top:0}
+
+/* The light Today view continues the canopy into the tent overview. */
+:root[data-theme=light] #app[data-view=today] {
+  --today-base: #f5f8f2;
+  --today-leaf-blend: #e5eee0;
+  background-color: var(--today-base);
+}
+:root[data-theme=light] #app[data-view=today] > .page-header {
+  background: linear-gradient(#edf4e9, var(--today-leaf-blend));
+  border-bottom-color: transparent;
+}
+:root[data-theme=light] #app[data-view=today] > .page-header::before {
+  background:
+    linear-gradient(90deg, #f3f8eeb8, #f3f8ee88 40%, #f3f8ee38 75%, #f3f8ee42),
+    url('assets/today-canopy.webp') center / cover no-repeat;
+  mask-image: linear-gradient(#000 0 74%, transparent 100%);
+  opacity: 1;
+}
+:root[data-theme=light] #app[data-view=today] > .page-header::after {
+  inset: 100% 0 auto;
+  height: 146px;
+  background:
+    linear-gradient(180deg, var(--today-leaf-blend), transparent 27%, transparent 42%, var(--today-base) 100%),
+    url('assets/today-leaf-shadow.webp') center 53% / cover no-repeat;
+  pointer-events: none;
+}
+:root[data-theme=light] #app[data-view=today] > .wrap {
+  position: relative;
+}
+:root[data-theme=light] #app[data-view=today] > .wrap > .h2:first-child {
+  color: #4a6456;
+}
+:root[data-theme=light] #app[data-view=today] .ecard.tent-surface > .ehead {
+  background-color: color-mix(in srgb, var(--tent-bg) 85%, var(--tent-edge));
+  background-image:
+    linear-gradient(105deg, color-mix(in srgb, var(--tent-bg) 78%, transparent), color-mix(in srgb, var(--tent-bg) 37%, transparent)),
+    url('assets/today-leaf-detail.webp');
+  background-position: center, right center;
+  background-size: cover;
+  background-blend-mode: normal, luminosity;
+}
+
+/* The desktop navigation shares the canopy palette throughout the light app. */
+@media (min-width: 900px) {
+  :root[data-theme=light] .tabbar {
+    inset: 12px auto 12px 12px;
+    width: 212px;
+    padding: calc(16px + var(--sat)) 12px 12px;
+    isolation: isolate;
+    background: linear-gradient(160deg, #e6f0e2, #f5f8f2 54%, #eff5ec);
+    border: 1px solid #cddccc;
+    border-radius: 24px;
+    box-shadow: 0 6px 20px #334c3612;
+    overflow-y: auto;
+  }
+  :root[data-theme=light] .tabbar::before {
+    content: "";
+    position: absolute;
+    inset: auto 5px 5px;
+    height: min(54%, 560px);
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 74% 26% 18px 18px / 21% 9% 18px 18px;
+    background:
+      linear-gradient(180deg, #f5f8f2ef, #f5f8f278 55%, #edf4ea9e),
+      url('assets/today-canopy.webp') right bottom / cover no-repeat;
+    mask-image: linear-gradient(transparent, #000 26%);
+  }
+  :root[data-theme=light] .tabbar > * {
+    flex-shrink: 0;
+  }
+  :root[data-theme=light] .tabbar .brand-text strong {
+    color: #243f33;
+  }
+  :root[data-theme=light] .tabbar :is(.brand-text small, .tb, .sbsync) {
+    color: #455e51;
+  }
+  :root[data-theme=light] .tabbar .tb:not(.on):hover {
+    background-color: #edf5eb;
+  }
+  :root[data-theme=light] .tabbar .tb.on {
+    background-color: #dcebdd;
+    color: #234a37;
+    box-shadow: inset 3px 0 #719a7c;
+  }
+  :root[data-theme=light] .tabbar .sbsync {
+    background-color: #f5f8f2ed;
+    border: 1px solid #d4dfd1;
+    border-radius: 10px;
+  }
+}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.3';
-const APP_BUILD=86;
+const APP_VERSION='1.0.6';
+const APP_BUILD=89;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},

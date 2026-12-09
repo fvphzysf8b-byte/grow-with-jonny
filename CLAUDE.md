@@ -201,3 +201,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Kompakter Infobereich der Übersichtskarten (08.12.2026)
 - Klima, Messzeitpunkt, Status, Enzyme und Licht in den Übersichtskarten mit kleineren Innen- und Zeilenabständen darstellen. Auf `.ecard` begrenzen, beide Farbmodi berücksichtigen.
 - Vorhandene Schrift- und Symbolgrößen erhalten. Alle Werte, Hinweise und Zusatzstatus sichtbar lassen; Licht bleibt aufklappbar und seine Bedienfläche mindestens 44 px hoch.
+
+## Blätterdach in der Heute-Ansicht (09.12.2026)
+- Im Hellmodus von Heute das freigegebene Picsart-Blätterdach mit einem Übergang aus Blattschatten hinter „Deine Zelte“ verbinden. Die Nahaufnahme der Blattadern für die Kartenköpfe in der jeweiligen Zeltfarbe tönen.
+- Die drei Motive lokal mitliefern und im Offline-Cache aufnehmen. Die Kombination aus Header, Übergang und Kartenköpfen gilt für Heute.
+- Die Desktop-Seitenleiste im Hellmodus ist leicht abgesetzt und abgerundet. Unter den Menüpunkten bildet das Blätterdach einen geschwungenen Ausschnitt. Der aktive Reiter hat eine grüne Fläche und eine sichtbare Seitenmarkierung.
