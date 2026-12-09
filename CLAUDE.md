@@ -214,7 +214,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Düngen-Formular mobil: Produkt in eigener Zeile, darunter Menge und Einheit, damit „Menge“ lesbar bleibt.
 - Phasenleiste der Pflanze zeigt Phasensymbole statt abgeschnittener Wörter; Name für Screenreader bleibt.
 - Temperaturdiagramm zeigt standardmäßig 15–30 °C (Schritte 5 °C); Werte außerhalb erweitern die Achse.
-- „Zuletzt“ in Heute: reine Klimamessungen eines Tages (ohne Notiz, Foto, Pflanzen) in einer Karte „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Einzelne Messungen bleiben normale Einträge.
+- „Zuletzt“ in Heute: pro Tag eine Spalte je Zelt (Zeltreihenfolge, Spaltenkopf in Zeltfarbe). Alle Tage zeigen dieselben Zeltspalten; leere Spalten „Keine Einträge“. Mobil sind die Spalten wischbar (eine Spalte ~86 % breit) und alle Tage wischen gemeinsam; die Position bleibt beim Neuaufbau erhalten. Desktop zeigt die Spalten nebeneinander.
+- In der Zeltspalte stehen reine Klimamessungen (ohne Notiz, Foto, Pflanzen) eines Tages als ein Block „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Andere Einträge bleiben eigene Karten. Die Anzeige-Grenze (5, dann +10) zählt einen Klimablock als einen Eintrag.
 - KPI-Kacheln im Kopfbereich mobil einheitlich: Wert oben, Beschriftung darunter.
 - Formulare setzen den Startfokus auf den Titel, nicht auf „Abbrechen“.
 - Zelt-Detailansicht (Reihenfolge, doppelte Aktionen) vorerst **nicht** umbauen.

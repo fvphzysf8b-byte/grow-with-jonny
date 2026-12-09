@@ -112,9 +112,18 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .climate-day .etop{display:flex;align-items:center;gap:8px}
 .climate-day-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;width:100%;min-height:48px;padding:8px 0;margin:0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .climate-day-row:first-of-type{margin-top:8px}
-.climate-day-tent{justify-self:start}
-.climate-day-values{grid-column:2;font-size:16px;font-weight:600;line-height:1.45}
-@media (min-width:600px){.climate-day-row{grid-template-columns:auto auto minmax(0,1fr)}.climate-day-values{grid-column:auto}}
+.climate-day-values{font-size:16px;font-weight:600;line-height:1.45}
+.tent-cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:4px}
+.tent-col{scroll-snap-align:start;min-width:0;border:1px solid var(--line);border-top:4px solid var(--faint);border-radius:var(--r);padding:8px;background:var(--card)}
+.tent-col-head{display:flex;align-items:center;gap:6px;min-height:28px;margin:0 4px 8px;font-size:15px;font-weight:800;overflow-wrap:anywhere}
+.tent-col .entry{margin-bottom:8px}.tent-col .entry:last-child{margin-bottom:0}
+.tent-col-empty{padding:6px 4px 4px}
+:root[data-theme=light] .tent-col[data-tone]{background:var(--tent-bg);border-color:var(--tent-edge);border-top-color:var(--tent-ink)}
+:root[data-theme=light] .tent-col[data-tone] .tent-col-head{color:var(--tent-ink)}
+:root[data-theme=dark] .tent-col[data-tone]{border-top-color:var(--tc)}
+:root[data-theme=dark] .tent-col[data-tone] .tent-col-head{color:var(--tc)}
+@media (max-width:599px){.tent-cols{grid-auto-columns:86%}.tent-cols[data-n="1"]{grid-auto-columns:100%}}
+.climate-day-row{align-items:baseline}
 .phaselabels>span{flex:1;display:flex;justify-content:center}
 .phaselabels .ui-symbol{width:24px;height:24px;opacity:.45;filter:grayscale(.6)}
 .phaselabels .on .ui-symbol{width:30px;height:30px;margin-top:-3px;opacity:1;filter:none}
@@ -970,8 +979,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.9';
-const APP_BUILD=92;
+const APP_VERSION='1.0.10';
+const APP_BUILD=93;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1155,7 +1164,7 @@ function render(){
  const app=$('#app');app.dataset.view=R.v;const colorEnv=R.v==='env'?get(R.id):R.v==='plant'?get((get(R.id)||{}).envId):null;app.dataset.tone=colorEnv?envTone(colorEnv):'steel';
  let html;viewCache=new Map();try{html=V()+tabbar()}finally{viewCache=null}app.innerHTML=html;hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
- if(window._cd)drawCharts();applyColorRoles();
+ if(window._cd)drawCharts();applyColorRoles();if(R.v==='today')restoreTentCols();
 }
 function tabbar(){const r=rootOf(),T=(k,l,svg)=>`<button class="tb ${r===k?'on':''}" onclick="tab('${k}')">${svg}<span>${l}</span></button>`;
  return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',IC.home)}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
@@ -1173,7 +1182,7 @@ function setRecentPeriod(days){R.recentDays=days;R.recentLimit=5;render()}
 function vToday(){
  const es=envs();
  const today=ymd(),days=[7,30,0].includes(R.recentDays)?R.recentDays:30,since=days?addDays(today,1-days):null;
- const recent=groupClimateDays(all('log').filter(l=>l.date&&(!since||l.date.slice(0,10)>=since)&&l.date.slice(0,10)<=today).sort(byDate));
+ const recent=recentUnits(all('log').filter(l=>l.date&&(!since||l.date.slice(0,10)>=since)&&l.date.slice(0,10)<=today).sort(byDate));
  const recentLimit=Math.max(5,R.recentLimit||5),shown=Math.min(recentLimit,recent.length);
  let h=bighead('Heute',new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),`<button class="ib" onclick="go({v:'cal'})" aria-label="Kalender">${IC.cal}</button>`)+`<div class="wrap">`;
  if(!storeOK)h+=`<div class="banner">Speichern ist in dieser Ansicht nicht möglich. Öffne die App in Safari und lege sie auf den Home-Bildschirm.</div>`;
@@ -1182,7 +1191,7 @@ function vToday(){
  h+=`<div class="h2">Deine Zelte</div><div class="egrid">`+es.map(e=>envCard(e,false)).join('')+`</div>`;
  const jars=jarPlants();if(jars.length)h+=`<div class="card small">🫙 <b>${jars.length}</b> im Glas (Curing) · <button style="color:var(--accent)" onclick="tab('garden')">ansehen</button></div>`;
  h+=`<section class="recent-activity" aria-label="Letzte Einträge"><div class="h2">Zuletzt</div><div class="chips" role="group" aria-label="Zeitraum">${[[7,'7 Tage'],[30,'30 Tage'],[0,'Alle']].map(([n,label])=>`<button class="chip ${days===n?'on':''}" aria-pressed="${days===n}" onclick="setRecentPeriod(${n})">${label}</button>`).join('')}</div>`;
- if(recent.length){h+=`<div class="muted small" style="margin:8px 4px">${shown} von ${recent.length} Einträgen</div>`+timeline(recent.slice(0,shown),'all',null,shown);
+ if(recent.length){h+=`<div class="muted small" style="margin:8px 4px">${shown} von ${recent.length} Einträgen</div>`+recentByTent(recent.slice(0,shown));
   if(shown<recent.length)h+=`<button class="btn block" style="margin-top:12px" onclick="showMore('recentLimit',${recentLimit+10})">Weitere ${Math.min(10,recent.length-shown)} anzeigen</button>`;
  }else h+=`<div class="card muted small" style="margin-top:10px">Keine Einträge im gewählten Zeitraum.</div>`;
  h+=`</section>`;
@@ -1486,29 +1495,39 @@ async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','P
 const LF=[['all','Alle'],['acts','⚡ Aktionen'],['photos','📷 Fotos'],['notes','📝 Notizen'],['env','🌡️ Klima'],['light','💡 Licht']];
 function filterLogs(ls){const f=R.lf||'all';return f==='all'?ls:ls.filter(l=>f==='acts'?(l.acts||[]).some(a=>a!=='env'):f==='photos'?(l.photos||[]).length:f==='notes'?!!l.note:(l.acts||[]).includes(f==='light'?'light':'env'))}
 function logFilterBar(ls){if(ls.length<2)return'';const f=R.lf||'all';return `<div class="lfbar">${LF.map(([k,l])=>`<button class="chip ${f===k?'on':''}" onclick="filterTo('${k}')">${l}</button>`).join('')}</div>`}
-/* „Zuletzt“: reine Klimamessungen eines Tages (ohne Notiz, Foto oder Pflanzenbezug) als eine Karte bündeln */
+/* „Zuletzt“: pro Tag eine Spalte je Zelt; reine Klimamessungen (ohne Notiz, Foto oder Pflanzenbezug) eines Zelts und Tages als ein Block */
 const isPlainClimate=l=>!!l.env&&(l.acts||[]).length===1&&l.acts[0]==='env'&&!(l.photos||[]).length&&!(l.note||'').trim()&&!(l.plantIds||[]).length;
-function groupClimateDays(ls){const out=[],groups=new Map();
- for(const l of ls){if(!isPlainClimate(l)){out.push(l);continue}const d=l.date.slice(0,10);let g=groups.get(d);if(!g){g={id:'climate-day-'+d,climateGroup:true,date:l.date,logs:[]};groups.set(d,g);out.push(g)}g.logs.push(l)}
- return out.map(x=>x.climateGroup&&x.logs.length===1?x.logs[0]:x)}
-function climateDayCard(g){
+function recentUnits(ls){const out=[],groups=new Map();
+ for(const l of ls){if(!isPlainClimate(l)){out.push(l);continue}const k=l.date.slice(0,10)+'|'+(l.envId||'');let g=groups.get(k);if(!g){g={id:'climate-'+k,climateGroup:true,envId:l.envId||null,date:l.date,logs:[]};groups.set(k,g);out.push(g)}g.logs.push(l)}
+ return out}
+function climateBlock(g){const n=g.logs.length;
  const rows=g.logs.map(l=>{const e=get(l.envId),v=l.env||{},vp=vpd(v.temp,v.rh),lt=lightAt(e,l.date);
-  const vals=[v.temp!=null?fmtN(v.temp)+' °C':null,v.rh!=null?fmtN(v.rh,0)+' % RLF':null,vp!=null&&e?.kind!=='dry'?'VPD '+fmtN(vp,2):null].filter(Boolean).map(x=>'<span class="nowrap">'+x+'</span>').join(' · ')||'–';
-  return `<button type="button" class="climate-day-row" onclick="editLog(get('${l.id}'))"><span class="etime">${l.date.slice(11,16)}</span><span class="climate-day-tent"><span class="pill">${esc(e?.name||'Ohne Zelt')}</span></span><span class="climate-day-values">${vals}${lt?' · '+lightTag(lt):''}</span></button>`}).join('');
- return `<section data-color="climate" class="entry log-entry climate-day" aria-label="Klima, ${g.logs.length} Messungen"><div class="etop"><span class="eicons" aria-hidden="true">${logActionIcon(g.logs[0],'env')}</span><b>Klima</b><span class="grow1"></span><span class="muted small">${g.logs.length} Messungen</span></div>${rows}</section>`}
+  const vals=[v.temp!=null?fmtN(v.temp)+' °C':null,v.rh!=null?fmtN(v.rh,0)+' % RLF':null,vp!=null&&e?.kind!=='dry'?'VPD '+fmtN(vp,2):null].filter(Boolean).map(x=>'<span class="nowrap">'+x+'</span>').join('&nbsp;· ')||'–';
+  return `<button type="button" class="climate-day-row" onclick="editLog(get('${l.id}'))"><span class="etime">${l.date.slice(11,16)}</span><span class="climate-day-values">${vals}${lt?'&nbsp;· '+lightTag(lt):''}</span></button>`}).join('');
+ return `<section data-color="climate" class="entry log-entry climate-day" aria-label="Klima, ${n===1?'1 Messung':n+' Messungen'}"><div class="etop"><span class="eicons" aria-hidden="true">${logActionIcon(g.logs[0],'env')}</span><b>Klima</b><span class="grow1"></span>${n>1?`<span class="muted small">${n} Messungen</span>`:''}</div>${rows}</section>`}
+let tentColX=0;
+function syncTentCols(src){if(syncTentCols.busy)return;syncTentCols.busy=true;tentColX=src.scrollLeft;document.querySelectorAll('.recent-activity .tent-cols').forEach(c=>{if(c!==src&&Math.abs(c.scrollLeft-tentColX)>1)c.scrollLeft=tentColX});requestAnimationFrame(()=>{syncTentCols.busy=false})}
+function restoreTentCols(){if(!tentColX)return;syncTentCols.busy=true;document.querySelectorAll('.recent-activity .tent-cols').forEach(c=>{c.scrollLeft=tentColX});requestAnimationFrame(()=>{syncTentCols.busy=false})}
+function recentByTent(units){
+ const order=new Map(envs().map((e,i)=>[e.id,i])),key=u=>u.envId&&get(u.envId)?u.envId:'',rank=k=>k===''?1e9:order.get(k)??1e8;
+ const used=[...new Set(units.map(key))].sort((a,b)=>rank(a)-rank(b)),days=[];let cur=null;
+ for(const u of units){const d=u.date.slice(0,10);if(!cur||cur.d!==d){cur={d,cols:new Map()};days.push(cur)}const k=key(u);if(!cur.cols.has(k))cur.cols.set(k,[]);cur.cols.get(k).push(u)}
+ return days.map(day=>`<div class="dayhead"><b>${fmtDay(day.d)}</b><span></span></div><div class="tent-cols" data-n="${used.length}" onscroll="syncTentCols(this)">`+used.map(k=>{const items=day.cols.get(k)||[],e=k?get(k):null,name=e?e.name:'Ohne Zelt';
+  return `<section class="tent-col${items.length?'':' empty'}"${e?` data-tone="${envTone(e)}"`:''} aria-label="${esc(name)}"><div class="tent-col-head">${e?(e.kind==='dry'?'🍂':'⛺'):'🫙'} <span>${esc(name)}</span></div>${items.length?items.map(u=>u.climateGroup?climateBlock(u):logCard(u,'tent')).join(''):'<div class="tent-col-empty muted small">Keine Einträge</div>'}</section>`}).join('')+`</div>`).join('')}
 function timeline(ls,cx,p,limit){
  if(!ls.length)return `<div class="empty"><div class="big">📓</div>${R.lf&&R.lf!=='all'?'Keine passenden Einträge.':'Noch keine Einträge. Tippe unten auf ＋.'}</div>`;
  const lim=limit??(R.lim||PAGE);let h='',last='';
- ls.slice(0,lim).forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=l.climateGroup?climateDayCard(l):logCard(l,cx)});
+ ls.slice(0,lim).forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=logCard(l,cx)});
  if(ls.length>lim)h+=`<button class="btn block" style="margin-top:10px" onclick="showMore('lim',${lim+PAGE})">Weitere Einträge anzeigen <span class="muted">· ${lim} von ${ls.length}</span></button>`;
  return h}
 function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,text)=>`<span class="eline-icon">${icon}</span><span class="eline-content">${text}</span>`;
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ecin!=null)p.push(k('Ausgang')+' '+fmtN(w.ecin,0)+' µS');if(w.ec!=null)p.push('EC '+fmtN(w.ec,0)+' µS');
-  if(w.rph!=null||w.rec!=null)p.push(k('Runoff')+' '+[w.rph!=null?'pH '+fmtN(w.rph,2):'',w.rec!=null?'EC '+fmtN(w.rec,0)+' µS':''].filter(Boolean).join(' '));L.push(line('💧',p.map(x=>'<span class="nowrap">'+x+'</span>').join(' · ')||'Gegossen'))}
- if(l.nutrients&&l.nutrients.length)L.push(line('🧪',(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' '+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L')):'')).join(', ')));
+  const nw=x=>'<span class="nowrap">'+x+'</span>';
+  if(w.rph!=null||w.rec!=null){const r=[w.rph!=null?'pH '+fmtN(w.rph,2):null,w.rec!=null?'EC '+fmtN(w.rec,0)+' µS':null].filter(Boolean);p.push(nw(k('Runoff')+' '+r[0])+(r[1]?' '+nw(r[1]):''))}L.push(line('💧',p.map(x=>x.startsWith('<span class="nowrap">')?x:nw(x)).join('&nbsp;· ')||'Gegossen'))}
+ if(l.nutrients&&l.nutrients.length)L.push(line('🧪',(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' <span class="nowrap">'+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L'))+'</span>':'')).join(', ')));
  if(l.addons&&l.addons.length)L.push(line('🧫',l.addons.map(x=>esc(x.name)+': '+esc(x.product)).join(' · ')));
  if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push(line('📋',esc(q.name)+(q.pct&&q.pct!==100?' · '+q.pct+' %':'')+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':'')))}
- if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push(line('🌡️',p.map(x=>'<span class="nowrap">'+x+'</span>').join(' · ')+(lt?' · '+lightTag(lt):'')))}
+ if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push(line('🌡️',p.map(x=>'<span class="nowrap">'+x+'</span>').join('&nbsp;· ')+(lt?'&nbsp;· '+lightTag(lt):'')))}
  if(l.height!=null)L.push(line('📏','Höhe '+fmtN(l.height)+' cm'));
  if(l.pot)L.push(line('🪴','Umgetopft in '+esc(l.pot)));
  if(l.training&&l.training.length)L.push(line(logActionIcon(l,'train'),l.training.map(esc).join(', ')));
