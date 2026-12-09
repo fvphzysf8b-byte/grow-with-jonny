@@ -1106,6 +1106,22 @@ test('Reminder options: repotting stays pending until the new pot is saved',()=>
  await page.evaluate(id=>toggleTask(id),id);await page.locator('.overlay [name=pot]').fill('11 L Stofftopf');await saveSheet(page);
  const data=await page.evaluate(id=>{const t=get(id);return{task:t,log:get(t.logId),pot:get('plant').pot}},id);assert.equal(data.task.done,true);assert.deepEqual(data.log.acts,['transplant']);assert.equal(data.log.pot,'11 L Stofftopf');assert.equal(data.pot,'11 L Stofftopf');
 }));
+test('View cache speeds up rendering without serving stale data',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'garden'}));
+ const r=await page.evaluate(async()=>{const out={idle:viewCache===null};
+  const before=logsOfPlant('plant').length;await put({id:'fresh',type:'log',envId:'a',plantIds:['plant','plant'],date:nowLocal(),acts:['note'],note:'neu',photos:[]});
+  out.direct=logsOfPlant('plant').length-before;
+  let inView=null;const orig=vGarden;vGarden=function(){const a=logsOfPlant('plant').length;localPut({...get('fresh'),plantIds:[]});const b=logsOfPlant('plant').length;inView=[a,b,viewCache===null];return orig()};
+  go({v:'garden'});vGarden=orig;out.inView=inView;out.after=viewCache===null;
+  const list=all('plant');list.sort(()=>0);list.length=0;out.copy=all('plant').length>0;
+  out.sorted=[{name:'P10'},{name:'p2'},{name:'Ä1'},{name:'P1'}].sort(byName).map(x=>x.name).join(',');
+  out.dates=[fmtDay('2026-12-09'),fmtN(1400.25,1),fmtN(5.8)];
+  return out});
+ assert.equal(r.idle,true);assert.equal(r.direct,1,'Neuer Eintrag sofort sichtbar, doppelte Pflanzen-ID zählt einmal');
+ assert.deepEqual(r.inView,[ r.inView[0], r.inView[0]-1, true ],'Schreiben während des Aufbaus verwirft den Zwischenspeicher');
+ assert.equal(r.after,true);assert.equal(r.copy,true,'Aufrufer erhalten Kopien');
+ assert.equal(r.sorted,'Ä1,P1,p2,P10');assert.equal(r.dates[1],'1.400,3');assert.equal(r.dates[2],'5,8');
+}));
 test('Unticking a completed reminder asks before deleting its linked entry',()=>isolated(async page=>{
  await page.evaluate(async()=>{await put({id:'rt',type:'task',title:'Umtopfen',act:'transplant',envId:'a',plantIds:['plant'],done:false,due:ymd()});toggleTask('rt')});
  await page.locator('.overlay [name=pot]').fill('11 L Stofftopf');await page.locator('.overlay [name=note]').fill('Wurzeln gesund');await saveSheet(page);
