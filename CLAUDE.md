@@ -206,3 +206,4 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Im Hellmodus von Heute das freigegebene Picsart-Blätterdach mit einem Übergang aus Blattschatten hinter „Deine Zelte“ verbinden. Die Nahaufnahme der Blattadern für die Kartenköpfe in der jeweiligen Zeltfarbe tönen.
 - Die drei Motive lokal mitliefern und im Offline-Cache aufnehmen. Die Kombination aus Header, Übergang und Kartenköpfen gilt für Heute.
 - Die Desktop-Seitenleiste im Hellmodus ist leicht abgesetzt und abgerundet. Unter den Menüpunkten bildet das Blätterdach einen geschwungenen Ausschnitt. Der aktive Reiter hat eine grüne Fläche und eine sichtbare Seitenmarkierung.
+- Die Kopfzeile der Zelt-Detailansicht zeigt das ausgewählte Picsart-Motiv „Growzelt von innen“. Es gilt für die Zeltansicht `env` und wird in beiden Farbmodi so getönt, dass Titel und Kennzahlen lesbar bleiben.

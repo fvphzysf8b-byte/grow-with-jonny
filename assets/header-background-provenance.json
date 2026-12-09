@@ -12,5 +12,19 @@
       1824,
       1024
     ]
+  },
+  "tentView": {
+    "file": "tent-view-header.webp",
+    "provider": "Picsart",
+    "model": "gpt-image-2.6-sunburst",
+    "date": "2026-12-09",
+    "source": "https://gcdn.picsart.com/pipeline-output/320eb08d-d077-477d-ba05-2b5c9df5adb9.webp",
+    "jobId": "3be68203-8daa-4806-bf51-bf624177c8eb",
+    "scope": "Tent detail header in the light and dark themes.",
+    "optimization": {
+      "tool": "cwebp",
+      "quality": 85,
+      "dimensions": [1600, 900]
+    }
   }
 }
