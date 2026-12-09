@@ -1286,6 +1286,24 @@ test('Design 09.12: recent entries in tent columns, wording, temperature range, 
  await page.evaluate(()=>go({v:'env',id:'a',tab:'charts'}));await page.evaluate(()=>setChartArea('climate'));
  assert.deepEqual(await page.evaluate(()=>[charts[0].scales.y.min,charts[0].scales.y.max]),[15,30],'Temperaturachse 15–30 °C');
 }));
+test('Ertrag pro Watt mit Dimmung und Sortenbewertung', () => isolated(async page => {
+ await page.evaluate(async()=>{const lamp=pct=>[{id:'L1',name:'LED 720',enabled:true,maxWatt:720,dimmable:true,percent:pct,started:'',measuredWatt:null}];
+  await put({id:'bz',type:'env',kind:'grow',name:'Blühzelt 1',schedule:'12/12',lightingBase:lamp(null),lamps:lamp(50)});
+  await put({id:'ll',type:'log',envId:'bz',plantIds:[],date:'2026-09-30T20:00',acts:['light'],lighting:{before:lamp(null),after:lamp(50)},photos:[]});
+  for(const i of [1,2,3,4])await put({id:'gp'+i,type:'plant',name:'GP'+i,strain:'Gelato',envId:'bz',phases:{veg:'2026-08-01',flower:'2026-09-01'},created:'2026-08-01T10:00'});
+  await put({id:'gs',type:'strain',name:'Gelato'});render()});
+ await page.evaluate(()=>stageFlow('drying'));await page.locator('.overlay [name=date]').fill('2026-10-31');await saveSheet(page);
+ assert.deepEqual((await page.evaluate(()=>all('log').find(l=>l.phase==='drying'))).fromEnvs,{bz:['gp1','gp2','gp3','gp4']},'Ernte merkt sich das Blütezelt');
+ await page.evaluate(()=>stageFlow('curing'));await page.locator('.overlay [name=date]').fill('2026-11-14');await page.locator('.overlay [name=total]').fill('600');await saveSheet(page);
+ await page.evaluate(async()=>{for(const i of [1,2,3,4])await put({...get('gp'+i),archived:true});render()});
+ const x=await page.evaluate(()=>yieldPerWatt(['gp1','gp2','gp3','gp4'].map(get)));
+ assert.equal(x.days,240);assert.equal(x.assumed,120,'Tage ohne erfasste Dimmung mit voller Leistung angenommen');assert.ok(Math.abs(x.gpw-600/540)<1e-9,'600 g bei Ø 540 W');
+ await page.evaluate(()=>go({v:'archive'}));const t=await page.locator('#app').innerText();assert.match(t,/1,11 g\/W/);assert.match(t,/volle Lampenleistung angenommen/);
+ await page.evaluate(()=>go({v:'strains'}));await page.locator('.entry',{hasText:'Gelato'}).click();await page.locator('.overlay .star-field').first().waitFor();
+ await page.locator('.overlay [data-stars]').first().locator('label').nth(4).click();await page.locator('.overlay select[name=again]').selectOption('ja');await saveSheet(page);
+ const st=await page.evaluate(()=>get('gs'));assert.equal(st.rating,4);assert.equal(st.rSmell,null);assert.equal(st.again,'ja');
+ const card=await page.locator('.entry',{hasText:'Gelato'}).innerText();assert.match(card,/★★★★☆/);assert.match(card,/1,11 g\/W/);assert.match(card,/Wieder anbauen: Ja/);
+}));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

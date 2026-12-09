@@ -176,6 +176,16 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .field span{display:block;font-size:12px;color:var(--muted);margin:0 2px 4px}
+.form-heading{margin:16px 2px 6px}
+.star-field{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.star-field>span{margin:0 2px}
+.star-field .stars{display:flex;align-items:center}
+.star-field .stars label{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;cursor:pointer;border-radius:10px}
+.star-field .stars input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.star-field .stars span{display:inline;margin:0;font-size:28px;line-height:1;color:var(--line)}
+.star-field .stars .star-none span{font-size:18px;color:var(--muted)}
+.star-field .stars .star.on span{color:#d99a00}
+.star-field .stars label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+:root[data-theme] .pill.strain-stars{color:#a86f00;letter-spacing:1px}:root[data-theme=dark] .pill.strain-stars{color:#f2c14e}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{padding:8px 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:500}
 .chip.on{background:rgba(123,211,137,.16);border-color:var(--accent);color:var(--accent)}
@@ -979,8 +989,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.10';
-const APP_BUILD=93;
+const APP_VERSION='1.0.11';
+const APP_BUILD=94;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1960,16 +1970,47 @@ function editMix(m){
 function plantShare(p,key){if(p[key])return{v:p[key],avg:false};
  const l=logsOfPlant(p.id).find(l=>l.harvest&&l.harvest[key]!=null);
  return l&&(l.plantIds||[]).length?{v:l.harvest[key]/l.plantIds.length,avg:true}:null}
-function strainYield(ps){const m={};ps.forEach(p=>{const x=plantShare(p,'dry');if(!x)return;const k=(p.strain||'').trim()||'Ohne Sorte';m[k]=m[k]||{n:0,g:0};m[k].n++;m[k].g+=x.v});
+function strainYield(ps){const m={};ps.forEach(p=>{const x=plantShare(p,'dry');if(!x)return;const k=(p.strain||'').trim()||'Ohne Sorte';m[k]=m[k]||{n:0,g:0,ps:[]};m[k].n++;m[k].g+=x.v;m[k].ps.push(p)});
  return Object.entries(m).sort((a,b)=>b[1].g-a[1].g)}
 function batchWeight(ps,key){const ids=new Set(ps.map(p=>p.id)),cov=new Set();let sum=0,has=false;
  all('log').forEach(l=>{if(!l.harvest||l.harvest[key]==null)return;const hit=(l.plantIds||[]).filter(id=>ids.has(id));if(!hit.length)return;sum+=l.harvest[key];has=true;(l.plantIds||[]).forEach(id=>cov.add(id))});
  ps.forEach(p=>{if(!cov.has(p.id)&&p[key]){sum+=p[key];has=true}});return has?sum:null}
+/* Ertrag pro Watt: zeitgewichtete Lampenleistung in der Blüte, je Tag auf die Pflanzen im Zelt verteilt */
+function plantGrowEnvAtHarvest(p){const h=logsOfPlant(p.id).filter(l=>l.phase==='drying'&&(l.acts||[]).includes('harvest')).pop();
+ if(h&&h.fromEnvs)for(const[eid,ids]of Object.entries(h.fromEnvs))if((ids||[]).includes(p.id))return eid||null;
+ const cur=get(p.envId);if(cur&&cur.kind!=='dry')return p.envId;
+ const end=p.phases&&p.phases.drying,prior=logsOfPlant(p.id).find(l=>l.envId&&(!end||l.date.slice(0,10)<=end)&&(get(l.envId)||{}).kind!=='dry'&&!l.move);return prior?prior.envId:null}
+function plantEnvOn(p,d,memo){const key=p.id+'|'+d;if(memo&&memo.env.has(key))return memo.env.get(key);
+ const end=p.phases&&(p.phases.drying||p.phases.done);let envId=memo&&memo.base.has(p.id)?memo.base.get(p.id):plantGrowEnvAtHarvest(p);if(memo)memo.base.set(p.id,envId);
+ for(const l of logsOfPlant(p.id))if(l.move&&l.date.slice(0,10)>d&&(!end||l.date.slice(0,10)<=end))envId=l.move.from;
+ if(memo)memo.env.set(key,envId);return envId}
+function envWattOn(e,d){if(!e||e.kind==='dry')return null;let w=0,assumed=false,any=false;
+ for(const l of effectiveLamps(e,d+'T12:00')){if(!l.enabled||(l.started&&l.started>d))continue;
+  let x=l.measuredWatt!=null?l.measuredWatt:!l.dimmable?l.maxWatt:(l.percent!=null&&l.maxWatt!=null?l.maxWatt*l.percent/100:null);
+  if(x==null&&l.maxWatt!=null){x=l.maxWatt;assumed=true}if(x==null)return null;w+=x;any=true}
+ return any&&w>0?{w,assumed}:null}
+function gpwMemo(){return{env:new Map(),base:new Map(),count:new Map(),watt:new Map()}}
+function plantsInEnvOn(eid,d,memo){const key=eid+'|'+d;if(memo.count.has(key))return memo.count.get(key);
+ const n=all('plant').filter(p=>{const ph=p.phases||{},end=ph.drying||ph.done;return plantStart(p)<=d&&(!end||d<end)&&plantEnvOn(p,d,memo)===eid}).length;memo.count.set(key,n);return n}
+function plantWattShare(p,memo=gpwMemo()){const ph=p.phases||{},s=ph.flower,end=ph.drying||ph.done;if(!s||!end||end<=s)return null;
+ let sum=0,days=0,assumed=0;const total=dayDiff(s,end);
+ for(let d=s;d<end;d=addDays(d,1)){const eid=plantEnvOn(p,d,memo),k=eid+'|'+d;
+  if(!memo.watt.has(k))memo.watt.set(k,envWattOn(get(eid),d));const w=memo.watt.get(k);if(!w)continue;
+  sum+=w.w/Math.max(1,plantsInEnvOn(eid,d,memo));days++;if(w.assumed)assumed++}
+ return days&&days>=total/2?{w:sum/days,days,assumed,total}:null}
+function yieldPerWatt(ps,memo=gpwMemo()){let g=0,w=0,n=0,assumed=0,days=0;
+ ps.forEach(p=>{const y=plantShare(p,'dry');if(!y)return;const x=plantWattShare(p,memo);if(!x)return;g+=y.v;w+=x.w;n++;assumed+=x.assumed;days+=x.days});
+ return n&&w>0?{gpw:g/w,n,watt:w,assumed,days}:null}
+function gpwText(x){return x?fmtN(x.gpw,2)+' g/W':'–'}
+function gpwNote(x){return x&&x.assumed?`Enthält ${x.assumed===x.days?'nur':fmtN(x.assumed/x.days*100,0)+' %'} Blütetage ohne erfasste Dimmung; dort ist die volle Lampenleistung angenommen.`:''}
+const STAR_FIELDS=[['rating','Gesamt'],['rSmell','Geruch'],['rTaste','Geschmack'],['rEffect','Wirkung']];
+const AGAIN=[['ja','Ja'],['vielleicht','Vielleicht'],['nein','Nein']];
+function starsText(v){v=Math.round(num(v)||0);return v?'★'.repeat(v)+'☆'.repeat(5-v):''}
 function dryTotals(e){const ps=plantsIn(e.id);if(!ps.length)return'';const w=batchWeight(ps,'wet');
  return `<div class="small" style="margin-top:6px">🍂 <b>${ps.length} Pflanze${ps.length===1?'':'n'}</b> im Trocknen${w!=null?` · <b>${fmtN(w,0)} g</b> nass gesamt`:''}</div>`}
 function vArchive(){const ps=all('plant').filter(p=>p.archived).sort((a,b)=>((b.phases&&b.phases.done)||'').localeCompare((a.phases&&a.phases.done)||''));
- const dry=batchWeight(ps,'dry')||0;
- return head('Archiv')+`<div class="wrap">${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${fmtN(dry,0)} g</b><span>Ertrag trocken gesamt</span></div></div>${(()=>{const sy=strainYield(ps);return sy.length?`<div class="card" style="margin-top:10px"><div class="small" style="font-weight:700;margin-bottom:6px">🧬 Ertrag nach Sorte</div>${sy.map(([k,x])=>`<div class="row small" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(k)}</b> <span class="muted">· ${x.n} Pfl.</span></span><span><b>${fmtN(x.g,0)} g</b> <span class="muted">· Ø ${fmtN(x.g/x.n,0)} g/Pfl.</span></span></div>`).join('')}<div class="muted tiny" style="margin-top:6px">Bei gemeinsam gewogenen Ernten wird das Gesamtgewicht gleichmäßig auf die Pflanzen verteilt (Durchschnitt).</div></div>`:''})()}<div style="height:12px"></div><div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
+ const dry=batchWeight(ps,'dry')||0,memo=gpwMemo(),gpw=yieldPerWatt(ps,memo);
+ return head('Archiv')+`<div class="wrap">${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${fmtN(dry,0)} g</b><span>Ertrag trocken gesamt</span></div>${gpw?`<div class="tile"><b>${gpwText(gpw)}</b><span>Ø Ertrag pro Watt</span></div>`:''}</div>${(()=>{const sy=strainYield(ps);return sy.length?`<div class="card" style="margin-top:10px"><div class="small" style="font-weight:700;margin-bottom:6px">🧬 Ertrag nach Sorte</div>${sy.map(([k,x])=>`<div class="row small" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(k)}</b> <span class="muted">· ${x.n} Pfl.</span></span><span><b>${fmtN(x.g,0)} g</b> <span class="muted">· Ø ${fmtN(x.g/x.n,0)} g/Pfl.${(()=>{const w=yieldPerWatt(x.ps,memo);return w?' · '+gpwText(w):''})()}</span></span></div>`).join('')}<div class="muted tiny" style="margin-top:6px">Bei gemeinsam gewogenen Ernten wird das Gesamtgewicht gleichmäßig auf die Pflanzen verteilt (Durchschnitt). Ertrag pro Watt nutzt die Lampenleistung jedes Blütetags inklusive Dimmung, geteilt durch die Pflanzen im Zelt.${gpw&&gpw.assumed?' '+gpwNote(gpw):''}</div></div>`:''})()}<div style="height:12px"></div><div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
 
 /* ================= Sorten-Bibliothek ================= */
 const GENETICS=['Indica-dominant','Sativa-dominant','Hybrid (50/50)'];
@@ -1978,14 +2019,14 @@ const strainByName=n=>{n=(n||'').trim().toLowerCase();return n?strains().find(x=
 function strainStats(st){const ps=all('plant').filter(p=>(p.strain||'').trim().toLowerCase()===st.name.trim().toLowerCase());
  const sh=ps.map(p=>plantShare(p,'dry')).filter(Boolean),done=sh,avg=sh.length?sh.reduce((a,x)=>a+x.v,0)/sh.length:null;
  const fl=ps.filter(p=>p.phases&&p.phases.flower&&p.phases.drying).map(p=>dayDiff(p.phases.flower,p.phases.drying));
- return{n:ps.length,active:ps.filter(p=>!p.archived).length,avg,done:done.length,flowerDays:fl.length?Math.round(fl.reduce((a,b)=>a+b,0)/fl.length):null}}
+ return{n:ps.length,active:ps.filter(p=>!p.archived).length,avg,done:done.length,gpw:yieldPerWatt(ps),flowerDays:fl.length?Math.round(fl.reduce((a,b)=>a+b,0)/fl.length):null}}
 function harvestETA(p){const target=flowerTarget(p);if(!target)return'';
  return `<div class="small plant-flower-target" style="margin-top:6px">🌸 ${flowerDateHTML(target)}<span class="muted"> · ${target.days} Tage (${target.source})</span></div>`}
 function vStrains(){const ss=strains(),known=new Set(ss.map(x=>x.name.trim().toLowerCase()));
  const missing=[...new Map(all('plant').filter(p=>p.strain&&!known.has(p.strain.trim().toLowerCase())).map(p=>[p.strain.trim().toLowerCase(),p])).values()];
  let h=head('Sorten-Bibliothek')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Leg jede Sorte einmal an. Beim Anlegen einer Pflanze wird sie vorgeschlagen, und aus der Blütedauer berechnet die App den Erntetermin.</p>`;
  if(missing.length)h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:24px">🧬</span><div class="grow1 small"><b>${missing.length} Sorte${missing.length>1?'n':''} aus deinen Pflanzen</b> noch nicht in der Bibliothek: ${missing.map(p=>esc(p.strain)).join(', ')}<div style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="importStrains()">Übernehmen</button></div></div></div>`;
- h+=ss.length?`<div class="cards2">`+ss.map(st=>{const x=strainStats(st);return `<button class="entry" onclick="editStrain(get('${st.id}'))"><div class="row"><div class="grow1"><div class="pname">🧬 ${esc(st.name)}</div><div class="muted small">${[st.breeder,st.ptype,st.genetics].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div><span class="muted">›</span></div><div class="pills">${st.flowerWeeks?`<span class="pill">🌸 ${fmtN(st.flowerWeeks)} Wo. Blüte</span>`:''}${st.thc?`<span class="pill">THC ${fmtN(st.thc)} %</span>`:''}<span class="pill">${x.n}× angebaut${x.active?' · '+x.active+' aktiv':''}</span>${x.avg!=null?`<span class="pill">Ø ${fmtN(x.avg,0)} g trocken</span>`:''}</div></button>`}).join('')+`</div>`
+ h+=ss.length?`<div class="cards2">`+ss.map(st=>{const x=strainStats(st);return `<button class="entry" onclick="editStrain(get('${st.id}'))"><div class="row"><div class="grow1"><div class="pname">🧬 ${esc(st.name)}</div><div class="muted small">${[st.breeder,st.ptype,st.genetics].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div><span class="muted">›</span></div><div class="pills">${st.flowerWeeks?`<span class="pill">🌸 ${fmtN(st.flowerWeeks)} Wo. Blüte</span>`:''}${st.thc?`<span class="pill">THC ${fmtN(st.thc)} %</span>`:''}<span class="pill">${x.n}× angebaut${x.active?' · '+x.active+' aktiv':''}</span>${x.avg!=null?`<span class="pill">Ø ${fmtN(x.avg,0)} g trocken</span>`:''}${x.gpw?`<span class="pill">⚡ ${gpwText(x.gpw)}</span>`:''}${st.rating?`<span class="pill strain-stars" aria-label="Bewertung ${st.rating} von 5">${starsText(st.rating)}</span>`:''}${st.again?`<span class="pill">Wieder anbauen: ${esc((AGAIN.find(a=>a[0]===st.again)||[,st.again])[1])}</span>`:''}</div></button>`}).join('')+`</div>`
   :`<div class="empty"><div class="big">🧬</div>Noch keine Sorten.</div>`;
  return h+`<button class="btn primary block" style="margin-top:6px" onclick="editStrain()">+ Neue Sorte</button></div>`}
 function importStrains(){const known=new Set(strains().map(x=>x.name.trim().toLowerCase()));let n=0;
@@ -1997,19 +2038,24 @@ function editStrain(st){const x=st?strainStats(st):null;
   [{n:'breeder',l:'Breeder / Samenbank'},{n:'ptype',l:'Typ',t:'select',o:PTYPES}],
   [{n:'genetics',l:'Genetik',t:'select',o:GENETICS},{n:'flowerWeeks',l:'Blütedauer (Wochen)',t:'number',ph:'z. B. 9'}],
   [{n:'thc',l:'THC % (optional)',t:'number'},{n:'cbd',l:'CBD % (optional)',t:'number'}],
+  {t:'heading',l:'Bewertung nach der Ernte'},
+  ...STAR_FIELDS.map(([n,l])=>({n,l,t:'stars'})),
+  {n:'again',l:'Wieder anbauen?',t:'select',o:AGAIN},
   {n:'notes',l:'Notizen (Geruch, Wuchs, Erfahrungen …)',t:'textarea'}],st,v=>{
    if(!v.name){toast('Bitte einen Namen eingeben');return false}
    const dup=strainByName(v.name);if(dup&&(!st||dup.id!==st.id)){toast('Diese Sorte gibt es schon');return false}
    const o=st||{id:uid(),type:'strain',created:new Date().toISOString()};const old=st?st.name:null;
-   Object.assign(o,v,{flowerWeeks:num(v.flowerWeeks),thc:num(v.thc),cbd:num(v.cbd)});put(o);
+   Object.assign(o,v,{flowerWeeks:num(v.flowerWeeks),thc:num(v.thc),cbd:num(v.cbd)},Object.fromEntries(STAR_FIELDS.map(([k])=>[k,num(v[k])||null])));put(o);
    if(old&&old!==o.name)all('plant').filter(p=>p.strain===old).forEach(p=>{p.strain=o.name;put(p)});render()});
  const inner=$('form',o);
- if(x)inner.insertAdjacentHTML('afterbegin',`<div class="tiles" style="margin:0 0 14px"><div class="tile"><b>${x.n}×</b><span>angebaut${x.active?' · '+x.active+' aktiv':''}</span></div><div class="tile"><b>${x.avg!=null?fmtN(x.avg,0)+' g':'–'}</b><span>Ø trocken pro Pflanze${x.done?' ('+x.done+')':''}</span></div>${x.flowerDays?`<div class="tile"><b>${x.flowerDays} T</b><span>Ø echte Blütedauer</span></div>`:''}</div>`);
+ if(x)inner.insertAdjacentHTML('afterbegin',`<div class="tiles" style="margin:0 0 14px"><div class="tile"><b>${x.n}×</b><span>angebaut${x.active?' · '+x.active+' aktiv':''}</span></div><div class="tile"><b>${x.avg!=null?fmtN(x.avg,0)+' g':'–'}</b><span>Ø trocken pro Pflanze${x.done?' ('+x.done+')':''}</span></div>${x.gpw?`<div class="tile"><b>${gpwText(x.gpw)}</b><span>Ø Ertrag pro Watt</span></div>`:''}${x.flowerDays?`<div class="tile"><b>${x.flowerDays} T</b><span>Ø echte Blütedauer</span></div>`:''}</div>${x.gpw&&x.gpw.assumed?`<div class="muted tiny" style="margin:-8px 2px 12px">${gpwNote(x.gpw)}</div>`:''}`);
  if(st)inner.insertAdjacentHTML('beforeend',`<button type="button" class="btn danger block" style="margin-top:10px" data-delst>Sorte löschen</button>`);
  const d=$('[data-delst]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`„${esc(st.name)}“ aus der Bibliothek löschen? Deine Pflanzen behalten den Sortennamen.`,'Löschen',true))return;del(st.id);closeOverlay(o);render()}}
 
 /* ================= Formulare: Zelt & Pflanze ================= */
 function field(f,v){const val=v??f.d??'';
+ if(f.t==='heading')return `<div class="lbl form-heading">${esc(f.l)}</div>`;
+ if(f.t==='stars'){const cur=Math.round(num(val)||0);return `<div class="field star-field" role="radiogroup" aria-label="${esc(f.l)}"><span>${esc(f.l)}</span><div class="stars" data-stars>${[0,1,2,3,4,5].map(i=>`<label class="${i?'star':'star-none'}${i&&i<=cur?' on':''}" title="${i?i+' von 5':'Keine Bewertung'}"><input type="radio" name="${f.n}" value="${i||''}" ${i===cur?'checked':''} aria-label="${i?i+' von 5 Sternen':'Keine Bewertung'}"><span aria-hidden="true">${i?'★':'–'}</span></label>`).join('')}</div></div>`}
  if(f.t==='select')return `<label class="field"><span>${f.l}</span><select name="${f.n}">${f.noEmpty?'':'<option value="">–</option>'}${f.o.map(o=>{const[k,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(k)}" ${k==val?'selected':''}>${esc(l)}</option>`}).join('')}</select></label>`;
  if(f.t==='textarea')return `<label class="field"><span>${f.l}</span><textarea name="${f.n}">${esc(val)}</textarea></label>`;
  return `<label class="field"><span>${f.l}</span><input name="${f.n}" type="${f.t||'text'}" ${f.list?`list="${f.list}" autocomplete="off"`:''} ${f.t==='number'?'inputmode="decimal" step="any"':''} value="${esc(val)}" placeholder="${esc(f.ph||'')}"></label>`}
@@ -2017,6 +2063,7 @@ function formSheet(title,fields,obj,onSave){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${title}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><form class="in">${fields.map(r=>Array.isArray(r)?`<div class="grid2" style="margin-bottom:10px">${r.map(f=>field(f,obj&&obj[f.n])).join('')}</div>`:`<div style="margin-bottom:10px">${field(r,obj&&obj[r.n])}</div>`).join('')}</form></div>`);
  const form=$('form',o);
  $('[data-s]',o).onclick=saveAction(o,async()=>{const v=Object.fromEntries(new FormData(form));Object.keys(v).forEach(k=>v[k]=typeof v[k]==='string'?v[k].trim():v[k]);if(await onSave(v)!==false)closeOverlay(o)});
+ form.addEventListener('change',ev=>{const g=ev.target.closest('[data-stars]');if(!g)return;const v=+ev.target.value||0;$$('.star',g).forEach((l,i)=>l.classList.toggle('on',i<v))});
  form.onsubmit=e=>{e.preventDefault();$('[data-s]',o).click()};return o}
 function editEnv(e){
  const initialLamps=effectiveLamps(e||{id:'new',kind:'grow'}),initialLampRevision=lightingRevision(e);let lampEditor;
@@ -2094,7 +2141,7 @@ function stageFlow(phase,c={}){
    p.phases=p.phases||{};p.phases[phase]=date;if(harvest){if(to)p.envId=to}else{p.envId=null}put(p)});
   const n=sel.length;if(!n){toast('Keine Pflanze ausgewählt');return}
   const tgt=harvest?(to||Object.keys(byEnv)[0]||null):(Object.keys(byEnv)[0]||null);
-  put({id:uid(),type:'log',envId:tgt||null,plantIds:sel,date:date+'T'+nowTime(),acts:['harvest','phase'],phase,harvest:w!=null?(harvest?{wet:w,n}:{dry:w,n}):{n},photos:[]});closeOverlay(o);render();toast(harvest?`${n} geerntet 🌾`:`${n} im Glas 🫙`)}}
+  put({id:uid(),type:'log',envId:tgt||null,plantIds:sel,date:date+'T'+nowTime(),acts:['harvest','phase'],phase,harvest:w!=null?(harvest?{wet:w,n}:{dry:w,n}):{n},...(harvest?{fromEnvs:byEnv}:{}),photos:[]});closeOverlay(o);render();toast(harvest?`${n} geerntet 🌾`:`${n} im Glas 🫙`)}}
 
 /* ================= Plus-Menü & Klima ================= */
 async function plusMenu(){const c=ctx();

@@ -219,3 +219,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - KPI-Kacheln im Kopfbereich mobil einheitlich: Wert oben, Beschriftung darunter.
 - Formulare setzen den Startfokus auf den Titel, nicht auf „Abbrechen“.
 - Zelt-Detailansicht (Reihenfolge, doppelte Aktionen) vorerst **nicht** umbauen.
+
+## Ertrag pro Watt und Sortenbewertung (09.12.2026)
+- Nutzer hat aus dem Feature-Plan nur diese beiden Punkte gewählt; Strom/Kosten, Push, Fotovergleich usw. nicht ungefragt einbauen.
+- g/W = Trockengewicht ÷ zeitgewichtete Lampenleistung der Blüte (Blütestart bis Trocknung). Leistung je Tag aus dem gültigen Lichtstand (Dimmung, gemessene Watt, Lampen aus/Einsatzdatum), geteilt durch die Pflanzen, die an dem Tag im Zelt standen.
+- Standard ist 720 W: Ist die Dimmung für einen Tag nicht erfasst, wird die volle Lampenleistung angenommen und das als Hinweis angezeigt.
+- Ernten speichern das Herkunftszelt im Ernte-Log (`fromEnvs`), weil die Pflanzen ohne Umzugseintrag ins Trockenzelt wechseln.
+- Anzeige im Archiv (gesamt und je Sorte) und in der Sorten-Bibliothek. Bewertung an der Sorte: Gesamt, Geruch, Geschmack, Wirkung (1–5 Sterne, `rating`, `rSmell`, `rTaste`, `rEffect`) und „Wieder anbauen?“ (`again`).
