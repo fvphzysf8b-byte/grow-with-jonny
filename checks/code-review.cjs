@@ -1254,6 +1254,29 @@ test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=
  }
 }));
 
+test('Design 09.12: climate days grouped, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{const d=ymd();
+  await put({id:'cg1',type:'log',envId:'a',plantIds:[],date:d+'T07:00',acts:['env'],env:{temp:22,rh:55},photos:[]});
+  await put({id:'cg2',type:'log',envId:'b',plantIds:[],date:d+'T07:05',acts:['env'],env:{temp:24.5,rh:50},photos:[]});
+  await put({id:'cg3',type:'log',envId:'dry',plantIds:[],date:d+'T07:10',acts:['env'],env:{temp:18,rh:60},photos:[]});
+  await put({id:'cg4',type:'log',envId:'a',plantIds:[],date:d+'T07:20',acts:['env'],env:{temp:23,rh:52},note:'Abluft lauter gestellt',photos:[]});
+  await put({id:'cg5',type:'log',envId:'a',plantIds:[],date:addDays(d,-1)+'T07:00',acts:['env'],env:{temp:21,rh:54},photos:[]});
+  go({v:'today'})});
+ const groups=page.locator('.climate-day');assert.equal(await groups.count(),1,'Nur Tage mit mehreren reinen Klimamessungen werden gebündelt');
+ assert.equal(await groups.locator('.climate-day-row').count(),3);const text=await groups.innerText();assert.match(text,/3 Messungen/);assert.match(text,/Trockenzelt/);
+ assert.doesNotMatch(await groups.locator('.climate-day-row',{hasText:'Trockenzelt'}).innerText(),/VPD/,'Trockenzelt ohne VPD');assert.match(await page.locator('#app').innerText(),/Abluft lauter gestellt/,'Klima mit Notiz bleibt eigener Eintrag');
+ await groups.locator('.climate-day-row').nth(1).click();await page.locator('.overlay').waitFor();assert.equal(await page.evaluate(()=>document.querySelector('.overlay [name=v_temp]')?.value),'24.5','Zeile öffnet die einzelne Messung');
+ assert.equal(await page.evaluate(()=>document.activeElement?.closest('.shead')?!!document.activeElement.matches('b'):false),true,'Startfokus auf dem Titel, nicht auf Abbrechen');
+ await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'hidden'});
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'log'}));const plantText=await page.locator('#app').innerText();
+ assert.match(plantText,/Abwehrmittel/);assert.match(plantText,/Düngen/);assert.doesNotMatch(plantText,/Pflanzenlog\b/);assert.equal(await page.locator('.phaselabels .ui-symbol, .phaselabels [role=listitem]').count()>0,true);
+ await page.evaluate(()=>{editLog({envId:'a',plantIds:['plant'],acts:['water','feed']})});await page.locator('.overlay .nrow').first().waitFor();
+ const dose=await page.locator('.overlay .nrow [name=ndose]').first().boundingBox();assert.ok(dose.width>=90,'Feld Menge breit genug: '+dose.width);
+ assert.match(await page.locator('.overlay').innerText(),/Abwehrmittel/);await page.keyboard.press('Escape');
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'charts'}));await page.evaluate(()=>setChartArea('climate'));
+ assert.deepEqual(await page.evaluate(()=>[charts[0].scales.y.min,charts[0].scales.y.max]),[15,30],'Temperaturachse 15–30 °C');
+}));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
