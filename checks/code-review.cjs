@@ -1254,6 +1254,22 @@ test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=
  }
 }));
 
+test('Recent activity starts with the latest 30 entries across tents', () => isolated(async page => {
+ await page.evaluate(async () => {
+  for(let i=1;i<=30;i++)await put({id:'recent'+i,type:'log',envId:i===2?'dry':'a',
+   date:ymd()+'T18:'+String(i).padStart(2,'0'),acts:[],photos:[],note:'Eintrag '+i});
+  tab('today');
+ });
+ const recent=page.locator('.recent-activity');
+ assert.match(await recent.innerText(),/30 von 31 Einträgen/);
+ assert.equal(await recent.locator('.log-entry').count(),30);
+ assert.equal(await recent.locator('.tent-col[aria-label="Trockenzelt"] .log-entry').count(),1);
+ await recent.getByRole('button',{name:'Weitere 1 anzeigen'}).click();
+ assert.equal(await recent.locator('.log-entry').count(),31);
+ await recent.getByRole('button',{name:'7 Tage',exact:true}).click();
+ assert.equal(await recent.locator('.log-entry').count(),30);
+}));
+
 test('Design 09.12: recent entries in tent columns, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{const d=ymd();
