@@ -1269,6 +1269,20 @@ test('Recent activity starts with the latest 30 entries across tents', () => iso
  await recent.getByRole('button',{name:'7 Tage',exact:true}).click();
  assert.equal(await recent.locator('.log-entry').count(),30);
 }));
+test('Recent activity defaults to 50 days, older entries only under Alle', () => isolated(async page => {
+ await page.evaluate(async () => {
+  await put({id:'d49',type:'log',envId:'a',date:addDays(ymd(),-49)+'T10:00',acts:[],photos:[],note:'Vor 49 Tagen'});
+  await put({id:'d60',type:'log',envId:'a',date:addDays(ymd(),-60)+'T10:00',acts:[],photos:[],note:'Vor 60 Tagen'});
+  tab('today');
+ });
+ const recent=page.locator('.recent-activity');
+ assert.equal(await recent.getByRole('button',{name:'50 Tage',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await recent.getByRole('button',{name:'30 Tage',exact:true}).count(),0);
+ assert.match(await recent.innerText(),/Vor 49 Tagen/);
+ assert.doesNotMatch(await recent.innerText(),/Vor 60 Tagen/);
+ await recent.getByRole('button',{name:'Alle',exact:true}).click();
+ assert.match(await recent.innerText(),/Vor 60 Tagen/);
+}));
 
 test('Design 09.12: recent entries in tent columns, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
  await page.setViewportSize({width:390,height:844});
@@ -1438,12 +1452,21 @@ test('Harvest review opens after saving and remains per harvest in the strain li
  const card=page.locator('.entry',{hasText:'Test-Sorte'});
  assert.match(await card.innerText(),/Geruch 4\/5 · Geschmack 5\/5 · Wirkung 3\/5 · Wieder anbauen: Ja/);
  await card.click();
+ const strainForm=page.locator('.overlay').first();
+ await strainForm.locator('[name=breeder]').fill('Noch nicht gespeichert');
  await page.getByText('Erntebewertungen (2)',{ exact:true }).click();
  await page.locator('[data-harvest-review="1"]').click();
- await page.locator('.overlay label:has(input[name=rSmell][value="2"])').click();
+ await page.locator('.overlay').nth(1).waitFor();
+ await page.locator('.overlay').nth(1).locator('label:has(input[name=rSmell][value="2"])').click();
+ await page.locator('.overlay').nth(1).locator('[data-s]').click();
+ await page.waitForFunction(() => document.querySelectorAll('.overlay').length===1);
+ assert.equal(await strainForm.locator('[name=breeder]').inputValue(),'Noch nicht gespeichert','Bewerten lässt das Sortenformular mit ungespeicherten Änderungen offen');
+ assert.match(await strainForm.locator('[data-harvest-review="1"]').innerText(),/Geruch 2\/5/,'Knopf zeigt die neue Bewertung');
  await saveSheet(page);
+ assert.equal(await page.evaluate(() => strains().find(s=>s.name==='Test-Sorte').breeder),'Noch nicht gespeichert');
  assert.deepEqual(await page.evaluate(() => all('harvestReview').map(r => r.rSmell).sort()),[2,4]);
  assert.match(await card.innerText(),/Geruch 4\/5/);
+ assert.equal(await page.evaluate(() => typeof viewCache==='undefined'||viewCache===null),true,'Zwischenspeicher nach dem Formular wieder aus');
 }));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);

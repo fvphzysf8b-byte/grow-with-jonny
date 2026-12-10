@@ -84,7 +84,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 - Klima als deutlich sichtbares Paar aus rotem Thermometer und eigenständigem blauem Luftfeuchte-Tropfen anzeigen, auch in kleinen Anzeigen und Knöpfen.
 
-- „Zuletzt“: standardmäßig letzte 30 Tage, Filter „7 Tage“, „30 Tage“ und „Alle“. Zunächst fünf neueste Einträge, danach jeweils bis zu zehn weitere per Knopf. Filterwechsel setzt die sichtbare Anzahl auf fünf zurück; Tagesgruppierung bleibt.
+- „Zuletzt“ (vom Nutzer am 10.12.2026 bestätigt): standardmäßig letzte **50 Tage**, Filter „7 Tage“, „50 Tage“ und „Alle“. Zunächst **30** neueste Einträge, danach jeweils bis zu zehn weitere per Knopf. Filterwechsel setzt die sichtbare Anzahl auf 30 zurück; Tagesgruppierung bleibt.
 
 ## Lesbarkeitsprüfung (07.12.2026)
 - Eintragstexte und Notizen mit 16 px, kräftigerer Schrift und 1,55 Zeilenhöhe. Symbole in der Eintragsüberschrift 28 px, neben Detailzeilen 26 px; mehrzeilige Texte stehen eingerückt neben dem Symbol.
@@ -215,7 +215,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Phasenleiste der Pflanze zeigt Phasensymbole statt abgeschnittener Wörter; Name für Screenreader bleibt.
 - Temperaturdiagramm zeigt standardmäßig 15–30 °C (Schritte 5 °C); Werte außerhalb erweitern die Achse.
 - „Zuletzt“ in Heute: pro Tag eine Spalte je Zelt (Zeltreihenfolge, Spaltenkopf in Zeltfarbe). Alle Tage zeigen dieselben Zeltspalten; leere Spalten „Keine Einträge“. Mobil sind die Spalten wischbar (eine Spalte ~86 % breit) und alle Tage wischen gemeinsam; die Position bleibt beim Neuaufbau erhalten. Desktop zeigt die Spalten nebeneinander.
-- In der Zeltspalte stehen reine Klimamessungen (ohne Notiz, Foto, Pflanzen) eines Tages als ein Block „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Andere Einträge bleiben eigene Karten. Die Anzeige-Grenze (5, dann +10) zählt einen Klimablock als einen Eintrag.
+- In der Zeltspalte stehen reine Klimamessungen (ohne Notiz, Foto, Pflanzen) eines Tages als ein Block „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Andere Einträge bleiben eigene Karten. Die Anzeige-Grenze (30, dann +10) zählt seit 10.12.2026 einzelne Einträge; eine Klimamessung im Block zählt einzeln.
 - KPI-Kacheln im Kopfbereich mobil einheitlich: Wert oben, Beschriftung darunter.
 - Formulare setzen den Startfokus auf den Titel, nicht auf „Abbrechen“.
 - Zelt-Detailansicht (Reihenfolge, doppelte Aktionen) vorerst **nicht** umbauen.
