@@ -1372,6 +1372,37 @@ test('Harvest cleanup is tent-scoped and waits for the last plant', () => isolat
  assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean' && t.envId === 'b').length), 2);
 }));
 
+test('Harvest cleanup in a drying tent waits for the last plant going into jars', () => isolated(async page => {
+ await page.evaluate(async () => {
+  await put({ id:'dry2', type:'env', kind:'dry', name:'Zweites Trockenzelt' });
+  for (const [id, envId] of [['drying1','dry'],['drying2','dry'],['drying3','dry2']]) {
+   await put({ id, envId, type:'plant', name:id, phases:{ drying:addDays(ymd(),-5) } });
+  }
+  go({v:'env',id:'dry',tab:'plants'});
+ });
+ await page.getByRole('button',{name:/Ins Glas/}).click();
+ await page.locator('.hrow[data-pid="drying2"] .chk').click();
+ await saveSheet(page);
+ assert.equal(await page.evaluate(() => get('drying1').envId), null);
+ assert.equal(await page.evaluate(() => get('drying2').envId), 'dry');
+ assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean').length), 0);
+ await page.getByRole('button',{name:/Ins Glas/}).click();
+ await saveSheet(page);
+ assert.deepEqual(await page.evaluate(() => all('task').filter(t => t.act === 'clean').map(t => [t.envId,t.due,t.done])),
+  [['dry',await page.evaluate(() => ymd()),false]]);
+ assert.equal(await page.evaluate(() => get('drying3').envId), 'dry2');
+ await page.evaluate(() => tab('today'));
+ await page.locator('.task').filter({ hasText:'Gründliche Reinigung' }).getByRole('button',{name:'Erledigt'}).click();
+ await page.waitForFunction(() => all('task').some(t => t.act === 'clean' && t.done));
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ for (const [id, count] of [['dry',1],['dry2',0],['b',0]]) {
+  await page.evaluate(id => go({v:'env',id,tab:'plants'}), id);
+  await page.getByRole('button',{name:'Tagebuch',exact:true}).click();
+  assert.equal(await page.locator('.log-entry').filter({hasText:'Gründliche Reinigung'}).count(),count);
+ }
+}));
+
 test('Harvest review opens after saving and remains per harvest in the strain library', () => isolated(async page => {
  await page.evaluate(async () => {
   await put({ id:'bloom', type:'plant', name:'F1', strain:'Test-Sorte', envId:'b', phases:{ flower:addDays(ymd(),-25) } });

@@ -991,8 +991,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.13';
-const APP_BUILD=96;
+const APP_VERSION='1.0.14';
+const APP_BUILD=97;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2229,8 +2229,9 @@ function stageFlow(phase,c={}){
    date:date+'T'+nowTime(),acts:['harvest','phase'],phase,harvest:w!=null?{dry:w,n}:{n},photos:[]};
   if(harvest)log.fromEnvs=fromEnvs;
   const emptied=Object.keys(fromEnvs).filter(id=>{
-   const e=get(id),remaining=plantsIn(id).some(p=>!selected.has(p.id));
-   return e?.type==='env'&&e.kind!=='dry'&&!isNurseryEnv(e)&&!remaining&&(!harvest||!!to);
+   const e=get(id);
+   if(e?.type!=='env'||isNurseryEnv(e)||(harvest&&(!to||e.kind==='dry')))return false;
+   return plantsIn(id).every(p=>selected.has(p.id));
   });
   const reminders=emptied.map(envId=>({id:uid(),type:'task',title:CLEAN_TITLE,envId,due:date,repeat:0,act:'clean',done:false,
    created:new Date().toISOString()}));
