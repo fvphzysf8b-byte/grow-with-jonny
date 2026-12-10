@@ -680,6 +680,7 @@ select[hidden]{display:none!important}
 .lamp-checks input,.lamp-plant input{width:20px;height:20px;padding:0;appearance:auto;-webkit-appearance:auto;accent-color:var(--accent);flex:none}
 .lamp-dimmer{display:grid;grid-template-columns:1fr 100px;gap:12px;margin-top:8px;align-items:center}
 .lamp-dimmer[hidden]{display:none!important}
+.lamp-dimmer [data-lamp-unset]{grid-column:1/-1;margin:0}.lamp-dimmer input[type=range][data-unset]{opacity:.4}
 .lamp-dimmer input[type=range]{appearance:auto;-webkit-appearance:auto;padding:0;min-height:44px;accent-color:var(--accent)}
 .env-lamps[hidden]{display:none!important}.env-lamps{margin:0 0 12px}.env-lamps h3{margin:0 0 10px;font-size:17px}
 .lamp-editor .field{min-width:0}.lamp-editor input{min-width:0}
@@ -979,8 +980,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.10';
-const APP_BUILD=93;
+const APP_VERSION='1.0.12';
+const APP_BUILD=95;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1306,12 +1307,12 @@ function mountLampEditor(root,initial){
   const l={id:row.dataset.lampId,name:val('name').value.trim(),maxWatt:num(val('max').value),dimmable,enabled,percent:dimmable?num(val('percent').value):100,started:val('started').value,measuredWatt:num(val('measured').value)};
   out.push(l);
  }return out};
- const draw=()=>{root.innerHTML=`<div class="lamp-list">${lamps.map(l=>`<div class="lamp-editor" data-lamp-id="${esc(l.id)}"><div class="row"><b class="grow1">💡 ${esc(l.name||'Neue Lampe')}</b><button type="button" class="btn danger" data-lamp-remove aria-label="Lampe entfernen">Entfernen</button></div><div class="grid2">${lampField('name','Name',l.name,'text')}${lampField('max','Maximale Leistung (W)',l.maxWatt)}</div><div class="row lamp-checks"><label><input type="checkbox" data-lamp-dim ${l.dimmable?'checked':''}> Dimmbar</label><label><input type="checkbox" data-lamp-enabled ${l.enabled?'checked':''}> Im Einsatz</label></div><div class="lamp-dimmer" ${l.dimmable?'':'hidden'}><label class="field"><span>Dimmung (%)</span><input type="range" min="0" max="100" step="1" data-lamp-range value="${l.percent??100}" aria-label="Dimmung per Regler"></label>${lampField('percent','Dimmung in Prozent',l.percent)}</div><div class="grid2">${lampField('started','Im Einsatz seit',l.started,'date')}${lampField('measured','Gemessener Verbrauch (W, optional)',l.measuredWatt)}</div></div>`).join('')}</div><button type="button" class="btn block" data-lamp-add>+ Lampe hinzufügen</button><p class="muted small">Alle Lampen nutzen den Lichtplan des Zelts. Watt aus Dimmung sind Schätzwerte; eine optionale Messung hat Vorrang.</p>`;
+ const draw=()=>{root.innerHTML=`<div class="lamp-list">${lamps.map(l=>`<div class="lamp-editor" data-lamp-id="${esc(l.id)}"><div class="row"><b class="grow1">💡 ${esc(l.name||'Neue Lampe')}</b><button type="button" class="btn danger" data-lamp-remove aria-label="Lampe entfernen">Entfernen</button></div><div class="grid2">${lampField('name','Name',l.name,'text')}${lampField('max','Maximale Leistung (W)',l.maxWatt)}</div><div class="row lamp-checks"><label><input type="checkbox" data-lamp-dim ${l.dimmable?'checked':''}> Dimmbar</label><label><input type="checkbox" data-lamp-enabled ${l.enabled?'checked':''}> Im Einsatz</label></div><div class="lamp-dimmer" ${l.dimmable?'':'hidden'}><label class="field"><span>Dimmung (%)</span><input type="range" min="0" max="100" step="1" data-lamp-range ${l.percent==null?'data-unset':''} value="${l.percent??50}" aria-label="Dimmung per Regler"></label>${lampField('percent','Dimmung in Prozent',l.percent)}${l.percent==null?'<p class="muted small" data-lamp-unset>Dimmung noch nicht erfasst – Regler bewegen oder Wert eingeben.</p>':''}</div><div class="grid2">${lampField('started','Im Einsatz seit',l.started,'date')}${lampField('measured','Gemessener Verbrauch (W, optional)',l.measuredWatt)}</div></div>`).join('')}</div><button type="button" class="btn block" data-lamp-add>+ Lampe hinzufügen</button><p class="muted small">Alle Lampen nutzen den Lichtplan des Zelts. Watt aus Dimmung sind Schätzwerte; eine optionale Messung hat Vorrang.</p>`;
   $$('[data-lamp-id]',root).forEach(row=>{
    $('[data-lamp-remove]',row).onclick=()=>{lamps=read().filter(l=>l.id!==row.dataset.lampId);draw()};
    $('[data-lamp-dim]',row).onchange=()=>{$('[data-lamp-measured]',row).value='';lamps=read();draw()};
    const clearMeasured=()=>{$('[data-lamp-measured]',row).value=''};$('[data-lamp-enabled]',row).onchange=clearMeasured;$('[data-lamp-max]',row).oninput=clearMeasured;
-   const range=$('[data-lamp-range]',row),number=$('[data-lamp-percent]',row);range.oninput=()=>{number.value=range.value;clearMeasured()};number.oninput=()=>{if(number.value!=='')range.value=number.value;clearMeasured()};
+   const range=$('[data-lamp-range]',row),number=$('[data-lamp-percent]',row);const known=()=>{delete range.dataset.unset;$('[data-lamp-unset]',row)?.remove()};range.oninput=()=>{number.value=range.value;known();clearMeasured()};number.oninput=()=>{if(number.value!==''){range.value=number.value;known()}clearMeasured()};
   });
   $('[data-lamp-add]',root).onclick=()=>{lamps=read();lamps.push({id:uid(),name:'LED',maxWatt:null,dimmable:true,percent:100,enabled:false,started:'',measuredWatt:null});draw()};
  };draw();return {read};
@@ -1326,13 +1327,13 @@ function lampSelectionHTML(e,date){
  return `<div class="chips">${[...ids].map(id=>choice(get(id),true)).join('')}</div>${others.length?`<details class="lamp-other-plants"><summary>Weitere Pflanzen auswählen (${others.length})</summary><div class="chips">${others.map(p=>choice(p,false)).join('')}</div></details>`:''}<p class="muted small">Vorauswahl nach vorhandener Standort-Historie. Bei älteren, nicht protokollierten Umzügen kannst du weitere Pflanzen auswählen. Der Marker bleibt später bei diesen Pflanzen.</p>`;
 }
 function plantsAtLightingDate(e,date){return all('plant').filter(p=>{if(!lightingPlantEligible(p,date))return false;let envId=p.envId;const moves=all('log').filter(l=>l.move&&(l.plantIds||[]).includes(p.id)&&l.date>date).sort(byDate);for(const l of moves)envId=l.move.from;return envId===e.id}).map(p=>p.id)}
-function editLighting(eid){let env=get(eid)||envs().find(e=>e.kind!=='dry');if(!env||env.kind==='dry'){toast('Bitte ein Grow- oder Anzuchtzelt auswählen');return}
+function editLighting(eid,onSave){let env=get(eid)||envs().find(e=>e.kind!=='dry');if(!env||env.kind==='dry'){toast('Bitte ein Grow- oder Anzuchtzelt auswählen');return}
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>💡 Licht einstellen</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in"><label class="field"><span>Zelt</span><select data-light-env>${envs().filter(e=>e.kind!=='dry').map(e=>`<option value="${e.id}" ${e.id===env.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><div class="lbl">Datum & Uhrzeit</div><input type="datetime-local" data-light-date value="${nowLocal()}"><div class="lbl">Lampen und Einstellung</div><div data-light-editor></div><div class="lbl">Betroffene Pflanzen</div><div data-light-plants></div><div class="lbl">Notiz</div><textarea data-light-note placeholder="z. B. zweite Lampe zugeschaltet"></textarea></div></div>`);
  let editor,revision;const draw=()=>{revision=lightingRevision(env);editor=mountLampEditor($('[data-light-editor]',o),effectiveLamps(env,$('[data-light-date]',o).value||nowLocal()));$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};draw();
  $('[data-light-env]',o).onchange=ev=>{env=get(ev.target.value);draw()};$('[data-light-date]',o).onchange=()=>{$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};
  $('[data-s]',o).onclick=saveAction(o,async()=>{const date=$('[data-light-date]',o).value;if(!date||!$('[data-light-date]',o).checkValidity()){toast('Bitte ein gültiges Datum mit Uhrzeit angeben');return}const after=editor.read();if(!validateLamps(after,date))return;if(!lightingEditIsCurrent(get(env.id),revision))return;
   const note=$('[data-light-note]',o).value.trim(),before=effectiveLamps(env,date);if(lampFingerprint(before)===lampFingerprint(after)&&!note){toast('Keine Änderung an der Lichteinstellung');return}
-  const ids=$$('[data-light-plant]:checked',o).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return;await putFormItems(lightingRecords(get(env.id),after,date,ids,note));closeOverlay(o);render();toast('Lichteinstellung und Pflanzenmarker gespeichert');
+  const ids=$$('[data-light-plant]:checked',o).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return;const records=lightingRecords(get(env.id),after,date,ids,note);await putFormItems(records);closeOverlay(o);render();toast('Lichteinstellung und Pflanzenmarker gespeichert');if(onSave)onSave(records[1]);
  });
 }
 
@@ -1362,7 +1363,7 @@ function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.fin
  <div class="lbl">Notiz</div><input name="note" placeholder="z. B. Stufe 5, 300 m³/h" value="${esc(x?x.note||'':'')}">
  ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Entfernen</button>`:''}</div></div>`);
  $$('[data-t]',o).forEach(b=>b.onclick=()=>{type=b.dataset.t;$$('[data-t]',o).forEach(y=>y.classList.toggle('on',y===b))});
- const d=$('[data-del]',o);if(d)d.onclick=()=>{e.equipment=list.filter(y=>y.id!==xid);put(e);closeOverlay(o);render()};
+ const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`„${esc(x.name||(EQ[x.type]||EQ.other).l)}“ aus der Ausrüstung entfernen?`,'Entfernen',true))return;const cur=get(eid);cur.equipment=(cur.equipment||[]).filter(y=>y.id!==xid);put(cur);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const v={type,name:$('[name=name]',o).value.trim(),note:$('[name=note]',o).value.trim()};
   e.equipment=x?list.map(y=>y.id===xid?{...y,...v}:y):[...list,{id:uid(),...v}];put(e);closeOverlay(o);render();toast('Gespeichert')}}
 async function envMenu(){const e=get(R.id);const k=await sheetMenu([['edit','Zelt bearbeiten'],['cover','Titelbild ändern'],['del','Zelt löschen','danger']]);
@@ -1370,7 +1371,7 @@ async function envMenu(){const e=get(R.id);const k=await sheetMenu([['edit','Zel
  if(k==='cover')coverDialog(e,photosOf(logsOfEnv(e.id)));
  if(k==='del'){if(plantsIn(e.id).length){toast('Verschiebe oder ernte zuerst die Pflanzen in diesem Zelt');return}
   if(!await confirmDlg(`„${esc(e.name)}“ löschen? Klima-Einträge und Fotos dieses Zelts werden mitgelöscht.`,'Löschen',true))return;
-  logsOfEnv(e.id).forEach(l=>{if(!(l.plantIds||[]).length){(l.photos||[]).forEach(delPhoto);del(l.id)}});all('task').filter(t=>t.envId===e.id).forEach(t=>{t.envId=null;put(t)});del(e.id);back()}}
+  logsOfEnv(e.id).forEach(l=>{if(!(l.plantIds||[]).length){(l.photos||[]).forEach(delPhoto);del(l.id)}});all('task').filter(t=>t.envId===e.id).forEach(t=>{t.envId=null;put(t)});all('plant').filter(p=>p.envId===e.id).forEach(p=>{p.envId=null;put(p)});del(e.id);back()}}
 
 /* ================= Pflanze ================= */
 function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.id),cov=plantCover(p.id),t=R.tab||'log',ci=PHASES.indexOf(a.ph);
@@ -1406,7 +1407,7 @@ function weekStrip(p,env){const d=R.day||ymd(),ws=addDays(d,-((new Date(d+'T12:0
   return `<button class="wkd ${x===d?'sel':''} ${x===ymd()?'today':''} ${x>ymd()?'future':''}" onclick="R.day='${x}';render()"><span>${WD[i]}</span><b>${Number(x.slice(8))}</b><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`}).join('')}<button class="wkarr" onclick="R.day='${addDays(d,7)}';render()" aria-label="Woche vor">›</button></div></div>`}
 function sofort(envArg,plantsArg,title){return `<div class="qa4" style="grid-template-columns:repeat(3,1fr)"><h5>${title}</h5><button data-action="feed" onclick="quickAct('feed',${envArg},${plantsArg})"><span>🧪</span>Düngen</button><button data-action="pest" onclick="quickAct('pest',${envArg},${plantsArg})"><span>🐞</span>Abwehrmittel</button><button data-action="prune" onclick="quickAct('prune',${envArg},${plantsArg})"><span>✂️</span>Beschneiden</button></div>`}
 function buildQuick(kind,envId,plantIds,opts={}){
- plantIds=plantIds&&plantIds.length?plantIds:plantsIn(envId).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
+ plantIds=(plantIds||[]).filter(id=>get(id)?.type==='plant');plantIds=plantIds.length?plantIds:plantsIn(envId).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
  if(!plantIds.length)return{err:'Keine wachsenden Pflanzen in diesem Zelt'};
  const date=opts.date||dayStamp(),prev=f=>all('log').filter(x=>f(x)&&(x.envId===envId||plantIds.some(id=>(x.plantIds||[]).includes(id)))).sort(byDate)[0];
  const l={id:uid(),type:'log',envId,plantIds,date,acts:[],photos:[]};let label='';
@@ -1418,6 +1419,7 @@ function buildQuick(kind,envId,plantIds,opts={}){
  if(kind==='inspect'){l.acts=['inspect'];label='🔍 Schädlingskontrolle'}
  if(kind==='transplant')return{editor:{envId,plantIds,acts:['transplant'],date},msg:'Neuen Topf eintragen'};
  if(kind==='prune'){l.acts=['train'];l.training=['Beschneiden'];label='✂️ Beschnitten'}
+ if(!l.acts.length)return{err:'Für diese Aktion gibt es keinen Schnell-Eintrag'};
  if((l.acts||[]).includes('feed'))l.water=Object.assign({ecin:DEF_ECIN,ph:DEF_PH},l.water||{});
  return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}
 function quickAct(kind,envId,plantIds){
@@ -1480,16 +1482,19 @@ async function nextPhase(pid){const p=get(pid),ci=PHASES.indexOf(curPhase(p)),nx
  render()}
 async function finishPlant(pid){const p=get(pid);if(!await confirmDlg(`„${esc(p.name)}“ abschließen und ins Archiv legen?`,'Abschließen'))return;
  p.archived=true;p.phases=p.phases||{};p.phases.done=ymd();p.envId=null;put(p);toast('Im Archiv');render()}
-function restorePlant(pid){const p=get(pid);p.archived=false;if(p.phases)delete p.phases.done;put(p);render()}
+function restorePlant(pid){const p=get(pid);p.archived=false;if(p.phases)delete p.phases.done;
+ /* Ein inzwischen gelöschtes Zelt gibt es nicht mehr: ohne Zelt bleibt die Pflanze im Garten sichtbar */
+ const lost=p.envId&&!get(p.envId);if(lost)p.envId=null;put(p);render();if(lost)toast('Das frühere Zelt gibt es nicht mehr – bitte über ⋯ → „In anderes Zelt“ zuordnen')}
 async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','Pflanze bearbeiten'],['cover','Titelbild ändern'],['move','In anderes Zelt'],[p.archived?'restore':'arch',p.archived?'Aus dem Archiv holen':'Archivieren'],['del','Pflanze löschen','danger']]);
  if(k==='edit')editPlant(p);
  if(k==='cover')coverDialog(p,photosOf(logsOfPlant(p.id)));
  if(k==='move'){if(isNurseryEnv(get(p.envId)))return editLog({envId:p.envId,plantIds:[p.id],acts:['move']});const es=envs().filter(e=>e.id!==p.envId);const t=await dialog(`<p>Wohin soll „${esc(p.name)}“?</p>${es.map(e=>`<button class="btn" data-k="${e.id}">${e.kind==='dry'?'🍂':'⛺'} ${esc(e.name)}</button>`).join('')}${p.envId?`<button class="btn" data-k="jar">🫙 Gläser (Curing)</button>`:''}<button class="btn" data-k="">Abbrechen</button>`);
-  if(t){p.envId=t==='jar'?null:t;p.archived=false;put(p);toast('Verschoben');render()}}
+  if(t){p.envId=t==='jar'?null:t;if(p.archived&&p.phases)delete p.phases.done;p.archived=false;put(p);toast('Verschoben');render()}}
  if(k==='arch'){p.archived=true;p.phases=p.phases||{};p.phases.done=p.phases.done||ymd();put(p);render()}
  if(k==='restore')restorePlant(p.id);
  if(k==='del'&&await confirmDlg(`„${esc(p.name)}“ löschen? Einträge, die nur diese Pflanze betreffen, werden mitgelöscht.`,'Löschen',true)){
-  logsOfPlant(p.id).forEach(l=>{l.plantIds=l.plantIds.filter(x=>x!==p.id);if(!l.plantIds.length&&!l.lighting){(l.photos||[]).forEach(delPhoto);del(l.id)}else put(l)});del(p.id);back()}}
+  logsOfPlant(p.id).forEach(l=>{l.plantIds=l.plantIds.filter(x=>x!==p.id);if(!l.plantIds.length&&!l.lighting){(l.photos||[]).forEach(delPhoto);del(l.id)}else put(l)});
+  all('task').filter(t=>(t.plantIds||[]).includes(p.id)).forEach(t=>{const rest=t.plantIds.filter(x=>x!==p.id);t.plantIds=rest.length?rest:null;put(t)});del(p.id);back()}}
 
 /* ================= Tagebuch-Ansichten ================= */
 const LF=[['all','Alle'],['acts','⚡ Aktionen'],['photos','📷 Fotos'],['notes','📝 Notizen'],['env','🌡️ Klima'],['light','💡 Licht']];
@@ -1706,6 +1711,7 @@ async function toggleTask(id){let t=get(id);if(!t)return;
  if(!t.envId||!get(t.envId)){toast('Bitte zuerst ein vorhandenes Zelt für diese Aktion wählen');return}
  const finish=l=>{const current=get(id);if(current&&!current.done&&l.envId===current.envId)completeTask(current,l.id)};
  if(t.act==='env')return quickClimate(t.envId,finish);
+ if(t.act==='light')return editLighting(t.envId,finish);
  const r=buildQuick(t.act,t.envId,t.plantIds,{mixId:t.mixId,pestId:t.pestId,date:nowLocal()});
  if(r.err){toast(r.err);return}
  if(r.editor){toast(r.msg);return editLog({...r.editor,onSave:finish})}
@@ -1727,7 +1733,7 @@ function editTask(t,envId,due){
  const setAct=k=>{act=k;$$('[data-a]',o).forEach(b=>b.classList.toggle('on',b.dataset.a===k));tm.style.display=k==='feed'?'':'none';$('#tpest',o).style.display=k==='pest'?'':'none'};setAct(act);
  $$('[data-a]',o).forEach(b=>b.onclick=()=>{setAct(b.dataset.a);const lab=(taskActs.find(x=>x[0]===b.dataset.a)||[])[1];if(b.dataset.a&&(!ti.value||taskActs.some(x=>x[1]===ti.value)))ti.value=lab});
  $$('[data-sug]',o).forEach(b=>b.onclick=()=>{ti.value=b.dataset.sug;setAct('')});
- const d=$('[data-del]',o);if(d)d.onclick=()=>{del(t.id);closeOverlay(o);render()};
+ const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`Erinnerung „${esc(t.title)}“ löschen?`,'Löschen',true))return;del(t.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const title=ti.value.trim()||((taskActs.find(x=>x[0]===act&&act)||[])[1]||'');if(!title){toast('Bitte eine Aktion wählen oder einen Titel eingeben');return}
   const oldEnv=t&&t.envId,x=t||{id:uid(),type:'task',done:false,created:new Date().toISOString()};const envSel=$('[name=env]',o).value||null;Object.assign(x,{title,envId:envSel,due:$('[name=due]',o).value||null,repeat:Number($('[name=rep]',o).value),act:act||null,mixId:act==='feed'?($('[name=mix]',o).value||null):null,pestId:act==='pest'?($('[name=pestp]',o).value||null):null});
   if(!t&&R.v==='plant'&&get(R.id)&&get(R.id).envId===envSel)x.plantIds=[R.id];if(t&&t.plantIds&&envSel!==oldEnv)x.plantIds=null;
@@ -1774,7 +1780,7 @@ function editPest(x){let method=x?x.method||'':'';
  ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Mittel löschen</button>`:''}</div></div>`);
  $('[name=name]',o).addEventListener('input',()=>{$('[data-product-preview]',o).innerHTML=pestPreview({name:$('[name=name]',o).value.trim()})});
  $$('[data-m]',o).forEach(b=>b.onclick=()=>{method=method===b.dataset.m?'':b.dataset.m;$$('[data-m]',o).forEach(y=>y.classList.toggle('on',y.dataset.m===method))});
- const d=$('[data-del]',o);if(d)d.onclick=()=>{del(x.id);closeOverlay(o);render()};
+ const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`„${esc(x.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true))return;del(x.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
   const y=x||{id:uid(),type:'pestp'};Object.assign(y,{name,dose:num($('[name=dose]',o).value),unit:$('[name=unit]',o).value,method:method||null,notes:$('[name=notes]',o).value.trim()});put(y);closeOverlay(o);render();toast('Gespeichert')}}
 /* ================= Düngepläne ================= */
@@ -1954,7 +1960,7 @@ function editMix(m){
  <datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${m?`<button class="btn danger block" style="margin-top:20px" data-del>Mix löschen</button>`:''}</div></div>`);
  const box=$('#mrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
- const d=$('[data-del]',o);if(d)d.onclick=()=>{del(m.id);closeOverlay(o);render()};
+ const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`Mix „${esc(m.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true))return;del(m.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
   const x=m||{id:uid(),type:'mix'};x.name=name;x.items=readRows(box);x.ph=num($('[name=mph]',o).value);put(x);closeOverlay(o);render()}}
 function plantShare(p,key){if(p[key])return{v:p[key],avg:false};
@@ -2170,7 +2176,7 @@ function editLog(seed={}){
  drawPlants();drawPhaseSel();if(e0.lighting)$$('[data-env],[data-pid],[data-all],[name=date]',o).forEach(b=>b.disabled=true);drawMoveTargets();drawActions();
  if(ex?.move)$$('[data-env],[data-pid],[data-all]',o).forEach(b=>b.disabled=true);
  $$('[data-env]',o).forEach(b=>b.onclick=()=>{const wasNursery=isNurseryEnv(get(eid));eid=b.dataset.env;if(!ex&&wasNursery!==isNurseryEnv(get(eid))){acts.delete('phase');acts.delete('move')}
-  $$('[data-env]',o).forEach(x=>x.classList.toggle('on',x===b));sel=new Set(defSel(eid));drawPlants();drawPhaseSel();if(e0.lighting)$$('[data-env],[data-pid],[data-all],[name=date]',o).forEach(b=>b.disabled=true);drawMoveTargets();drawActions();upV();planSel=null;drawPlan(!ex);drawAddons(true)});
+  $$('[data-env]',o).forEach(x=>x.classList.toggle('on',x===b));sel=new Set(defSel(eid));drawPlants();drawPhaseSel();if(e0.lighting)$$('[data-env],[data-pid],[data-all],[name=date]',o).forEach(b=>b.disabled=true);drawMoveTargets();drawActions();upV();planSel=null;planTouched=true;drawPlan(!ex);drawAddons(true)});
  $$('[data-multi] .chip',o).forEach(b=>b.onclick=()=>b.classList.toggle('on'));
  $$('[data-single] .chip',o).forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');$$('.chip',b.parentElement).forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on')});
  const drawPestPreview=()=>{const preview=$('[data-log-pest-preview]',o),name=$('[name=p_name]',o).value.trim();preview.hidden=!name;preview.innerHTML=name?pestPreview({name}):''};$('[name=p_name]',o).addEventListener('input',drawPestPreview);
@@ -2178,21 +2184,23 @@ function editLog(seed={}){
  if(seed.focusNote)setTimeout(()=>{const t=$('[name=note]',o);t&&t.focus()},300);
  const box=$('#nrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  let mixName=e0.mixName||'';
- let planSel=e0.planStage?e0.planStage.key:null;const pbox=$('#planbox',o);
+ let planSel=e0.planStage?e0.planStage.key:null,planTouched=!ex;const pbox=$('#planbox',o);
+ /* Bestehende Einträge behalten ihre damalige Planstufe und Stärke, solange der Plan im Formular nicht angefasst wird */
+ const keptStage=()=>ex&&!planTouched?e0.planStage||null:null;
  const curPlan=()=>planOf(get(eid)),curStage=()=>{const pl=curPlan();const raw=pl&&planSel?(pl.stages||[]).find(x=>x.key===planSel)||null:null;return raw?scaleStage(pl,raw,planPct(get(eid))):null};
- const upEC=()=>{const st=curStage(),el=$('#ecchk',o);if(!st){el.innerHTML='';return}
+ const upEC=()=>{const st=keptStage()||curStage(),el=$('#ecchk',o);if(!st){el.innerHTML='';return}
   el.innerHTML=`<span class="muted small">Ziel: EC ${rng(st.ec,' µS',0)} · pH ${rng(st.ph,'',1)}</span>`+chkTxt('EC',rangeCheck(num($('[name=w_ec]',o).value),st.ec))+chkTxt('pH',rangeCheck(num($('[name=w_ph]',o).value),st.ph))};
- const applyPlan=()=>{const pl=curPlan(),st=curStage();if(!pl||!st)return;box.innerHTML=planRows(pl,st).map(nrow).join('');bindRows(box);mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');applyAddons();upEC()};
+ const applyPlan=()=>{const pl=curPlan(),st=curStage();if(!pl||!st)return;planTouched=true;box.innerHTML=planRows(pl,st).map(nrow).join('');bindRows(box);mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');applyAddons();upEC()};
  const drawPlan=auto=>{const pl=curPlan();if(!pl){pbox.innerHTML='';planSel=null;upEC();return}
-  const r=envStage(get(eid));if(!planSel||!(pl.stages||[]).some(x=>x.key===planSel))planSel=r&&r.stage?r.stage.key:null;
+  const r=envStage(get(eid));if(!planSel||!(pl.stages||[]).some(x=>x.key===planSel))planSel=planTouched&&r&&r.stage?r.stage.key:null;
   pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b>${r&&r.stage&&r.stage.key===planSel?' <span class="muted">· Stufe automatisch gewählt</span>':''}${planPct(get(eid))!==100?` · <b>Stärke ${planPct(get(eid))} %</b>`:''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><button type="button" class="btn" style="margin-top:8px" data-applyplan>Mengen laut Plan übernehmen</button></div>`;
   const txt=()=>{const st=curStage();$('[data-stgtxt]',pbox).innerHTML=st?amountTable(pl,st,calcL()):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
-  $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;txt();upEC()};$('[data-applyplan]',pbox).onclick=applyPlan;
+  $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;planTouched=true;txt();upEC()};$('[data-applyplan]',pbox).onclick=applyPlan;
   if(auto&&acts.has('feed')&&curStage())applyPlan();upEC()};
  $('[data-mix]',o).onchange=ev=>{const v=ev.target.value;let items=null;
   if(v==='last'){const l=logsOfEnv(eid).find(l=>l.nutrients&&l.nutrients.length&&(!ex||l.id!==ex.id));if(!l){toast('In diesem Zelt wurde noch nicht gedüngt');ev.target.value='';return}items=l.nutrients;mixName=l.mixName||''}
   else if(v){const m=get(v);items=m.items||[];mixName=m.name;if(m.ph!=null)$('[name=w_ph]',o).value=m.ph}
-  if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;const sl=$('[data-stage]',o);if(sl)sl.value='';upEC()}ev.target.value=''};
+  if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;planTouched=true;const sl=$('[data-stage]',o);if(sl)sl.value='';upEC()}ev.target.value=''};
  const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid);vo.innerHTML=(v!=null?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,envPhase(e)):'')};
  $('[name=w_ec]',o).addEventListener('input',upEC);$('[name=w_ph]',o).addEventListener('input',upEC); const abox=$('#addonbox',o);let addSel={};
  const applyAddons=()=>{const e=get(eid);addonsOf(e).forEach(a=>{const names=(a.options||[]).map(x=>x.name.toLowerCase());
@@ -2236,14 +2244,17 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
    }
   }
   if(acts.has('water'))out.water=pack({amount:val('w_amount'),ph:val('w_ph'),ecin:val('w_ecin'),ec:val('w_ec'),rph:val('w_rph'),rec:val('w_rec')})||{};
-  if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));if(ad.length)out.addons=ad}
+  if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(keptStage())out.planStage=structuredClone(e0.planStage);else if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));if(ad.length)out.addons=ad}
   if(acts.has('env')){if(!validClimate(val('v_temp'),val('v_rh')))return;const o0=e0.env||{};out.env=pack({temp:val('v_temp'),rh:val('v_rh'),ppfd:o0.ppfd??null,co2:o0.co2??null,dli:o0.dli??null})}
   if(acts.has('measure')){const h=val('height');if(h!=null)out.height=h}
   if(acts.has('train'))out.training=$$('[data-multi=training] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('pest')){const n=$('[name=p_name]',o).value.trim();if(n){const m=$('[data-single=pmethod] .chip.on',o);out.pest={name:n,dose:val('p_dose'),unit:$('[name=p_unit]',o).value,method:m?m.dataset.v:null}}}
   if(acts.has('problem'))out.problems=$$('[data-multi=problems] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('transplant')){const pot=$('[name=pot]',o).value.trim();if(pot){out.pot=pot;sel.forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.pot=pot;if(!writes.includes(p))writes.push(p)}})}}
-  if(acts.has('phase')){out.phase=$('[name=phase]',o).value;sel.forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.phases=p.phases||{};p.phases[out.phase]=out.date.slice(0,10);if(!writes.includes(p))writes.push(p)}})}
+  if(acts.has('phase')){out.phase=$('[name=phase]',o).value;
+   /* Beim Bearbeiten nur nachziehen, was sich geändert hat: sonst blieben spätere Korrekturen am Phasendatum nicht erhalten */
+   const oldIds=new Set(ex?ex.plantIds||[]:[]),phaseMoved=!ex||!(e0.acts||[]).includes('phase')||out.phase!==e0.phase||out.date.slice(0,10)!==(e0.date||'').slice(0,10);
+   [...sel].filter(pid=>phaseMoved||!oldIds.has(pid)).forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.phases=p.phases||{};p.phases[out.phase]=out.date.slice(0,10);if(!writes.includes(p))writes.push(p)}})}
   if(e0.lighting)out.lighting=structuredClone(e0.lighting);
   if(e0.harvest)out.harvest=e0.harvest;
   if(!out.acts.length&&!out.photos.length&&!out.note){toast('Wähle eine Aktion, ein Foto oder eine Notiz');return}
