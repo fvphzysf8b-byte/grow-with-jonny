@@ -991,8 +991,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.15';
-const APP_BUILD=98;
+const APP_VERSION='1.0.16';
+const APP_BUILD=99;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1441,7 +1441,9 @@ function quickAct(kind,envId,plantIds){
   if(!ids.length)return toast('Keine wachsenden Pflanzen in diesem Zelt');return editLog({envId,plantIds:ids,acts:['train'],date:dayStamp()})}
  if(kind==='feed'){const r0=envStage(get(envId));if(r0&&r0.stage)return editLog({envId,plantIds:plantIds&&plantIds.length?plantIds:undefined,acts:['feed'],date:dayStamp()})}
  const r=buildQuick(kind,envId,plantIds);
- if(r.err)return toast(r.err);if(r.editor){toast(r.msg);return editLog(r.editor)}
+ if(r.err)return toast(r.err);
+ if(kind==='feed'){const {envId,plantIds,date,acts,nutrients,mixName,water}=r.editor||r.l;return editLog({envId,plantIds,date,acts,nutrients,mixName,water})}
+ if(r.editor){toast(r.msg);return editLog(r.editor)}
  put(r.l);render();toast(r.label,[['Bearbeiten',()=>editLog(get(r.l.id))],['Rückgängig',()=>{del(r.l.id);render()}]])}
 function logActionIcon(l,a){
  if(a==='pest')return pestIcon(l.pest);
@@ -2277,7 +2279,7 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
 function editLog(seed={}){
  const ex=seed.id?seed:null;
  let eid=ex?ex.envId:(seed.envId!==undefined?seed.envId:(envs().find(e=>e.kind!=='dry')||envs()[0]||{}).id);
- const e0=ex?JSON.parse(JSON.stringify(ex)):{date:seed.date||nowLocal(),acts:(seed.acts||[]).filter(a=>a!=='photo'),photos:[],nutrients:[]};
+ const e0=ex?JSON.parse(JSON.stringify(ex)):{date:seed.date||nowLocal(),acts:(seed.acts||[]).filter(a=>a!=='photo'),photos:[],nutrients:seed.nutrients||[],mixName:seed.mixName,water:seed.water};
  const acts=new Set(e0.acts);const defSel=id=>plantsIn(id).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
  let sel=new Set(ex?ex.plantIds||[]:seed.plantIds||defSel(eid));
  const photos=[...(e0.photos||[])],removed=[],added=[];const W=e0.water||{},V=e0.env||{};

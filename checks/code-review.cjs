@@ -92,6 +92,23 @@ test('Curing notes keep their plant and no-tent context', () => isolated(async p
   await saveSheet(page);
   assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.note === 'Curing-Kontrolle'); return [l.envId, l.plantIds]; }), [null, ['jar']]);
 }));
+test('Quick feeding opens a prefilled form and saves only on confirmation', () => isolated(async page => {
+ await page.evaluate(async () => {
+  await put({id:'lastfeed',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),
+   acts:['water','feed'],nutrients:[{name:'Testmix',dose:2,unit:'ml/L'}],mixName:'Letzter Mix',photos:[]});
+  go({v:'env',id:'a',tab:'plants'});
+ });
+ const button=page.locator('.qa4 [data-action=feed]');
+ const count=()=>page.evaluate(() => all('log').filter(l=>l.acts.includes('feed')).length);
+ await button.click();
+ assert.equal(await page.locator('.overlay [name=nname]').inputValue(),'Testmix');
+ assert.equal(await count(),1);
+ await page.locator('.overlay [data-x]').click();
+ assert.equal(await count(),1);
+ await button.click();
+ await saveSheet(page);
+ assert.equal(await count(),2);
+}));
 test('Feeding editor preserves the configured measurements without water volume', () => isolated(async page => {
   await page.evaluate(() => editLog({ envId: 'a', acts: ['feed'] }));
   assert.equal(await page.locator('.overlay [name=w_amount]').isVisible(), false, 'Beim Düngen bleibt die Wassermenge wie festgelegt verborgen');
