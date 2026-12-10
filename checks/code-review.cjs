@@ -1462,6 +1462,39 @@ test('Harvest review opens after saving and remains per harvest in the strain li
  assert.deepEqual(await page.evaluate(() => all('harvestReview').map(r => r.rSmell).sort()),[2,4]);
  assert.match(await card.innerText(),/Geruch 4\/5/);
 }));
+test('Code-Prüfung 10.12: Galerie lädt seitenweise, verwaiste Titelbilder werden entfernt', () => isolated(async page => {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 70; i++) await put({ id: 'gl' + i, type: 'log', envId: 'a', plantIds: ['plant'], date: addDays(ymd(), -i) + 'T08:00', acts: [], note: '', photos: ['gp' + i] });
+    tab('gallery');
+  });
+  const tiles = () => page.locator('.gallery > button').count();
+  assert.equal(await tiles(), 60, 'Galerie zeigt zuerst 60 Fotos');
+  assert.equal(await page.evaluate(() => window._lb.length), 60, 'Bildbetrachter kennt nur die gezeigten Fotos');
+  await page.locator('button:has-text("Weitere Fotos anzeigen")').click();
+  assert.equal(await tiles(), 70, 'Nachladen zeigt den Rest');
+  assert.equal(await page.locator('button:has-text("Weitere Fotos anzeigen")').count(), 0);
+  await page.locator('.chips .chip').nth(1).click();
+  assert.equal(await page.evaluate(() => R.glim), 0, 'Filterwechsel beginnt wieder auf Seite 1');
+  const r = await page.evaluate(async () => {
+    const blob = () => new Blob(['x'], { type: 'image/jpeg' });
+    await putPhoto(blob(), 'cov1'); await putPhoto(blob(), 'cov2'); await putPhoto(blob(), 'logpic');
+    await put({ id: 'p2', type: 'plant', name: 'Mit Titelbild', envId: 'a', cover: 'cov1', created: nowLocal() });
+    await put({ id: 'l2', type: 'log', envId: 'a', plantIds: ['plant'], date: nowLocal(), acts: [], photos: ['logpic'] });
+    await put({ id: 'p3', type: 'plant', name: 'Log als Titel', envId: 'a', cover: 'logpic', created: nowLocal() });
+    const out = {};
+    await releasePhoto('cov1'); out.inUse = mem.photos.has('cov1');
+    const p2 = get('p2'), old = p2.cover; p2.cover = 'cov2'; put(p2); await releasePhoto(old); out.replaced = mem.photos.has('cov1');
+    const cv = get('p2').cover; del('p2'); await releasePhoto(cv); out.deleted = mem.photos.has('cov2');
+    del('p3'); await releasePhoto('logpic'); out.logKept = mem.photos.has('logpic');
+    out.queued = outbox.has('p:cov1') && outbox.get('p:cov1').del === true;
+    return out;
+  });
+  assert.equal(r.inUse, true, 'Genutztes Titelbild bleibt');
+  assert.equal(r.replaced, false, 'Ersetztes Titelbild wird gelöscht');
+  assert.equal(r.deleted, false, 'Titelbild einer gelöschten Pflanze wird gelöscht');
+  assert.equal(r.logKept, true, 'Foto, das noch in einem Eintrag steckt, bleibt');
+  assert.equal(r.queued, true, 'Löschung wird auch für die Cloud vorgemerkt');
+}));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
