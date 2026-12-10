@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jonny">
-<meta name="theme-color" content="#0f1412">
+<meta name="theme-color" content="#f5f7ef">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=41">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=41">
@@ -991,8 +991,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script>
 "use strict";
-const APP_VERSION='1.0.15';
-const APP_BUILD=98;
+const APP_VERSION='1.0.17';
+const APP_BUILD=100;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1101,6 +1101,8 @@ function saveAction(o,fn){return async()=>{if(o.dataset.saving)return;o.dataset.
 function validClimate(t,h){if(h!=null&&(h<0||h>100)){toast('Luftfeuchte muss zwischen 0 und 100 % liegen');return false}if(t!=null&&t<=-273.15){toast('Bitte eine gültige Temperatur eingeben');return false}return true}
 function del(id){const o=mem.items.get(id);const r=localDel(id);enqueue({key:'i:'+id,k:'i',id,del:true,type:o?o.type:'x',at:stamp(o&&o.updated)});return r}
 async function putPhoto(blob,id=uid()){const old=urlCache.get(id);if(old){URL.revokeObjectURL(old);urlCache.delete(id)}mem.photos.set(id,blob);await req('photos','readwrite',s=>s.put(blob,id)).catch(saveErr);enqueue({key:'p:'+id,k:'p',id});return id}
+/* Titelbild freigeben: nur löschen, wenn kein Eintrag und kein Objekt das Foto mehr nutzt */
+function releasePhoto(id){if(!id)return;for(const o of mem.items.values())if(o.cover===id||(o.photos||[]).includes(id))return;return delPhoto(id)}
 function delPhoto(id){if([...mem.items.values()].some(o=>o.cover===id))return Promise.resolve();mem.photos.delete(id);const u=urlCache.get(id);if(u){URL.revokeObjectURL(u);urlCache.delete(id)}enqueue({key:'p:'+id,k:'p',id,del:true});return req('photos','readwrite',s=>s.delete(id)).catch(()=>{})}
 async function getPhoto(id){let b=mem.photos.get(id);if(!b){b=await req('photos','readonly',s=>s.get(id)).catch(()=>null);if(b)mem.photos.set(id,b)}if(!b)b=await cloudPhoto(id);return b}
 const urlCache=new Map();
@@ -1385,7 +1387,7 @@ async function envMenu(){const e=get(R.id);const k=await sheetMenu([['edit','Zel
  if(k==='cover')coverDialog(e,photosOf(logsOfEnv(e.id)));
  if(k==='del'){if(plantsIn(e.id).length){toast('Verschiebe oder ernte zuerst die Pflanzen in diesem Zelt');return}
   if(!await confirmDlg(`„${esc(e.name)}“ löschen? Klima-Einträge und Fotos dieses Zelts werden mitgelöscht.`,'Löschen',true))return;
-  logsOfEnv(e.id).forEach(l=>{if(!(l.plantIds||[]).length){(l.photos||[]).forEach(delPhoto);del(l.id)}});all('task').filter(t=>t.envId===e.id).forEach(t=>{t.envId=null;put(t)});all('plant').filter(p=>p.envId===e.id).forEach(p=>{p.envId=null;put(p)});del(e.id);back()}}
+  logsOfEnv(e.id).forEach(l=>{if(!(l.plantIds||[]).length){(l.photos||[]).forEach(delPhoto);del(l.id)}});all('task').filter(t=>t.envId===e.id).forEach(t=>{t.envId=null;put(t)});all('plant').filter(p=>p.envId===e.id).forEach(p=>{p.envId=null;put(p)});const cv=e.cover;del(e.id);releasePhoto(cv);back()}}
 
 /* ================= Pflanze ================= */
 function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.id),cov=plantCover(p.id),t=R.tab||'log',ci=PHASES.indexOf(a.ph);
@@ -1485,7 +1487,7 @@ function dayActions(p){const d=R.day||ymd(),isToday=d===ymd();
  return h+`</div>`}
 function coverDialog(obj,list){const seen=new Set(),ph=list.filter(x=>!seen.has(x.id)&&seen.add(x.id)).slice(0,12);
  const bg=document.createElement('div');bg.className='dlgbg';bg.innerHTML=`<div class="dlg"><p><b>Titelbild für „${esc(obj.name)}“</b></p><label class="btn primary" style="width:100%">📷 Foto aufnehmen oder wählen<input type="file" accept="image/*" hidden></label>${ph.length?`<div class="muted small" style="margin-top:12px">Oder aus vorhandenen Fotos:</div><div class="covgrid">${ph.map(x=>`<button data-id="${x.id}">${img(x.id)}</button>`).join('')}</div>`:''}${obj.cover?`<button class="btn" data-auto>Automatisch (neuestes Foto)</button>`:''}<button class="btn" data-close>Abbrechen</button></div>`;
- document.body.appendChild(bg);hydrate(bg);const close=()=>bg.remove(),set=id=>{if(id)obj.cover=id;else delete obj.cover;put(obj);close();render();toast('Titelbild gespeichert')};
+ document.body.appendChild(bg);hydrate(bg);const close=()=>bg.remove(),set=id=>{const old=obj.cover;if(id)obj.cover=id;else delete obj.cover;put(obj);if(old&&old!==id)releasePhoto(old);close();render();toast('Titelbild gespeichert')};
  bg.onclick=e=>{if(e.target===bg||e.target.closest('[data-close]'))close();const b=e.target.closest('[data-id]');if(b)set(b.dataset.id);if(e.target.closest('[data-auto]'))set(null)};
  $('input',bg).onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{toast('Foto wird verarbeitet …');set(await putPhoto(await shrink(f)))}catch(err){toast(err.message)}}}
 function setPhaseDate(pid,k,v){const p=get(pid);p.phases=p.phases||{};if(v)p.phases[k]=v;else delete p.phases[k];put(p);toast('Gespeichert')}
@@ -1510,7 +1512,7 @@ async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','P
  if(k==='restore')restorePlant(p.id);
  if(k==='del'&&await confirmDlg(`„${esc(p.name)}“ löschen? Einträge, die nur diese Pflanze betreffen, werden mitgelöscht.`,'Löschen',true)){
   logsOfPlant(p.id).forEach(l=>{l.plantIds=l.plantIds.filter(x=>x!==p.id);if(!l.plantIds.length&&!l.lighting){(l.photos||[]).forEach(delPhoto);del(l.id)}else put(l)});
-  all('task').filter(t=>(t.plantIds||[]).includes(p.id)).forEach(t=>{const rest=t.plantIds.filter(x=>x!==p.id);t.plantIds=rest.length?rest:null;put(t)});del(p.id);back()}}
+  all('task').filter(t=>(t.plantIds||[]).includes(p.id)).forEach(t=>{const rest=t.plantIds.filter(x=>x!==p.id);t.plantIds=rest.length?rest:null;put(t)});const cv=p.cover;del(p.id);releasePhoto(cv);back()}}
 
 /* ================= Tagebuch-Ansichten ================= */
 const LF=[['all','Alle'],['acts','⚡ Aktionen'],['photos','📷 Fotos'],['notes','📝 Notizen'],['env','🌡️ Klima'],['light','💡 Licht']];
@@ -1658,14 +1660,15 @@ function vGallery(){const f=R.gf||(R.gf={env:'',plant:'',ph:''});
  list=list.filter(({l})=>{if(f.env&&(envLogIds?!envLogIds.has(l.id):l.envId!==f.env))return false;if(f.plant&&!(l.plantIds||[]).includes(f.plant))return false;
   if(f.ph){const ps=(l.plantIds||[]).map(get).filter(Boolean);if(!ps.some(p=>phaseAt(p,l.date.slice(0,10)).k===f.ph))return false}return true}).sort((a,b)=>b.l.date.localeCompare(a.l.date));
  const seen=new Set();list=list.filter(x=>!seen.has(x.id)&&seen.add(x.id));
+ const glim=R.glim||PAGE,total=list.length;list=list.slice(0,glim);
  window._lb=list.map(({id,l})=>{const e=get(l.envId),ps=(l.plantIds||[]).map(get).filter(Boolean);return{id,cap:fmtDay(l.date)+(e?' · '+e.name:'')+(ps.length&&ps.length<=3?' · '+ps.map(p=>p.name).join(', '):'')}});
- let h=bighead('Galerie',`${list.length} Foto${list.length==1?'':'s'}`)+`<div class="wrap"><div class="filters"><select onchange="R.gf.env=this.value;R.gf.plant='';render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${f.env===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select><select onchange="R.gf.plant=this.value;render()"><option value="">Alle Pflanzen</option>${plants.map(p=>`<option value="${p.id}" ${f.plant===p.id?'selected':''}>${esc(p.name)}${p.archived?' (Archiv)':''}</option>`).join('')}</select></div>
- <div class="chips" style="margin-bottom:4px"><button class="chip ${!f.ph?'on':''}" onclick="R.gf.ph='';render()">Alle Phasen</button>${PHASES.map(x=>`<button class="chip ${f.ph===x.k?'on':''}" onclick="R.gf.ph='${x.k}';render()">${x.i} ${x.l}</button>`).join('')}</div>`;
+ let h=bighead('Galerie',`${total} Foto${total==1?'':'s'}`)+`<div class="wrap"><div class="filters"><select onchange="R.gf.env=this.value;R.gf.plant='';R.glim=0;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${f.env===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select><select onchange="R.gf.plant=this.value;R.glim=0;render()"><option value="">Alle Pflanzen</option>${plants.map(p=>`<option value="${p.id}" ${f.plant===p.id?'selected':''}>${esc(p.name)}${p.archived?' (Archiv)':''}</option>`).join('')}</select></div>
+ <div class="chips" style="margin-bottom:4px"><button class="chip ${!f.ph?'on':''}" onclick="R.gf.ph='';R.glim=0;render()">Alle Phasen</button>${PHASES.map(x=>`<button class="chip ${f.ph===x.k?'on':''}" onclick="R.gf.ph='${x.k}';R.glim=0;render()">${x.i} ${x.l}</button>`).join('')}</div>`;
  if(!list.length)return h+`<div class="empty"><div class="big">📷</div>${f.env||f.plant||f.ph?'Keine Fotos für diesen Filter.':'Noch keine Fotos. Tippe auf ＋ → Foto.'}</div></div>`;
  let last='';h+=`<div class="gallery">`;
  list.forEach(({id,l},i)=>{const m=l.date.slice(0,7);if(m!==last){last=m;h+=`<div style="grid-column:1/-1;padding:14px 6px 4px;font-weight:700">${new Date(m+'-15T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</div>`}
   h+=`<button onclick="lightbox(window._lb,${i})">${img(id,'loading="lazy"')}<span>${fmtShort(l.date)}</span></button>`});
- return h+`</div></div>`}
+ return h+`</div>`+(total>glim?`<button class="btn block" style="margin-top:10px" onclick="showMore('glim',${glim+PAGE})">Weitere Fotos anzeigen <span class="muted">· ${glim} von ${total}</span></button>`:'')+`</div>`}
 function calendarPlantDates(){
  const groups=new Map(),add=(key,event,p)=>{if(!groups.has(key))groups.set(key,{...event,key,plantIds:[]});groups.get(key).plantIds.push(p.id)};
  for(const p of all('plant')){
