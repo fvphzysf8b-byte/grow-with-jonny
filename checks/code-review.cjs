@@ -1304,6 +1304,100 @@ test('Ertrag pro Watt mit Dimmung und Sortenbewertung', () => isolated(async pag
  const st=await page.evaluate(()=>get('gs'));assert.equal(st.rating,4);assert.equal(st.rSmell,null);assert.equal(st.again,'ja');
  const card=await page.locator('.entry',{hasText:'Gelato'}).innerText();assert.match(card,/★★★★☆/);assert.match(card,/1,11 g\/W/);assert.match(card,/Wieder anbauen: Ja/);
 }));
+test('Code-Prüfung 09.12: Bearbeiten erhält alte Plan-/Phasendaten, Löschen fragt nach, Licht-Erinnerung und Pflanzenreste',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{const d=n=>addDays(ymd(),n);
+  await put({id:'pl',type:'plan',name:'Plan',tank:40,products:['Core'],stages:[{key:'s1',name:'Blüte',phases:['flower'],from:1,to:null,amounts:{Core:[24,26]},ec:[1300,1500],ph:[5.8,6]},{key:'s2',name:'Wachstum',phases:['veg'],from:1,to:null,amounts:{Core:[20,22]},ec:[1100,1300],ph:[5.8,6]}]});
+  const a=get('a');a.planId='pl';a.planPct=80;await put(a);
+  await put({id:'mixlog',type:'log',envId:'a',plantIds:['plant'],date:d(-30)+'T09:00',acts:['water','feed'],water:{ph:6.1},nutrients:[{name:'Peters',dose:1.5,unit:'g/L'}],mixName:'Peters Bloom',photos:[]});
+  await put({id:'planlog',type:'log',envId:'a',plantIds:['plant'],date:d(-5)+'T09:00',acts:['water','feed'],water:{ec:1400},nutrients:[{name:'Core',dose:25,unit:'g/Tank'}],planStage:{planId:'pl',key:'s2',name:'Wachstum',ec:[1100,1300],ph:[5.8,6],pct:100},photos:[]});
+  await put({id:'phaselog',type:'log',envId:'a',plantIds:['plant'],date:d(-20)+'T10:00',acts:['phase'],phase:'veg',photos:[]});
+  const p=get('plant');p.phases.veg=d(-18);await put(p);
+  await put({id:'mx',type:'mix',name:'Peters Bloom',items:[]});await put({id:'pp',type:'pestp',name:'Neemöl'});
+ });
+ const editNote=async(id,text)=>{await page.evaluate(id=>editLog(get(id)),id);await page.locator('.overlay [name=note]').fill(text);await saveSheet(page)};
+ await editNote('mixlog','nur Notiz');assert.equal(await page.evaluate(()=>get('mixlog').planStage),undefined,'Alter Mix-Eintrag bekommt keine heutige Planstufe');
+ await editNote('planlog','nur Notiz');assert.deepEqual(await page.evaluate(()=>get('planlog').planStage),{planId:'pl',key:'s2',name:'Wachstum',ec:[1100,1300],ph:[5.8,6],pct:100},'Damalige Stufe und Stärke bleiben');
+ const fixed=await page.evaluate(()=>get('plant').phases.veg);await editNote('phaselog','nur Notiz');
+ assert.equal(await page.evaluate(()=>get('plant').phases.veg),fixed,'Korrigiertes Phasendatum bleibt beim Notiz-Ändern');
+ await page.evaluate(()=>editLog(get('phaselog')));await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-25)+'T10:00'));await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('plant').phases.veg),await page.evaluate(()=>addDays(ymd(),-25)),'Geändertes Eintragsdatum setzt die Phase weiterhin');
+ for(const [open,label] of [["editMix(get('mx'))",'Mix'],["editPest(get('pp'))",'Mittel']]){await page.evaluate(open);await page.locator('.overlay [data-del]').click();await page.locator('.dlgbg').waitFor();await answerDialog(page,'no');assert.ok(await page.evaluate(l=>l==='Mix'?!!get('mx'):!!get('pp'),label),label+' bleibt nach Abbrechen');await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'hidden'})}
+ await page.evaluate(async()=>{await put({id:'gone',type:'env',kind:'grow',name:'Weg',order:7});await put({id:'ap',type:'plant',name:'Archiviert',envId:'gone',archived:true,phases:{veg:addDays(ymd(),-5),done:ymd()}});del('gone');restorePlant('ap')});
+ assert.equal(await page.evaluate(()=>get('ap').envId),null,'Zurückgeholte Pflanze ohne gelöschtes Zelt');assert.ok(await page.evaluate(()=>jarPlants().some(p=>p.id==='ap')));
+ await page.evaluate(()=>put({id:'lt',type:'task',title:'Licht',act:'light',envId:'b',due:ymd(),done:false}));const before=await page.evaluate(()=>all('log').length);
+ await page.evaluate(()=>toggleTask('lt'));await page.locator('.overlay [data-light-editor]').waitFor();assert.equal(await page.evaluate(()=>all('log').length),before,'Kein leerer Eintrag');
+ await page.locator('.overlay [data-light-note]').fill('Zweite Lampe');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('lt').done),true);assert.ok(await page.evaluate(()=>all('log').some(l=>l.lighting&&l.note==='Zweite Lampe')));
+ await page.evaluate(async()=>{await put({id:'tp',type:'plant',name:'Kurz',envId:'a',phases:{veg:ymd()}});await put({id:'tk',type:'task',title:'Kontrolle',act:'inspect',envId:'a',plantIds:['tp'],due:ymd(),done:false});go({v:'plant',id:'tp',tab:'log'})});
+ await page.evaluate(()=>{plantMenu()});await page.locator('.dlgbg [data-k=del]').click();await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>get('tk').plantIds),null,'Erinnerung verweist nicht mehr auf gelöschte Pflanze');
+ await page.evaluate(()=>{const e=get('a');e.lamps=[{id:'l1',name:'LED 720',maxWatt:720,dimmable:true,percent:null,enabled:true,started:'',measuredWatt:null}];put(e);editLighting('a')});
+ const range=page.locator('.overlay [data-lamp-range]').first();assert.equal(await range.getAttribute('data-unset'),'','Offene Dimmung erkennbar');await page.locator('.overlay [data-lamp-unset]').waitFor();
+ await range.fill('40');assert.equal(await page.locator('.overlay [data-lamp-percent]').first().inputValue(),'40');assert.equal(await page.locator('.overlay [data-lamp-unset]').count(),0);
+}));
+test('Harvest cleanup is tent-scoped and waits for the last plant', () => isolated(async page => {
+ const harvest = async (id, destination = 'dry') => {
+  await page.evaluate(id => stageFlow('drying', { plantIds: [id] }), id);
+  await page.locator('.overlay [name=to]').selectOption(destination);
+  await saveSheet(page);
+ };
+ await page.evaluate(async () => {
+  for (const [id, envId] of [['flower1','b'],['flower2','b'],['flower3','a']]) {
+   await put({ id, envId, type:'plant', name:id, phases:{ flower:addDays(ymd(),-20) } });
+  }
+ });
+ await harvest('flower1');
+ assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean').length), 0);
+ await harvest('flower2');
+ const task = await page.evaluate(() => all('task').find(t => t.act === 'clean'));
+ assert.equal(task.envId, 'b');
+ assert.equal(task.due, await page.evaluate(() => ymd()));
+ assert.equal(await page.evaluate(() => plantsIn('b').length), 0);
+ await page.locator('.task').filter({ hasText: 'Gründliche Reinigung' }).getByRole('button', { name: 'Erledigt' }).click();
+ await page.waitForFunction(id => get(id).done, task.id);
+ assert.deepEqual(await page.evaluate(id => {
+  const log = get(get(id).logId);
+  return [log.acts, log.envId, log.plantIds];
+ }, task.id), [['clean'], 'b', []]);
+ await harvest('flower3');
+ assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean').length), 1, 'Eine weitere Pflanze ist noch in Zelt A');
+ await page.evaluate(async () => {
+  await put({ id:'next', envId:'b', type:'plant', name:'Neuer Run', phases:{ flower:addDays(ymd(),-15) } });
+ });
+ await harvest('next', '');
+ assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean').length), 1, 'Beim Trocknen im Blühzelt bleibt es belegt');
+ await page.evaluate(() => stageFlow('curing', { plantIds:['next'] }));
+ await saveSheet(page);
+ assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean' && t.envId === 'b').length), 2);
+}));
+
+test('Harvest review opens after saving and remains per harvest in the strain library', () => isolated(async page => {
+ await page.evaluate(async () => {
+  await put({ id:'bloom', type:'plant', name:'F1', strain:'Test-Sorte', envId:'b', phases:{ flower:addDays(ymd(),-25) } });
+  await put({ id:'previous', type:'log', envId:'dry', date:addDays(ymd(),-10)+'T12:00', acts:['harvest','phase'], phase:'drying', plantIds:['bloom'] });
+  stageFlow('drying', { envId:'b' });
+ });
+ await saveSheet(page);
+ await page.locator('.toast').getByRole('button',{ name:'Ernte bewerten' }).click();
+ for(const [field,score] of [['rSmell',4],['rTaste',5],['rEffect',3]]) {
+  await page.locator(`.overlay label:has(input[name=${field}][value="${score}"])`).click();
+ }
+ await page.locator('.overlay [name=again]').selectOption('ja');
+ await saveSheet(page);
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ await page.evaluate(() => go({v:'strains'}));
+ const card=page.locator('.entry',{hasText:'Test-Sorte'});
+ assert.match(await card.innerText(),/Geruch 4\/5 · Geschmack 5\/5 · Wirkung 3\/5 · Wieder anbauen: Ja/);
+ await card.click();
+ await page.getByText('Erntebewertungen (2)',{ exact:true }).click();
+ await page.locator('[data-harvest-review="1"]').click();
+ await page.locator('.overlay label:has(input[name=rSmell][value="2"])').click();
+ await saveSheet(page);
+ assert.deepEqual(await page.evaluate(() => all('harvestReview').map(r => r.rSmell).sort()),[2,4]);
+ assert.match(await card.innerText(),/Geruch 4\/5/);
+}));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
