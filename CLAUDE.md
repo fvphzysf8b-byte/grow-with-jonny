@@ -84,7 +84,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 - Klima als deutlich sichtbares Paar aus rotem Thermometer und eigenständigem blauem Luftfeuchte-Tropfen anzeigen, auch in kleinen Anzeigen und Knöpfen.
 
-- „Zuletzt“: standardmäßig letzte 30 Tage, Filter „7 Tage“, „30 Tage“ und „Alle“. Zunächst fünf neueste Einträge, danach jeweils bis zu zehn weitere per Knopf. Filterwechsel setzt die sichtbare Anzahl auf fünf zurück; Tagesgruppierung bleibt.
+- „Zuletzt“: standardmäßig letzte 50 Tage, Filter „7 Tage“, „50 Tage“ und „Alle“. Zunächst 30 neueste Einträge, danach jeweils bis zu zehn weitere per Knopf. Filterwechsel setzt die sichtbare Anzahl auf fünf zurück; Tagesgruppierung bleibt.
 
 ## Lesbarkeitsprüfung (07.12.2026)
 - Eintragstexte und Notizen mit 16 px, kräftigerer Schrift und 1,55 Zeilenhöhe. Symbole in der Eintragsüberschrift 28 px, neben Detailzeilen 26 px; mehrzeilige Texte stehen eingerückt neben dem Symbol.

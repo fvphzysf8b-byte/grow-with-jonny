@@ -992,7 +992,7 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script>
 "use strict";
 const APP_VERSION='1.0.19';
-const APP_BUILD=102;
+const APP_BUILD=103;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1194,11 +1194,11 @@ function showMore(key,n){R[key]=n;render()}
 function ctx(){if(R.v==='env')return{envId:R.id};if(R.v==='plant'){const p=get(R.id);return{envId:p.envId,plantIds:[p.id]}}return{}}
 
 /* ================= Heute ================= */
-const RECENT_INITIAL_LIMIT=30;
+const RECENT_INITIAL_LIMIT=30,RECENT_DEFAULT_DAYS=50;/* Nutzerwunsch 10.12.2026: Standard 50 Tage, 30 Einträge */
 function setRecentPeriod(days){R.recentDays=days;R.recentLimit=RECENT_INITIAL_LIMIT;render()}
 function vToday(){
  const es=envs();
- const today=ymd(),days=[7,30,0].includes(R.recentDays)?R.recentDays:0,since=days?addDays(today,1-days):null;
+ const today=ymd(),days=[7,RECENT_DEFAULT_DAYS,0].includes(R.recentDays)?R.recentDays:RECENT_DEFAULT_DAYS,since=days?addDays(today,1-days):null;
  const recent=all('log').filter(l=>l.date&&(!since||l.date.slice(0,10)>=since)&&l.date.slice(0,10)<=today).sort(byDate);
  const recentLimit=Math.max(RECENT_INITIAL_LIMIT,R.recentLimit||0),shown=Math.min(recentLimit,recent.length);
  let h=bighead('Heute',new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),`<button class="ib" onclick="go({v:'cal'})" aria-label="Kalender">${IC.cal}</button>`)+`<div class="wrap">`;
@@ -1207,7 +1207,7 @@ function vToday(){
  if(!es.length)return h+`<section class="welcome-art"><div class="eyebrow">Grow with Jonny</div><h2>Dein Garten. Dein Rhythmus.</h2><p>Beobachtungen sammeln. Fortschritte sehen. Alles an einem Ort.</p></section>`+setupCard()+`</div>`;
  h+=`<div class="h2">Deine Zelte</div><div class="egrid">`+es.map(e=>envCard(e,false)).join('')+`</div>`;
  const jars=jarPlants();if(jars.length)h+=`<div class="card small">🫙 <b>${jars.length}</b> im Glas (Curing) · <button style="color:var(--accent)" onclick="tab('garden')">ansehen</button></div>`;
- h+=`<section class="recent-activity" aria-label="Letzte Einträge"><div class="h2">Zuletzt</div><div class="chips" role="group" aria-label="Zeitraum">${[[7,'7 Tage'],[30,'30 Tage'],[0,'Alle']].map(([n,label])=>`<button class="chip ${days===n?'on':''}" aria-pressed="${days===n}" onclick="setRecentPeriod(${n})">${label}</button>`).join('')}</div>`;
+ h+=`<section class="recent-activity" aria-label="Letzte Einträge"><div class="h2">Zuletzt</div><div class="chips" role="group" aria-label="Zeitraum">${[[7,'7 Tage'],[RECENT_DEFAULT_DAYS,RECENT_DEFAULT_DAYS+' Tage'],[0,'Alle']].map(([n,label])=>`<button class="chip ${days===n?'on':''}" aria-pressed="${days===n}" onclick="setRecentPeriod(${n})">${label}</button>`).join('')}</div>`;
  if(recent.length){h+=`<div class="muted small" style="margin:8px 4px">${shown} von ${recent.length} Einträgen</div>`+recentByTent(recentUnits(recent.slice(0,shown)));
   if(shown<recent.length)h+=`<button class="btn block" style="margin-top:12px" onclick="showMore('recentLimit',${recentLimit+10})">Weitere ${Math.min(10,recent.length-shown)} anzeigen</button>`;
  }else h+=`<div class="card muted small" style="margin-top:10px">Keine Einträge im gewählten Zeitraum.</div>`;
