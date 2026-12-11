@@ -1,0 +1,38 @@
+[
+  {
+    "theme": "light",
+    "before": {
+      "height": 209.46875,
+      "metricFont": "20px",
+      "stampFont": "14px",
+      "summaryHeight": 44,
+      "text": "Temperatur 24 °C Luftfeuchte 45 % VPD 1,3 kPa gestern · gemessen bei Licht an ✓ Im Zielbereich (Blüte) Enzyme: ✓ vor 5 T gegeben Licht ca. 720 W"
+    },
+    "after": {
+      "height": 177.578125,
+      "metricFont": "20px",
+      "stampFont": "14px",
+      "summaryHeight": 44,
+      "text": "Temperatur 24 °C Luftfeuchte 45 % VPD 1,3 kPa gestern · gemessen bei Licht an ✓ Im Zielbereich (Blüte) Enzyme: ✓ vor 5 T gegeben Licht ca. 720 W"
+    },
+    "savedPixels": 31.890625
+  },
+  {
+    "theme": "dark",
+    "before": {
+      "height": 209.46875,
+      "metricFont": "20px",
+      "stampFont": "14px",
+      "summaryHeight": 44,
+      "text": "Temperatur 24 °C Luftfeuchte 45 % VPD 1,3 kPa gestern · gemessen bei Licht an ✓ Im Zielbereich (Blüte) Enzyme: ✓ vor 5 T gegeben Licht ca. 720 W"
+    },
+    "after": {
+      "height": 177.578125,
+      "metricFont": "20px",
+      "stampFont": "14px",
+      "summaryHeight": 44,
+      "text": "Temperatur 24 °C Luftfeuchte 45 % VPD 1,3 kPa gestern · gemessen bei Licht an ✓ Im Zielbereich (Blüte) Enzyme: ✓ vor 5 T gegeben Licht ca. 720 W"
+    },
+    "savedPixels": 31.890625
+  }
+]

@@ -1,0 +1,522 @@
+{
+  "layouts": 60,
+  "checks": [
+    {
+      "width": 320,
+      "theme": "light",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "light",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "light",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "dark",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "dark",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 665,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "light",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "light",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "dark",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "dark",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 986,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "route": {
+        "v": "today"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "route": {
+        "v": "garden",
+        "gt": "envs"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-a",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-b",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-c",
+        "tab": "plants"
+      }
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "route": {
+        "v": "env",
+        "id": "preview-d",
+        "tab": "plants"
+      }
+    }
+  ],
+  "interactions": [
+    "open tent",
+    "climate editor",
+    "lighting editor"
+  ],
+  "offlineAssets": true,
+  "browserErrors": []
+}

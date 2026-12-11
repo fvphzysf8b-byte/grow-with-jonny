@@ -1,0 +1,89 @@
+{
+  "savedDate": "2026-12-08",
+  "status": "assigned-and-published",
+  "request": "kannst du bitte alle drei speichern und dann schlage ich dir vor wie du sie einsetzt?",
+  "driveFolderUid": "a76e85e0-ccd1-4457-96ae-4cc8ec027b21",
+  "driveFolderPath": "Grow with Jonny/Zelthintergründe/2026-12-08",
+  "files": [
+    {
+      "name": "01-Oxfordstoff-Reissverschluss-Original.webp",
+      "createdUid": "036eb307-6701-43c0-bfa2-656d101693e8",
+      "url": "https://gcdn.picsart.com/pipeline-output/0f9997ff-ccd6-4e94-97aa-4bc853e01bc3.webp",
+      "durability": "durable"
+    },
+    {
+      "name": "01-Oxfordstoff-Reissverschluss-Appvorschau.png",
+      "createdUid": "500a7d9e-d48f-47fc-a964-fe557e775bb7",
+      "url": "https://gcdn.picsart.com/picsart-mcp/a7ef11ad-f119-4732-a78b-a295b4de0b5e.png",
+      "durability": "durable"
+    },
+    {
+      "name": "02-Diamant-Innenfutter-Original.webp",
+      "createdUid": "9bb73f2f-958e-4199-88e0-bd84d8f71ffc",
+      "url": "https://gcdn.picsart.com/pipeline-output/d00f3ff5-5863-4921-ab96-a23993649e2b.webp",
+      "durability": "durable"
+    },
+    {
+      "name": "02-Diamant-Innenfutter-Appvorschau.png",
+      "createdUid": "319c6850-872a-48e3-b4f6-2a334d05fc41",
+      "url": "https://gcdn.picsart.com/picsart-mcp/fbf8e9c3-88ee-4df0-9213-60b3c291b499.png",
+      "durability": "durable"
+    },
+    {
+      "name": "03-Zeltkante-Innenfutter-Original.webp",
+      "createdUid": "320481c1-5ca4-443e-a295-70f0c7adaf83",
+      "url": "https://gcdn.picsart.com/pipeline-output/9e78151e-a835-4702-b99f-7a48d775959d.webp",
+      "durability": "durable"
+    },
+    {
+      "name": "03-Zeltkante-Innenfutter-Appvorschau.png",
+      "createdUid": "4569b5d5-7638-4ef7-b26b-144b21129a62",
+      "url": "https://gcdn.picsart.com/picsart-mcp/b5de6fd9-b9ac-4b5a-996b-c8b2cad86492.png",
+      "durability": "durable"
+    }
+  ],
+  "localVariants": [
+    {
+      "number": 1,
+      "id": "oxford",
+      "name": "Oxfordstoff mit Reißverschluss",
+      "original": "oxford.webp",
+      "preview": "preview-oxford.png"
+    },
+    {
+      "number": 2,
+      "id": "mylar",
+      "name": "Silbernes Diamant-Innenfutter",
+      "original": "mylar.webp",
+      "preview": "preview-mylar.png"
+    },
+    {
+      "number": 3,
+      "id": "door",
+      "name": "Zeltkante mit Innenfutter",
+      "original": "door.webp",
+      "preview": "preview-door.png"
+    }
+  ],
+  "generationCreditsUsed": 6,
+  "approvedGenerationCreditLimit": 10,
+  "savingCreditsUsed": 0,
+  "remainingGenerationCredits": 4,
+  "productionChanged": false,
+  "placement": {
+    "theme": "light",
+    "overview": "oxford",
+    "tentDetail": "door",
+    "preserveTentColors": true,
+    "unusedSaved": [
+      "mylar"
+    ]
+  },
+  "release": {
+    "version": "1.0.1",
+    "build": 84,
+    "pullRequest": "https://github.com/fvphzysf8b-byte/grow-with-jonny/pull/27",
+    "mergeCommit": "3e03dd237a3ba0d5ad15de87bdafed0032614d35",
+    "deployment": "verified-live"
+  }
+}

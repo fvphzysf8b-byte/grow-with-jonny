@@ -1,0 +1,55 @@
+{
+  "model": "gpt-image-2.6-sunburst",
+  "budgetCredits": 10,
+  "spentCredits": 3,
+  "remainingCredits": 7,
+  "assets": [
+    {
+      "id": "fine",
+      "label": "Feiner Zeltstoff",
+      "scene": "A flat, full-bleed UI background material swatch, viewed perfectly straight on: very finely woven high-density technical tent fabric, pale mint grey, densely interlaced microfiber threads with an almost imperceptible small ripstop grid. The weave is much finer and calmer than coarse burlap. Uniform gentle diffuse illumination, subtle tactile depth, no shiny reflections, no perspective, no large folds. The entire rectangle is a usable fabric texture.",
+      "type": "image",
+      "url": "https://gcdn.picsart.com/pipeline-output/2508f3de-eb93-4c1e-9631-5094a4b4ce5a.webp",
+      "downloadUrl": "https://gcdn.picsart.com/pipeline-output/2508f3de-eb93-4c1e-9631-5094a4b4ce5a.webp?download=true&download_file_name=gpt-image-2.6-sunburst.webp",
+      "mimeType": "image/webp",
+      "model": "gpt-image-2.6-sunburst",
+      "summary": "Image generated with GPT Image 2.6 Sunburst"
+    },
+    {
+      "id": "softshell",
+      "label": "Glattes Softshell",
+      "scene": "A flat, full-bleed UI background material swatch, viewed perfectly straight on: premium matte waterproof softshell tent textile in pale mint grey, smooth softly coated surface, extremely fine grain. Two broad very shallow diagonal flowing folds only along the far left and right edges, the central eighty percent flat and calm. Gentle diffuse illumination, luxurious restrained material, no specular glare or perspective.",
+      "type": "image",
+      "url": "https://gcdn.picsart.com/pipeline-output/81d589d8-ef3a-422e-92c6-c3a7818b9c42.webp",
+      "downloadUrl": "https://gcdn.picsart.com/pipeline-output/81d589d8-ef3a-422e-92c6-c3a7818b9c42.webp?download=true&download_file_name=gpt-image-2.6-sunburst.webp",
+      "mimeType": "image/webp",
+      "model": "gpt-image-2.6-sunburst",
+      "summary": "Image generated with GPT Image 2.6 Sunburst"
+    },
+    {
+      "id": "leaf",
+      "label": "Dezente Blattprägung",
+      "scene": "A flat, full-bleed UI background material swatch, viewed perfectly straight on: smooth matte technical tent textile in pale mint grey with a restrained tone-on-tone embossed botanical leaf-vein motif. Fine flowing leaf contours cluster lightly at the top-left and bottom-right corners only, no leaf silhouettes and no dark outlines. Central eighty percent calm and nearly plain. Gentle diffuse illumination with very shallow relief and fine microfiber grain.",
+      "type": "image",
+      "url": "https://gcdn.picsart.com/pipeline-output/2c6a1c8b-6f5a-4775-9413-15673e38d033.webp",
+      "downloadUrl": "https://gcdn.picsart.com/pipeline-output/2c6a1c8b-6f5a-4775-9413-15673e38d033.webp?download=true&download_file_name=gpt-image-2.6-sunburst.webp",
+      "mimeType": "image/webp",
+      "model": "gpt-image-2.6-sunburst",
+      "summary": "Image generated with GPT Image 2.6 Sunburst"
+    }
+  ],
+  "jobs": [
+    {
+      "workflow": "openai-images-generate",
+      "id": "65f21739-9a19-48f7-a519-caf97e148e1d"
+    },
+    {
+      "workflow": "openai-images-generate",
+      "id": "29151b42-bd58-440e-8887-4fc973892cb0"
+    },
+    {
+      "workflow": "openai-images-generate",
+      "id": "d2bb5708-a60b-46b0-8982-ef2d839cb8ac"
+    }
+  ]
+}

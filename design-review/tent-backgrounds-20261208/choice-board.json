@@ -1,0 +1,29 @@
+{
+  "title": "Welcher Zelt-Look gefällt dir am besten?",
+  "notes": "Echte Zeltmaterialien als Vorbild, mit hellen Leseflächen und den bisherigen Zeltfarben.",
+  "selection": "one",
+  "scenes": [
+    {
+      "id": "oxford",
+      "label": "1 · Oxfordstoff & Reißverschluss",
+      "previewUrl": "https://gcdn.picsart.com/picsart-mcp/a7ef11ad-f119-4732-a78b-a295b4de0b5e.png"
+    },
+    {
+      "id": "mylar",
+      "label": "2 · Silbernes Diamant-Innenfutter",
+      "previewUrl": "https://gcdn.picsart.com/picsart-mcp/fbf8e9c3-88ee-4df0-9213-60b3c291b499.png"
+    },
+    {
+      "id": "door",
+      "label": "3 · Zeltkante mit Innenfutter",
+      "previewUrl": "https://gcdn.picsart.com/picsart-mcp/b5de6fd9-b9ac-4b5a-996b-c8b2cad86492.png"
+    }
+  ],
+  "budgetCredits": 10,
+  "totalSpentCredits": 6,
+  "remainingCredits": 4,
+  "selected": null,
+  "keptVariants": ["oxford", "mylar", "door"],
+  "status": "all-three-saved-awaiting-user-placement",
+  "productionChanged": false
+}

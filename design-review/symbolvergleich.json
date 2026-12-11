@@ -1,0 +1,268 @@
+[
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Düngen",
+    "previous": "🧪",
+    "proposal": "Nährstoffflasche mit Kolben",
+    "reason": "Unterscheidet Nährstoffe klarer von Enzymen und vom Aktivkohlefilter."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Klima",
+    "previous": "🌡️",
+    "proposal": "Thermometer mit Tropfen",
+    "reason": "Zeigt Temperatur und Luftfeuchte gemeinsam."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Foto",
+    "previous": "📷",
+    "proposal": "Kamera mit pinkem Akzent",
+    "reason": "Das vertraute Motiv bleibt; Pink passt zur Fotofunktion."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Notiz",
+    "previous": "📝",
+    "proposal": "Notizblock mit graublauem Stift",
+    "reason": "Die Bedeutung bleibt direkt erkennbar."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Erinnern",
+    "previous": "🔔",
+    "proposal": "Orange Glocke",
+    "reason": "Die vorhandene Erinnerungsfarbe bleibt erhalten."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Messen",
+    "previous": "📏",
+    "proposal": "Pflanze neben Maßstab",
+    "reason": "Verdeutlicht das Messen der Pflanzenhöhe."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Beschneiden",
+    "previous": "✂️",
+    "proposal": "Violette Gartenschere",
+    "reason": "Bleibt von Training mit Pflanzenbindung unterscheidbar."
+  },
+  {
+    "group": "A · Pflege und Einträge",
+    "name": "Netz spannen",
+    "previous": "🕸️",
+    "proposal": "Olivgrünes Stütznetz",
+    "reason": "Das Pflanzennetz lässt sich ohne Spinnen-Assoziation erkennen."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Keimung",
+    "previous": "🫘",
+    "proposal": "Aufbrechender Samen mit Wurzel",
+    "reason": "Ein einzelner keimender Samen passt genauer als Bohnen."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Sämling",
+    "previous": "🌱",
+    "proposal": "Zwei Keimblätter",
+    "reason": "Der vertraute junge Austrieb bleibt erhalten."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Wachstum",
+    "previous": "🌿",
+    "proposal": "Größere, belaubte Pflanze",
+    "reason": "Zeigt eine spätere Entwicklungsstufe als der Sämling."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Blüte",
+    "previous": "🌸",
+    "proposal": "Rosa-violette Blüte",
+    "reason": "Die bisherige Blütenfarbe bleibt wiedererkennbar."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Trocknung",
+    "previous": "🍂",
+    "proposal": "Aufgehängte Pflanzenteile",
+    "reason": "Zeigt einen Trocknungsprozess statt fallender Herbstblätter."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Curing",
+    "previous": "🫙",
+    "proposal": "Verschlossenes Glas mit trockenem Pflanzenmaterial",
+    "reason": "Behält das bereits passende Glas-Motiv."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Ernte",
+    "previous": "🌾 / ⚖️",
+    "proposal": "Erntekorb und Waage",
+    "reason": "Verbindet Ernte und Gewicht ohne Getreide-Motiv."
+  },
+  {
+    "group": "B · Phasen, Ernte und Probleme",
+    "name": "Problem",
+    "previous": "🐛",
+    "proposal": "Beschädigtes Blatt mit Ausrufezeichen",
+    "reason": "Deckt allgemeine Pflanzenprobleme ab, nicht nur Schädlinge."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Kalender",
+    "previous": "📅",
+    "proposal": "Kalender mit Blatt",
+    "reason": "Die bekannte Kalenderform bleibt erhalten."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Sorten-Bibliothek",
+    "previous": "🧬",
+    "proposal": "Stilisierte RNA-Helix",
+    "reason": "Greift auf Wunsch die genetische Bedeutung der Sortenbibliothek auf."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Düngeplan",
+    "previous": "📋",
+    "proposal": "Checkliste mit Tropfen",
+    "reason": "Unterscheidet Plan und einfache Notiz."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Archiv",
+    "previous": "📦",
+    "proposal": "Archivbox mit Blattmarkierung",
+    "reason": "Behält die vertraute Archiv-Metapher."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Backup exportieren",
+    "previous": "💾",
+    "proposal": "Gesicherter Ordner mit eingehendem Pfeil",
+    "reason": "Zeigt das Sichern einer Datei; die Beschriftung bleibt zur Klarheit wichtig."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Backup importieren",
+    "previous": "📥",
+    "proposal": "Ordner mit ausgehender Datei",
+    "reason": "Zeigt das Laden aus einer vorhandenen Sicherung."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Löschen",
+    "previous": "🗑️",
+    "proposal": "Papierkorb mit rotem Deckel",
+    "reason": "Rot und Papierkorb bleiben als Warnsignal erkennbar."
+  },
+  {
+    "group": "C · Planung, Bibliothek und Daten",
+    "name": "Cloud-Synchronisierung",
+    "previous": "☁️",
+    "proposal": "Wolke mit Kreispfeilen",
+    "reason": "Die Pfeile verdeutlichen den Abgleich."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Abluft",
+    "previous": "🌀",
+    "proposal": "Rohrlüfter mit Luftschlauch",
+    "reason": "Zeigt echte Ablufttechnik."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Umluft",
+    "previous": "🌬️",
+    "proposal": "Clip-Ventilator",
+    "reason": "Unterscheidet die Luftbewegung im Zelt von der Abluft."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Aktivkohlefilter",
+    "previous": "🧪",
+    "proposal": "Zylindrischer Kohlefilter",
+    "reason": "Vermeidet die bisherige Doppelbelegung mit Düngen."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Luftbefeuchter",
+    "previous": "💧",
+    "proposal": "Befeuchter mit Nebel",
+    "reason": "Zeigt das Gerät und seine Aufgabe."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Entfeuchter",
+    "previous": "🏜️",
+    "proposal": "Gerät mit Wassertank",
+    "reason": "Ist konkreter als eine trockene Wüstenlandschaft."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Heizung",
+    "previous": "🔥",
+    "proposal": "Heizkörper mit Wärmewellen",
+    "reason": "Zeigt elektrische Wärme statt einer offenen Flamme."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Kühlung",
+    "previous": "❄️",
+    "proposal": "Klimagerät mit kühlem Luftstrom",
+    "reason": "Unterscheidet das Gerät von einem allgemeinen Kältesymbol."
+  },
+  {
+    "group": "D · Ausrüstung und Klima",
+    "name": "Zusatzlicht / Licht an",
+    "previous": "💡 / ☀️",
+    "proposal": "Leuchtendes LED-Panel",
+    "reason": "Ergänzt das bereits freigegebene ausgeschaltete Panel."
+  },
+  {
+    "group": "E · Versorgung und Status",
+    "name": "Bewässerung",
+    "previous": "🚿",
+    "proposal": "Tropfschlauch",
+    "reason": "Passt besser zu einer Bewässerungsanlage als eine Dusche."
+  },
+  {
+    "group": "E · Versorgung und Status",
+    "name": "Controller / Sensor",
+    "previous": "🎛️",
+    "proposal": "Sensorgerät mit Fühler",
+    "reason": "Verdeutlicht Messung und Steuerung im Zelt."
+  },
+  {
+    "group": "E · Versorgung und Status",
+    "name": "Sonstige Ausrüstung",
+    "previous": "🔧",
+    "proposal": "Schraubenschlüssel und Schraubendreher",
+    "reason": "Bleibt ein allgemein verständliches Werkzeugmotiv."
+  },
+  {
+    "group": "E · Versorgung und Status",
+    "name": "Kontrolle",
+    "previous": "🔍",
+    "proposal": "Lupe über einem Blatt",
+    "reason": "Betont die Sichtkontrolle der Pflanze."
+  },
+  {
+    "group": "E · Versorgung und Status",
+    "name": "Wiederholen",
+    "previous": "🔁",
+    "proposal": "Orange Kreispfeile",
+    "reason": "Unterscheidet Terminwiederholung vom türkisfarbenen Phasenwechsel."
+  },
+  {
+    "group": "E · Versorgung und Status",
+    "name": "Offline",
+    "previous": "📴 / ☁️",
+    "proposal": "Durchgestrichene Wolke",
+    "reason": "Zeigt fehlende Cloud-Verbindung ohne Handy-Assoziation."
+  }
+]

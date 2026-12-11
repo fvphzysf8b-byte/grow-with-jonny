@@ -1,0 +1,91 @@
+{
+  "brief": {
+    "said": [
+      "Für alle Abwehrmittel passende Icons bauen und ersetzen",
+      "Passend zu den übrigen Symbolen"
+    ],
+    "read": [
+      "Gelbtafeln & Blautafeln",
+      "Knoblauchsud",
+      "Neemöl",
+      "Netzschwefel",
+      "Nikotin",
+      "Purolyte"
+    ],
+    "assumed": [
+      "Original Picsart icon family as the style reference",
+      "One six-icon sheet, transparent background, then technical slicing into individual 128px WebP assets"
+    ]
+  },
+  "model": "gpt-image-2.6-sunburst",
+  "reference": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png",
+  "params": {
+    "prompt": "STYLE — A transparent sprite sheet of six illustrated garden-app icons. No cinematic scene, no photography, no people. Match the supplied existing app icons: muted but clear greens, amber/gold, soft red, cyan/blue, warm ivory and neutral grey. Preserve their softly sculpted materials and gentle highlights. framed for 4:3 academy.\n\nONE transparent sprite sheet, exactly 3 columns by 2 rows, SIX SEPARATE ICONS. All six cells identical size, centers evenly spaced, generous empty gutter and transparent outer margin. Equal perceived scale, crisp simple silhouettes readable at 28 px, no text, no labels, no frames, no tiles, no ground plane, no cast shadows outside each icon. Top-left: two sticky insect trap cards, one yellow and one blue, on short stems, tiny dark insect dots. Top-middle: one ivory garlic bulb with a clove and a small clear sprayer containing pale garlic infusion. Top-right: one amber oil dropper bottle with a green cap, a fresh green leaf and a single golden oil droplet. Bottom-left: one short open white powder jar with a yellow lid and a small heap of yellow sulfur powder, simple bold shape. Bottom-middle: one amber bottle with a dark cap and a red band beside one broad brown tobacco leaf, no cigarette, no text. Bottom-right: one clean cyan and white liquid bottle beside a clear blue droplet, distinct from the oil bottle. Match IMAGE 1's soft plastic/material detail, color saturation, viewing angle and friendly compact proportions. IMAGE 1 is STYLE ONLY; do not copy any of its existing subjects or its labels.\n\nIMAGE 1 — The app's approved existing icon family. Match these exact rounded softly shaded forms and visual proportions; do not reproduce the reference sheet or its labels.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: The six illustrated icon subjects, isolated in their own grid cells, with no overlapping objects. Midground: Empty transparent gutter between 3 columns and 2 rows; equal perceived icon sizes. Background: Transparent alpha; no scenery, solid backdrop, tiles, captions or frames.\n\nColorful softly sculpted 3D emoji-like garden app icon family, rounded shapes, gentle highlights, slight three-quarter perspective, precisely match the icon artwork in IMAGE 1. This is a grid of six small icons, not a photograph or cinematic scene.\n\nMatch IMAGE 1 as the existing icon STYLE reference, with identical gentle material shading, line softness, saturation and viewing angle.\n\nNo text, labels, frame, extra scale anchor, floor or backdrop. Transparent background.\n\n0-1s\nFull sprite sheet. Top row: yellow-and-blue sticky traps, garlic infusion, neem oil. Bottom row: sulfur powder jar, nicotine bottle with tobacco leaf, cyan Purolyte bottle and blue droplet. camera locked off on sticks, no movement of any kind for the whole shot. The camera is on Exactly six softly sculpted 3D emoji-like garden product icons, in a precise three-column, two-row grid. All six icon motifs completely visible, each centered in its own cell with generous transparent outer margin.",
+    "aspectRatio": "4:3",
+    "resolution": "1K",
+    "quality": "low",
+    "imageUrls": [
+      "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    ],
+    "extra": {
+      "complexity": "low",
+      "background": "transparent",
+      "outputFormat": "png"
+    },
+    "count": 1
+  },
+  "promptToken": "pfc1_f651f8f624d30e690ca39e04",
+  "iterationPlan": "One inexpensive six-icon draft. Show the icons together against the existing family before choosing whether the draft is sufficient or a higher resolution is needed.",
+  "quote": {
+    "draft": 1,
+    "optionalFinal": 4,
+    "balance": 407
+  },
+  "pendingSpends": [],
+  "openDecisions": [],
+  "status": "Published and live verified",
+  "validation": "88/88 isolated app checks passed; light and dark product lists visually inspected",
+  "targetVersion": 79,
+  "spendLimit": {
+    "credits": 5,
+    "consent": "Ja, bis zu 5 Credits insgesamt",
+    "source": "User ask_feedback version 1",
+    "date": "2026-12-08"
+  },
+  "spentCredits": 1,
+  "remainingTaskBudget": 4,
+  "result": {
+    "url": "https://gcdn.picsart.com/pipeline-output/a2011bcd-876e-4cd5-92f3-b4e87ebc7996.png",
+    "driveUid": "fd3760b7-3d9f-4144-8196-58e692035f81",
+    "jobId": "2cac417d-ebe6-488b-9da9-a7f6745986fe"
+  },
+  "approval": {
+    "source": "User message after seeing generated sheet",
+    "words": "ja top und danach inbauen",
+    "date": "2026-12-08",
+    "choice": "Use this draft and integrate"
+  },
+  "technicalProcessing": {
+    "layout": "3 columns, 2 rows",
+    "outputSize": [
+      128,
+      128
+    ],
+    "alphaBoundThreshold": 12,
+    "maxPaintedDimension": 112,
+    "encoding": "lossless WebP",
+    "artisticChanges": "none"
+  },
+  "qualityReview": {
+    "verdict": "keep approved draft",
+    "evidence": [
+      "Existing icon reference and generated sheet inspected with Picsart contact sheets.",
+      "All six isolated assets preserve transparent margins and fit the existing 128px icon format.",
+      "Final list previews inspected in light and dark mode."
+    ],
+    "userApproval": "ja top und danach inbauen"
+  },
+  "pullRequest": "https://github.com/fvphzysf8b-byte/grow-with-jonny/pull/23",
+  "mergeCommit": "1125beeb9da5d1323be5904193853145bd8863ed",
+  "version": 79
+}

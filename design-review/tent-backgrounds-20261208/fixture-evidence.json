@@ -1,0 +1,38 @@
+{
+  "freshTemporaryBrowserProfile": true,
+  "allHttpsNetworkBlockedBeforeLoadingApp": true,
+  "source": "Explicit synthetic fixture objects in render-previews.cjs; no user account, existing browser profile or database export is read.",
+  "authenticated": false,
+  "plantIds": [
+    "preview-p0",
+    "preview-p1",
+    "preview-p2",
+    "preview-p3",
+    "preview-p4",
+    "preview-p5",
+    "preview-p6",
+    "preview-p7",
+    "preview-p8",
+    "preview-p9",
+    "preview-p10"
+  ],
+  "plantNames": [
+    "Pflanze 1",
+    "Pflanze 2",
+    "Pflanze 3",
+    "Pflanze 4",
+    "Pflanze 5",
+    "Pflanze 6",
+    "Pflanze 7",
+    "Pflanze 8",
+    "Pflanze 9",
+    "Pflanze 10",
+    "Pflanze 11"
+  ],
+  "environmentIds": [
+    "preview-a"
+  ],
+  "logIds": [
+    "preview-climate"
+  ]
+}

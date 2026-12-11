@@ -1,0 +1,57 @@
+{
+  "budgetCredits": 10,
+  "totalSpentCredits": 6,
+  "remainingCredits": 4,
+  "assets": [
+    {
+      "id": "oxford",
+      "type": "image",
+      "url": "https://gcdn.picsart.com/pipeline-output/0f9997ff-ccd6-4e94-97aa-4bc853e01bc3.webp",
+      "downloadUrl": "https://gcdn.picsart.com/pipeline-output/0f9997ff-ccd6-4e94-97aa-4bc853e01bc3.webp?download=true&download_file_name=gpt-image-2.6-sunburst.webp",
+      "mimeType": "image/webp",
+      "model": "gpt-image-2.6-sunburst",
+      "summary": "Image generated with GPT Image 2.6 Sunburst",
+      "assetId": "asset-1",
+      "label": "Oxfordstoff mit Reißverschluss",
+      "scene": "Photographic material close-up of a real indoor grow tent exterior, flat orthographic crop, edge-to-edge rectangular texture. Robust black 600D-style Oxford nylon with a clearly visible dense woven structure, a reinforced double-stitched fabric seam and heavy black zipper running vertically along the far right edge. A small realistic black zipper pull sits near the upper right edge. Slight natural tension wrinkles and stitching at the lower corner. Black and charcoal only, no colored illustration, no leaves, no patterns printed on the cloth, no labels or branding. The whole image is tent material, no complete tent object or room."
+    },
+    {
+      "id": "mylar",
+      "type": "image",
+      "url": "https://gcdn.picsart.com/pipeline-output/d00f3ff5-5863-4921-ab96-a23993649e2b.webp",
+      "downloadUrl": "https://gcdn.picsart.com/pipeline-output/d00f3ff5-5863-4921-ab96-a23993649e2b.webp?download=true&download_file_name=gpt-image-2.6-sunburst.webp",
+      "mimeType": "image/webp",
+      "model": "gpt-image-2.6-sunburst",
+      "summary": "Image generated with GPT Image 2.6 Sunburst",
+      "assetId": "asset-1",
+      "label": "Silbernes Diamant-Innenfutter",
+      "scene": "Photographic material close-up of the reflective inside wall of a real indoor grow tent, straight-on edge-to-edge rectangular crop. Silver metallic Mylar-style reflective lining embossed in a distinct small diamond pattern, with soft natural creases and a reinforced dark stitched perimeter just along the far right edge. Clearly recognizable reflective tent liner, diffuse studio illumination and broad silver highlights, no mirror glare or identifiable reflections. Material fills the image. No complete tent object, room, lamp, equipment, plants, lettering or branding."
+    },
+    {
+      "id": "door",
+      "type": "image",
+      "url": "https://gcdn.picsart.com/pipeline-output/9e78151e-a835-4702-b99f-7a48d775959d.webp",
+      "downloadUrl": "https://gcdn.picsart.com/pipeline-output/9e78151e-a835-4702-b99f-7a48d775959d.webp?download=true&download_file_name=gpt-image-2.6-sunburst.webp",
+      "mimeType": "image/webp",
+      "model": "gpt-image-2.6-sunburst",
+      "summary": "Image generated with GPT Image 2.6 Sunburst",
+      "assetId": "asset-1",
+      "label": "Zeltkante mit Innenfutter",
+      "scene": "Photographic material close-up of a real grow-tent doorway edge, nearly orthographic, edge-to-edge horizontal crop. The outer fifteen percent at the left and lower edge is robust black Oxford nylon with double-stitched reinforced binding; a heavy black zipper follows a softly rounded corner between the exterior cloth and silver diamond-embossed reflective inner liner. The silver lining occupies most of the central and right field. Strong visible construction details, realistic thread and zipper teeth, natural low folds. This is a material swatch taken from a real tent, no complete tent silhouette, room, plants, gear, lettering, branding or decorative illustration."
+    }
+  ],
+  "jobs": [
+    {
+      "workflow": "openai-images-generate",
+      "id": "9b7ab9d5-2d97-4317-ba05-b0e4dda80f24"
+    },
+    {
+      "workflow": "openai-images-generate",
+      "id": "ade3f582-7a1a-4073-914a-7733175d6d0d"
+    },
+    {
+      "workflow": "openai-images-generate",
+      "id": "ac989532-336b-49db-a131-819661e9f862"
+    }
+  ]
+}

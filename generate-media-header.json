@@ -1,0 +1,77 @@
+{
+  "brief": {
+    "said": [
+      "Passender Header-Hintergrund mit Picsart",
+      "Aufgaben in den großen Heute-Kopfbereich verschieben"
+    ],
+    "read": [
+      "Bestehende Grüntöne und Lesbarkeit erhalten",
+      "Hell- und Dunkelmodus unterstützen"
+    ],
+    "assumed": [
+      "Dezente botanische Blätter an den Rändern, ruhige Mitte",
+      "Ein Motiv mit je nach Theme angepasster Überlagerung"
+    ]
+  },
+  "iterationPlan": "Ein günstiger Entwurf, danach im echten Header prüfen; zusätzliche Generierung nur mit Freigabe.",
+  "model": "gpt-image-2.6-sunburst",
+  "draft": {
+    "aspectRatio": "16:9",
+    "resolution": "1K",
+    "quality": "low",
+    "complexity": "low",
+    "outputFormat": "webp",
+    "count": 1
+  },
+  "quote": {
+    "draftCredits": 1,
+    "final2KCredits": 3,
+    "balanceCredits": 408
+  },
+  "pendingSpends": [],
+  "openDecisions": [
+    {
+      "id": "image-quality",
+      "question": "Use the existing header image or regenerate at higher resolution?",
+      "recommended": "Use existing draft; sufficient for a softly overlaid header.",
+      "answer": "So übernehmen und veröffentlichen"
+    }
+  ],
+  "spendLimit": {
+    "credits": 4,
+    "consent": "Ja, bis zu 4 Credits insgesamt",
+    "source": "Picsart ask_feedback version 1, user decision",
+    "date": "2026-12-07"
+  },
+  "spentCredits": 1,
+  "remainingTaskBudget": 3,
+  "result": {
+    "url": "https://gcdn.picsart.com/pipeline-output/ab32a415-2f2c-4ed3-a78a-b6291d024a47.webp",
+    "driveUid": "46e65cd5-f480-4d38-b79b-1878fb1b5212",
+    "jobId": "c499c2d9-11ab-471e-837b-7fcd6ccfb6fc",
+    "file": "assets/header-botanical-v75.webp"
+  },
+  "status": "Published and live verified",
+  "prompt": "Create a wide decorative botanical background for the header of the Grow with Jonny garden journal app, landscape 16:9. Refined soft flowing botanical illustration with a few recognizable cannabis leaf silhouettes and fine curved leaf veins confined to the far left and right outer edges, subtle organic paper-like grain, gentle pale mint, sage green and muted teal palette with a tiny hint of cool blue. The central 70 percent must remain nearly empty, uniform pale mint, very low contrast and calm for readable interface text. Elegant cohesive app artwork, softly layered, no dramatic lighting. No lettering, no logo, no icons, no UI, no border, no watermark. It must crop well into a shallow wide header and also a taller mobile header, with edge leaves still visible but never competing with foreground text.",
+  "webOptimization": {
+    "tool": "cwebp",
+    "quality": 82,
+    "dimensions": [
+      1824,
+      1024
+    ]
+  },
+  "qualityReview": {
+    "verdict": "keep",
+    "evidence": [
+      "Generated motif viewed with Picsart contact sheet: soft edge leaves, no lettering or UI, quiet middle.",
+      "Integrated light preview at 665px and dark preview at 390px inspected: text remains clear; task cards stay opaque.",
+      "Responsive header tests cover 320, 390, 665, 899, 900 and 1280px in both themes."
+    ],
+    "challenger": "The 1824×1024 draft is sufficient for a softly overlaid header. No extra generation is technically needed."
+  },
+  "pullRequest": "https://github.com/fvphzysf8b-byte/grow-with-jonny/pull/19",
+  "validation": "75/75 checks passed",
+  "version": 75,
+  "mergeCommit": "3141247ec0a7a659d6fdda3174c8b7ef2858e7d3"
+}
