@@ -49,7 +49,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1822,6 +1822,59 @@ test('Growroom: independent of tents and readable on mobile/dark layouts',()=>is
   await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('[data-room-id] .room-todo-note img').count(),0);
  }
 }));
+
+test('Product symbols: names, manual overrides and safe expandable fallback',()=>isolated(async page=>{
+ const names=['Gelbtafeln','Blautafeln','Gelbtafeln & Blautafeln','Plagron Coco 50 L','Dünger','CANNAZYM','PowerZyme','Destilliertes Wasser','pH Down','pH-Minus','pH Senker','pH-','Neues Produkt'];
+ assert.deepEqual(await page.evaluate(names=>names.map(n=>productSymbolKey(n)),names),['yellowTrap','blueTrap','pestTraps','cocoBag','feed','enzyme','enzyme','distilledWater','phDown','phDown','phDown','phDown','note']);
+ assert.equal(await page.evaluate(()=>productSymbolKey({name:'Gelbtafeln',iconKey:'blueTrap'})),'blueTrap');
+ assert.equal(await page.evaluate(()=>productSymbolKey({name:'Gelbtafeln',iconKey:'../../bad'})),'yellowTrap');
+ await page.evaluate(async()=>{await putFormItems([{id:'special',type:'stockProduct',name:'Eigener Zusatz',category:'Zusätze',unit:'ml',iconKey:'enzyme'}]);});
+ assert.equal(await page.evaluate(()=>productSymbolKey({name:'Eigener Zusatz'})),'enzyme');
+ assert.equal(await page.evaluate(()=>productSymbolKey({name:'Andere Bezeichnung',productId:'special'})),'enzyme');
+ assert.deepEqual(await page.evaluate(()=>[PICSART_EMOJI['📋'],PICSART_EMOJI['🔧'],PICSART_EMOJI['📥']]),['plan','tools','import']);
+ assert.deepEqual(await page.evaluate(()=>['Gelbtafeln','Blautafeln','Gelbtafeln & Blautafeln'].map(pestSymbolKey)),['yellowTrap','blueTrap','pestTraps']);
+}));
+test('Product symbols: shopping selection survives receipt, reload and reorder',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'inventory'});editBuyItem()});
+ await page.locator('.overlay [name=name]').fill('Mein neues Produkt');
+ await page.locator('.overlay [name=iconKey]').selectOption('phDown');
+ assert.equal(await page.locator('[data-product-preview] img').getAttribute('data-symbol'),'phDown');
+ await saveSheet(page);
+ const id=await page.evaluate(()=>buyItems()[0].id);assert.equal(await page.evaluate(id=>get(id).iconKey,id),'phDown');
+ await page.locator('[data-buy-check]').click();await page.locator('.inventory-group').first().locator('summary').click();await page.locator('[data-receive]').waitFor();await page.locator('[data-receive]').click();await saveSheet(page);
+ const pid=await page.evaluate(id=>stockReceipt(id).productId,id);assert.equal(await page.evaluate(id=>get(id).iconKey,pid),'phDown');
+ await page.reload();await page.locator('.tabbar').waitFor();
+ await page.evaluate(id=>{go({v:'inventory',tab:'stock'});reorderStock(id)},pid);
+ assert.equal(await page.locator('.overlay [name=iconKey]').inputValue(),'phDown');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(id=>editStockProduct(id),pid);await page.locator('.overlay [name=iconKey]').selectOption('distilledWater');await saveSheet(page);
+ assert.equal(await page.locator(`[data-product-id="${pid}"] .inventory-title b img`).getAttribute('data-symbol'),'distilledWater');
+ assert.equal(await page.evaluate(id=>stockBalance(id),pid),1);
+ assert.equal(await page.evaluate(id=>get(id).iconKey,pid),'distilledWater');
+ assert.equal(await page.evaluate(id=>all('stockProduct').find(x=>x.id===id).iconKey,pid),'distilledWater');
+}));
+test('Product symbols: nutrient picker preserves amounts and works across small and dark layouts',()=>isolated(async page=>{
+ await page.evaluate(()=>editLog({envId:'a',plantIds:['plant'],acts:['feed']}));
+ const row=page.locator('#nrows .nrow').first();await row.locator('[name=nname]').fill('Unbekannter Zusatz');await row.locator('[name=ndose]').fill('0');
+ await row.locator('[data-nsymbol]').click();await page.locator('[data-symbol-choice=phDown]').click();
+ assert.equal(await row.locator('[data-nsymbol] img').getAttribute('data-symbol'),'phDown');
+ await row.locator('[data-nsymbol]').click();await page.locator('.overlay').last().locator('[data-x]').click();
+ assert.deepEqual(await page.evaluate(()=>readRows(document.querySelector('.overlay'))),[{name:'Unbekannter Zusatz',dose:0,unit:'ml/L',iconKey:'phDown'}]);
+ for(const width of [320,390,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});await page.evaluate(t=>{document.documentElement.dataset.theme=t},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No page overflow');
+  const a=await row.locator('[name=nname]').boundingBox(),b=await row.locator('[data-nsymbol]').boundingBox();assert.ok(a.width>100&&b.width>=44);
+  if(width===390)await page.screenshot({path:'/tmp/product-nutrient-'+theme+'.png',fullPage:true});
+ }
+ await saveSheet(page);const saved=await page.evaluate(()=>all('log').find(l=>l.nutrients?.some(n=>n.name==='Unbekannter Zusatz')));
+ assert.deepEqual(saved.nutrients,[{name:'Unbekannter Zusatz',dose:0,unit:'ml/L',iconKey:'phDown'}]);
+ await page.evaluate(id=>editLog(get(id)),saved.id);assert.equal(await page.locator('#nrows [data-nsymbol] img').first().getAttribute('data-symbol'),'phDown');await page.locator('.overlay [data-x]').click();
+ for(const route of [{v:'inventory'},{v:'inventory',tab:'stock'},{v:'inventory',tab:'places'}])for(const width of [320,390,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});await page.evaluate(({route,theme})=>{setTheme(theme);go(route);editBuyItem(null,{name:'Plagron Coco 50 L'})},{route,theme});
+  assert.equal(await page.locator('[data-product-preview] img').getAttribute('data-symbol'),'cocoBag');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));if(width===390&&route.tab==='stock')await page.screenshot({path:'/tmp/product-form-'+theme+'.png',fullPage:true});await page.locator('.overlay [data-x]').click();
+ }
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

@@ -992,12 +992,13 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <div id="app"></div>
 <script src="storage.js"></script>
 <script src="inventory.js"></script>
+<script src="product-icons.js"></script>
 <script src="maintenance.js"></script>
 <script src="room-todos.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.29';
-const APP_BUILD=113;
+const APP_VERSION='1.0.30';
+const APP_BUILD=114;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1151,7 +1152,7 @@ function photosOf(list){const out=[];list.forEach(l=>(l.photos||[]).forEach(id=>
 function plantCover(pid){const p=get(pid);if(p&&p.cover)return p.cover;const l=logsOfPlant(pid).find(l=>l.photos&&l.photos.length);return l?l.photos[0]:null}
 function envCover(eid){const e=get(eid);if(e&&e.cover)return e.cover;const l=logsOfEnv(eid).find(l=>l.photos&&l.photos.length);return l?l.photos[0]:null}
 function vpd(t,rh){if(t==null||rh==null)return null;const svp=x=>.6108*Math.exp(17.27*x/(x+237.3));return Math.max(0,svp(t-2)-svp(t)*rh/100)}
-function nutrientNames(){const s=new Set();all('log').forEach(l=>(l.nutrients||[]).forEach(n=>n.name&&s.add(n.name)));mixes().forEach(m=>(m.items||[]).forEach(n=>n.name&&s.add(n.name)));return[...s].sort()}
+function nutrientNames(){const s=new Set();all('log').forEach(l=>(l.nutrients||[]).forEach(n=>n.name&&s.add(n.name)));mixes().forEach(m=>(m.items||[]).forEach(n=>n.name&&s.add(n.name)));stockProducts().forEach(p=>p.name&&s.add(p.name));return[...s].sort()}
 function envPhase(e){if(e.kind==='dry')return'drying';const c={};plantsIn(e.id).forEach(p=>{const k=curPhase(p).k;if(k==='drying'||k==='curing')return;c[k]=(c[k]||0)+1});let b=null;for(const k in c)if(!b||c[k]>c[b])b=k;return b}
 function climateCheck(t,h,phase){const tg=TARGET[phase],v=vpd(t,h),iss=[];if(!tg)return{tg,v,iss};
  if(t!=null){if(t<tg.t[0])iss.push('zu kalt');else if(t>tg.t[1])iss.push('zu warm')}
@@ -1556,7 +1557,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,te
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ecin!=null)p.push(k('Ausgang')+' '+fmtN(w.ecin,0)+' µS');if(w.ec!=null)p.push('EC '+fmtN(w.ec,0)+' µS');
   const nw=x=>'<span class="nowrap">'+x+'</span>';
   if(w.rph!=null||w.rec!=null){const r=[w.rph!=null?'pH '+fmtN(w.rph,2):null,w.rec!=null?'EC '+fmtN(w.rec,0)+' µS':null].filter(Boolean);p.push(nw(k('Runoff')+' '+r[0])+(r[1]?' '+nw(r[1]):''))}L.push(line('💧',p.map(x=>x.startsWith('<span class="nowrap">')?x:nw(x)).join('&nbsp;· ')||'Gegossen'))}
- if(l.nutrients&&l.nutrients.length)L.push(line('🧪',(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>esc(n.name)+(n.dose!=null?' <span class="nowrap">'+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L'))+'</span>':'')).join(', ')));
+ if(l.nutrients&&l.nutrients.length)L.push(line('🧪',(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>productIcon(n,'feed')+' '+esc(n.name)+(n.dose!=null?' <span class="nowrap">'+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L'))+'</span>':'')).join(', ')));
  if(l.addons&&l.addons.length)L.push(line('🧫',l.addons.map(x=>esc(x.name)+': '+esc(x.product)).join(' · ')));
  if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push(line('📋',esc(q.name)+(q.pct&&q.pct!==100?' · '+q.pct+' %':'')+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':'')))}
  if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push(line('🌡️',p.map(x=>'<span class="nowrap">'+x+'</span>').join('&nbsp;· ')+(lt?'&nbsp;· '+lightTag(lt):'')))}
@@ -1793,6 +1794,8 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','📱 Wie iPhone/Mac']].map(([k,l])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div></div>
  <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${envs().length} Zelte · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
 function pestSymbolKey(product){
+ const explicit=validProductSymbol(product?.iconKey);if(explicit)return explicit;
+ const specific=productSymbolKey(product,'defense');if(['yellowTrap','blueTrap','pestTraps'].includes(specific))return specific;
  const name=(typeof product==='string'?product:product?.name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/gelbtafel|blautafel|klebtafel/.test(name))return'pestTraps';
  if(/knoblauch/.test(name))return'pestGarlic';
@@ -1990,9 +1993,9 @@ function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
  (ms.length?ms.map(m=>`<button data-color="feed" class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">🧪 ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}${m.ph!=null?' · pH '+fmtN(m.ph,2):''}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
  `<button data-color="feed" class="btn primary block" onclick="editMix()">+ Neuer Mix</button></div>`}
-function nrow(n={}){return `<div class="nrow"><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit">${['ml/L','g/L','%','g/Tank','ml/Tank'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="font-size:15px;width:30px" aria-label="Produkt entfernen" data-rm>✕</button></div>`}
-const readRows=root=>$$('.nrow',root).map(r=>({name:$('[name=nname]',r).value.trim(),dose:num($('[name=ndose]',r).value),unit:$('[name=nunit]',r).value})).filter(n=>n.name);
-function bindRows(box){$$('[data-rm]',box).forEach(b=>b.onclick=()=>b.parentElement.remove())}
+function nrow(n={}){return `<div class="nrow" data-product-symbol="${validProductSymbol(n.iconKey)}"><button type="button" class="nutrient-symbol" data-nsymbol aria-label="Produktsymbol wählen">${productIcon(n,'feed')}</button><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit">${['ml/L','g/L','%','g/Tank','ml/Tank'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="font-size:15px;width:30px" aria-label="Produkt entfernen" data-rm>✕</button></div>`}
+const readRows=root=>$$('.nrow',root).map(r=>({name:$('[name=nname]',r).value.trim(),dose:num($('[name=ndose]',r).value),unit:$('[name=nunit]',r).value,...(validProductSymbol(r.dataset.productSymbol)?{iconKey:r.dataset.productSymbol}:{})})).filter(n=>n.name);
+function bindRows(box){$$('[data-rm]',box).forEach(b=>b.onclick=()=>b.parentElement.remove());bindNutrientSymbols(box)}
 function editMix(m){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${m?'Mix bearbeiten':'Neuer Mix'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Name</div><input name="name" value="${esc(m?m.name:'')}" placeholder="z. B. Blüte Woche 3">
@@ -2577,6 +2580,7 @@ applyTheme();
 /* Visual replacements only: stored emoji values and native form options stay intact. */
 const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "water": "Nährlösung", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "growLight": "Zusatzlicht", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
 Object.assign(PICSART_ICONS,{"pestTraps": "Gelbtafeln & Blautafeln", "pestGarlic": "Knoblauchsud", "pestNeem": "Neemöl", "pestSulfur": "Netzschwefel", "pestNicotine": "Nikotin", "pestPurolyte": "Purolyte"});
+Object.assign(PICSART_ICONS,{yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',cocoBag:'Coco-Sack',distilledWater:'Destilliertes Wasser',phDown:'pH Down'});
 Object.assign(PICSART_ICONS,{shopping:'Bestellliste',roomTodo:'Growraum-To-dos',stockIn:'Wareneingang',stock:'Lagerbestand',stockPlace:'Lagerplatz',clean:'Reinigung',substrate:'Substrat',reorder:'Nachkaufen',stockTransfer:'Umbuchen',tidy:'Ordnung'});
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);

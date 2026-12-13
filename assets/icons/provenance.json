@@ -363,6 +363,63 @@
       "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
       "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nTwo neatly stacked sage-green and ivory plastic storage boxes with blank ivory label holders. No lettering.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
       "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "yellowTrap.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/c37573c0-f74a-4bb4-a5a9-f9e7ec712a55.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne bright golden-yellow rectangular sticky insect trap card with gently rounded corners, two tiny dark fly silhouettes and a small hanging hole. Only one yellow card, never a blue card.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha.",
+      "backgroundRemovalModel": "picsart-sod-v8-2",
+      "processedSourceUrl": "https://gcdn.picsart.com/cloud-storage/5bb0b4d4-88e0-4aca-bf16-bb68b81c509e.png"
+    },
+    {
+      "file": "blueTrap.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/e5bc628b-65c5-45a2-ab1b-c51c17fee202.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne vivid sky-blue rectangular sticky insect trap card with gently rounded corners, two tiny dark fly silhouettes and a small hanging hole. Only one blue card, never a yellow card.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "cocoBag.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/13b4ebb6-0e7b-4066-9a28-3b73b4a64ecb.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne upright filled commercial coco substrate bag, warm ivory packaging with a large sage-green front panel and dark green base, small coconut and brown coco fibers emblem. A stylized symbol for a Plagron coco sack, no invented brand lettering or copied logo. Recognizably packaged substrate, not an open burlap sack.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "distilledWater.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/fc0549a9-d625-4849-991e-7792ee90c0ab.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne translucent pale-blue rectangular distilled-water jerrycan with integrated top handle and blue screw cap, clear water visible, blank ivory label with one blue water-drop emblem. No watering can.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "phDown.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/da510a70-4c65-480d-992b-00cb044d0cc2.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne compact coral-red pH-lowering solution bottle with a safety screw cap, ivory label with one large downward arrow and small blue droplet emblem. No letters, no numbers, no warning text. Distinct from a green fertilizer bottle.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
     }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",
