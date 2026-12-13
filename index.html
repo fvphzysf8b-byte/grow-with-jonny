@@ -996,8 +996,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-todos.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.23';
-const APP_BUILD=107;
+const APP_VERSION='1.0.24';
+const APP_BUILD=108;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2690,8 +2690,8 @@ function todayHeaderTasks(){
  const today=ymd(),open=all('task').filter(t=>!t.done);
  const due=open.filter(t=>!t.due||t.due<=today).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
  const soon=open.filter(t=>t.due&&t.due>today&&t.due<=addDays(today,3)).sort((a,b)=>a.due.localeCompare(b.due));
- const addons=addonDueRows(envs()),filters=filterReminderRows(),roomDue=roomReminderRows(),roomSoon=roomReminderRows(true),hasDue=due.length||addons||filters||roomDue;
- return `<section class="header-task-panel" aria-labelledby="header-tasks-title"><div class="header-task-heading"><h2 id="header-tasks-title">${hasDue?'Aufgaben':soon.length||roomSoon?'Demnächst':'Aufgaben'}</h2><button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>${hasDue||soon.length||roomSoon?`<div class="header-task-list" tabindex="0" role="region" aria-label="Aufgaben und nächste Erinnerungen">${due.map(taskRow).join('')}${addons}${filters}${roomDue}${hasDue&&(soon.length||roomSoon)?'<h3 class="header-task-soon">Demnächst</h3>':''}${soon.map(taskRow).join('')}${roomSoon}</div>`:'<p class="header-tasks-clear" role="status">✓ Heute ist nichts fällig.</p>'}</section>`;
+ const addons=addonDueRows(envs()),filters=filterReminderRows(),stock=stockReminderRows(),roomDue=roomReminderRows(),roomSoon=roomReminderRows(true)+filterSoonRows(),hasDue=due.length||addons||filters||stock||roomDue;
+ return `<section class="header-task-panel" aria-labelledby="header-tasks-title"><div class="header-task-heading"><h2 id="header-tasks-title">${hasDue?'Aufgaben':soon.length||roomSoon?'Demnächst':'Aufgaben'}</h2><button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>${hasDue||soon.length||roomSoon?`<div class="header-task-list" tabindex="0" role="region" aria-label="Aufgaben und nächste Erinnerungen">${due.map(taskRow).join('')}${addons}${filters}${stock}${roomDue}${hasDue&&(soon.length||roomSoon)?'<h3 class="header-task-soon">Demnächst</h3>':''}${soon.map(taskRow).join('')}${roomSoon}</div>`:'<p class="header-tasks-clear" role="status">✓ Heute ist nichts fällig.</p>'}</section>`;
 }
 
 function makeHeader(title,sub='',right='',menu='',withBack=false){
@@ -2702,7 +2702,8 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  if(view==='today'){
   const due=all('task').filter(t=>!t.done&&(!t.due||t.due<=ymd())).length+envs().filter(e=>e.kind!=='dry'&&plantsIn(e.id).length).reduce((n,e)=>n+addonsOf(e).filter(a=>(a.interval||7)!==1&&addonStatus(e,a).due).length,0);
   const goals=headerFlowerGroups(activePlants()),next=goals[0],flowering=goals.reduce((n,g)=>n+g.count,0);
-  facts=[fact(due+filterDueTents().length+roomDueTodos().length,'heute fällig',false,due+filterDueTents().length+roomDueTodos().length>0),fact(flowering,flowering===1?'Pflanze in Blüte':'Pflanzen in Blüte'),next?fact('ca. '+fmtFlowerTarget(next.target.date),next.target.reached?'Blüteziel erreicht':'Nächstes Blüteziel',true,false,'go('+JSON.stringify({v:'env',id:next.envId,tab:'plants'})+')',next.envName):fact('—','Blüteziel',true,false,'','Keine Blüte aktiv')];
+  const dueAll=due+filterDueTents().length+roomDueTodos().length+(stockReorder().length?1:0);
+  facts=[fact(dueAll,'heute fällig',false,dueAll>0),fact(flowering,flowering===1?'Pflanze in Blüte':'Pflanzen in Blüte'),next?fact('ca. '+fmtFlowerTarget(next.target.date),next.target.reached?'Blüteziel erreicht':'Nächstes Blüteziel',true,false,'go('+JSON.stringify({v:'env',id:next.envId,tab:'plants'})+')',next.envName):fact('—','Blüteziel',true,false,'','Keine Blüte aktiv')];
   subtitle=new Date().toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' · '+envs().length+(envs().length===1?' Zelt':' Zelte')+' · '+activePlants().length+(activePlants().length===1?' Pflanze':' Pflanzen');
   actions=headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
  }else if(view==='garden'){
@@ -2715,7 +2716,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  }else if(view==='roomTodos'){
   title='Growraum-To-dos';subtitle='Ordnung, Reinigung, Belüftung und Montage.';facts=[fact(roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben'),fact(roomDueTodos().length,'heute fällig')];
  }else if(view==='inventory'){
-  title='Inventar & Bestellliste';subtitle='Gemeinsam einkaufen und Vorräte im Blick behalten.';facts=[fact(buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length,'noch kaufen'),fact(stockProducts().length,'Lagerartikel')];
+  title='Inventar & Bestellliste';subtitle='Gemeinsam einkaufen und Vorräte im Blick behalten.';facts=[fact(openBuyItems().length,'noch kaufen'),fact(stockProducts().length,'Lagerartikel'),fact(stockProducts().filter(stockLow).length,'am Mindestbestand',false,stockReorder().length>0,'openReorderList()')];
  }else if(view==='more'){
   title='Deine App';subtitle='Düngepläne, Einstellungen und deine Datensicherung.';facts=[fact(plans().length,'Düngepläne'),fact(mixes().length,'Nährstoff-Mixe'),fact(session?'Aktiv':'Lokal','Cloud-Sync',true)];actions=headerButton('Backup exportieren',IC.more,'exportData()');
  }else if(view==='env'&&env){
