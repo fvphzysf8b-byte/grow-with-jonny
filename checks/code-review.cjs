@@ -1634,6 +1634,12 @@ test('Storage places: failed transfer keeps both places unchanged and retry book
  assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),500);assert.equal(await page.evaluate(()=>all('stockPlace').length),0);
  await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),450);assert.equal(await page.evaluate(()=>all('stockMove').filter(m=>m.reason==='transfer').length),1);
 }));
+test('Storage places: custom purchased units stay visible and fixed in the product editor',()=>isolated(async page=>{
+ await putCustomUnit();
+ async function putCustomUnit(){await page.evaluate(()=>putFormItems([{id:'custom-unit',type:'stockProduct',name:'Beutel Erde',unit:'Beutel',category:'Substrat'},{id:'custom-in',type:'stockMove',productId:'custom-unit',amount:3,place:'',created:new Date().toISOString()}]));}
+ await page.evaluate(()=>editStockProduct('custom-unit'));assert.equal(await page.locator('.overlay [name=unit]').inputValue(),'Beutel');assert.ok(await page.locator('.overlay [name=unit]').isDisabled());await page.locator('.overlay [name=note]').fill('Unveränderte Einheit');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('custom-unit').unit,stockBalance('custom-unit')]),['Beutel',3]);
+}));
 test('Storage places and filter controls fit mobile and dark layouts',()=>isolated(async page=>{
  await seedStock(page);await page.evaluate(()=>putFormItems([{id:'filter-init',type:'filterService',envId:'b',date:ymd(),mode:'adjust',baseRuns:3,coveredRuns:[],created:new Date().toISOString()}]));
  for(const width of [390,1280])for(const theme of ['light','dark'])for(const route of [{v:'inventory',tab:'places'},{v:'inventory',tab:'stock'},{v:'today'},{v:'env',id:'b',tab:'equip'}]){
