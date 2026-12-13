@@ -1570,6 +1570,59 @@ test('Inventory mobile/dark layouts, search and additive cloud records',()=>isol
  await page.evaluate(()=>inventoryTab('stock'));await page.locator('[data-inventory-search]').fill('Schrank');assert.equal(await page.locator('[data-product-id]').count(),1);
  await page.locator('[data-inventory-search]').fill('Nichts');assert.equal(await page.locator('[data-product-id]').count(),0);
 }));
+test('Lager 13.12: Mindestbestand schlägt Nachkaufen vor, verknüpft den Einkauf und erinnert nur einmal',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>editStockProduct('stock'));
+ await page.locator('.overlay [name=minStock]').fill('-1');await page.locator('.overlay [data-s]').click();await page.getByText('Bitte einen Mindestbestand ab 0 eintragen oder das Feld leer lassen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=minStock]').fill('600');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('stock').minStock,stockReorder().map(p=>p.id)]),[600,['stock']]);
+ assert.ok(await page.locator('[data-product-id=stock] [data-stock-min]').isVisible());
+ await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-stock-reminder]').count(),1);
+ await page.locator('[data-stock-reminder] .grow1').click();assert.deepEqual(await page.evaluate(()=>[R.v,R.tab,R.lowOnly]),['inventory','stock',true]);
+ await page.locator('[data-reorder]').click();
+ assert.deepEqual(await page.evaluate(()=>['name','quantity','unit'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Enzyme','100','ml']);
+ await saveSheet(page);
+ const buy=await page.evaluate(()=>openBuyItems()[0]);assert.equal(buy.productId,'stock');
+ assert.equal(await page.evaluate(()=>stockReorder().length),0);assert.ok(await page.locator('[data-stock-listed]').isVisible());assert.equal(await page.locator('[data-reorder]').count(),0);
+ await page.evaluate(()=>tab('today'));assert.equal(await page.locator('[data-stock-reminder]').count(),0);
+ await page.evaluate(id=>putFormItems([{...get(id),bought:true}]),buy.id);await page.evaluate(id=>receivePurchase(id),buy.id);
+ assert.equal(await page.locator('.overlay [name=product]').inputValue(),'stock');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editStockProduct('stock'));await page.locator('.overlay [name=minStock]').fill('');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('stock').minStock,stockLow(get('stock'))]),[null,false]);
+ await page.evaluate(()=>{editStockProduct('stock')});await page.locator('.overlay [name=minStock]').fill('0');await saveSheet(page);assert.equal(await page.evaluate(()=>stockLow(get('stock'))),false,'Mindestbestand 0 meldet erst bei leerem Lager');
+}));
+test('Lager 13.12: Bestellliste nach Shop gruppiert und als Text teilbar',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const t=Date.now();await putFormItems([{id:'s1',type:'shopping',name:'Coco',quantity:2,unit:'Säcke',shop:'Baumarkt',note:'Je 50 L',created:new Date(t-3000).toISOString()},{id:'s2',type:'shopping',name:'Enzyme',quantity:1,unit:'Flaschen',shop:'Growshop',created:new Date(t-2000).toISOString()},{id:'s3',type:'shopping',name:'Klebeband',quantity:1,unit:'Stück',created:new Date(t-1000).toISOString()},{id:'s4',type:'shopping',name:'Töpfe',quantity:5,unit:'Stück',shop:' baumarkt ',created:new Date(t).toISOString()}]);
+  Object.defineProperty(navigator,'share',{configurable:true,value:async d=>{window.shared=d}});go({v:'inventory'})});
+ assert.deepEqual(await page.locator('[data-shop-group] .inventory-shop-head b').allTextContents(),['baumarkt · 2','Growshop · 1','Ohne Shop · 1']);
+ await page.locator('[data-share-list]').click();const text=await page.evaluate(()=>window.shared.text);
+ assert.ok(text.startsWith('Bestellliste · '));assert.ok(text.includes('baumarkt\n• Töpfe · 5 Stück\n• Coco · 2 Säcke · Je 50 L'));assert.ok(text.includes('Ohne Shop\n• Klebeband · 1 Stück'));
+ await page.locator('[data-shop-group=growshop] [data-share-shop]').click();assert.ok(!(await page.evaluate(()=>window.shared.text)).includes('Coco'));
+ await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('blockiert'))}});});
+ await page.locator('[data-share-list]').click();assert.ok((await page.locator('.overlay [data-share-text]').inputValue()).includes('Growshop\n• Enzyme · 1 Flaschen'));await page.locator('.overlay [data-x]').click();
+ await page.evaluate(async()=>{for(const id of ['s1','s2','s4'])await putFormItems([{...get(id),bought:true}]);render()});assert.equal(await page.locator('[data-shop-group]').count(),0,'Ohne Shopangaben keine Gruppenköpfe');
+ for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+}));
+test('Filter 13.12: Vorwarnung bei 2/3 Runs und optionale Abbuchung eines Ersatzfilters',()=>isolated(async page=>{
+ await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
+ await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-filter-soon=b]').count(),1);assert.equal(await page.locator('[data-filter-env=b]').count(),0);
+ await page.evaluate(()=>putFormItems([{id:'spare',type:'stockProduct',name:'Aktivkohlefilter 125',unit:'Stück',category:'Zubehör'},{id:'spare-in',type:'stockMove',productId:'spare',amount:2,place:'Regal',reason:'in',created:new Date().toISOString()},{id:'tape',type:'stockProduct',name:'Klebeband',unit:'Stück'},{id:'tape-in',type:'stockMove',productId:'tape',amount:1,place:'',reason:'in',created:new Date().toISOString()}]));
+ await page.evaluate(()=>render());assert.equal(await page.locator('[data-filter-soon]').count(),0,'Ersatzfilter im Lager: keine Vorwarnung');
+ await page.evaluate(()=>go({v:'env',id:'b',tab:'equip'}));assert.match(await page.locator('[data-filter-spare]').textContent(),/Ersatzfilter im Lager: Aktivkohlefilter 125 · 2 Stück · Regal/);
+ await page.evaluate(()=>editFilterService('b','replace'));
+ assert.equal(await page.locator('.overlay [name=spare]').inputValue(),JSON.stringify(['spare','Regal']));
+ await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[filterState('b').count,stockBalance('spare'),all('stockMove').filter(m=>m.filterServiceId).length]),[0,1,1]);
+ await page.evaluate(()=>editFilterService('b','replace'));await page.locator('.overlay [name=spare]').selectOption('');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[1,3]);
+ await page.evaluate(()=>editFilterService('b','replace'));
+ await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'spare',amount:-1,place:'Regal',reason:'out',created:new Date().toISOString()}]));
+ await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Lagerartikel ist an dem Lagerplatz nicht mehr vorrätig. Bitte neu auswählen',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[0,3]);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
+ await page.evaluate(()=>tab('today'));assert.equal(await page.locator('[data-filter-soon=b]').count(),1);
+ await page.locator('[data-filter-soon=b] .grow1').click();assert.equal(await page.locator('.overlay [name=name]').inputValue(),'Aktivkohlefilter · Zelt B');await saveSheet(page);
+ assert.equal(await page.locator('[data-filter-soon]').count(),0,'Ersatzfilter auf der Bestellliste: keine Vorwarnung');
+}));
 test('Filter runs: third complete run reminds only its tent and confirmed change resets',()=>isolated(async page=>{
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
  await page.evaluate(async()=>{for(const id of ['flower-one','flower-two'])await putFormItems([{id,type:'plant',name:id,envId:'b',phases:{flower:addDays(ymd(),-30)}}]);await putFormItems([{id:'young',type:'plant',name:'Bleibt vegetativ',envId:'b',phases:{veg:ymd()}}]);stageFlow('drying',{plantIds:['flower-one']});});
