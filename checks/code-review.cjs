@@ -1602,26 +1602,32 @@ test('Lager 13.12: Bestellliste nach Shop gruppiert und als Text teilbar',()=>is
  await page.evaluate(async()=>{for(const id of ['s1','s2','s4'])await putFormItems([{...get(id),bought:true}]);render()});assert.equal(await page.locator('[data-shop-group]').count(),0,'Ohne Shopangaben keine Gruppenköpfe');
  for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
 }));
-test('Filter 13.12: Vorwarnung bei 2/3 Runs und optionale Abbuchung eines Ersatzfilters',()=>isolated(async page=>{
+test('Filter 13.12: Granulat-Vorwarnung bei 2/3 Runs und optionale Abbuchung der eingetragenen Menge',()=>isolated(async page=>{
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-filter-soon=b]').count(),1);assert.equal(await page.locator('[data-filter-env=b]').count(),0);
- await page.evaluate(()=>putFormItems([{id:'spare',type:'stockProduct',name:'Aktivkohlefilter 125',unit:'Stück',category:'Zubehör'},{id:'spare-in',type:'stockMove',productId:'spare',amount:2,place:'Regal',reason:'in',created:new Date().toISOString()},{id:'tape',type:'stockProduct',name:'Klebeband',unit:'Stück'},{id:'tape-in',type:'stockMove',productId:'tape',amount:1,place:'',reason:'in',created:new Date().toISOString()}]));
- await page.evaluate(()=>render());assert.equal(await page.locator('[data-filter-soon]').count(),0,'Ersatzfilter im Lager: keine Vorwarnung');
- await page.evaluate(()=>go({v:'env',id:'b',tab:'equip'}));assert.match(await page.locator('[data-filter-spare]').textContent(),/Ersatzfilter im Lager: Aktivkohlefilter 125 · 2 Stück · Regal/);
+ assert.match(await page.locator('[data-filter-soon=b]').textContent(),/Aktivkohle-Granulat besorgen/);
+ await page.evaluate(()=>putFormItems([{id:'spare',type:'stockProduct',name:'Aktivkohle-Granulat',unit:'kg',category:'Zubehör'},{id:'spare-in',type:'stockMove',productId:'spare',amount:5,place:'Regal',reason:'in',created:new Date().toISOString()},{id:'tape',type:'stockProduct',name:'Klebeband',unit:'Stück'},{id:'tape-in',type:'stockMove',productId:'tape',amount:1,place:'',reason:'in',created:new Date().toISOString()}]));
+ await page.evaluate(()=>render());assert.equal(await page.locator('[data-filter-soon]').count(),0,'Granulat im Lager: keine Vorwarnung');
+ await page.evaluate(()=>go({v:'env',id:'b',tab:'equip'}));assert.match(await page.locator('[data-filter-spare]').textContent(),/Granulat im Lager: Aktivkohle-Granulat · 5 kg · Regal/);
+ assert.ok(await page.getByRole('button',{name:'Granulat gewechselt',exact:true}).isVisible());
  await page.evaluate(()=>editFilterService('b','replace'));
- assert.equal(await page.locator('.overlay [name=spare]').inputValue(),JSON.stringify(['spare','Regal']));
- await saveSheet(page);
- assert.deepEqual(await page.evaluate(()=>[filterState('b').count,stockBalance('spare'),all('stockMove').filter(m=>m.filterServiceId).length]),[0,1,1]);
- await page.evaluate(()=>editFilterService('b','replace'));await page.locator('.overlay [name=spare]').selectOption('');await saveSheet(page);
- assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[1,3]);
+ assert.equal(await page.locator('.overlay [name=spare]').inputValue(),JSON.stringify(['spare','Regal']));assert.match(await page.locator('.overlay [data-spare-amount]').textContent(),/Verbrauchte Menge \(kg\)/);
+ await page.locator('.overlay [data-s]').click();await page.getByText('Bitte die verbrauchte Granulatmenge eintragen oder „Nicht abbuchen“ wählen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=spareAmount]').fill('6');await page.locator('.overlay [data-s]').click();await page.getByText('So viel ist an diesem Lagerplatz nicht mehr vorrätig. Bitte Menge oder Lagerplatz prüfen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=spareAmount]').fill('1.5');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[filterState('b').count,stockBalance('spare'),all('stockMove').filter(m=>m.filterServiceId).length]),[0,3.5,1]);
+ await page.evaluate(()=>editFilterService('b','replace'));assert.equal(await page.locator('.overlay [name=spareAmount]').inputValue(),'1.5','Letzte Menge dieses Zelts vorbelegt');
+ await page.locator('.overlay [name=spare]').selectOption('');assert.ok(!(await page.locator('.overlay [data-spare-amount]').isVisible()));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[3.5,3]);
  await page.evaluate(()=>editFilterService('b','replace'));
- await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'spare',amount:-1,place:'Regal',reason:'out',created:new Date().toISOString()}]));
- await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Lagerartikel ist an dem Lagerplatz nicht mehr vorrätig. Bitte neu auswählen',{exact:true}).waitFor();
- assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[0,3]);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'spare',amount:-3,place:'Regal',reason:'out',created:new Date().toISOString()}]));
+ await page.locator('.overlay [data-s]').click();await page.getByText('So viel ist an diesem Lagerplatz nicht mehr vorrätig. Bitte Menge oder Lagerplatz prüfen',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[0.5,3]);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems([{id:'empty',type:'stockMove',productId:'spare',amount:-0.5,place:'Regal',reason:'out',created:new Date().toISOString()}]));
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('[data-filter-soon=b]').count(),1);
- await page.locator('[data-filter-soon=b] .grow1').click();assert.equal(await page.locator('.overlay [name=name]').inputValue(),'Aktivkohlefilter · Zelt B');await saveSheet(page);
- assert.equal(await page.locator('[data-filter-soon]').count(),0,'Ersatzfilter auf der Bestellliste: keine Vorwarnung');
+ await page.locator('[data-filter-soon=b] .grow1').click();assert.deepEqual(await page.evaluate(()=>['name','unit'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Aktivkohle-Granulat','kg']);await saveSheet(page);
+ assert.equal(await page.locator('[data-filter-soon]').count(),0,'Granulat auf der Bestellliste: keine Vorwarnung');
 }));
 test('Filter runs: third complete run reminds only its tent and confirmed change resets',()=>isolated(async page=>{
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
@@ -1630,7 +1636,7 @@ test('Filter runs: third complete run reminds only its tent and confirmed change
  await page.evaluate(()=>stageFlow('drying',{plantIds:['flower-two']}));await saveSheet(page);
  assert.deepEqual(await page.evaluate(()=>[filterState('b').count,filterState('a').count,get('young').envId,all('tentRun').length]),[3,0,'b',1]);
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('[data-filter-env=b]').count(),1);
- await page.locator('[data-filter-env=b]').getByRole('button',{name:'Filterwechsel erfassen'}).click();await page.locator('.overlay [data-x]').click();assert.ok(await page.evaluate(()=>filterState('b').due));
+ await page.locator('[data-filter-env=b]').getByRole('button',{name:'Granulatwechsel erfassen'}).click();await page.locator('.overlay [data-x]').click();assert.ok(await page.evaluate(()=>filterState('b').due));
  await page.evaluate(()=>editFilterService('b','replace'));await saveSheet(page);assert.equal(await page.evaluate(()=>filterState('b').count),0);
  await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>filterDueTents().length),0);
  await page.evaluate(async()=>{await putFormItems([{id:'next-run',type:'plant',name:'Nächster Run',envId:'b',phases:{flower:addDays(ymd(),-20)}}]);stageFlow('drying',{plantIds:['next-run']});});await saveSheet(page);
