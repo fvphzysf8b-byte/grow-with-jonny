@@ -1516,6 +1516,28 @@ test('Inventory shopping works without stock, receives once and survives reload/
   await page.locator('.dlgbg [data-k=ok]').click();await page.evaluate(()=>window.importPromise);
   assert.equal(await page.evaluate(id=>stockBalance(stockReceipt(id).productId),id),2);
 }));
+test('Prüfung 13.12: Lager-Index rechnet wie vorher, lange Listen erst beim Aufklappen, Bereichs-Chip bleibt',()=>isolated(async page=>{
+ const r=await page.evaluate(async()=>{const places=['','Regal A','place:schwerlast-1','place:x'],moves=[];let seed=7;const rnd=n=>{seed=(seed*16807)%2147483647;return seed%n};
+  for(let i=0;i<300;i++){const t=rnd(4),productId='p'+rnd(5),place=places[rnd(4)];moves.push(t===0?{id:'m'+i,type:'stockMove',productId,reason:'transfer',amount:+(rnd(30)/10+0.1).toFixed(1),place,toPlace:places[rnd(4)],created:'2026-12-0'+(1+rnd(9))+'T10:00:00Z'}:{id:'m'+i,type:'stockMove',productId,reason:t===1?'out':'in',amount:t===1?-(rnd(20)/10):+(rnd(50)/10).toFixed(1),place,created:'2026-12-0'+(1+rnd(9))+'T10:00:00Z'})}
+  await putFormItems([...[0,1,2,3,4].map(i=>({id:'p'+i,type:'stockProduct',name:'Artikel '+i,unit:'L',category:'Sonstiges'})),...moves]);
+  const ref=(id,place)=>stockRound(moves.filter(m=>m.productId===id).reduce((n,m)=>n+(m.reason==='transfer'?(place===undefined?0:((m.toPlace||'')===place?m.amount:0)-((m.place||'')===place?m.amount:0)):(place===undefined||(m.place||'')===place?m.amount:0)),0));
+  const refPlaces=id=>[...new Set(moves.filter(m=>m.productId===id).flatMap(m=>[m.place||'',...(m.reason==='transfer'?[m.toPlace||'']:[])]))].sort();
+  const bad=[];const check=()=>{for(const i of [0,1,2,3,4,9]){const id='p'+i;if(stockBalance(id)!==ref(id))bad.push(['total',id]);if(JSON.stringify(stockPlaces(id))!==JSON.stringify(refPlaces(id)))bad.push(['places',id]);for(const pl of places)if(stockBalance(id,pl)!==ref(id,pl))bad.push([id,pl]);if(stockMoves(id).length!==moves.filter(m=>m.productId===id).length)bad.push(['moves',id])}};
+  check();viewCache=new Map();try{check()}finally{viewCache=null}return bad});
+ assert.deepEqual(r,[],'Index-Bestände weichen ab');
+ await page.evaluate(()=>go({v:'inventory',tab:'stock'}));const card=page.locator('[data-product-id=p0]');
+ assert.equal(await card.locator('.inventory-booking').count(),0,'Buchungen erst beim Aufklappen');
+ await card.locator('details summary').click();await card.locator('.inventory-booking').first().waitFor();
+ assert.equal(await card.locator('.inventory-booking').count(),await page.evaluate(()=>stockMoves('p0').length));
+ assert.equal(await card.locator('details > :last-child').textContent(),'Bestand korrigieren');
+ await page.evaluate(async()=>{await putFormItems([{id:'k1',type:'shopping',name:'Gekauft A',quantity:1,unit:'Stück',bought:true,created:'2026-12-01T10:00:00Z'},{id:'k2',type:'shopping',name:'Archiviert B',quantity:1,unit:'Stück',archived:true,created:'2026-12-01T10:00:00Z'}]);go({v:'inventory',tab:'shopping'})});
+ assert.equal(await page.locator('[data-buy-id]').count(),0,'Gruppen sind zunächst leer');
+ await page.locator('.inventory-group summary').first().click();await page.locator('[data-buy-id=k1] [data-receive]').waitFor();
+ await page.locator('.inventory-group summary').nth(1).click();await page.locator('[data-buy-id=k2]').waitFor();
+ await page.evaluate(()=>{R.search='gekauft';render()});assert.equal(await page.locator('[data-buy-id=k1]').count(),1,'Suche öffnet und füllt die Gruppe');
+ await page.evaluate(async()=>{await putFormItems([{id:'ra',type:'roomTodo',title:'A',category:'Montage',done:false,archived:false},{id:'rb',type:'roomTodo',title:'B',category:'Ordnung',done:false,archived:false},{id:'rc',type:'roomTodo',title:'C',category:'Ordnung',done:true,archived:false}]);go({v:'roomTodos',todoCat:'Montage',todoFilter:'done'})});
+ assert.equal(await page.locator('[data-room-cat=Montage].on').count(),1,'gewählter Bereich bleibt als Chip sichtbar');
+}));
 async function seedStock(page){await page.evaluate(async()=>{
  await putFormItems([{id:'stock',type:'stockProduct',name:'Enzyme',unit:'ml',category:'Zusätze'},
  {id:'opening',type:'stockMove',productId:'stock',amount:500,place:'Schrank',reason:'in',created:new Date().toISOString()},
