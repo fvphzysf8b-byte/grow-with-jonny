@@ -242,3 +242,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Neue Lagerplätze `stockPlace` mit stabilen Schlüsseln speichern; bestehende Textschlüssel bleiben gültig. Umbenennen ändert nur den Anzeigenamen, keine historischen Bestandsbuchungen. Archivierte Orte bleiben sichtbar und dürfen Abgänge, aber keine neuen Zugänge erhalten.
 - Eine Umbuchung ist EIN `stockMove` mit `reason:'transfer'`, positivem `amount`, `place` (Quelle) und `toPlace` (Ziel). Gesamtbestand unverändert, je Platz Quelle minus/Ziel plus. Kein Paar unabhängig synchronisierter Buchungen erzeugen.
 - `maintenance.js` und `storage.js` im Offline-Shell mitliefern.
+
+## Growraum-To-dos (13.12.2026)
+- Eigene Rubrik unter Mehr, unabhängig von Zelten/Pflanzen. Datensatz `roomTodo` mit Titel, Bereich (Ordnung, Reinigung, Belüftung, Montage, Sonstiges), Priorität, optionalem Datum und Notizen.
+- Vorschläge Aufräumen, Sortieren, Sauber machen, Belüftung prüfen/montieren öffnen ein Formular; ohne Speichern keine Aufgaben erfinden. Offen, erledigt und Archiv getrennt anzeigen; Abhaken, Wiederöffnen, Bearbeiten und reversible Archivierung.
+- Datierte offene Aufgaben in Heute (fällig/überfällig und nächste drei Tage) und Kalender darstellen; ohne Datum bleiben sie in der Rubrik. Keine Zelt-/Pflanzentagebucheinträge beim Abhaken erzeugen.
+- Bestehenden Kontosync/Backup und atomare Formularspeicherung verwenden; `room-todos.js` offline mitliefern.

@@ -49,7 +49,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1644,6 +1644,52 @@ test('Storage places and filter controls fit mobile and dark layouts',()=>isolat
  await seedStock(page);await page.evaluate(()=>putFormItems([{id:'filter-init',type:'filterService',envId:'b',date:ymd(),mode:'adjust',baseRuns:3,coveredRuns:[],created:new Date().toISOString()}]));
  for(const width of [390,1280])for(const theme of ['light','dark'])for(const route of [{v:'inventory',tab:'places'},{v:'inventory',tab:'stock'},{v:'today'},{v:'env',id:'b',tab:'equip'}]){
   await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+}));
+test('Growroom: suggestions create only on save; todos complete and reopen without tent logs',()=>isolated(async page=>{
+ await page.evaluate(()=>tab('more'));await page.locator('[data-room-link]').click();assert.equal(await page.evaluate(()=>roomTodos().length),0);
+ await page.getByRole('button',{name:'Belüftung montieren',exact:true}).click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Belüftung montieren');await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(()=>roomTodos().length),0);
+ await page.getByRole('button',{name:'Sortieren',exact:true}).click();await page.locator('.overlay [name=note]').fill('Kisten und Werkzeug sortieren');await saveSheet(page);
+ const todo=await page.evaluate(()=>roomTodos()[0]);assert.equal(todo.category,'Ordnung');assert.equal(todo.due,null);assert.equal(todo.envId,undefined);
+ const before=await page.evaluate(()=>all('log').length);await page.locator('[data-room-id] .chk').click();await page.waitForFunction(()=>roomTodos()[0].done);assert.equal(await page.locator('[data-room-id]').count(),0);
+ await page.getByRole('button',{name:'Erledigt · 1',exact:true}).click();await page.locator('[data-room-id] .chk').click();await page.waitForFunction(()=>!roomTodos()[0].done);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>roomTodos()[0].done),false);assert.equal(await page.evaluate(()=>all('log').length),before);
+}));
+test('Growroom: due todos appear in Today/calendar; undated and later tasks stay in the room list',()=>isolated(async page=>{
+ await page.evaluate(async()=>{for(const [id,due]of [['overdue',addDays(ymd(),-1)],['today',ymd()],['soon',addDays(ymd(),2)],['later',addDays(ymd(),8)],['undated',null]])await putFormItems([{id:'room-'+id,type:'roomTodo',title:'Raum '+id,due,done:false,archived:false,category:'Reinigung'}]);tab('today')});
+ assert.deepEqual((await page.locator('.page-header [data-room-id]').evaluateAll(ns=>ns.map(n=>n.dataset.roomId))).sort(),['room-overdue','room-soon','room-today']);
+ assert.equal(await page.locator('.header-fact strong').first().innerText(),'2');
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'log'}));assert.equal(await page.locator('[data-room-id]').count(),0);
+ await page.evaluate(()=>go({v:'cal',sel:ymd(),month:ymd().slice(0,7)}));assert.equal(await page.locator('[data-room-id=room-today]').count(),1);
+ await page.locator('[data-room-id=room-today] .room-todo-title').click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Raum today');await page.locator('.overlay [name=note]').fill('Montage planen');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('room-today').note),'Montage planen');
+}));
+test('Growroom: failed saves and duplicate clicks preserve a single task',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'roomTodos'});window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};editRoomTodo()});
+ await page.locator('.overlay [name=title]').fill('Growraum reinigen');await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>roomTodos().length),0);assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Growraum reinigen');
+ await page.evaluate(()=>{idb.transaction=originalTransaction;window.originalPut=putFormItems;putFormItems=async records=>{await new Promise(r=>window.finishRoomSave=r);return originalPut(records)}});
+ await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!!window.finishRoomSave);await page.evaluate(()=>document.querySelector('.overlay [data-s]').click());await page.evaluate(()=>{finishRoomSave();putFormItems=originalPut});await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>roomTodos().length),1);
+ await page.evaluate(()=>{idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;}});
+ await page.locator('[data-room-id] .chk').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>roomTodos()[0].done),false);
+}));
+test('Growroom: stale edits and reversible archives preserve newer task information',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'room',type:'roomTodo',title:'Belüftung prüfen',due:ymd(),done:false,archived:false}]);go({v:'roomTodos'});editRoomTodo('room')});
+ await page.evaluate(()=>putFormItems([{...get('room'),note:'Anderes Gerät'}]));await page.locator('.overlay [name=title]').fill('Alter Stand');await page.locator('.overlay [data-s]').click();await page.getByText('Diese Aufgabe wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editRoomTodo('room'));await page.getByRole('button',{name:'Ins Archiv legen',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});await page.evaluate(()=>tab('today'));assert.equal(await page.locator('[data-room-id]').count(),0);
+ await page.evaluate(()=>go({v:'roomTodos',todoFilter:'archive'}));await page.getByRole('button',{name:'Aus Archiv holen',exact:true}).click();await page.waitForFunction(()=>!get('room').archived);assert.equal(await page.evaluate(()=>get('room').archived),false);assert.equal(await page.evaluate(()=>get('room').note),'Anderes Gerät');
+}));
+test('Growroom: backup, cloud rows and completed status retain independent room records',()=>isolated(async page=>{
+ await page.evaluate(()=>putFormItems([{id:'room',type:'roomTodo',title:'Sortieren',note:'Werkzeug',done:true,doneAt:new Date().toISOString(),archived:false}]));
+ const download=page.waitForEvent('download');await page.evaluate(()=>exportData());const data=JSON.parse(fs.readFileSync(await(await download).path(),'utf8'));assert.ok(data.items.some(x=>x.type==='roomTodo'&&x.done));
+ await page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json',{type:'application/json'}));},JSON.stringify(data));await page.locator('.dlgbg [data-k=ok]').click();await page.evaluate(()=>window.importPromise);assert.equal(await page.evaluate(()=>get('room').done),true);
+ await page.evaluate(()=>applyRow({id:'another-room',type:'roomTodo',data:{id:'another-room',type:'roomTodo',title:'Abluft montieren',done:false,updated:Date.now()},deleted:false}));assert.equal(await page.evaluate(()=>roomTodos().length),2);
+}));
+test('Growroom: independent of tents and readable on mobile/dark layouts',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await clearLocal();await putFormItems([{id:'room',type:'roomTodo',title:'Belüftung montieren',note:'Lange Notiz '.repeat(20)+'🌱',category:'Montage',priority:'high',due:ymd(),done:false,archived:false}]);tab('today')});
+ assert.equal(await page.locator('.page-header [data-room-id]').count(),1);
+ for(const width of [390,1280])for(const theme of ['light','dark'])for(const route of [{v:'roomTodos'},{v:'today'},{v:'cal',sel:await page.evaluate(()=>ymd())}]){
+  await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('[data-room-id] .room-todo-note img').count(),0);
  }
 }));
 (async () => {

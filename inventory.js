@@ -10,7 +10,7 @@ const stockBalance=(id,place)=>stockRound(stockMoves(id).reduce((n,m)=>n+(m.reas
 const stockPlaces=id=>[...new Set(stockMoves(id).flatMap(m=>[m.place||'',...(m.reason==='transfer'?[m.toPlace||'']:[])]))].sort();
 const invCall=(name,...args)=>esc(name+'('+args.map(a=>JSON.stringify(a)).join(',')+')');
 const stockQty=(n,u)=>fmtN(n,3)+' '+esc(u||'Stück');
-function invCurrent(id,revision){if(!id)return true;const x=get(id);if(!x||x.updated!==revision){toast('Dieser Artikel wurde inzwischen geändert. Bitte neu öffnen');return false}return true}
+function invCurrent(id,revision,label='Dieser Artikel'){if(!id)return true;const x=get(id);if(!x||x.updated!==revision){toast(label+' wurde inzwischen geändert. Bitte neu öffnen');return false}return true}
 function stockPlaceInput(value=''){return storagePlaceField(value)}
 function inventoryTab(tab){R.tab=tab;R.search='';render()}
 function inventoryFilter(value){R.search=value;const input=$('[data-inventory-search]'),start=input?.selectionStart;render();const next=$('[data-inventory-search]');if(next){next.focus();next.setSelectionRange(start,start)}}
