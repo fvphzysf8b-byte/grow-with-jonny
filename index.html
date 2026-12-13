@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=41">
 <title>Grow with Jonny</title>
 <script src="assets/vendor/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="assets/vendor/supabase.js"></script><!-- @supabase/supabase-js 2.45.4 (MIT), lokal statt vom CDN -->
 <style>
 :root{
   --bg:#0f1412;--card:#171e1b;--card2:#1e2723;--line:#2a3530;--text:#eaf1ec;--muted:#93a59b;--faint:#5f7068;
@@ -1006,8 +1006,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-log.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.33';
-const APP_BUILD=117;
+const APP_VERSION='1.0.34';
+const APP_BUILD=118;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1034,12 +1034,10 @@ ACOL.clean=ACOL.reminder;
 const ACTI={...Object.fromEntries(ACTS.map(a=>[a.k,a])),inspect:{k:'inspect',l:'Schädlingskontrolle',i:'🔍'},move:MOVE_ACT,light:{k:'light',l:'Licht einstellen',i:'💡'},harvest:{k:'harvest',l:'Ernte',i:'⚖️'}};
 const TRAININGS=['Beschneiden','Topping','FIM','LST','HST','Supercropping','Entlauben','Lollipopping','SCROG','Mainlining','Stecklinge genommen','Spülen'];
 const PROBLEMS=['Stickstoffmangel','Kaliummangel','Magnesiummangel','Calciummangel','Überdüngung','Überwässerung','Unterwässerung','Lichtstress','Hitzestress','Spinnmilben','Thripse','Trauermücken','Blattläuse','Mehltau','Schimmel / Botrytis','Wurzelfäule','pH-Problem'];
-const LIGHTS=['LED','HPS / NDL','CMH / LEC','Leuchtstoff / CFL','Gemischt'];
 const MEDIA=['Erde','Living Soil','Coco','Hydro (DWC)','Steinwolle','Sonstiges'];
 const SCHEDULES=['18/6','20/4','24/0','12/12','11/13'];
 const PTYPES=['Feminisiert (photo)','Autoflower','Regulär','Steckling / Klon'];
 const REPEATS=[[0,'Nie'],[1,'Täglich'],[2,'Alle 2 Tage'],[3,'Alle 3 Tage'],[7,'Wöchentlich'],[14,'Alle 2 Wochen']];
-const SERIES=['#3987e5','#d95926','#199e70','#c98500','#d55181','#0ca30c','#9085e9','#e66767'];
 /* Zielwerte je Phase: Temperatur °C, rel. Luftfeuchte %, VPD kPa */
 const TARGET={germination:{t:[22,26],h:[65,80],v:[.4,.8]},seedling:{t:[22,26],h:[65,75],v:[.4,.8]},veg:{t:[22,28],h:[55,70],v:[.8,1.2]},flower:{t:[20,26],h:[40,55],v:[1.2,1.6]},drying:{t:[15,21],h:[55,65]}};
 const IC={
@@ -1301,7 +1299,9 @@ function configuredLamps(e){
  return specs.map(([maxWatt,dimmable],i)=>({id:(e.id||'new')+'-lamp-'+(i+1),name:(e.light||'LED')+(maxWatt?' '+maxWatt:'')+(specs.length>1?' · Lampe '+(i+1):''),maxWatt,dimmable,percent:dimmable?null:100,enabled:true,started:'',measuredWatt:null}));
 }
 function lightingEvents(e){return viewCached('lighting:'+e.id,()=>all('log').filter(l=>l.envId===e.id&&l.lighting).sort((a,b)=>byDate(a,b)||(+(b.lighting.order)||0)-(+(a.lighting.order)||0)||String(b.id).localeCompare(String(a.id)))).slice()}
-function effectiveLamps(e,date=nowLocal()){if(!e||e.kind==='dry')return[];const event=lightingEvents(e).find(l=>l.date<=date);return structuredClone(event?event.lighting.after:e.lightingBase||configuredLamps(e))}
+function effectiveLamps(e,date=nowLocal()){if(!e||e.kind==='dry')return[];return structuredClone(lampsAtReadOnly(e,date))}
+/* Nur lesen: gültiger Lampenstand ohne Kopie (für Berechnungen über viele Tage, z. B. g/W). Ergebnis nicht verändern. */
+function lampsAtReadOnly(e,date){const event=lightingEvents(e).find(l=>l.date<=date);return event?event.lighting.after:e.lightingBase||configuredLamps(e)}
 function lampPower(l){if(!l.enabled)return 0;if(l.measuredWatt!=null)return l.measuredWatt;const pct=l.dimmable?l.percent:100;return l.maxWatt!=null&&pct!=null?l.maxWatt*pct/100:null}
 function lampTotal(lamps){const watts=lamps.map(lampPower);return watts.some(x=>x==null)?null:watts.reduce((a,b)=>a+b,0)}
 function lampSetting(l){return esc(l.name)+(l.enabled?' · '+(l.dimmable?(l.percent==null?'Dimmung offen':fmtN(l.percent,0)+' %'):'fest'):' · aus')}
@@ -1311,7 +1311,6 @@ function lampSummary(e){const lamps=effectiveLamps(e);if(!lamps.length)return'';
  return `<details class="lamp-summary" ${expandedLampPanels.has(e.id)?'open':''} ontoggle="this.open?expandedLampPanels.add('${e.id}'):expandedLampPanels.delete('${e.id}')"><summary>💡 <b>Licht</b><span class="lamp-total">${summary}</span></summary><div class="lamp-details"><div class="small">${lamps.map(lampSetting).join(' + ')}</div><div class="row"><span class="small">${total==null?'Einstellung noch nicht vollständig erfasst':(measured?'Gemessen: ':'Gesamt: ca. ')+fmtN(total,0)+' W'}</span><button class="btn" data-color="action" onclick="editLighting('${e.id}')">Licht einstellen</button></div></div></details>`;
 }
 
-function lampSnapshotText(lamps){return lamps.map(l=>lampSetting(l)+(l.maxWatt!=null?' ('+fmtN(l.maxWatt,0)+' W max.)':'')+(l.measuredWatt!=null?' · gemessen '+fmtN(l.measuredWatt,0)+' W':'')).join('<br>')}
 function lightingLogLines(l){const x=l.lighting,total=lampTotal(x.after),old=new Map((x.before||[]).map(l=>[l.id,l]));
  const changes=x.after.map(l=>{const before=old.get(l.id);let what=!before?'Lampe hinzugefügt':!before.enabled&&l.enabled?'zugeschaltet':before.enabled&&!l.enabled?'ausgeschaltet':before.percent!==l.percent?(before.percent==null?'Dimmung erfasst':fmtN(before.percent,0)+' → '+fmtN(l.percent,0)+' %'):'Einstellung';return esc(l.name)+': '+what+' · '+(l.enabled?(l.dimmable?(l.percent==null?'Dimmung offen':fmtN(l.percent,0)+' %'):'fest'):'aus')});
  for(const before of x.before||[])if(!x.after.some(l=>l.id===before.id))changes.push(esc(before.name)+': entfernt');
@@ -1617,8 +1616,6 @@ function climateChartDefs(logs,dry=false){const set=(key,f,unit)=>({title:CHART_
 }
 function feedingChartDefs(logs){return[{title:'pH',metric:'ph',unit:'',sets:[{label:'Nährlösung',data:chartPoints(logs,l=>l.water?.ph)},{label:'Runoff',data:chartPoints(logs,l=>l.water?.rph)}]},
  {title:'EC',metric:'ec',unit:'µS/cm',sets:[{label:'Nährlösung',data:chartPoints(logs,l=>l.water?.ec)},{label:'Runoff',data:chartPoints(logs,l=>l.water?.rec)}]}]}
-function envChartDefs(env){return climateChartDefs(all('log').filter(l=>l.envId===env.id&&l.env),env.kind==='dry')}
-function plantChartDefs(plant,logs){return feedingChartDefs(logs)}
 function chartCareActions(log){const acts=log.acts||[],result=[];
  if(acts.includes('transplant'))result.push({label:'Umtopfen',icon:'transplant'});
  if(acts.includes('train')){const cuts=['Beschneiden','Topping','FIM','Entlauben','Lollipopping','Stecklinge genommen'],training=log.training||[];if(training.some(t=>cuts.includes(t)))result.push({label:'Beschneiden',icon:'prune'});if(!training.length||training.some(t=>!cuts.includes(t)))result.push({label:'Training',icon:'training'})}
@@ -2036,15 +2033,18 @@ function plantEnvOn(p,d,memo=gpwMemo()){const key=p.id+'|'+d;if(memo.env.has(key
  const next=moves.find(m=>m.day>d),envId=next?next.from:memo.base.get(p.id);
  memo.env.set(key,envId);return envId}
 function envWattOn(e,d){if(!e||e.kind==='dry')return null;let w=0,assumed=false,any=false;
- for(const l of effectiveLamps(e,d+'T12:00')){if(!l.enabled||(l.started&&l.started>d))continue;
+ for(const l of lampsAtReadOnly(e,d+'T12:00')){if(!l.enabled||(l.started&&l.started>d))continue;
   let x=l.measuredWatt!=null?l.measuredWatt:!l.dimmable?l.maxWatt:(l.percent!=null&&l.maxWatt!=null?l.maxWatt*l.percent/100:null);
   if(x==null&&l.maxWatt!=null){x=l.maxWatt;assumed=true}if(x==null)return null;w+=x;any=true}
  return any&&w>0?{w,assumed}:null}
-function gpwMemo(){return{env:new Map(),base:new Map(),count:new Map(),watt:new Map(),moves:new Map()}}
+function gpwMemo(){return{env:new Map(),base:new Map(),count:new Map(),watt:new Map(),moves:new Map(),spans:null}}
 /* Außerhalb eines Ansichtsaufbaus (z. B. Formular öffnen) dieselben Zwischenspeicher nutzen wie beim Rendern */
 function withViewCache(fn){if(viewCache)return fn();viewCache=new Map();try{return fn()}finally{viewCache=null}}
-function plantsInEnvOn(eid,d,memo){const key=eid+'|'+d;if(memo.count.has(key))return memo.count.get(key);
- const n=all('plant').filter(p=>{const ph=p.phases||{},end=ph.drying||ph.done;return plantStart(p)<=d&&(!end||d<end)&&plantEnvOn(p,d,memo)===eid}).length;memo.count.set(key,n);return n}
+/* Pflanzen je Zelt und Tag: Zeitspannen einmal je Berechnung, alle Zelte eines Tages in einem Durchlauf zählen */
+function plantsInEnvOn(eid,d,memo){let day=memo.count.get(d);
+ if(!day){if(!memo.spans)memo.spans=all('plant').map(p=>{const ph=p.phases||{};return{p,start:plantStart(p),end:ph.drying||ph.done}});
+  day=new Map();for(const x of memo.spans)if(x.start<=d&&(!x.end||d<x.end)){const id=plantEnvOn(x.p,d,memo);day.set(id,(day.get(id)||0)+1)}memo.count.set(d,day)}
+ return day.get(eid)||0}
 function plantWattShare(p,memo=gpwMemo()){const ph=p.phases||{},s=ph.flower,end=ph.drying||ph.done;if(!s||!end||end<=s)return null;
  let sum=0,days=0,assumed=0;const total=dayDiff(s,end);
  for(let d=s;d<end;d=addDays(d,1)){const eid=plantEnvOn(p,d,memo),k=eid+'|'+d;
