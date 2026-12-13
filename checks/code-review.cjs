@@ -49,7 +49,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1872,6 +1872,91 @@ test('Product symbols: nutrient picker preserves amounts and works across small 
   await page.setViewportSize({width,height:844});await page.evaluate(({route,theme})=>{setTheme(theme);go(route);editBuyItem(null,{name:'Plagron Coco 50 L'})},{route,theme});
   assert.equal(await page.locator('[data-product-preview] img').getAttribute('data-symbol'),'cocoBag');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));if(width===390&&route.tab==='stock')await page.screenshot({path:'/tmp/product-form-'+theme+'.png',fullPage:true});await page.locator('.overlay [data-x]').click();
+ }
+}));
+
+
+async function seedPrices(page){await page.evaluate(async()=>{
+ await putFormItems([
+ {id:'pcoco',type:'stockProduct',name:'Plagron Coco',unit:'Säcke',category:'Substrat'},
+ {id:'buy-price',type:'shopping',name:'Plagron Coco',productId:'pcoco',quantity:2,unit:'Säcke',shop:'Growshop',created:new Date().toISOString(),bought:false},
+ {id:'buy-unknown',type:'shopping',name:'Unbekannt',quantity:1,unit:'Stück',shop:'Growshop',created:new Date().toISOString(),bought:false},
+ {id:'price-coco',type:'productPrice',productId:'pcoco',name:'Plagron Coco',cents:1999,quantity:1,unit:'Säcke',pack:'50-L-Sack',shop:'Growshop',date:addDays(ymd(),-2),created:new Date().toISOString(),archived:false}
+ ]);go({v:'inventory'})
+})}
+test('Prices: cents, metric units, shop and package ambiguity never invent totals',()=>isolated(async page=>{
+ await seedPrices(page);
+ assert.deepEqual(await page.evaluate(()=>['19,99','0','0.01','1,234','-1','1e3','1.000,00',''].map(priceCents)),[1999,0,1,null,null,null,null,null]);
+ assert.equal(await page.evaluate(()=>livePurchasePrice(get('buy-price')).totalCents),3998);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),unit:'L'}).reason),'missing');
+ await page.evaluate(async()=>{await putFormItems([
+ {id:'pwater',type:'productPrice',name:'Destilliertes Wasser',cents:125,quantity:1,unit:'L',shop:'',date:ymd()},
+ {id:'pcents',type:'productPrice',name:'Cents',cents:10,quantity:1,unit:'Stück',shop:'',date:ymd()},
+ {id:'pfree',type:'productPrice',name:'Gratis',cents:0,quantity:1,unit:'Stück',shop:'',date:ymd()},
+ {id:'pother',type:'productPrice',productId:'pcoco',name:'Coco',cents:1800,quantity:1,unit:'Säcke',pack:'50-L-Sack',shop:'Anderer Shop',date:ymd()}
+ ])});
+ assert.equal(await page.evaluate(()=>livePurchasePrice({name:'Destilliertes Wasser',quantity:500,unit:'ml'}).totalCents),63);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({name:'Cents',quantity:3,unit:'Stück'}).totalCents),30);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({name:'Gratis',quantity:2,unit:'Stück'}).totalCents),0);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),shop:''}).reason),'choice');
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),shop:'Falscher Shop'}).reason),'missing');
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),priceId:'pwater'}).reason),'unavailable');
+ await page.evaluate(async()=>{await putFormItems([{id:'psmall',type:'productPrice',productId:'pcoco',name:'Coco',cents:900,quantity:1,unit:'Säcke',pack:'25-L-Sack',shop:'Growshop',date:ymd()}])});
+ assert.equal(await page.evaluate(()=>livePurchasePrice(get('buy-price')).reason),'choice');
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),priceId:'psmall'}).totalCents),1800);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),priceId:'none'}).reason),'disabled');
+ await page.evaluate(()=>editBuyItem('buy-price'));await page.locator('.overlay [name=name]').fill('Andere Ware');assert.match(await page.locator('[data-live-price]').textContent(),/Noch kein passender Preis/);await saveSheet(page);assert.equal(await page.evaluate(()=>get('buy-price').productId),undefined);
+}));
+test('Prices: manual form, live preview, position totals and partial shopping sums',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'inventory',tab:'prices'});editProductPrice()});
+ await page.locator('.overlay [name=name]').fill('Mein Produkt');await page.locator('.overlay [name=amount]').fill('12,50');await page.locator('.overlay [name=quantity]').fill('2');await page.locator('.overlay [name=unit]').fill('Flaschen');await page.locator('.overlay [name=pack]').fill('1-L-Flasche');await page.locator('.overlay [name=shop]').fill('Laden');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>priceEntries()[0].cents),1250);
+ await page.evaluate(()=>editBuyItem(null,{name:'Mein Produkt',unit:'Flaschen',shop:'Laden',quantity:4}));
+ assert.match(await page.locator('[data-live-price]').textContent(),/25,00/);await saveSheet(page);
+ const id=await page.evaluate(()=>buyItems()[0].id);await page.evaluate(()=>go({v:'inventory'}));
+ assert.match(await page.locator('[data-position-price]').textContent(),/25,00/);
+ assert.match(await page.locator('.inventory>[data-price-summary] strong').textContent(),/Gesamt: 25,00/);
+ await page.evaluate(async()=>{await putFormItems([{id:'missing-price',type:'shopping',name:'Ohne Preis',quantity:1,unit:'Stück',bought:false,created:new Date().toISOString()}]);render()});
+ assert.match(await page.locator('.inventory>[data-price-summary]').textContent(),/Zwischensumme: 25,00/);assert.match(await page.locator('.inventory>[data-price-summary] [data-price-missing]').textContent(),/1 Position/);
+ await page.evaluate(id=>editBuyItem(id),id);await page.locator('.overlay [name=quantity]').fill('6');assert.match(await page.locator('[data-live-price]').textContent(),/37,50/);await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(id=>get(id).quantity,id),4);
+}));
+test('Prices: purchased snapshots and note edits retain historical prices across newer entries',()=>isolated(async page=>{
+ await seedPrices(page);await page.evaluate(()=>toggleBuy('buy-price'));
+ assert.equal(await page.evaluate(()=>get('buy-price').priceSnapshot.totalCents),3998);
+ await page.evaluate(async()=>{await putFormItems([{id:'price-new',type:'productPrice',productId:'pcoco',name:'Plagron Coco',cents:1000,quantity:1,unit:'Säcke',pack:'50-L-Sack',shop:'Growshop',date:ymd()}]);editBuyItem('buy-price')});
+ await page.locator('.overlay [name=note]').fill('Alte Rechnung');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>purchasePrice(get('buy-price')).totalCents),3998);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),bought:false}).totalCents),2000);
+ await page.evaluate(async()=>{await putFormItems([{...get('buy-price'),priceId:'price-coco'},{...get('price-coco'),archived:true}]);editBuyItem('buy-price')});assert.equal(await page.locator('.overlay [name=priceId]').inputValue(),'price-coco');assert.match(await page.locator('[data-live-price]').textContent(),/Erfasster Kaufpreis: 39,98/);await page.locator('.overlay [name=note]').fill('Archivierter Preis bleibt');await saveSheet(page);assert.equal(await page.evaluate(()=>get('buy-price').priceSnapshot.totalCents),3998);await page.evaluate(async()=>{await putFormItems([{...get('buy-price'),priceId:''}])});
+ await page.evaluate(()=>{go({v:'inventory'});document.querySelector('.inventory-group').open=true});await page.locator('[data-buy-id=buy-price]').waitFor();await page.evaluate(()=>toggleBuy('buy-price'));
+ assert.equal(await page.evaluate(()=>purchasePrice(get('buy-price')).totalCents),2000);
+ await page.evaluate(async()=>{await putFormItems([{id:'old-purchase',type:'shopping',name:'Plagron Coco',productId:'pcoco',quantity:2,unit:'Säcke',bought:true,created:new Date().toISOString()}])});
+ assert.equal(await page.evaluate(()=>purchasePrice(get('old-purchase')).reason),'historical');
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>priceEntries().length),2);
+}));
+test('Prices: nested price editor refreshes choices, failures and stale edits preserve data',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'inventory'});editBuyItem(null,{name:'Neu',quantity:2,unit:'Stück'})});await page.locator('[data-edit-prices]').click();await page.locator('[data-add-price]').click();
+ await page.locator('.overlay').last().locator('[name=amount]').fill('9,99');await page.locator('.overlay').last().locator('[data-s]').click();await page.waitForFunction(()=>document.querySelectorAll('.overlay').length===2);
+ await page.locator('.overlay').last().locator('[data-x]').click();assert.match(await page.locator('[data-live-price]').textContent(),/19,98/);await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(()=>buyItems().length),0);
+ const id=await page.evaluate(()=>priceEntries()[0].id);
+ await page.evaluate(id=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};editProductPrice({},id)},id);
+ await page.locator('.overlay [name=amount]').fill('8,50');await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.locator('.overlay [name=amount]').inputValue(),'8,50');assert.equal(await page.evaluate(id=>get(id).cents,id),999);
+ await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);assert.equal(await page.evaluate(id=>get(id).cents,id),850);
+ await page.evaluate(id=>editProductPrice({},id),id);await page.evaluate(async id=>{await putFormItems([{...get(id),cents:777}])},id);await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Preis wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();assert.equal(await page.evaluate(id=>get(id).cents,id),777);await page.locator('.overlay [data-x]').click();
+}));
+test('Prices: free purchase history joins new stock and follows renaming without changing balances',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'freebuy',type:'shopping',name:'Freies Produkt',quantity:2,unit:'Packungen',bought:true,created:new Date().toISOString()},{id:'freeprice',type:'productPrice',name:'Freies Produkt',cents:500,quantity:1,unit:'Packungen',shop:'',date:ymd()}]);receivePurchase('freebuy')});await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('freeprice').productId),'product:freebuy');assert.equal(await page.evaluate(()=>stockBalance('product:freebuy')),2);
+ await page.evaluate(async()=>{await putFormItems([{...get('product:freebuy'),name:'Umbenannt'}])});assert.equal(await page.evaluate(()=>pricesFor(get('product:freebuy')).length),1);
+ await page.evaluate(()=>openProductPrices(get('product:freebuy')));await page.locator('[data-price-archive]').click();await page.getByRole('button',{name:'Reaktivieren',exact:true}).waitFor();assert.equal(await page.evaluate(()=>get('freeprice').archived),true);await page.locator('[data-price-archive]').click();await page.waitForFunction(()=>get('freeprice').archived===false);assert.equal(await page.evaluate(()=>get('freeprice').archived),false);await page.locator('.overlay [data-x]').click();
+ assert.equal(await page.evaluate(()=>stockBalance('product:freebuy')),2);
+}));
+test('Prices: sharing and mobile light/dark layouts include honest totals',()=>isolated(async page=>{
+ await seedPrices(page);const text=await page.evaluate(()=>shoppingText(shopGroups(openBuyItems())));assert.match(text,/39,98/);assert.match(text,/Zwischensumme/);assert.match(text,/Preise fehlen für 1/);
+ for(const width of [320,390,1280])for(const theme of ['light','dark'])for(const tab of ['shopping','stock','prices']){
+  await page.setViewportSize({width,height:844});await page.evaluate(({theme,tab})=>{setTheme(theme);go({v:'inventory',tab})},{theme,tab});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Fits '+width+theme+tab);
+  if(width===390&&tab==='shopping')await page.screenshot({path:'/tmp/prices-shopping-'+theme+'.png',fullPage:true});
+  await page.evaluate(()=>openProductPrices(get('pcoco')));await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(width===390&&tab==='prices')await page.screenshot({path:'/tmp/prices-list-'+theme+'.png',fullPage:true});await page.locator('.overlay [data-x]').click();
  }
 }));
 
