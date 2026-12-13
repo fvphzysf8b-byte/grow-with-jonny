@@ -265,3 +265,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Reiter „Offen“ gruppiert nach „Überfällig & heute“, „Nächste 7 Tage“, „Später“, „Ohne Datum“. Bereichs-Chips filtern alle Reiter (erst ab zwei vorhandenen Bereichen sichtbar). „Erledigt“ nach Erledigt-Datum, neueste zuerst.
 - In Heute (Kopfbereich) schmale Zeile: Titel und „Growraum · Bereich · Überfällig/Heute/Datum“, keine Notiz und kein Material. In der To-do-Liste entfällt das doppelte „Growraum ·“.
 - Optionales Feld `material` (eine Zeile pro Teil). Jede Zeile hat „Auf die Bestellliste“; das öffnet nur das Bestelllisten-Formular (Name, „Für: <Aufgabe>“, `roomTodoId`). Steht der Artikel offen auf der Liste, zeigt die Zeile „✓ auf der Liste“. Nichts wird automatisch bestellt.
+
+## Freigegebene Inventar- und Growraum-Icons (13.12.2026)
+- Zehn neue Picsart-Icons gezielt zuordnen: `shopping` Bestellliste/Material kaufen, `roomTodo` Rubrik/Kennzahl Growraum-To-dos, `stock` Lagerbestand, `stockIn` Wareneingang/Zugang, `stockPlace` Lagerplätze, `reorder` Mindestbestand/Nachkaufen, `stockTransfer` Umbuchen, `substrate` Substrat, `clean` Reinigung (auch Trockenzelt), `tidy` Ordnung.
+- Weitere Kategorien verwenden bestehende Motive: Dünger `feed`, Zusätze `enzyme`, Abwehrmittel `defense`, Töpfe `transplant`, Zubehör/Montage `tools`, Belüftung `fan`, Sonstiges `note`.
+- Keine globale Umdeutung von 📋/🔧/📥: Düngeplan, Ausrüstung und Backup behalten ihre Symbole. Nutzertexte und native Select-Optionen bleiben unverändert. Herkunft/Prompts in `assets/icons/provenance.json`, alle Icons als transparente 128-px-WebP im Offline-Shell.

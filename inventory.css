@@ -12,3 +12,12 @@
 .room-group{margin:16px 0}.room-group>.h2{margin:0 0 4px}.room-cats{margin:10px 0 2px}.room-cats .chip{min-height:44px}
 .room-material{margin:10px 0 2px;padding-top:6px;border-top:1px solid var(--line)}.room-material-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;min-height:44px}.room-material-row span:first-child{min-width:0;overflow-wrap:anywhere}.room-material-row .btn{flex:none;min-height:44px;font-size:14px}.room-material-row .st{flex:none;margin:0}
 .header-task-list .room-todo-compact .room-todo-title b{font-size:15px}.header-task-list .room-todo-compact .room-todo-title span{font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-task-list .room-todo-compact{padding:4px 0}
+/* Explicit icon bindings keep inventory and room work distinct from plans/backups. */
+.inventory .tab>.ui-symbol{width:24px;height:24px;margin-right:3px}
+.inventory-title b>.ui-symbol,.room-todo-title b>.ui-symbol{width:28px;height:28px;margin-right:4px}
+.inventory-title span>.ui-symbol,.inventory-places .ui-symbol{width:24px;height:24px;margin-right:4px}
+.storage-ico>.ui-symbol{width:32px;height:32px;vertical-align:middle}
+.storage-actions .ui-symbol{width:22px;height:22px}
+.room-cats .ui-symbol,.room-suggestions .ui-symbol{width:24px;height:24px;margin-right:3px}
+.page-header:is([data-page=inventory],[data-page=roomTodos]) .header-title>.ui-symbol{width:36px;height:36px;margin-right:8px}
+.page-header:is([data-page=inventory],[data-page=roomTodos]) .header-fact>span>.ui-symbol{width:22px;height:22px;margin-right:4px}

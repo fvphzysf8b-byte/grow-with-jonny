@@ -251,6 +251,118 @@
       "generationModel": "gpt-image-2.6-sunburst",
       "date": "2026-12-08",
       "styleReferenceUrl": "https://gcdn.picsart.com/pipeline-output/141483ee-85ef-4f5e-b29c-7cba65aa9411.png"
+    },
+    {
+      "file": "shopping.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/b5ddf3ff-b426-4f7b-b1c3-c905368590cc.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne woven shopping basket containing a sage-green fertilizer bottle and a small upright coco substrate sack, with a tiny leaf emblem.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "roomTodo.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/4da24ba4-d315-4495-904e-da1f3b4b0f36.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne ivory loose note sheet with exactly three green check marks, with a small wooden broom leaning against the sheet. No clipboard.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "stockIn.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/9f5c3354-5ce1-48ce-9fda-2cec55d8f0f7.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne small light-wood storage shelf containing two simple green bottles, with one thick curved sage-green arrow pointing inward into the shelf.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "stock.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/aba5c40f-c2fa-4f6d-8d90-b6b5a46873d3.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne light-wood storage shelf with exactly two shelves, holding simple green fertilizer bottles and one coco substrate sack. No carton.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha.",
+      "backgroundRemovalModel": "picsart-sod-v8-2",
+      "processedSourceUrl": "https://gcdn.picsart.com/cloud-storage/682a96c0-67b8-4228-a35c-e4683eff43a2.png"
+    },
+    {
+      "file": "stockPlace.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/bb22e682-f135-46c3-b3dd-392b8e8f596d.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne single wooden shelf compartment with a large sage-green location pin in front of it. Strong compact silhouette.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "clean.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/1bf42e1f-650b-4011-ba64-efb1b3e0ab07.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne blue cleaning bucket with white soap foam, with one yellow sponge leaning against it. No spray bottle.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "substrate.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/99dfb645-967c-4585-ad86-16732b648aef.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne upright open kraft-brown substrate sack, visible loose brown coco fiber at its top, with a simple green leaf emblem on the sack.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "reorder.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/fc898461-47b4-49b5-99bc-552ee1e2edd7.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne woven shopping basket containing a sage-green bottle and small coco sack, with a prominent small red circular badge bearing a white plus sign.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "stockTransfer.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/57908154-ac53-405b-b2a2-53d0b85e872d.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nTwo small wooden shelf compartments side by side, with one thick curved sage-green arrow leading from the left compartment toward the right compartment.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "tidy.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-13",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/7e4361b0-f978-4f85-b91c-2e01495631ca.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents, light wood brown and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nTwo neatly stacked sage-green and ivory plastic storage boxes with blank ivory label holders. No lettering.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
+      "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
     }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",
