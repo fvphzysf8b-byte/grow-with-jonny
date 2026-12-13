@@ -17,7 +17,7 @@ async function isolated(run) {
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const localPath = path.join(root, file);
     if (!localPath.startsWith(root + path.sep) || !fs.existsSync(localPath)) return route.fulfill({ status: 404 });
-    const contentType = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.html') ? 'text/html' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'application/octet-stream';
+    const contentType = file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'application/javascript' : file.endsWith('.html') ? 'text/html' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'application/octet-stream';
     return route.fulfill({ contentType, body: fs.readFileSync(localPath) });
   });
   const page = await context.newPage();
@@ -48,6 +48,7 @@ async function answerDialog(page,key){await page.locator(`.dlgbg [data-k=${key}]
 test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
+  new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -858,7 +859,7 @@ test('Flower target badges and plant details show dates without countdown on mob
    assert.match(await page.locator('.flower-pill').first().innerText(),/T23\/60/);assert.equal(await page.locator('.flower-pill time').first().getAttribute('datetime'),await page.evaluate(()=>addDays(ymd(),37)));
    assert.equal(await page.locator('.flower-pill').first().innerText().then(s=>/verbleibend|bis zum|in \d+ Tagen/.test(s)),false);
   }
-  if(route.v==='today'&&[390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/flower-'+theme+'-'+width+'.png'});}
+  if(route.v==='today'&&[390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:require('node:os').tmpdir()+'/flower-'+theme+'-'+width+'.png'});}
  }
  await page.evaluate(()=>go({v:'plant',id:'plant',tab:'info'}));assert.ok(await page.locator('.plant-flower-target time').count());assert.equal(await page.locator('.plant-flower-target').innerText().then(s=>/in \d+ Tagen/.test(s)),false);
 }));
@@ -893,7 +894,7 @@ test('Goal headers and clickable goal lists fit mobile and desktop in both theme
  for(const width of [320,390,665,899,900,1280])for(const theme of ['light','dark'])for(const route of [{v:'today'},{v:'env',id:'a'},{v:'env',id:'dry'}]){
   await page.setViewportSize({width,height:610});await page.evaluate(({theme,route})=>{setTheme(theme);go(route);},{theme,route});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Goal header fits '+width+' '+theme+' '+route.v);
-  if([390,665].includes(width)&&route.id!=='dry'){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/goal-header-'+theme+'-'+width+'-'+route.v+'.png'});}
+  if([390,665].includes(width)&&route.id!=='dry'){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:require('node:os').tmpdir()+'/goal-header-'+theme+'-'+width+'-'+route.v+'.png'});}
  }
  await page.setViewportSize({width:320,height:610});await page.evaluate(()=>showFlowerGoals());assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
 }));
@@ -988,7 +989,7 @@ test('Compact task header fits both themes and keeps long lists accessible',()=>
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Task header fits '+width+' '+theme);
   assert.ok(await page.locator('.header-task-panel .chk').first().evaluate(n=>{const r=n.getBoundingClientRect();return r.width>=32&&r.height>=32}));
   if(width===665){assert.ok((await page.locator('.ecard').first().boundingBox()).y<330,'Slim task rows bring tents higher than the former 375px position');}
-  if([390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:'/private/tmp/tasks-header-'+theme+'-'+width+'.png'});}
+  if([390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:require('node:os').tmpdir()+'/tasks-header-'+theme+'-'+width+'.png'});}
  }
  await page.evaluate(async()=>{for(let i=0;i<30;i++)await put({id:'many'+i,type:'task',title:'Eine längere Kontrolle mit Zusatzinformationen '+i,due:ymd(),done:false});render();});
  const list=page.locator('.header-task-list');assert.equal(await list.locator('.task').count(),33);
@@ -1045,7 +1046,7 @@ test('Calendar milestones fit both themes and narrow screens, including a busy d
   await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);render()},theme);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Calendar fits '+width+' '+theme);
   assert.equal(await page.locator('.cal button.sel .dots i').count(),4);
-  if(width===665)await page.screenshot({path:'/private/tmp/calendar-milestones-'+theme+'.png',fullPage:true});
+  if(width===665)await page.screenshot({path:require('node:os').tmpdir()+'/calendar-milestones-'+theme+'.png',fullPage:true});
  }
 }));
 
@@ -1118,7 +1119,7 @@ test('Pest icons: six images stay distinct across themes, lists, reminders and h
   const icons=page.locator('.pest-product-name>.ui-symbol');await icons.evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
   assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol))).size,6);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  if(width===665)await page.screenshot({path:'/private/tmp/gwj-pest-icons-'+theme+'.png',fullPage:true});
+  if(width===665)await page.screenshot({path:require('node:os').tmpdir()+'/gwj-pest-icons-'+theme+'.png',fullPage:true});
  }
  await page.evaluate(async()=>{await put({id:'pest-reminder',type:'task',title:'🐞 Neemöl prüfen',act:'pest',pestId:'symbol-pest-2',due:ymd(),done:false});go({v:'today'});});
  assert.equal(await page.locator('.header-task-panel .tt>.ui-symbol').getAttribute('data-symbol'),'pestNeem');assert.equal(await page.evaluate(()=>get('pest-reminder').title),'🐞 Neemöl prüfen');
@@ -1190,7 +1191,7 @@ test('Reminder options: new choices fit both themes and narrow displays',()=>iso
   await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);editTask()},theme);
   assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
   await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
-  if(width===986)await page.screenshot({path:'/private/tmp/reminder-options-'+theme+'.png'});
+  if(width===986)await page.screenshot({path:require('node:os').tmpdir()+'/reminder-options-'+theme+'.png'});
   await page.locator('.overlay [data-x]').click();
  }
 }));
@@ -1267,7 +1268,7 @@ test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=
  for(const width of [320,390,665,986,1280])for(const theme of ['light','dark'])for(const area of ['climate','feed','flower','care']){
   await page.setViewportSize({width,height:844});await page.evaluate(({theme,area})=>{setTheme(theme);setChartArea(area)},{theme,area});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Chart fits '+width+' '+theme+' '+area);assert.ok(await page.locator('.chart-main canvas').count()<=1);
-  if(width===665&&area==='climate'){await page.locator('.chart-dashboard').scrollIntoViewIfNeeded();await page.screenshot({path:'/private/tmp/chart-dashboard-'+theme+'.png',animations:'disabled'});}
+  if(width===665&&area==='climate'){await page.locator('.chart-dashboard').scrollIntoViewIfNeeded();await page.screenshot({path:require('node:os').tmpdir()+'/chart-dashboard-'+theme+'.png',animations:'disabled'});}
  }
 }));
 
@@ -1494,6 +1495,79 @@ test('Code-Prüfung 10.12: Galerie lädt seitenweise, verwaiste Titelbilder werd
   assert.equal(r.deleted, false, 'Titelbild einer gelöschten Pflanze wird gelöscht');
   assert.equal(r.logKept, true, 'Foto, das noch in einem Eintrag steckt, bleibt');
   assert.equal(r.queued, true, 'Löschung wird auch für die Cloud vorgemerkt');
+}));
+test('Inventory shopping works without stock, receives once and survives reload/backup',()=>isolated(async page=>{
+  await page.evaluate(()=>tab('more'));await page.locator('[data-inventory-link]').click();
+  await page.getByRole('button',{name:'+ Artikel zur Bestellliste',exact:true}).click();
+  await page.locator('.overlay [name=name]').fill('Coco <A>');await page.locator('.overlay [name=quantity]').fill('2');
+  await page.locator('.overlay [name=unit]').fill('Säcke');await page.locator('.overlay [name=shop]').fill('Baumarkt');await page.locator('.overlay [name=note]').fill('Je 50 L');await saveSheet(page);
+  assert.equal(await page.evaluate(()=>stockProducts().length),0);
+  const id=await page.evaluate(()=>buyItems()[0].id);await page.locator('[data-buy-check]').click();
+  await page.locator('.inventory-group summary').first().click();await page.locator('[data-receive]').click();
+  await page.locator('.overlay [name=place]').fill('Regal');await saveSheet(page);
+  assert.deepEqual(await page.evaluate(id=>({qty:stockBalance(stockReceipt(id).productId),place:stockReceipt(id).place,count:stockProducts().length}),id),{qty:2,place:'Regal',count:1});
+  await page.evaluate(id=>receivePurchase(id),id);assert.equal(await page.locator('.overlay').count(),0);
+  await page.reload();await page.locator('.tabbar').waitFor();
+  assert.equal(await page.evaluate(id=>stockBalance(stockReceipt(id).productId),id),2);
+  const download=page.waitForEvent('download');await page.evaluate(()=>exportData());const data=JSON.parse(fs.readFileSync(await(await download).path(),'utf8'));
+  assert.ok(['shopping','stockProduct','stockMove'].every(t=>data.items.some(x=>x.type===t)));
+  await page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json',{type:'application/json'}));},JSON.stringify(data));
+  await page.locator('.dlgbg [data-k=ok]').click();await page.evaluate(()=>window.importPromise);
+  assert.equal(await page.evaluate(id=>stockBalance(stockReceipt(id).productId),id),2);
+}));
+async function seedStock(page){await page.evaluate(async()=>{
+ await putFormItems([{id:'stock',type:'stockProduct',name:'Enzyme',unit:'ml',category:'Zusätze'},
+ {id:'opening',type:'stockMove',productId:'stock',amount:500,place:'Schrank',reason:'in',created:new Date().toISOString()},
+ {id:'buy',type:'shopping',name:'Enzyme',unit:'Flaschen',quantity:1,bought:true,created:new Date().toISOString()}]);go({v:'inventory',tab:'stock'});
+});}
+test('Inventory receipts confirm units and two open forms cannot count the same purchase twice',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>{receivePurchase('buy');receivePurchase('buy')});
+ const sheet=page.locator('.overlay').last();await sheet.locator('[name=product]').selectOption('stock');await sheet.locator('[name=amount]').fill('1000');await sheet.locator('[name=place]').fill('Schrank');await sheet.locator('[data-s]').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.overlay').length===1);
+ await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Einkauf wurde inzwischen geändert oder bereits übernommen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>stockBalance('stock')),1500);
+ assert.equal(await page.evaluate(()=>all('stockMove').filter(m=>m.purchaseId==='buy').length),1);
+}));
+test('Inventory stock movements preserve locations, reject excessive use and guard stale corrections',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>editStockMove('stock','out'));
+ await page.locator('.overlay [name=amount]').fill('600');await page.locator('.overlay [data-s]').click();
+ await page.getByText('Die Menge ist größer als der Bestand an diesem Lagerplatz',{exact:true}).waitFor();
+ await page.locator('.overlay [name=amount]').fill('100');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),400);
+ await page.evaluate(()=>editStockMove('stock','in'));await page.locator('.overlay [name=amount]').fill('50');await page.locator('.overlay [name=place]').fill('Regal');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>stockBalance('stock')),450);
+ await page.evaluate(()=>editStockMove('stock','correction'));await page.locator('.overlay [name=place]').selectOption('Schrank');
+ await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'stock',amount:-20,place:'Schrank',created:new Date().toISOString()}]));
+ await page.locator('.overlay [name=amount]').fill('300');await page.locator('.overlay [data-s]').click();await page.getByText('Der Bestand wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>stockBalance('stock')),430);
+ await page.locator('.overlay [data-x]').click();await page.evaluate(()=>editStockProduct('stock'));assert.ok(await page.locator('.overlay [name=unit]').isDisabled());
+}));
+test('Inventory receipt transaction failure keeps purchase and form intact for retry',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};receivePurchase('buy')});
+ await page.locator('.overlay [name=place]').fill('Regal');await page.locator('.overlay [data-s]').click();
+ await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
+ assert.equal(await page.locator('.overlay [name=place]').inputValue(),'Regal');assert.equal(await page.evaluate(()=>stockReceipt('buy')),undefined);assert.equal(await page.evaluate(()=>stockProducts().length),1);
+ await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>stockBalance('product:buy')),1);
+}));
+test('Inventory archive and stale article edits preserve newer list changes',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'inventory'}));await page.evaluate(()=>editBuyItem());await page.locator('.overlay [name=name]').fill('Klebeband');await saveSheet(page);
+ const id=await page.evaluate(()=>buyItems()[0].id);await page.evaluate(id=>editBuyItem(id),id);
+ await page.evaluate(id=>putFormItems([{...get(id),name:'Neuer Name vom anderen Gerät'}]),id);
+ await page.locator('.overlay [name=name]').fill('Alter Stand');await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Artikel wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();
+ await page.locator('.overlay [data-x]').click();await page.evaluate(id=>archiveBuy(id,true),id);assert.ok(await page.evaluate(id=>get(id).archived,id));
+ await page.evaluate(id=>archiveBuy(id,false),id);assert.equal(await page.locator('[data-buy-id]').count(),1);
+ assert.equal(await page.evaluate(id=>get(id).name,id),'Neuer Name vom anderen Gerät');
+}));
+test('Inventory mobile/dark layouts, search and additive cloud records',()=>isolated(async page=>{
+ await seedStock(page);
+ await page.evaluate(async()=>{for(const id of ['device-a','device-b'])await applyRow({id,data:{id,type:'stockMove',productId:'stock',amount:-10,place:'Schrank',created:new Date().toISOString(),updated:Date.now()},type:'stockMove',deleted:false});});
+ assert.equal(await page.evaluate(()=>stockBalance('stock')),480);
+ for(const width of [390,1280])for(const theme of ['light','dark'])for(const tab of ['stock','shopping']){
+  await page.setViewportSize({width,height:844});await page.evaluate(({theme,tab})=>{setTheme(theme);go({v:'inventory',tab})},{theme,tab});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await page.evaluate(()=>inventoryTab('stock'));await page.locator('[data-inventory-search]').fill('Schrank');assert.equal(await page.locator('[data-product-id]').count(),1);
+ await page.locator('[data-inventory-search]').fill('Nichts');assert.equal(await page.locator('[data-product-id]').count(),0);
 }));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);

@@ -226,3 +226,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Standard ist 720 W: Ist die Dimmung für einen Tag nicht erfasst, wird die volle Lampenleistung angenommen und das als Hinweis angezeigt.
 - Ernten speichern das Herkunftszelt im Ernte-Log (`fromEnvs`), weil die Pflanzen ohne Umzugseintrag ins Trockenzelt wechseln.
 - Anzeige im Archiv (gesamt und je Sorte) und in der Sorten-Bibliothek. Bewertung an der Sorte: Gesamt, Geruch, Geschmack, Wirkung (1–5 Sterne, `rating`, `rSmell`, `rTaste`, `rEffect`) und „Wieder anbauen?“ (`again`).
+
+## Inventar und manuelle Bestellliste (13.12.2026)
+- Unter Mehr → Inventar & Bestellliste; Bestellliste ist der erste Reiter, Lager der zweite. Einkauf ohne vorherige Lager-/Produktanlage möglich, Artikel mit Menge, freier Gebindeeinheit, optional Shop und Notiz; gekauft abhaken. Keine automatischen Händlerbestellungen oder Lagerabzüge aus Düngeeinträgen.
+- Gekaufte Artikel optional mit tatsächlich gekaufter Menge ins Lager übernehmen, vorhandenen Lagerartikel wählen oder neuen anlegen. Einheiten bewusst bestätigen; keine Gebindeumrechnung erfinden.
+- Lagerplätze sind optionale frei benannte Orte. Leer bedeutet „Allgemeiner Bestand“. Zugang, Verbrauch und Korrektur werden als einzelne Buchungen (`stockMove`) gespeichert, Bestand aus deren Summe berechnet; Produktstamm `stockProduct`, Einkauf `shopping`.
+- Wareneingang pro Einkaufsposition hat die stabile ID `receipt:<shopping.id>`; erneut auslösen darf den Bestand nicht verdoppeln. Neuer Produktstamm aus Einkauf ebenfalls stabile ID `product:<shopping.id>`. Formularschreibvorgänge verwenden `putFormItems` und `saveAction`.
+- Vorhandene Kontosynchronisierung und Backup verwenden; gemeinsamer Zugriff über dasselbe Cloud-Konto. Keine neue Kontofreigabe/Teamfunktion. Dateien `inventory.js`/`inventory.css` auch offline mitliefern.
