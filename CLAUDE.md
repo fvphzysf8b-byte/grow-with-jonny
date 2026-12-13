@@ -93,6 +93,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Phasentage im Wochenkopf als normaler kontrastreicher Text mit farbigem Phasensymbol. Dunkle Aktionsbeschriftungen und Warntexte auf dem silbrigen Trockenzelt brauchen jeweils passende helle bzw. dunkle Schriftfarben.
 
 ## Kompakte Übersicht (07.12.2026)
+- Heute-Kopf: Datum mit eigenem Abstand, Aufgaben/Erinnerungen auf einer ruhigen abgerundeten Fläche mit getrennter Kopfzeile. Growraum-To-dos innerhalb der Liste mit eigener leicht getönter Fläche und Seitenmarkierung absetzen; Kennzahlen auf ruhigen Flächen. In beiden Farbmodi lesbar, lange Listen weiter scrollbar.
 - Ohne fällige Aufgaben/Zusätze zeigt Heute eine schmale Statuszeile mit „+ Erinnerung“. Fällige Aufgaben und kommende Erinnerungen bleiben vollständig erhalten.
 - Zeltkarten bündeln Klima, Messzeitpunkt und Enzymstatus in einer gemeinsamen, passend getönten ruhigen Innenfläche. Stoffstruktur bleibt um die Fläche sichtbar; Hell-/Dunkel- und silbrige Trockenzeltgestaltung beachten.
 - Klimawerte in eigenen Spalten für Temperatur, Luftfeuchte und VPD; Trockenzelte zeigen nur Temperatur und Luftfeuchte. Vorhandene Warnlogik bleibt erhalten, Hinweise stehen beim betroffenen Wert. Fehlende Werte als Gedankenstrich.
@@ -244,6 +245,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - `maintenance.js` und `storage.js` im Offline-Shell mitliefern.
 
 ## Growraum-To-dos (13.12.2026)
+- Growraum-Logbuch unter den Growraum-To-dos: `roomLog`, unabhängig von Pflanzen-/Zelttagebüchern. Abhaken schreibt Aufgabe und datierten Logbuch-Snapshot atomar; stabile ID `room-log:<todoId>:<roomLogCycle>` verhindert doppelte Abschlüsse derselben Runde. Wiederöffnen kennzeichnet den zugehörigen Eintrag als „Zurückgenommen“, erneutes Erledigen beginnt eine neue Runde. Titel/Notizen späterer Aufgabenänderungen schreiben die Historie nicht um.
+- Direkte Raumaktionen mit Titel, Bereich, Datum/Uhrzeit und Notiz; bearbeitbar und reversibel archivierbar. Frühere erledigte Aufgaben mit `doneAt` ohne eigenes Log werden lesend dargestellt, ohne Datenmigration oder erfundene Datumsangaben. Kontosync/Backup wie bisher, `room-log.js` im Offline-Shell.
 - Eigene Rubrik unter Mehr, unabhängig von Zelten/Pflanzen. Datensatz `roomTodo` mit Titel, Bereich (Ordnung, Reinigung, Belüftung, Montage, Sonstiges), Priorität, optionalem Datum und Notizen.
 - Vorschläge Aufräumen, Sortieren, Sauber machen, Belüftung prüfen/montieren öffnen ein Formular; ohne Speichern keine Aufgaben erfinden. Offen, erledigt und Archiv getrennt anzeigen; Abhaken, Wiederöffnen, Bearbeiten und reversible Archivierung.
 - Datierte offene Aufgaben in Heute (fällig/überfällig und nächste drei Tage) und Kalender darstellen; ohne Datum bleiben sie in der Rubrik. Keine Zelt-/Pflanzentagebucheinträge beim Abhaken erzeugen.

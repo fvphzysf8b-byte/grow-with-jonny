@@ -761,6 +761,14 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .header-task-panel .due{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .header-task-soon{font-size:13px;font-weight:650;color:var(--muted);margin:10px 3px 6px}
 .header-tasks-clear{font-size:14px;color:var(--muted);margin:0;line-height:1.5}
+/* Separate the date, reminders and room work from the botanical header artwork. */
+.page-header[data-task-header] .header-subtitle{margin-bottom:8px;line-height:1.5}
+.page-header[data-task-header] .header-task-panel{padding:7px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 2px 8px #132f2410}
+.header-task-panel .header-task-heading{border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:4px}
+.header-task-panel .header-task-soon{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.page-header[data-task-header] .header-task-panel .room-todo{margin:6px 0 2px;padding:5px 7px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-left:3px solid var(--accent);border-radius:9px;background:color-mix(in srgb,var(--card) 92%,var(--accent))}
+.page-header[data-task-header] .header-fact{background:var(--card);border-color:var(--line)}
+.header-task-list:has(.room-todo){max-height:210px}
 #app[data-view=today]>.wrap>.h2:first-child{margin-top:5px}
 @media(max-width:599px){
  .page-header[data-task-header] .header-body{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -996,10 +1004,11 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="prices.js"></script>
 <script src="maintenance.js"></script>
 <script src="room-todos.js"></script>
+<script src="room-log.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.31';
-const APP_BUILD=115;
+const APP_VERSION='1.0.32';
+const APP_BUILD=116;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2724,7 +2733,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
   const ids=new Set(all('log').flatMap(l=>l.photos||[]));facts=[fact(ids.size,'Fotos'),fact(all('log').filter(l=>(l.photos||[]).length).length,'Fotoeinträge')];subtitle='Dein Grow in Bildern – nach Zelt, Pflanze oder Phase.';
   actions=headerButton('Foto hinzufügen',IC.plus,"editLog({acts:['photo']})",true);
  }else if(view==='roomTodos'){
-  title='Growraum-To-dos';subtitle='Ordnung, Reinigung, Belüftung und Montage.';facts=[fact(roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben'),fact(roomDueTodos().length,'heute fällig')];
+  title=R.todoFilter==='log'?'Growraum-Logbuch':'Growraum-To-dos';subtitle=R.todoFilter==='log'?'Erledigte Arbeiten und Ereignisse im Growraum.':'Ordnung, Reinigung, Belüftung und Montage.';facts=R.todoFilter==='log'?[fact(roomLogEntries().filter(l=>!l.archived).length,'Raum-Einträge'),fact(roomLogEntries().filter(l=>!l.archived&&!l.cancelled&&l.date?.slice(0,10)===ymd()).length,'heute erledigt')]:[fact(roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben'),fact(roomDueTodos().length,'heute fällig')];
  }else if(view==='inventory'){
   title='Inventar & Bestellliste';subtitle='Gemeinsam einkaufen und Vorräte im Blick behalten.';facts=[fact(openBuyItems().length,'noch kaufen'),fact(stockProducts().length,'Lagerartikel'),fact(stockProducts().filter(stockLow).length,'am Mindestbestand',false,stockReorder().length>0,'openReorderList()')];
  }else if(view==='more'){

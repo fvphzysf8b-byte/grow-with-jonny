@@ -49,7 +49,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1957,6 +1957,38 @@ test('Prices: sharing and mobile light/dark layouts include honest totals',()=>i
   await page.setViewportSize({width,height:844});await page.evaluate(({theme,tab})=>{setTheme(theme);go({v:'inventory',tab})},{theme,tab});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Fits '+width+theme+tab);
   if(width===390&&tab==='shopping')await page.screenshot({path:'/tmp/prices-shopping-'+theme+'.png',fullPage:true});
   await page.evaluate(()=>openProductPrices(get('pcoco')));await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(width===390&&tab==='prices')await page.screenshot({path:'/tmp/prices-list-'+theme+'.png',fullPage:true});await page.locator('.overlay [data-x]').click();
+ }
+}));
+
+
+test('Room log: completion snapshots, reopening and repeated completion stay independent of plants',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'tidy',type:'roomTodo',title:'Aufräumen',category:'Ordnung',note:'Regal sortiert',done:false,archived:false}]);go({v:'roomTodos'})});
+ const plantLogs=await page.evaluate(()=>all('log').length);await page.locator('[data-room-id=tidy] .chk').click();await page.waitForFunction(()=>get('tidy').done);
+ assert.equal(await page.evaluate(()=>all('roomLog').length),1);assert.equal(await page.evaluate(()=>all('roomLog')[0].title),'Aufräumen');assert.equal(await page.evaluate(()=>all('log').length),plantLogs);
+ await page.evaluate(async()=>{await putFormItems([{...get('tidy'),title:'Neuer Titel'}]);R.todoFilter='done';render()});await page.locator('[data-room-id=tidy] .chk').click();await page.waitForFunction(()=>!get('tidy').done);
+ assert.equal(await page.evaluate(()=>all('roomLog')[0].cancelled),true);assert.equal(await page.evaluate(()=>all('roomLog')[0].title),'Aufräumen');
+ await page.evaluate(()=>{R.todoFilter='open';render()});await page.locator('[data-room-id=tidy] .chk').click();await page.waitForFunction(()=>get('tidy').done);
+ assert.equal(await page.evaluate(()=>all('roomLog').length),2);assert.equal(await page.evaluate(()=>get('tidy').roomLogCycle),2);
+ await page.locator('[data-room-log-link]').click();assert.equal(await page.locator('.header-title').textContent(),'Growraum-Logbuch');assert.equal(await page.locator('[data-room-log]').count(),2);assert.equal(await page.getByText('Zurückgenommen',{exact:true}).count(),1);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>all('roomLog').length),2);
+}));
+test('Room log: manual entry, editing and reversible archive do not create tasks',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'roomTodos',todoFilter:'log'});editRoomLog()});await page.locator('.overlay [name=title]').fill('Belüftung montiert');await page.locator('.overlay [name=category]').selectOption('Montage');await page.locator('.overlay [name=note]').fill('Schlauch befestigt 🌱');await saveSheet(page);
+ const id=await page.evaluate(()=>all('roomLog')[0].id);assert.equal(await page.evaluate(()=>roomTodos().length),0);assert.equal(await page.locator('[data-room-log] .room-todo-note img').count(),0);
+ await page.evaluate(id=>editRoomLog(id),id);await page.locator('.overlay [name=note]').fill('Montage geprüft');await saveSheet(page);assert.equal(await page.evaluate(id=>get(id).note,id),'Montage geprüft');
+ await page.evaluate(id=>editRoomLog(id),id);await page.getByRole('button',{name:'Eintrag archivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.locator('[data-room-log]').count(),0);
+ await page.locator('[data-room-log-archive]').click();assert.equal(await page.locator('[data-room-log]').count(),1);await page.evaluate(id=>editRoomLog(id),id);await page.getByRole('button',{name:'Eintrag wiederherstellen',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});await page.locator('[data-room-log-archive]').click();assert.equal(await page.locator('[data-room-log]').count(),1);
+}));
+test('Room log: failed completion is atomic and duplicate clicks create one history record',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'atomic-room',type:'roomTodo',title:'Reinigen',category:'Reinigung',done:false,archived:false}]);go({v:'roomTodos'});window.roomOriginalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=roomOriginalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;}});
+ await page.locator('[data-room-id=atomic-room] .chk').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>get('atomic-room').done),false);assert.equal(await page.evaluate(()=>all('roomLog').length),0);
+ await page.evaluate(()=>{idb.transaction=roomOriginalTransaction;window.roomOriginalPut=putFormItems;putFormItems=async records=>{await new Promise(r=>window.finishRoomLog=r);return roomOriginalPut(records)}});
+ await page.locator('[data-room-id=atomic-room] .chk').click();await page.waitForFunction(()=>!!window.finishRoomLog);await page.locator('[data-room-id=atomic-room] .chk').click();await page.evaluate(()=>{finishRoomLog();putFormItems=roomOriginalPut});await page.waitForFunction(()=>get('atomic-room').done);assert.equal(await page.evaluate(()=>all('roomLog').length),1);
+}));
+test('Room log: old completed tasks are read-only history and layouts fit light/dark mobile',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'old-room',type:'roomTodo',title:'Früher aufgeräumt',category:'Ordnung',done:true,doneAt:nowLocal(),archived:true,note:'Alte Notiz'}]);go({v:'roomTodos',todoFilter:'log'})});assert.equal(await page.locator('[data-room-log]').count(),1);assert.equal(await page.evaluate(()=>all('roomLog').length),0);
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});await page.evaluate(theme=>{setTheme(theme);go({v:'roomTodos',todoFilter:'log'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(width===665)await page.screenshot({path:'/tmp/room-log-'+theme+'.png',fullPage:true});
  }
 }));
 
