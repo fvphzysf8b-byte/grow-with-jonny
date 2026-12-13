@@ -1,9 +1,9 @@
 /* Location keys stay stable when their display names change; legacy text keys remain valid. */
-const storageRecord=key=>all('stockPlace').find(p=>p.key===key);
+const storageRecord=key=>viewCached('placeByKey',()=>{const byKey=new Map();for(const p of all('stockPlace'))if(!byKey.has(p.key))byKey.set(p.key,p);return byKey}).get(key);
 /* Fixed places exist in code on every device; renaming or archiving them stores a normal stockPlace record for the same key. */
 const FIXED_PLACES={'place:schwerlast-1':'Schwerlast Regal 1','place:schwerlast-2':'Schwerlast Regal 2'};
 const stockPlaceName=key=>storageRecord(key)?.name||FIXED_PLACES[key]||key||'Allgemeiner Bestand';
-function storageKeys(includeArchived=false){return [...new Set(['',...Object.keys(FIXED_PLACES),...all('stockPlace').map(p=>p.key),...all('stockMove').flatMap(m=>[m.place||'',...(m.toPlace?[m.toPlace]:[])])])].filter(k=>includeArchived||!storageRecord(k)?.archived).sort((a,b)=>stockPlaceName(a).localeCompare(stockPlaceName(b),'de'))}
+function storageKeys(includeArchived=false){return viewCached('storageKeys:'+includeArchived,()=>{const keys=new Set(['',...Object.keys(FIXED_PLACES),...all('stockPlace').map(p=>p.key)]);stockIndex().forEach(x=>x.places.forEach((n,k)=>keys.add(k)));return [...keys].filter(k=>includeArchived||!storageRecord(k)?.archived).sort((a,b)=>stockPlaceName(a).localeCompare(stockPlaceName(b),'de'))}).slice()}
 function storagePlaceField(value=''){return `<label class="field"><span>Lagerplatz · optional</span><select name="place">${storageKeys().map(key=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(stockPlaceName(key))}</option>`).join('')}<option value="__new__">+ Neuer Lagerplatz …</option></select></label><div data-new-place hidden><label class="field"><span>Name des neuen Lagerplatzes</span><input name="newPlace" placeholder="z. B. Regal im Growraum"></label></div>`}
 function bindStoragePlace(o){const field=$('[name=place]',o),box=$('[data-new-place]',o);if(!field||!box)return;const update=()=>{box.hidden=field.value!=='__new__'};field.addEventListener('change',update);update()}
 function readStoragePlace(o){const field=$('[name=place]',o);let key=field.value;
