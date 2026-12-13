@@ -49,6 +49,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Sichtbare Produktversion `APP_VERSION` als String führen, ab jetzt ausgehend von **1.0**. Die bisherige technische Build-Zählung nicht mehr als App-Version anzeigen.
 - Bei jeder Änderung `APP_BUILD` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen; diese internen Nummern getrennt von der Produktversion weiterführen, damit bestehende Installationen aktualisiert werden.
 - Daten liegen in Supabase (Tabelle `items`, Soft-Delete über `deleted=true`).
+- Supabase-JS 2.45.4 liegt lokal unter `assets/vendor/supabase.js` (MIT-Lizenz daneben) und ist im Offline-Shell; nicht wieder vom CDN laden. Tests laden die Bibliothek nur mit `isolated(…, {cloudLib:true})`.
 
 ## Freigegebenes Farbkonzept (03.12.2026)
 - Die Vorschau wurde zur Umsetzung freigegeben. Die helle Variante nutzt ein gemeinsames Farbsystem; die bisherige dunkle Darstellung bleibt erhalten.
@@ -288,4 +289,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Preis = eingetragene Cent × Einkaufsmenge ÷ Preis-Bezugsmenge, je Position auf Cent runden. Liter/ml und kg/g sind umrechenbar; Flaschen, Säcke, Packungen, Stück und freie Einheiten nicht untereinander umrechnen. Text wie „50-L-Sack“ ist eine Bezeichnung, keine erfundene Umrechnung.
 - Automatisch den neuesten passenden Preis für Einheit und Shop verwenden, falls Shop/Gebinde eindeutig sind. Bei mehreren Shops/Gebinden Auswahl verlangen. Optional `shopping.priceId`; „Ohne Preis“ bleibt möglich. Archivierte/fehlende/inkompatible Preiszuordnungen als ungeklärt anzeigen.
 - Beim Abhaken als gekauft Preis in `shopping.priceSnapshot` festhalten, einschließlich fehlendem Preis als `null`. Neue Preis-Einträge und reine Notizänderungen schreiben alte Kaufpreise nicht um. Alte Käufe ohne Snapshot bleiben ohne damaligen Preis. Erneut öffnen verwirft den Snapshot; bewusste Änderung von Menge/Einheit/Produkt/Shop/Preisauswahl berechnet neu.
+- Preis-Eingabe akzeptiert auch Tausenderpunkt/Leerzeichen und €-Zeichen („1.299,00“, „1 299,00 €“); „1,299“ ohne Nachkommastellen bleibt als mehrdeutig ungültig.
 - `prices.js` im Offline-Shell. Bestehende Kontosynchronisierung, Backups, `putFormItems`, `saveAction` und Schutz gegen veraltete Formulare verwenden.

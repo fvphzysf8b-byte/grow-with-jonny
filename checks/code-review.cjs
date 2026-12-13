@@ -8,12 +8,14 @@ const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tests = [];
 const test = (name, run) => { if (!process.env.TEST_FILTER || name.includes(process.env.TEST_FILTER)) tests.push({ name, run }); };
 let browser;
-async function isolated(run) {
+async function isolated(run, { cloudLib = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
     if (url.origin !== 'http://jonny.test') return route.abort();
+    // Supabase liegt lokal; ohne cloudLib laufen die Tests wie bisher ohne Cloud-Bibliothek (kein Anmelde-Hinweis)
+    if (!cloudLib && url.pathname === '/assets/vendor/supabase.js') return route.fulfill({ status: 404 });
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const localPath = path.join(root, file);
     if (!localPath.startsWith(root + path.sep) || !fs.existsSync(localPath)) return route.fulfill({ status: 404 });
@@ -1538,6 +1540,25 @@ test('Prüfung 13.12: Lager-Index rechnet wie vorher, lange Listen erst beim Auf
  await page.evaluate(async()=>{await putFormItems([{id:'ra',type:'roomTodo',title:'A',category:'Montage',done:false,archived:false},{id:'rb',type:'roomTodo',title:'B',category:'Ordnung',done:false,archived:false},{id:'rc',type:'roomTodo',title:'C',category:'Ordnung',done:true,archived:false}]);go({v:'roomTodos',todoCat:'Montage',todoFilter:'done'})});
  assert.equal(await page.locator('[data-room-cat=Montage].on').count(),1,'gewählter Bereich bleibt als Chip sichtbar');
 }));
+test('Optimierung 13.12: Supabase wird lokal und offline geladen, nicht vom CDN',()=>isolated(async page=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+ assert.doesNotMatch(html,/<script[^>]+cdn\.jsdelivr\.net/,'Keine Bibliothek mehr vom CDN');assert.ok(sw.includes('"./assets/vendor/supabase.js"'),'Supabase im Offline-Paket');
+ assert.ok(fs.existsSync(path.join(root,'assets/vendor/Supabase-js-LICENSE.txt')),'MIT-Lizenz liegt bei');
+ await page.waitForFunction(()=>typeof sb!=='undefined'&&sb&&cloudReady);
+ assert.equal(await page.evaluate(()=>typeof window.supabase.createClient),'function');
+ assert.match(await page.locator('#app').innerText(),/Cloud-Sync ist aus/,'Ohne Anmeldung erscheint wie live der Anmelde-Hinweis');
+},{cloudLib:true}));
+test('Optimierung 13.12: Pflanzen je Zelt und Tag zählen wie die frühere Einzelzählung',()=>isolated(async page=>{
+ const r=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n),items=[{id:'z1',type:'env',kind:'grow',name:'Z1',order:5},{id:'z2',type:'env',kind:'grow',name:'Z2',order:6},{id:'zd',type:'env',kind:'dry',name:'T',order:7}];
+  for(let i=0;i<12;i++)items.push({id:'q'+i,type:'plant',name:'Q'+i,strain:'X',envId:i%3?'z1':'z2',archived:i<4,phases:i<4?{veg:d(-140+i*5),flower:d(-100+i*5),drying:d(-40+i),done:d(-25)}:{veg:d(-90+i),flower:d(-50+i)}});
+  items.push({id:'qm',type:'log',envId:'z2',plantIds:['q5','q6'],date:d(-30)+'T10:00',acts:['move'],move:{from:'z1',to:'z2'},photos:[]});
+  await putFormItems(items);
+  const old=(eid,day,memo)=>all('plant').filter(p=>{const ph=p.phases||{},end=ph.drying||ph.done;return plantStart(p)<=day&&(!end||day<end)&&plantEnvOn(p,day,memo)===eid}).length;
+  const memo=gpwMemo(),ref=gpwMemo(),bad=[];let total=0;
+  for(let k=-150;k<=0;k++)for(const eid of ['z1','z2','zd',null]){const day=d(k),a=plantsInEnvOn(eid,day,memo),b=old(eid,day,ref);total+=a;if(a!==b)bad.push([day,eid,a,b])}
+  return{bad,total}});
+ assert.deepEqual(r.bad,[]);assert.ok(r.total>0,'Prüfung enthält belegte Tage');
+}));
 test('Prüfung 13.12: Sorte öffnen nutzt gesammelte Umzüge und rechnet den Standort wie vorher',()=>isolated(async page=>{
  const r=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n);
   await putFormItems([{id:'g1',type:'env',kind:'grow',name:'G1',order:5},{id:'g2',type:'env',kind:'grow',name:'G2',order:6},{id:'g3',type:'env',kind:'grow',name:'G3',order:7},
@@ -1886,7 +1907,8 @@ async function seedPrices(page){await page.evaluate(async()=>{
 })}
 test('Prices: cents, metric units, shop and package ambiguity never invent totals',()=>isolated(async page=>{
  await seedPrices(page);
- assert.deepEqual(await page.evaluate(()=>['19,99','0','0.01','1,234','-1','1e3','1.000,00',''].map(priceCents)),[1999,0,1,null,null,null,null,null]);
+ assert.deepEqual(await page.evaluate(()=>['19,99','0','0.01','1,234','-1','1e3','1.000,00',''].map(priceCents)),[1999,0,1,null,null,null,100000,null]);
+ assert.deepEqual(await page.evaluate(()=>['1.299,00','1.299','1 299,00','1,299.00','12,99 €','1.234.567,89','1..299','1.2999','12,'].map(priceCents)),[129900,129900,129900,129900,1299,123456789,null,null,null],'Tausenderpunkt und €-Zeichen werden akzeptiert, Mehrdeutiges nicht');
  assert.equal(await page.evaluate(()=>livePurchasePrice(get('buy-price')).totalCents),3998);
  assert.equal(await page.evaluate(()=>livePurchasePrice({...get('buy-price'),unit:'L'}).reason),'missing');
  await page.evaluate(async()=>{await putFormItems([

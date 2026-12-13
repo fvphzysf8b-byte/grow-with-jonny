@@ -1,7 +1,12 @@
 /* Manual EUR price history, independent of stock movements. No merchant requests.
    Counted packages only match the same unit; volume/mass use explicit metric units. */
 const priceMoney=cents=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(cents/100);
-function priceCents(value){const s=String(value??'').trim();if(!/^\d+(?:[.,]\d{1,2})?$/.test(s))return null;const [whole,fraction='']=s.replace(',','.').split('.'),n=Number(whole)*100+Number(fraction.padEnd(2,'0'));return Number.isSafeInteger(n)?n:null}
+/* Euro-Eingabe in Cent: „12,5“, „12.50“, „1.299,00“ (Tausenderpunkt), „1 299,00“, „1,299.00“ und ein optionales €-Zeichen.
+   „1,299“ ohne Nachkommastellen bleibt ungültig (mehrdeutig). */
+function priceCents(value){let s=String(value??'').replace(/[\s\u00a0\u202f]+/g,'').replace(/^€|€$/g,'');
+ if(/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s))s=s.replace(/\./g,'');
+ else if(/^\d{1,3}(?:,\d{3})+\.\d{1,2}$/.test(s))s=s.replace(/,/g,'');
+ if(!/^\d+(?:[.,]\d{1,2})?$/.test(s))return null;const [whole,fraction='']=s.replace(',','.').split('.'),n=Number(whole)*100+Number(fraction.padEnd(2,'0'));return Number.isSafeInteger(n)?n:null}
 const priceText=cents=>(cents/100).toFixed(2).replace('.',',');
 const priceName=name=>(name||'').trim().normalize('NFKC').toLocaleLowerCase('de');
 function priceUnit(unit){const u=priceName(unit),known={ml:['volume',1],l:['volume',1000],liter:['volume',1000],g:['mass',1],kg:['mass',1000],gramm:['mass',1],kilogramm:['mass',1000],stück:['piece',1],stk:['piece',1],flasche:['bottle',1],flaschen:['bottle',1],sack:['sack',1],säcke:['sack',1],packung:['pack',1],packungen:['pack',1]};const [kind,factor]=known[u]||['custom:'+u,1];return{kind,factor}}
