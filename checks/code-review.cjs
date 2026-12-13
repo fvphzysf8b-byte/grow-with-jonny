@@ -49,6 +49,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
+  for(const name of ['storage.js','maintenance.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1504,8 +1505,8 @@ test('Inventory shopping works without stock, receives once and survives reload/
   assert.equal(await page.evaluate(()=>stockProducts().length),0);
   const id=await page.evaluate(()=>buyItems()[0].id);await page.locator('[data-buy-check]').click();
   await page.locator('.inventory-group summary').first().click();await page.locator('[data-receive]').click();
-  await page.locator('.overlay [name=place]').fill('Regal');await saveSheet(page);
-  assert.deepEqual(await page.evaluate(id=>({qty:stockBalance(stockReceipt(id).productId),place:stockReceipt(id).place,count:stockProducts().length}),id),{qty:2,place:'Regal',count:1});
+  await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await saveSheet(page);
+  assert.deepEqual(await page.evaluate(id=>({qty:stockBalance(stockReceipt(id).productId),place:stockPlaceName(stockReceipt(id).place),count:stockProducts().length}),id),{qty:2,place:'Regal',count:1});
   await page.evaluate(id=>receivePurchase(id),id);assert.equal(await page.locator('.overlay').count(),0);
   await page.reload();await page.locator('.tabbar').waitFor();
   assert.equal(await page.evaluate(id=>stockBalance(stockReceipt(id).productId),id),2);
@@ -1522,7 +1523,7 @@ async function seedStock(page){await page.evaluate(async()=>{
 });}
 test('Inventory receipts confirm units and two open forms cannot count the same purchase twice',()=>isolated(async page=>{
  await seedStock(page);await page.evaluate(()=>{receivePurchase('buy');receivePurchase('buy')});
- const sheet=page.locator('.overlay').last();await sheet.locator('[name=product]').selectOption('stock');await sheet.locator('[name=amount]').fill('1000');await sheet.locator('[name=place]').fill('Schrank');await sheet.locator('[data-s]').click();
+ const sheet=page.locator('.overlay').last();await sheet.locator('[name=product]').selectOption('stock');await sheet.locator('[name=amount]').fill('1000');await sheet.locator('[name=place]').selectOption('Schrank');await sheet.locator('[data-s]').click();
  await page.waitForFunction(()=>document.querySelectorAll('.overlay').length===1);
  await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Einkauf wurde inzwischen geändert oder bereits übernommen',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>stockBalance('stock')),1500);
@@ -1533,7 +1534,7 @@ test('Inventory stock movements preserve locations, reject excessive use and gua
  await page.locator('.overlay [name=amount]').fill('600');await page.locator('.overlay [data-s]').click();
  await page.getByText('Die Menge ist größer als der Bestand an diesem Lagerplatz',{exact:true}).waitFor();
  await page.locator('.overlay [name=amount]').fill('100');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),400);
- await page.evaluate(()=>editStockMove('stock','in'));await page.locator('.overlay [name=amount]').fill('50');await page.locator('.overlay [name=place]').fill('Regal');await saveSheet(page);
+ await page.evaluate(()=>editStockMove('stock','in'));await page.locator('.overlay [name=amount]').fill('50');await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await saveSheet(page);
  assert.equal(await page.evaluate(()=>stockBalance('stock')),450);
  await page.evaluate(()=>editStockMove('stock','correction'));await page.locator('.overlay [name=place]').selectOption('Schrank');
  await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'stock',amount:-20,place:'Schrank',created:new Date().toISOString()}]));
@@ -1543,9 +1544,9 @@ test('Inventory stock movements preserve locations, reject excessive use and gua
 }));
 test('Inventory receipt transaction failure keeps purchase and form intact for retry',()=>isolated(async page=>{
  await seedStock(page);await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};receivePurchase('buy')});
- await page.locator('.overlay [name=place]').fill('Regal');await page.locator('.overlay [data-s]').click();
+ await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await page.locator('.overlay [data-s]').click();
  await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
- assert.equal(await page.locator('.overlay [name=place]').inputValue(),'Regal');assert.equal(await page.evaluate(()=>stockReceipt('buy')),undefined);assert.equal(await page.evaluate(()=>stockProducts().length),1);
+ assert.equal(await page.locator('.overlay [name=newPlace]').inputValue(),'Regal');assert.equal(await page.evaluate(()=>stockReceipt('buy')),undefined);assert.equal(await page.evaluate(()=>stockProducts().length),1);
  await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);
  await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>stockBalance('product:buy')),1);
 }));
@@ -1568,6 +1569,76 @@ test('Inventory mobile/dark layouts, search and additive cloud records',()=>isol
  }
  await page.evaluate(()=>inventoryTab('stock'));await page.locator('[data-inventory-search]').fill('Schrank');assert.equal(await page.locator('[data-product-id]').count(),1);
  await page.locator('[data-inventory-search]').fill('Nichts');assert.equal(await page.locator('[data-product-id]').count(),0);
+}));
+test('Filter runs: third complete run reminds only its tent and confirmed change resets',()=>isolated(async page=>{
+ await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
+ await page.evaluate(async()=>{for(const id of ['flower-one','flower-two'])await putFormItems([{id,type:'plant',name:id,envId:'b',phases:{flower:addDays(ymd(),-30)}}]);await putFormItems([{id:'young',type:'plant',name:'Bleibt vegetativ',envId:'b',phases:{veg:ymd()}}]);stageFlow('drying',{plantIds:['flower-one']});});
+ await saveSheet(page);assert.equal(await page.evaluate(()=>filterState('b').count),2);assert.equal(await page.evaluate(()=>all('tentRun').length),0);
+ await page.evaluate(()=>stageFlow('drying',{plantIds:['flower-two']}));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[filterState('b').count,filterState('a').count,get('young').envId,all('tentRun').length]),[3,0,'b',1]);
+ await page.evaluate(()=>tab('today'));assert.equal(await page.locator('[data-filter-env=b]').count(),1);
+ await page.locator('[data-filter-env=b]').getByRole('button',{name:'Filterwechsel erfassen'}).click();await page.locator('.overlay [data-x]').click();assert.ok(await page.evaluate(()=>filterState('b').due));
+ await page.evaluate(()=>editFilterService('b','replace'));await saveSheet(page);assert.equal(await page.evaluate(()=>filterState('b').count),0);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>filterDueTents().length),0);
+ await page.evaluate(async()=>{await putFormItems([{id:'next-run',type:'plant',name:'Nächster Run',envId:'b',phases:{flower:addDays(ymd(),-20)}}]);stageFlow('drying',{plantIds:['next-run']});});await saveSheet(page);
+ assert.equal(await page.evaluate(()=>filterState('b').count),1);
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['flower-one','flower-two','next-run']}));await saveSheet(page);assert.equal(await page.evaluate(()=>filterState('b').count),1);assert.equal(await page.evaluate(()=>filterState('dry').count),0);
+}));
+test('Filter runs: no completion while staying in tent, nursery excluded and multi-tent harvest scoped',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'flower',type:'plant',name:'F',envId:'a',phases:{flower:ymd()}}]);stageFlow('drying',{plantIds:['flower']});});await page.locator('.overlay [name=to]').selectOption('');await saveSheet(page);assert.equal(await page.evaluate(()=>all('tentRun').length),0);
+ await page.evaluate(async()=>{await putFormItems([{id:'nursery',type:'env',kind:'nursery',name:'Anzuchtzelt'},...['a','b','nursery'].map(envId=>({id:'f-'+envId,type:'plant',name:envId,envId,phases:{flower:ymd()}}))]);stageFlow('drying',{plantIds:['f-a','f-b','f-nursery']});});await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>all('tentRun').map(r=>r.envId).sort()),['a','b']);
+ const logId=await page.evaluate(()=>all('tentRun')[0].logId);await page.evaluate(id=>editLog(get(id)),logId);await page.locator('.overlay [name=note]').fill('Notiz zur Ernte');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('tentRun').length),2);
+}));
+test('Filter runs: failed harvest save writes neither completion nor plants; counter rejects invalid values',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'flower',type:'plant',name:'F',envId:'b',phases:{flower:ymd()}}]);window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};stageFlow('drying',{plantIds:['flower']});});
+ await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.deepEqual(await page.evaluate(()=>[get('flower').envId,all('tentRun').length]),['b',0]);
+ await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);assert.equal(await page.evaluate(()=>filterState('b').count),1);
+ await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('1.5');await page.locator('.overlay [data-s]').click();await page.getByText('Bitte eine ganze Run-Anzahl ab 0 eintragen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>all('filterService').length),0);
+}));
+test('Filter runs: offline devices share the same run number and log deletion retains maintenance history',async()=>{
+ let first;
+ for(let device=0;device<2;device++)await isolated(async page=>{
+  await page.evaluate(async()=>{await putFormItems([{id:'bloom',type:'plant',name:'Blüte',envId:'b',phases:{flower:ymd()}}]);stageFlow('drying',{plantIds:['bloom']});});await saveSheet(page);
+  const run=await page.evaluate(()=>all('tentRun')[0]);assert.equal(run.sequence,1);
+  if(!first){first=run;return}assert.equal(run.id,first.id);
+  await page.evaluate(async first=>{await unqueue(outbox.get('i:'+first.id));await applyRow({id:first.id,type:'tentRun',data:{...first,updated:Date.now()+1000},deleted:false});},first);
+  assert.equal(await page.evaluate(()=>filterState('b').count),1);
+  await page.evaluate(async()=>{for(const r of all('tentRun'))if(get(r.logId))await del(r.logId)});
+  assert.equal(await page.evaluate(()=>filterState('b').count),1);
+ });
+});
+test('Storage places: rename legacy places preserves balances; archive restricts new arrivals',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>editStoragePlace('Schrank'));await page.locator('.overlay [name=name]').fill('Vorratsregal');await page.locator('.overlay [name=note]').fill('Keller links');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[stockPlaceName('Schrank'),stockBalance('stock','Schrank'),get('opening').place]),['Vorratsregal',500,'Schrank']);
+ await page.evaluate(()=>{inventoryTab('places')});assert.ok(await page.getByText('Vorratsregal',{exact:true}).isVisible());
+ await page.evaluate(()=>editStoragePlace('Schrank'));await page.getByRole('button',{name:'Lagerplatz archivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>storageKeys().includes('Schrank')),false);assert.equal(await page.evaluate(()=>stockBalance('stock')),500);
+ await page.evaluate(()=>editStockMove('stock','in'));assert.equal(await page.locator('.overlay [name=place] option[value=Schrank]').count(),0);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editStockMove('stock','out'));await page.locator('.overlay [name=place]').selectOption('Schrank');await page.locator('.overlay [name=amount]').fill('20');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock')),480);
+ await page.evaluate(()=>editStoragePlace('Schrank'));await page.getByRole('button',{name:'Lagerplatz wieder aktivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>storageKeys().includes('Schrank')),true);
+}));
+test('Storage places: transfers are one record, preserve total and survive sync/reload',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>editStockTransfer('stock'));
+ await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Growraum');await page.locator('.overlay [name=amount]').fill('200');await saveSheet(page);
+ const key=await page.evaluate(()=>storageKeys().find(k=>stockPlaceName(k)==='Growraum'));
+ assert.deepEqual(await page.evaluate(key=>[stockBalance('stock'),stockBalance('stock','Schrank'),stockBalance('stock',key),all('stockMove').filter(m=>m.reason==='transfer').length],key),[500,300,200,1]);
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(key=>{go({v:'inventory'});showStorageStock(key)},key);assert.equal(await page.locator('[data-place-filter]').inputValue(),key);assert.equal(await page.locator('[data-product-id=stock]').count(),1);
+ await page.evaluate(key=>applyRow({id:'cloud-transfer',type:'stockMove',data:{id:'cloud-transfer',type:'stockMove',productId:'stock',reason:'transfer',place:key,toPlace:'Schrank',amount:50,created:new Date().toISOString(),updated:Date.now()},deleted:false}),key);
+ assert.deepEqual(await page.evaluate(key=>[stockBalance('stock'),stockBalance('stock',key)],key),[500,150]);
+}));
+test('Storage places: failed transfer keeps both places unchanged and retry books once',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};editStockTransfer('stock')});
+ await page.locator('.overlay [name=amount]').fill('50');await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),500);assert.equal(await page.evaluate(()=>all('stockPlace').length),0);
+ await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),450);assert.equal(await page.evaluate(()=>all('stockMove').filter(m=>m.reason==='transfer').length),1);
+}));
+test('Storage places and filter controls fit mobile and dark layouts',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>putFormItems([{id:'filter-init',type:'filterService',envId:'b',date:ymd(),mode:'adjust',baseRuns:3,coveredRuns:[],created:new Date().toISOString()}]));
+ for(const width of [390,1280])for(const theme of ['light','dark'])for(const route of [{v:'inventory',tab:'places'},{v:'inventory',tab:'stock'},{v:'today'},{v:'env',id:'b',tab:'equip'}]){
+  await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
 }));
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
