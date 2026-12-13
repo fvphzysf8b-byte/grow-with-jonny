@@ -93,7 +93,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Phasentage im Wochenkopf als normaler kontrastreicher Text mit farbigem Phasensymbol. Dunkle Aktionsbeschriftungen und Warntexte auf dem silbrigen Trockenzelt brauchen jeweils passende helle bzw. dunkle Schriftfarben.
 
 ## Kompakte Übersicht (07.12.2026)
-- Heute-Kopf: Datum mit eigenem Abstand, Aufgaben/Erinnerungen auf einer ruhigen abgerundeten Fläche mit getrennter Kopfzeile. Growraum-To-dos innerhalb der Liste mit eigener leicht getönter Fläche und Seitenmarkierung absetzen; Kennzahlen auf ruhigen Flächen. In beiden Farbmodi lesbar, lange Listen weiter scrollbar.
+- Heute-Kopf: ausdrücklich kein weißer/gefüllter Kasten um Aufgaben und Erinnerungen; der Blätterhintergrund bleibt sichtbar. Bereiche nur durch Abstand und dezente Linien trennen. Growraum-To-dos ebenfalls transparent mit dezenter Seitenlinie; Kennzahlen behalten ihre vorherige durchscheinende Gestaltung. Lange Listen bleiben scrollbar.
 - Ohne fällige Aufgaben/Zusätze zeigt Heute eine schmale Statuszeile mit „+ Erinnerung“. Fällige Aufgaben und kommende Erinnerungen bleiben vollständig erhalten.
 - Zeltkarten bündeln Klima, Messzeitpunkt und Enzymstatus in einer gemeinsamen, passend getönten ruhigen Innenfläche. Stoffstruktur bleibt um die Fläche sichtbar; Hell-/Dunkel- und silbrige Trockenzeltgestaltung beachten.
 - Klimawerte in eigenen Spalten für Temperatur, Luftfeuchte und VPD; Trockenzelte zeigen nur Temperatur und Luftfeuchte. Vorhandene Warnlogik bleibt erhalten, Hinweise stehen beim betroffenen Wert. Fehlende Werte als Gedankenstrich.
