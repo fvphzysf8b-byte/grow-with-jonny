@@ -1602,6 +1602,26 @@ test('Lager 13.12: Bestellliste nach Shop gruppiert und als Text teilbar',()=>is
  await page.evaluate(async()=>{for(const id of ['s1','s2','s4'])await putFormItems([{...get(id),bought:true}]);render()});assert.equal(await page.locator('[data-shop-group]').count(),0,'Ohne Shopangaben keine Gruppenköpfe');
  for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
 }));
+test('Lager 13.12: feste Schwerlastregale als Karten, Zugang am Platz und Umbenennen ohne neuen Schlüssel',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'inventory',tab:'places'}));
+ assert.deepEqual(await page.locator('.storage-card .ename').allTextContents(),['Schwerlast Regal 1','Schwerlast Regal 2','Allgemeiner Bestand']);
+ assert.equal(await page.evaluate(()=>all('stockPlace').length),0,'Feste Regale ohne Datenbank-Anlage');
+ assert.equal(await page.locator('.storage-card[data-storage-key="place:schwerlast-1"] .storage-actions .btn').count(),3);
+ await page.locator('.storage-card[data-storage-key="place:schwerlast-1"]').getByRole('button',{name:'+ Zugang'}).click();await page.getByText('Lege zuerst einen Lagerartikel an',{exact:true}).waitFor();await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems([{id:'coco',type:'stockProduct',name:'Coco 50 L',unit:'Säcke',minStock:2},{id:'gran',type:'stockProduct',name:'Aktivkohle-Granulat',unit:'kg'}]));
+ await page.locator('.storage-card[data-storage-key="place:schwerlast-2"]').getByRole('button',{name:'+ Zugang'}).click();
+ await page.locator('.overlay [name=product]').selectOption('coco');assert.equal(await page.locator('.overlay [name=amount]').locator('xpath=..').locator('span').textContent(),'Menge (Säcke)');
+ await page.locator('.overlay [name=amount]').fill('0');await page.locator('.overlay [data-s]').click();await page.getByText('Bitte eine positive Menge eintragen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=amount]').fill('2');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>stockBalance('coco','place:schwerlast-2')),2);
+ const card=page.locator('.storage-card[data-storage-key="place:schwerlast-2"]');assert.match(await card.locator('.storage-info').textContent(),/Coco 50 L2 Säcke/);assert.ok(await card.locator('[data-storage-low]').isVisible());
+ await page.evaluate(()=>editStockMove('gran','in'));assert.equal(await page.locator('.overlay [name=place] option[value="place:schwerlast-1"]').textContent(),'Schwerlast Regal 1');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editStoragePlace('place:schwerlast-1'));await page.locator('.overlay [name=name]').fill('Schwerlast Regal 1 · links');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[stockPlaceName('place:schwerlast-1'),all('stockPlace').map(p=>p.key)]),['Schwerlast Regal 1 · links',['place:schwerlast-1']]);
+ await page.evaluate(()=>editStoragePlace('place:schwerlast-2'));await page.getByRole('button',{name:'Lagerplatz archivieren'}).click();await page.locator('.overlay').waitFor({state:'hidden'});
+ await page.locator('.inventory-group summary').click();assert.ok(await page.locator('.storage-card[data-storage-key="place:schwerlast-2"]').getByRole('button',{name:'+ Zugang'}).isDisabled());
+ for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory',tab:'places'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+}));
 test('Filter 13.12: Granulat-Vorwarnung bei 2/3 Runs und optionale Abbuchung der eingetragenen Menge',()=>isolated(async page=>{
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-filter-soon=b]').count(),1);assert.equal(await page.locator('[data-filter-env=b]').count(),0);
