@@ -1764,6 +1764,23 @@ test('Growroom: backup, cloud rows and completed status retain independent room 
  await page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json',{type:'application/json'}));},JSON.stringify(data));await page.locator('.dlgbg [data-k=ok]').click();await page.evaluate(()=>window.importPromise);assert.equal(await page.evaluate(()=>get('room').done),true);
  await page.evaluate(()=>applyRow({id:'another-room',type:'roomTodo',data:{id:'another-room',type:'roomTodo',title:'Abluft montieren',done:false,updated:Date.now()},deleted:false}));assert.equal(await page.evaluate(()=>roomTodos().length),2);
 }));
+test('Growroom 13.12: Gruppen, Bereichsfilter, kompakte Heute-Zeile und Material auf die Bestellliste',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const T=[['r-late','Abluft montieren','Montage',addDays(ymd(),-2),'Lange Notiz','Schlauch 125 mm\nSchellen'],['r-today','Aufräumen','Ordnung',ymd(),'',''],['r-week','Wanne putzen','Reinigung',addDays(ymd(),5),'',''],['r-later','Regal montieren','Montage',addDays(ymd(),20),'',''],['r-none','Kabel sortieren','Ordnung',null,'','']];
+  await putFormItems(T.map(([id,title,category,due,note,material])=>({id,type:'roomTodo',title,category,due,note,material,priority:'normal',done:false,archived:false,created:new Date().toISOString()})));go({v:'roomTodos'})});
+ assert.deepEqual(await page.locator('[data-room-group] > .h2').allTextContents(),['Überfällig & heute · 2','Nächste 7 Tage · 1','Später · 1','Ohne Datum · 1']);
+ assert.ok(!(await page.locator('[data-room-id=r-today] .room-todo-title span').textContent()).includes('Growraum'),'Liste ohne doppeltes Growraum');
+ await page.locator('[data-room-cat=Montage]').click();assert.deepEqual(await page.locator('[data-room-id]').evaluateAll(ns=>ns.map(n=>n.dataset.roomId)),['r-late','r-later']);
+ await page.locator('.room-cats .chip').first().click();assert.equal(await page.locator('[data-room-id]').count(),5);
+ await page.evaluate(()=>tab('today'));const row=page.locator('.page-header [data-room-id=r-late]');
+ assert.equal(await row.locator('.room-todo-title span').textContent(),'Growraum · Montage · Überfällig');assert.equal(await row.locator('.room-todo-note,.room-material').count(),0);
+ await page.evaluate(()=>go({v:'roomTodos'}));const card=page.locator('[data-room-id=r-late]');assert.equal(await card.locator('[data-material-buy]').count(),2);
+ await card.locator('.room-material-row').first().locator('[data-material-buy]').click();
+ assert.deepEqual(await page.evaluate(()=>['name','note'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Schlauch 125 mm','Für: Abluft montieren']);await saveSheet(page);
+ assert.equal(await page.evaluate(()=>openBuyItems()[0].roomTodoId),'r-late');assert.equal(await card.locator('[data-material-listed]').count(),1);assert.equal(await card.locator('[data-material-buy]').count(),1);
+ await page.evaluate(()=>editRoomTodo('r-week'));await page.locator('.overlay [name=material]').fill('  Schwamm \n\n Eimer ');await saveSheet(page);assert.equal(await page.evaluate(()=>get('r-week').material),'Schwamm\nEimer');
+ await page.getByRole('button',{name:'Erledigt · 0',exact:true}).click();assert.equal(await page.locator('.room-cats').count(),0);
+ for(const width of [390,1280])for(const theme of ['light','dark'])for(const route of [{v:'roomTodos'},{v:'today'}]){await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+}));
 test('Growroom: independent of tents and readable on mobile/dark layouts',()=>isolated(async page=>{
  await page.evaluate(async()=>{await clearLocal();await putFormItems([{id:'room',type:'roomTodo',title:'Belüftung montieren',note:'Lange Notiz '.repeat(20)+'🌱',category:'Montage',priority:'high',due:ymd(),done:false,archived:false}]);tab('today')});
  assert.equal(await page.locator('.page-header [data-room-id]').count(),1);

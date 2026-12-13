@@ -259,3 +259,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Feste Lagerplätze und Lagerplatz-Karten (13.12.2026)
 - „Schwerlast Regal 1“ und „Schwerlast Regal 2“ sind feste Lagerplätze im Code (`FIXED_PLACES`, Schlüssel `place:schwerlast-1`/`-2`). Sie erscheinen auf jedem Gerät ohne Datenbank-Anlage; Umbenennen/Archivieren speichert wie bei Altplätzen einen `stockPlace` mit demselben Schlüssel. Nicht automatisch in die Datenbank schreiben.
 - Lagerplätze werden im Reiter „Lagerplätze“ als Karten im Stil der Zeltkarten gezeigt: Kopf mit Name, Beschreibung und Artikelzahl, ruhige Innenfläche mit bis zu fünf Beständen und Mindestbestands-Hinweis, drei gleich große Knöpfe (+ Zugang, Bestand, Bearbeiten). Feste Regale zuerst, „Allgemeiner Bestand“ zuletzt. Eigene graue Metall-/Regaloptik, keine Zeltfarben.
+
+## Growraum-To-dos: Übersicht und Material (13.12.2026)
+- Nutzer wählte Gruppen/Filter, Material auf die Bestellliste und kompakte Zeilen; **keine Teilschritte** und keine Wiederholung bauen.
+- Reiter „Offen“ gruppiert nach „Überfällig & heute“, „Nächste 7 Tage“, „Später“, „Ohne Datum“. Bereichs-Chips filtern alle Reiter (erst ab zwei vorhandenen Bereichen sichtbar). „Erledigt“ nach Erledigt-Datum, neueste zuerst.
+- In Heute (Kopfbereich) schmale Zeile: Titel und „Growraum · Bereich · Überfällig/Heute/Datum“, keine Notiz und kein Material. In der To-do-Liste entfällt das doppelte „Growraum ·“.
+- Optionales Feld `material` (eine Zeile pro Teil). Jede Zeile hat „Auf die Bestellliste“; das öffnet nur das Bestelllisten-Formular (Name, „Für: <Aufgabe>“, `roomTodoId`). Steht der Artikel offen auf der Liste, zeigt die Zeile „✓ auf der Liste“. Nichts wird automatisch bestellt.

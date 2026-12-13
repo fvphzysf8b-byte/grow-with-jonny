@@ -996,8 +996,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-todos.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.26';
-const APP_BUILD=110;
+const APP_VERSION='1.0.27';
+const APP_BUILD=111;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1713,7 +1713,7 @@ function vCal(){const m=R.month||ymd().slice(0,7),sel=R.sel||ymd();const[y,mo]=m
  <div class="calendar-legend muted small"><span><i class="cal-dot-log"></i>Einträge</span><span><i class="cal-dot-task"></i>Erinnerungen</span><span><i class="cal-dot-goal"></i>Ernteplanung (ca.)</span><span><i class="cal-dot-phase"></i>Phasen & Änderungen</span></div>${next?`<button class="btn block calendar-next-goal" onclick="selectCalendarDate('${next.date}')"><span>🌸 ${next.date<ymd()?'Blüteziel erreicht':'Nächstes Blüteziel'} · ca. ${fmtFlowerTarget(next.date)}</span><span class="muted small">${esc(next.detail)}</span></button>`:''}</div>
  <div><div class="h2">${fmtDay(sel)}<button data-color="reminder" onclick="editTask(null,null,'${sel}')">+ Erinnerung</button></div>`;
  if(!tl.length&&!ll.length&&!dayEvents.length&&!roomDay.length)h+=`<div class="card muted small">Nichts an diesem Tag.</div>`;
- h+=dayEvents.map(calendarDateRow).join('')+tl.map(taskRow).join('')+roomDay.map(roomTodoRow).join('');if(ll.length)h+=ll.map(l=>logCard(l,'all')).join('');
+ h+=dayEvents.map(calendarDateRow).join('')+tl.map(taskRow).join('')+roomDay.map(t=>roomTodoRow(t)).join('');if(ll.length)h+=ll.map(l=>logCard(l,'all')).join('');
  return h+`</div></div></div>`}
 function calMove(n){const m=R.month||ymd().slice(0,7);let[y,mo]=m.split('-').map(Number);mo+=n;if(mo<1){mo=12;y--}if(mo>12){mo=1;y++}R.month=y+'-'+z2(mo);R.sel=R.month+'-01';render()}
 
