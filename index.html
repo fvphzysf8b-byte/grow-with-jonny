@@ -2017,16 +2017,20 @@ function plantGrowEnvAtHarvest(p){const h=logsOfPlant(p.id).filter(l=>l.phase===
  if(h&&h.fromEnvs)for(const[eid,ids]of Object.entries(h.fromEnvs))if((ids||[]).includes(p.id))return eid||null;
  const cur=get(p.envId);if(cur&&cur.kind!=='dry')return p.envId;
  const end=p.phases&&p.phases.drying,prior=logsOfPlant(p.id).find(l=>l.envId&&(!end||l.date.slice(0,10)<=end)&&(get(l.envId)||{}).kind!=='dry'&&!l.move);return prior?prior.envId:null}
-function plantEnvOn(p,d,memo){const key=p.id+'|'+d;if(memo&&memo.env.has(key))return memo.env.get(key);
- const end=p.phases&&(p.phases.drying||p.phases.done);let envId=memo&&memo.base.has(p.id)?memo.base.get(p.id):plantGrowEnvAtHarvest(p);if(memo)memo.base.set(p.id,envId);
- for(const l of logsOfPlant(p.id))if(l.move&&l.date.slice(0,10)>d&&(!end||l.date.slice(0,10)<=end))envId=l.move.from;
- if(memo)memo.env.set(key,envId);return envId}
+function plantEnvOn(p,d,memo=gpwMemo()){const key=p.id+'|'+d;if(memo.env.has(key))return memo.env.get(key);
+ const end=p.phases&&(p.phases.drying||p.phases.done);if(!memo.base.has(p.id))memo.base.set(p.id,plantGrowEnvAtHarvest(p));
+ /* Umzüge je Pflanze einmal sammeln (älteste zuerst) statt für jeden Tag alle Einträge zu durchsuchen */
+ let moves=memo.moves.get(p.id);if(!moves){moves=logsOfPlant(p.id).filter(l=>l.move&&(!end||l.date.slice(0,10)<=end)).map(l=>({day:l.date.slice(0,10),from:l.move.from})).reverse();memo.moves.set(p.id,moves)}
+ const next=moves.find(m=>m.day>d),envId=next?next.from:memo.base.get(p.id);
+ memo.env.set(key,envId);return envId}
 function envWattOn(e,d){if(!e||e.kind==='dry')return null;let w=0,assumed=false,any=false;
  for(const l of effectiveLamps(e,d+'T12:00')){if(!l.enabled||(l.started&&l.started>d))continue;
   let x=l.measuredWatt!=null?l.measuredWatt:!l.dimmable?l.maxWatt:(l.percent!=null&&l.maxWatt!=null?l.maxWatt*l.percent/100:null);
   if(x==null&&l.maxWatt!=null){x=l.maxWatt;assumed=true}if(x==null)return null;w+=x;any=true}
  return any&&w>0?{w,assumed}:null}
-function gpwMemo(){return{env:new Map(),base:new Map(),count:new Map(),watt:new Map()}}
+function gpwMemo(){return{env:new Map(),base:new Map(),count:new Map(),watt:new Map(),moves:new Map()}}
+/* Außerhalb eines Ansichtsaufbaus (z. B. Formular öffnen) dieselben Zwischenspeicher nutzen wie beim Rendern */
+function withViewCache(fn){if(viewCache)return fn();viewCache=new Map();try{return fn()}finally{viewCache=null}}
 function plantsInEnvOn(eid,d,memo){const key=eid+'|'+d;if(memo.count.has(key))return memo.count.get(key);
  const n=all('plant').filter(p=>{const ph=p.phases||{},end=ph.drying||ph.done;return plantStart(p)<=d&&(!end||d<end)&&plantEnvOn(p,d,memo)===eid}).length;memo.count.set(key,n);return n}
 function plantWattShare(p,memo=gpwMemo()){const ph=p.phases||{},s=ph.flower,end=ph.drying||ph.done;if(!s||!end||end<=s)return null;
@@ -2101,23 +2105,23 @@ async function reviewHarvest(logId,strain){
   render();toast('Erntebewertung in der Sorten-Bibliothek gespeichert');
  });
 }
-function strainStats(st){const ps=all('plant').filter(p=>(p.strain||'').trim().toLowerCase()===st.name.trim().toLowerCase());
+function strainStats(st,memo=gpwMemo()){const ps=all('plant').filter(p=>(p.strain||'').trim().toLowerCase()===st.name.trim().toLowerCase());
  const sh=ps.map(p=>plantShare(p,'dry')).filter(Boolean),done=sh,avg=sh.length?sh.reduce((a,x)=>a+x.v,0)/sh.length:null;
  const fl=ps.filter(p=>p.phases&&p.phases.flower&&p.phases.drying).map(p=>dayDiff(p.phases.flower,p.phases.drying));
- return{n:ps.length,active:ps.filter(p=>!p.archived).length,avg,done:done.length,gpw:yieldPerWatt(ps),flowerDays:fl.length?Math.round(fl.reduce((a,b)=>a+b,0)/fl.length):null}}
+ return{n:ps.length,active:ps.filter(p=>!p.archived).length,avg,done:done.length,gpw:yieldPerWatt(ps,memo),flowerDays:fl.length?Math.round(fl.reduce((a,b)=>a+b,0)/fl.length):null}}
 function harvestETA(p){const target=flowerTarget(p);if(!target)return'';
  return `<div class="small plant-flower-target" style="margin-top:6px">🌸 ${flowerDateHTML(target)}<span class="muted"> · ${target.days} Tage (${target.source})</span></div>`}
 function vStrains(){const ss=strains(),known=new Set(ss.map(x=>x.name.trim().toLowerCase()));
  const missing=[...new Map(all('plant').filter(p=>p.strain&&!known.has(p.strain.trim().toLowerCase())).map(p=>[p.strain.trim().toLowerCase(),p])).values()];
  let h=head('Sorten-Bibliothek')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Leg jede Sorte einmal an. Beim Anlegen einer Pflanze wird sie vorgeschlagen, und aus der Blütedauer berechnet die App den Erntetermin.</p>`;
  if(missing.length)h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:24px">🧬</span><div class="grow1 small"><b>${missing.length} Sorte${missing.length>1?'n':''} aus deinen Pflanzen</b> noch nicht in der Bibliothek: ${missing.map(p=>esc(p.strain)).join(', ')}<div style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="importStrains()">Übernehmen</button></div></div></div>`;
- h+=ss.length?`<div class="cards2">`+ss.map(st=>{const x=strainStats(st),latest=harvestsOfStrain(st).map(l=>get(harvestReviewId(l.id,st.id))).find(Boolean);return `<button class="entry" onclick="editStrain(get('${st.id}'))"><div class="row"><div class="grow1"><div class="pname">🧬 ${esc(st.name)}</div><div class="muted small">${[st.breeder,st.ptype,st.genetics].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div><span class="muted">›</span></div><div class="pills">${st.flowerWeeks?`<span class="pill">🌸 ${fmtN(st.flowerWeeks)} Wo. Blüte</span>`:''}${st.thc?`<span class="pill">THC ${fmtN(st.thc)} %</span>`:''}<span class="pill">${x.n}× angebaut${x.active?' · '+x.active+' aktiv':''}</span>${x.avg!=null?`<span class="pill">Ø ${fmtN(x.avg,0)} g trocken</span>`:''}${x.gpw?`<span class="pill">⚡ ${gpwText(x.gpw)}</span>`:''}${st.rating?`<span class="pill strain-stars" aria-label="Bewertung ${st.rating} von 5">${starsText(st.rating)}</span>`:''}${latest?`<span class="pill strain-harvest-review">${esc(harvestReviewSummary(latest))}</span>`:''}${st.again&&!latest?`<span class="pill">Wieder anbauen: ${esc((AGAIN.find(a=>a[0]===st.again)||[,st.again])[1])}</span>`:''}</div></button>`}).join('')+`</div>`
+ const memo=gpwMemo();h+=ss.length?`<div class="cards2">`+ss.map(st=>{const x=strainStats(st,memo),latest=harvestsOfStrain(st).map(l=>get(harvestReviewId(l.id,st.id))).find(Boolean);return `<button class="entry" onclick="editStrain(get('${st.id}'))"><div class="row"><div class="grow1"><div class="pname">🧬 ${esc(st.name)}</div><div class="muted small">${[st.breeder,st.ptype,st.genetics].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div><span class="muted">›</span></div><div class="pills">${st.flowerWeeks?`<span class="pill">🌸 ${fmtN(st.flowerWeeks)} Wo. Blüte</span>`:''}${st.thc?`<span class="pill">THC ${fmtN(st.thc)} %</span>`:''}<span class="pill">${x.n}× angebaut${x.active?' · '+x.active+' aktiv':''}</span>${x.avg!=null?`<span class="pill">Ø ${fmtN(x.avg,0)} g trocken</span>`:''}${x.gpw?`<span class="pill">⚡ ${gpwText(x.gpw)}</span>`:''}${st.rating?`<span class="pill strain-stars" aria-label="Bewertung ${st.rating} von 5">${starsText(st.rating)}</span>`:''}${latest?`<span class="pill strain-harvest-review">${esc(harvestReviewSummary(latest))}</span>`:''}${st.again&&!latest?`<span class="pill">Wieder anbauen: ${esc((AGAIN.find(a=>a[0]===st.again)||[,st.again])[1])}</span>`:''}</div></button>`}).join('')+`</div>`
   :`<div class="empty"><div class="big">🧬</div>Noch keine Sorten.</div>`;
  return h+`<button class="btn primary block" style="margin-top:6px" onclick="editStrain()">+ Neue Sorte</button></div>`}
 function importStrains(){const known=new Set(strains().map(x=>x.name.trim().toLowerCase()));let n=0;
  all('plant').forEach(p=>{const k=(p.strain||'').trim().toLowerCase();if(!k||known.has(k))return;known.add(k);n++;put({id:uid(),type:'strain',name:p.strain.trim(),breeder:p.breeder||'',ptype:p.ptype||'',created:new Date().toISOString()})});
  toast(n+' Sorte'+(n==1?'':'n')+' übernommen');render()}
-function editStrain(st){const x=st?strainStats(st):null;
+function editStrain(st){const x=st?withViewCache(()=>strainStats(st)):null;
  const o=formSheet(st?'Sorte':'Neue Sorte',[
   {n:'name',l:'Name',ph:'z. B. Northern Lights'},
   [{n:'breeder',l:'Breeder / Samenbank'},{n:'ptype',l:'Typ',t:'select',o:PTYPES}],

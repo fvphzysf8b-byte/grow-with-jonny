@@ -1538,6 +1538,18 @@ test('Prüfung 13.12: Lager-Index rechnet wie vorher, lange Listen erst beim Auf
  await page.evaluate(async()=>{await putFormItems([{id:'ra',type:'roomTodo',title:'A',category:'Montage',done:false,archived:false},{id:'rb',type:'roomTodo',title:'B',category:'Ordnung',done:false,archived:false},{id:'rc',type:'roomTodo',title:'C',category:'Ordnung',done:true,archived:false}]);go({v:'roomTodos',todoCat:'Montage',todoFilter:'done'})});
  assert.equal(await page.locator('[data-room-cat=Montage].on').count(),1,'gewählter Bereich bleibt als Chip sichtbar');
 }));
+test('Prüfung 13.12: Sorte öffnen nutzt gesammelte Umzüge und rechnet den Standort wie vorher',()=>isolated(async page=>{
+ const r=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n);
+  await putFormItems([{id:'g1',type:'env',kind:'grow',name:'G1',order:5},{id:'g2',type:'env',kind:'grow',name:'G2',order:6},{id:'g3',type:'env',kind:'grow',name:'G3',order:7},
+   {id:'pm',type:'plant',name:'Umzug',strain:'X',envId:'g3',phases:{veg:d(-120),flower:d(-80),drying:d(-10)}},
+   {id:'mv1',type:'log',envId:'g2',plantIds:['pm'],date:d(-100)+'T10:00',acts:['move'],move:{from:'g1',to:'g2'},photos:[]},
+   {id:'mv2',type:'log',envId:'g3',plantIds:['pm'],date:d(-60)+'T10:00',acts:['move'],move:{from:'g2',to:'g3'},photos:[]},
+   {id:'mv3',type:'log',envId:'g3',plantIds:['pm'],date:d(-5)+'T10:00',acts:['move'],move:{from:'g3',to:'g1'},photos:[]}]);
+  const p=get('pm'),ref=day=>{const end=p.phases.drying;let envId=plantGrowEnvAtHarvest(p);for(const l of logsOfPlant(p.id))if(l.move&&l.date.slice(0,10)>day&&(!end||l.date.slice(0,10)<=end))envId=l.move.from;return envId};
+  const bad=[];const memo=gpwMemo();for(let k=-130;k<=0;k++){const day=d(k);if(plantEnvOn(p,day,memo)!==ref(day)||plantEnvOn(p,day)!==ref(day))bad.push(day)}
+  return{bad,sample:[plantEnvOn(p,d(-110)),plantEnvOn(p,d(-70)),plantEnvOn(p,d(-20))],cacheOff:(editStrain(strains()[0]||{id:'sx',name:'X'}),viewCache===null)}});
+ assert.deepEqual(r.bad,[]);assert.deepEqual(r.sample,['g1','g2','g3']);assert.equal(r.cacheOff,true,'Zwischenspeicher nach dem Sortenformular wieder aus');
+}));
 async function seedStock(page){await page.evaluate(async()=>{
  await putFormItems([{id:'stock',type:'stockProduct',name:'Enzyme',unit:'ml',category:'Zusätze'},
  {id:'opening',type:'stockMove',productId:'stock',amount:500,place:'Schrank',reason:'in',created:new Date().toISOString()},
