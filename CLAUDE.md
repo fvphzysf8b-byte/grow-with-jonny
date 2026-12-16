@@ -232,17 +232,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Inventar und manuelle Bestellliste (13.12.2026)
 - Unter Mehr → Inventar & Bestellliste; Bestellliste ist der erste Reiter, Lager der zweite. Einkauf ohne vorherige Lager-/Produktanlage möglich, Artikel mit Menge, freier Gebindeeinheit, optional Shop und Notiz; gekauft abhaken. Keine automatischen Händlerbestellungen oder Lagerabzüge aus Düngeeinträgen.
 - Gekaufte Artikel optional mit tatsächlich gekaufter Menge ins Lager übernehmen, vorhandenen Lagerartikel wählen oder neuen anlegen. Einheiten bewusst bestätigen; keine Gebindeumrechnung erfinden.
-- Lagerplätze sind optionale frei benannte Orte. Leer bedeutet „Allgemeiner Bestand“. Zugang, Verbrauch und Korrektur werden als einzelne Buchungen (`stockMove`) gespeichert, Bestand aus deren Summe berechnet; Produktstamm `stockProduct`, Einkauf `shopping`.
+- Ein gemeinsamer allgemeiner Lagerbestand je Artikel. Zugang, Verbrauch und Korrektur werden als einzelne Buchungen (`stockMove`) gespeichert; Produktstamm `stockProduct`, Einkauf `shopping`. Keine Lagerplatzauswahl mehr.
 - Wareneingang pro Einkaufsposition hat die stabile ID `receipt:<shopping.id>`; erneut auslösen darf den Bestand nicht verdoppeln. Neuer Produktstamm aus Einkauf ebenfalls stabile ID `product:<shopping.id>`. Formularschreibvorgänge verwenden `putFormItems` und `saveAction`.
 - Vorhandene Kontosynchronisierung und Backup verwenden; gemeinsamer Zugriff über dasselbe Cloud-Konto. Keine neue Kontofreigabe/Teamfunktion. Dateien `inventory.js`/`inventory.css` auch offline mitliefern.
 
-## Aktivkohlefilter und Lagerplatzverwaltung (13.12.2026)
+## Aktivkohlefilter und historischer Lagerbestand (13.12.2026)
 - Je Grow-/Blütezelt (ohne Anzucht und Trockenzelte) nach drei beendeten Runs an den Wechsel des Aktivkohle-Granulats erinnern (Nutzer tauscht nur das Granulat, nicht den Filter). Ein Run endet erst beim Umzug der letzten blühenden Pflanze ins Trockenzelt; vegetative Pflanzen dürfen im Herkunftszelt bleiben. Teil-Ernten und „Im Zelt lassen“ zählen nicht.
 - Run-Ende als `tentRun` mit stabiler fortlaufender Nummer/ID pro Herkunftszelt atomar mit der Ernte speichern. Gleichzeitige Abschlüsse desselben Runs auf zwei Geräten erhalten dieselbe Nummer. Tagebuchlöschungen löschen keine physische Wartungshistorie. Keine alten Runs aus unvollständiger Historie erfinden. Bisherige Anzahl manuell einstellen; bestätigten Filterwechsel datiert als `filterService` speichern und neue Zählung ab diesem Stand beginnen.
 - Fälligkeit in Heute-Aufgaben und im Zelt anzeigen, Zähler/Wechselhistorie unter Ausrüstung. Bestellliste vom Filterbereich aus erreichbar. Eine Erinnerung öffnet die Wechselbestätigung; erst Speichern setzt den Zähler zurück.
-- Dritter Inventar-Reiter „Lagerplätze“: anlegen, beschreiben, umbenennen, archivieren/reaktivieren; Bestände je Platz ansehen und Lagerliste filtern. Leerer Platz bleibt „Allgemeiner Bestand“.
-- Neue Lagerplätze `stockPlace` mit stabilen Schlüsseln speichern; bestehende Textschlüssel bleiben gültig. Umbenennen ändert nur den Anzeigenamen, keine historischen Bestandsbuchungen. Archivierte Orte bleiben sichtbar und dürfen Abgänge, aber keine neuen Zugänge erhalten.
-- Eine Umbuchung ist EIN `stockMove` mit `reason:'transfer'`, positivem `amount`, `place` (Quelle) und `toPlace` (Ziel). Gesamtbestand unverändert, je Platz Quelle minus/Ziel plus. Kein Paar unabhängig synchronisierter Buchungen erzeugen.
 - `maintenance.js` und `storage.js` im Offline-Shell mitliefern.
 
 ## Growraum-To-dos (13.12.2026)
@@ -260,9 +257,13 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Offene Bestellliste nach dem freien Shop-Feld gruppiert (gleiche Schreibweise ohne Groß/Klein, „Ohne Shop“ zuletzt; ohne Shopangaben keine Gruppenköpfe). „Liste teilen“ und „Teilen“ je Shop erzeugen Text über das Teilen-Menü, sonst Zwischenablage, sonst ein Textfeld zum Kopieren.
 - Icons für Lager, Bestellliste und Growraum-To-dos erstellt der Nutzer mit ChatGPT. Auftrag und Einbauschritte: `design-review/icon-briefing-lager-20261213/README.md`. Bis dahin bleiben die bisherigen Symbole; 📋/🔧/📥 nicht global umdeuten.
 
-## Feste Lagerplätze und Lagerplatz-Karten (13.12.2026)
-- „Schwerlast Regal 1“ und „Schwerlast Regal 2“ sind feste Lagerplätze im Code (`FIXED_PLACES`, Schlüssel `place:schwerlast-1`/`-2`). Sie erscheinen auf jedem Gerät ohne Datenbank-Anlage; Umbenennen/Archivieren speichert wie bei Altplätzen einen `stockPlace` mit demselben Schlüssel. Nicht automatisch in die Datenbank schreiben.
-- Lagerplätze werden im Reiter „Lagerplätze“ als Karten im Stil der Zeltkarten gezeigt: Kopf mit Name, Beschreibung und Artikelzahl, ruhige Innenfläche mit bis zu fünf Beständen und Mindestbestands-Hinweis, drei gleich große Knöpfe (+ Zugang, Bestand, Bearbeiten). Feste Regale zuerst, „Allgemeiner Bestand“ zuletzt. Eigene graue Metall-/Regaloptik, keine Zeltfarben.
+## Allgemeiner Lagerbestand (aktuelle Entscheidung, 13.12.2026)
+- Der Nutzer möchte ausdrücklich keine getrennten Lagerplätze mehr: nur Bestellliste, Lagerbestand und Preise. Keine Regal-Karten, Platzfilter, Platz-Auswahl oder neuen Umbuchungen. Alte Routen zu „places“ führen zum Gesamtbestand. `stockPlace` und historische Bewegungen bleiben für Backups erhalten; keine Datenmigration oder Löschung.
+- Gesamtbestand aus allen alten Lagerorten summieren; historische Transfers sind mengenmäßig neutral. Neue Zugänge, Verbräuche, Korrekturen und Wareneingänge gehen in den allgemeinen Bestand (`place:''`). Granulatverbrauch prüft den Gesamtbestand.
+- In `stock-editor.js` Artikelname, freie Einheit/Kategorie, aktueller Gesamtbestand, Mindestbestand, Notiz und Symbol zusammen bearbeiten. Auch Anfangsbestand beim Anlegen. Preise bleiben über die stabile Produkt-ID zugeordnet. Reversible Artikel-Archivierung, Kategorie- und Suchfilter. Keine echten Lagerartikel löschen.
+- Mengen-/Stammänderungen atomar über `putFormItems` speichern, veraltete Stamm- und Bestandsstände ablehnen. Bei Einheitenwechsel neue eindeutige `stockRevision` am Produkt und eine bestätigte Anfangsbuchung mit derselben Revision; nur Bewegungen der aktiven Revision zählen. Alte Buchungen behalten Einheit und Revision, `stockUnitHistory` dokumentiert ältere Einheiten. Keine Zahlen verschiedener Einheiten addieren.
+- ml/L und g/kg im Formular als Vorschlag umrechnen; bei inkompatiblen Einheiten müssen Bestand und gegebenenfalls Mindestbestand neu eingegeben werden. Einheitenwechsel nicht auf alte Preise oder Kauf-Snapshots übertragen. Jede neue Buchung speichert ihre Einheit und `stockRevision`. Offene Verbrauchs-/Wareneingangs-/Granulatformulare bei zwischenzeitlichem Einheitenwechsel ablehnen.
+- `storage.js` ist nur noch eine lesende Kompatibilitätsschicht für alte Metadaten/Links; keine festen Regale oder Platzformulare mehr. `stock-editor.js` offline mitliefern.
 
 ## Growraum-To-dos: Übersicht und Material (13.12.2026)
 - Nutzer wählte Gruppen/Filter, Material auf die Bestellliste und kompakte Zeilen; **keine Teilschritte** und keine Wiederholung bauen.
@@ -279,7 +280,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Zentrale Zuordnung in `product-icons.js`: `PRODUCT_SYMBOLS` bietet die auswählbaren Motive an, `PRODUCT_SYMBOL_RULES` erkennt Produktnamen. Für neue Motive Katalog, `PICSART_ICONS`, WebP/Herkunft und Offline-Shell erweitern.
 - Optionales `iconKey` an Einkaufs-/Lagerartikeln und Düngemittelzeilen. Leer bedeutet automatisch; gültige manuelle Auswahl hat Vorrang, danach verknüpfter/eindeutig namensgleicher Lagerartikel, Namenserkennung und Kategorie. Unbekannte Schlüssel erzeugen keine beliebigen Bildpfade. Keine automatischen Schreibvorgänge zur Migration.
 - Gelb- und Blautafeln haben getrennte Motive; gemischte Tafeln behalten `pestTraps`. Coco-Sack (`cocoBag`) ist stilisiert, keine exakte Plagron-Verpackung. Weitere neue Motive: `distilledWater` und `phDown`. Dünger/Enzyme verwenden `feed`/`enzyme` weiter. Keine neue Gießen-Aktion.
-- Bestellliste, Lagerkarten, Lagerplatz-Bestände und Düngemittelzeilen zeigen Produktsymbole. „Produktsymbol“ in Einkaufs-/Lagerformularen mit Vorschau; in Düngemittelzeilen öffnet das Symbol die Auswahl. Abbrechen verändert keine gespeicherten Werte, erst Sichern übernimmt die Auswahl.
+- Bestellliste, allgemeine Lagerkarten und Düngemittelzeilen zeigen Produktsymbole. „Produktsymbol“ in Einkaufs-/Lagerformularen mit Vorschau; in Düngemittelzeilen öffnet das Symbol die Auswahl. Abbrechen verändert keine gespeicherten Werte, erst Sichern übernimmt die Auswahl.
 - Nachkaufen übernimmt eine manuelle Lagerzuordnung; Wareneingang in einen neuen Lagerartikel übernimmt die Einkaufszuordnung. Bereits bestehende Lagerartikel werden dadurch nicht umgeschrieben. Kontosync/Backup transportieren `iconKey` mit den vorhandenen Datensätzen.
 
 ## Manuelle Produkt-Preislisten (13.12.2026)

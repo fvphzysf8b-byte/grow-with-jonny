@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1507,8 +1507,8 @@ test('Inventory shopping works without stock, receives once and survives reload/
   assert.equal(await page.evaluate(()=>stockProducts().length),0);
   const id=await page.evaluate(()=>buyItems()[0].id);await page.locator('[data-buy-check]').click();
   await page.locator('.inventory-group summary').first().click();await page.locator('[data-receive]').click();
-  await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await saveSheet(page);
-  assert.deepEqual(await page.evaluate(id=>({qty:stockBalance(stockReceipt(id).productId),place:stockPlaceName(stockReceipt(id).place),count:stockProducts().length}),id),{qty:2,place:'Regal',count:1});
+  await saveSheet(page);
+  assert.deepEqual(await page.evaluate(id=>({qty:stockBalance(stockReceipt(id).productId),place:stockReceipt(id).place,count:stockProducts().length}),id),{qty:2,place:'',count:1});
   await page.evaluate(id=>receivePurchase(id),id);assert.equal(await page.locator('.overlay').count(),0);
   await page.reload();await page.locator('.tabbar').waitFor();
   assert.equal(await page.evaluate(id=>stockBalance(stockReceipt(id).productId),id),2);
@@ -1578,30 +1578,30 @@ async function seedStock(page){await page.evaluate(async()=>{
 });}
 test('Inventory receipts confirm units and two open forms cannot count the same purchase twice',()=>isolated(async page=>{
  await seedStock(page);await page.evaluate(()=>{receivePurchase('buy');receivePurchase('buy')});
- const sheet=page.locator('.overlay').last();await sheet.locator('[name=product]').selectOption('stock');await sheet.locator('[name=amount]').fill('1000');await sheet.locator('[name=place]').selectOption('Schrank');await sheet.locator('[data-s]').click();
+ const sheet=page.locator('.overlay').last();await sheet.locator('[name=product]').selectOption('stock');await sheet.locator('[name=amount]').fill('1000');await sheet.locator('[data-s]').click();
  await page.waitForFunction(()=>document.querySelectorAll('.overlay').length===1);
  await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Einkauf wurde inzwischen geändert oder bereits übernommen',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>stockBalance('stock')),1500);
  assert.equal(await page.evaluate(()=>all('stockMove').filter(m=>m.purchaseId==='buy').length),1);
 }));
-test('Inventory stock movements preserve locations, reject excessive use and guard stale corrections',()=>isolated(async page=>{
+test('Inventory stock movements use the total, reject excessive use and guard stale corrections',()=>isolated(async page=>{
  await seedStock(page);await page.evaluate(()=>editStockMove('stock','out'));
  await page.locator('.overlay [name=amount]').fill('600');await page.locator('.overlay [data-s]').click();
- await page.getByText('Die Menge ist größer als der Bestand an diesem Lagerplatz',{exact:true}).waitFor();
- await page.locator('.overlay [name=amount]').fill('100');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),400);
- await page.evaluate(()=>editStockMove('stock','in'));await page.locator('.overlay [name=amount]').fill('50');await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await saveSheet(page);
+ await page.getByText('Die Menge ist größer als der Gesamtbestand',{exact:true}).waitFor();
+ await page.locator('.overlay [name=amount]').fill('100');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock')),400);
+ await page.evaluate(()=>editStockMove('stock','in'));await page.locator('.overlay [name=amount]').fill('50');await saveSheet(page);
  assert.equal(await page.evaluate(()=>stockBalance('stock')),450);
- await page.evaluate(()=>editStockMove('stock','correction'));await page.locator('.overlay [name=place]').selectOption('Schrank');
+ await page.evaluate(()=>editStockMove('stock','correction'));
  await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'stock',amount:-20,place:'Schrank',created:new Date().toISOString()}]));
  await page.locator('.overlay [name=amount]').fill('300');await page.locator('.overlay [data-s]').click();await page.getByText('Der Bestand wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>stockBalance('stock')),430);
- await page.locator('.overlay [data-x]').click();await page.evaluate(()=>editStockProduct('stock'));assert.ok(await page.locator('.overlay [name=unit]').isDisabled());
+ await page.locator('.overlay [data-x]').click();await page.evaluate(()=>editStockProduct('stock'));assert.ok(await page.locator('.overlay [name=unit]').isEditable());
 }));
 test('Inventory receipt transaction failure keeps purchase and form intact for retry',()=>isolated(async page=>{
  await seedStock(page);await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};receivePurchase('buy')});
- await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await page.locator('.overlay [data-s]').click();
+ await page.locator('.overlay [data-s]').click();
  await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
- assert.equal(await page.locator('.overlay [name=newPlace]').inputValue(),'Regal');assert.equal(await page.evaluate(()=>stockReceipt('buy')),undefined);assert.equal(await page.evaluate(()=>stockProducts().length),1);
+ assert.equal(await page.locator('.overlay [name=productName]').inputValue(),'Enzyme');assert.equal(await page.evaluate(()=>stockReceipt('buy')),undefined);assert.equal(await page.evaluate(()=>stockProducts().length),1);
  await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);
  await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>stockBalance('product:buy')),1);
 }));
@@ -1622,7 +1622,7 @@ test('Inventory mobile/dark layouts, search and additive cloud records',()=>isol
   await page.setViewportSize({width,height:844});await page.evaluate(({theme,tab})=>{setTheme(theme);go({v:'inventory',tab})},{theme,tab});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
- await page.evaluate(()=>inventoryTab('stock'));await page.locator('[data-inventory-search]').fill('Schrank');assert.equal(await page.locator('[data-product-id]').count(),1);
+ await page.evaluate(()=>inventoryTab('stock'));await page.locator('[data-inventory-search]').fill('Enzyme');assert.equal(await page.locator('[data-product-id]').count(),1);
  await page.locator('[data-inventory-search]').fill('Nichts');assert.equal(await page.locator('[data-product-id]').count(),0);
 }));
 test('Lager 13.12: Mindestbestand schlägt Nachkaufen vor, verknüpft den Einkauf und erinnert nur einmal',()=>isolated(async page=>{
@@ -1657,38 +1657,18 @@ test('Lager 13.12: Bestellliste nach Shop gruppiert und als Text teilbar',()=>is
  await page.evaluate(async()=>{for(const id of ['s1','s2','s4'])await putFormItems([{...get(id),bought:true}]);render()});assert.equal(await page.locator('[data-shop-group]').count(),0,'Ohne Shopangaben keine Gruppenköpfe');
  for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
 }));
-test('Lager 13.12: feste Schwerlastregale als Karten, Zugang am Platz und Umbenennen ohne neuen Schlüssel',()=>isolated(async page=>{
- await page.evaluate(()=>go({v:'inventory',tab:'places'}));
- assert.deepEqual(await page.locator('.storage-card .ename').allTextContents(),['Schwerlast Regal 1','Schwerlast Regal 2','Allgemeiner Bestand']);
- assert.equal(await page.evaluate(()=>all('stockPlace').length),0,'Feste Regale ohne Datenbank-Anlage');
- assert.equal(await page.locator('.storage-card[data-storage-key="place:schwerlast-1"] .storage-actions .btn').count(),3);
- await page.locator('.storage-card[data-storage-key="place:schwerlast-1"]').getByRole('button',{name:'+ Zugang'}).click();await page.getByText('Lege zuerst einen Lagerartikel an',{exact:true}).waitFor();await page.locator('.overlay [data-x]').click();
- await page.evaluate(()=>putFormItems([{id:'coco',type:'stockProduct',name:'Coco 50 L',unit:'Säcke',minStock:2},{id:'gran',type:'stockProduct',name:'Aktivkohle-Granulat',unit:'kg'}]));
- await page.locator('.storage-card[data-storage-key="place:schwerlast-2"]').getByRole('button',{name:'+ Zugang'}).click();
- await page.locator('.overlay [name=product]').selectOption('coco');assert.equal(await page.locator('.overlay [name=amount]').locator('xpath=..').locator('span').textContent(),'Menge (Säcke)');
- await page.locator('.overlay [name=amount]').fill('0');await page.locator('.overlay [data-s]').click();await page.getByText('Bitte eine positive Menge eintragen',{exact:true}).waitFor();
- await page.locator('.overlay [name=amount]').fill('2');await saveSheet(page);
- assert.equal(await page.evaluate(()=>stockBalance('coco','place:schwerlast-2')),2);
- const card=page.locator('.storage-card[data-storage-key="place:schwerlast-2"]');assert.match(await card.locator('.storage-info').textContent(),/Coco 50 L2 Säcke/);assert.ok(await card.locator('[data-storage-low]').isVisible());
- await page.evaluate(()=>editStockMove('gran','in'));assert.equal(await page.locator('.overlay [name=place] option[value="place:schwerlast-1"]').textContent(),'Schwerlast Regal 1');await page.locator('.overlay [data-x]').click();
- await page.evaluate(()=>editStoragePlace('place:schwerlast-1'));await page.locator('.overlay [name=name]').fill('Schwerlast Regal 1 · links');await saveSheet(page);
- assert.deepEqual(await page.evaluate(()=>[stockPlaceName('place:schwerlast-1'),all('stockPlace').map(p=>p.key)]),['Schwerlast Regal 1 · links',['place:schwerlast-1']]);
- await page.evaluate(()=>editStoragePlace('place:schwerlast-2'));await page.getByRole('button',{name:'Lagerplatz archivieren'}).click();await page.locator('.overlay').waitFor({state:'hidden'});
- await page.locator('.inventory-group summary').click();assert.ok(await page.locator('.storage-card[data-storage-key="place:schwerlast-2"]').getByRole('button',{name:'+ Zugang'}).isDisabled());
- for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory',tab:'places'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
-}));
 test('Filter 13.12: Granulat-Vorwarnung bei 2/3 Runs und optionale Abbuchung der eingetragenen Menge',()=>isolated(async page=>{
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-filter-soon=b]').count(),1);assert.equal(await page.locator('[data-filter-env=b]').count(),0);
  assert.match(await page.locator('[data-filter-soon=b]').textContent(),/Aktivkohle-Granulat besorgen/);
  await page.evaluate(()=>putFormItems([{id:'spare',type:'stockProduct',name:'Aktivkohle-Granulat',unit:'kg',category:'Zubehör'},{id:'spare-in',type:'stockMove',productId:'spare',amount:5,place:'Regal',reason:'in',created:new Date().toISOString()},{id:'tape',type:'stockProduct',name:'Klebeband',unit:'Stück'},{id:'tape-in',type:'stockMove',productId:'tape',amount:1,place:'',reason:'in',created:new Date().toISOString()}]));
  await page.evaluate(()=>render());assert.equal(await page.locator('[data-filter-soon]').count(),0,'Granulat im Lager: keine Vorwarnung');
- await page.evaluate(()=>go({v:'env',id:'b',tab:'equip'}));assert.match(await page.locator('[data-filter-spare]').textContent(),/Granulat im Lager: Aktivkohle-Granulat · 5 kg · Regal/);
+ await page.evaluate(()=>go({v:'env',id:'b',tab:'equip'}));assert.match(await page.locator('[data-filter-spare]').textContent(),/Granulat im Lager: Aktivkohle-Granulat · 5 kg/);
  assert.ok(await page.getByRole('button',{name:'Granulat gewechselt',exact:true}).isVisible());
  await page.evaluate(()=>editFilterService('b','replace'));
- assert.equal(await page.locator('.overlay [name=spare]').inputValue(),JSON.stringify(['spare','Regal']));assert.match(await page.locator('.overlay [data-spare-amount]').textContent(),/Verbrauchte Menge \(kg\)/);
+ assert.equal(await page.locator('.overlay [name=spare]').inputValue(),JSON.stringify(['spare','']));assert.match(await page.locator('.overlay [data-spare-amount]').textContent(),/Verbrauchte Menge \(kg\)/);
  await page.locator('.overlay [data-s]').click();await page.getByText('Bitte die verbrauchte Granulatmenge eintragen oder „Nicht abbuchen“ wählen',{exact:true}).waitFor();
- await page.locator('.overlay [name=spareAmount]').fill('6');await page.locator('.overlay [data-s]').click();await page.getByText('So viel ist an diesem Lagerplatz nicht mehr vorrätig. Bitte Menge oder Lagerplatz prüfen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=spareAmount]').fill('6');await page.locator('.overlay [data-s]').click();await page.getByText('So viel ist nicht mehr vorrätig. Bitte Menge oder Gesamtbestand prüfen',{exact:true}).waitFor();
  await page.locator('.overlay [name=spareAmount]').fill('1.5');await saveSheet(page);
  assert.deepEqual(await page.evaluate(()=>[filterState('b').count,stockBalance('spare'),all('stockMove').filter(m=>m.filterServiceId).length]),[0,3.5,1]);
  await page.evaluate(()=>editFilterService('b','replace'));assert.equal(await page.locator('.overlay [name=spareAmount]').inputValue(),'1.5','Letzte Menge dieses Zelts vorbelegt');
@@ -1696,7 +1676,7 @@ test('Filter 13.12: Granulat-Vorwarnung bei 2/3 Runs und optionale Abbuchung der
  assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[3.5,3]);
  await page.evaluate(()=>editFilterService('b','replace'));
  await page.evaluate(()=>putFormItems([{id:'other-device',type:'stockMove',productId:'spare',amount:-3,place:'Regal',reason:'out',created:new Date().toISOString()}]));
- await page.locator('.overlay [data-s]').click();await page.getByText('So viel ist an diesem Lagerplatz nicht mehr vorrätig. Bitte Menge oder Lagerplatz prüfen',{exact:true}).waitFor();
+ await page.locator('.overlay [data-s]').click();await page.getByText('So viel ist nicht mehr vorrätig. Bitte Menge oder Gesamtbestand prüfen',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>[stockBalance('spare'),all('filterService').length]),[0.5,3]);await page.locator('.overlay [data-x]').click();
  await page.evaluate(()=>putFormItems([{id:'empty',type:'stockMove',productId:'spare',amount:-0.5,place:'Regal',reason:'out',created:new Date().toISOString()}]));
  await page.evaluate(()=>editFilterService('b','adjust'));await page.locator('.overlay [name=runs]').fill('2');await saveSheet(page);
@@ -1743,43 +1723,6 @@ test('Filter runs: offline devices share the same run number and log deletion re
   assert.equal(await page.evaluate(()=>filterState('b').count),1);
  });
 });
-test('Storage places: rename legacy places preserves balances; archive restricts new arrivals',()=>isolated(async page=>{
- await seedStock(page);await page.evaluate(()=>editStoragePlace('Schrank'));await page.locator('.overlay [name=name]').fill('Vorratsregal');await page.locator('.overlay [name=note]').fill('Keller links');await saveSheet(page);
- assert.deepEqual(await page.evaluate(()=>[stockPlaceName('Schrank'),stockBalance('stock','Schrank'),get('opening').place]),['Vorratsregal',500,'Schrank']);
- await page.evaluate(()=>{inventoryTab('places')});assert.ok(await page.getByText('Vorratsregal',{exact:true}).isVisible());
- await page.evaluate(()=>editStoragePlace('Schrank'));await page.getByRole('button',{name:'Lagerplatz archivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});
- assert.equal(await page.evaluate(()=>storageKeys().includes('Schrank')),false);assert.equal(await page.evaluate(()=>stockBalance('stock')),500);
- await page.evaluate(()=>editStockMove('stock','in'));assert.equal(await page.locator('.overlay [name=place] option[value=Schrank]').count(),0);await page.locator('.overlay [data-x]').click();
- await page.evaluate(()=>editStockMove('stock','out'));await page.locator('.overlay [name=place]').selectOption('Schrank');await page.locator('.overlay [name=amount]').fill('20');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock')),480);
- await page.evaluate(()=>editStoragePlace('Schrank'));await page.getByRole('button',{name:'Lagerplatz wieder aktivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>storageKeys().includes('Schrank')),true);
-}));
-test('Storage places: transfers are one record, preserve total and survive sync/reload',()=>isolated(async page=>{
- await seedStock(page);await page.evaluate(()=>editStockTransfer('stock'));
- await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Growraum');await page.locator('.overlay [name=amount]').fill('200');await saveSheet(page);
- const key=await page.evaluate(()=>storageKeys().find(k=>stockPlaceName(k)==='Growraum'));
- assert.deepEqual(await page.evaluate(key=>[stockBalance('stock'),stockBalance('stock','Schrank'),stockBalance('stock',key),all('stockMove').filter(m=>m.reason==='transfer').length],key),[500,300,200,1]);
- await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(key=>{go({v:'inventory'});showStorageStock(key)},key);assert.equal(await page.locator('[data-place-filter]').inputValue(),key);assert.equal(await page.locator('[data-product-id=stock]').count(),1);
- await page.evaluate(key=>applyRow({id:'cloud-transfer',type:'stockMove',data:{id:'cloud-transfer',type:'stockMove',productId:'stock',reason:'transfer',place:key,toPlace:'Schrank',amount:50,created:new Date().toISOString(),updated:Date.now()},deleted:false}),key);
- assert.deepEqual(await page.evaluate(key=>[stockBalance('stock'),stockBalance('stock',key)],key),[500,150]);
-}));
-test('Storage places: failed transfer keeps both places unchanged and retry books once',()=>isolated(async page=>{
- await seedStock(page);await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};editStockTransfer('stock')});
- await page.locator('.overlay [name=amount]').fill('50');await page.locator('.overlay [name=place]').selectOption('__new__');await page.locator('.overlay [name=newPlace]').fill('Regal');await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
- assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),500);assert.equal(await page.evaluate(()=>all('stockPlace').length),0);
- await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock','Schrank')),450);assert.equal(await page.evaluate(()=>all('stockMove').filter(m=>m.reason==='transfer').length),1);
-}));
-test('Storage places: custom purchased units stay visible and fixed in the product editor',()=>isolated(async page=>{
- await putCustomUnit();
- async function putCustomUnit(){await page.evaluate(()=>putFormItems([{id:'custom-unit',type:'stockProduct',name:'Beutel Erde',unit:'Beutel',category:'Substrat'},{id:'custom-in',type:'stockMove',productId:'custom-unit',amount:3,place:'',created:new Date().toISOString()}]));}
- await page.evaluate(()=>editStockProduct('custom-unit'));assert.equal(await page.locator('.overlay [name=unit]').inputValue(),'Beutel');assert.ok(await page.locator('.overlay [name=unit]').isDisabled());await page.locator('.overlay [name=note]').fill('Unveränderte Einheit');await saveSheet(page);
- assert.deepEqual(await page.evaluate(()=>[get('custom-unit').unit,stockBalance('custom-unit')]),['Beutel',3]);
-}));
-test('Storage places and filter controls fit mobile and dark layouts',()=>isolated(async page=>{
- await seedStock(page);await page.evaluate(()=>putFormItems([{id:'filter-init',type:'filterService',envId:'b',date:ymd(),mode:'adjust',baseRuns:3,coveredRuns:[],created:new Date().toISOString()}]));
- for(const width of [390,1280])for(const theme of ['light','dark'])for(const route of [{v:'inventory',tab:'places'},{v:'inventory',tab:'stock'},{v:'today'},{v:'env',id:'b',tab:'equip'}]){
-  await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- }
-}));
 test('Growroom: suggestions create only on save; todos complete and reopen without tent logs',()=>isolated(async page=>{
  await page.evaluate(()=>tab('more'));await page.locator('[data-room-link]').click();assert.equal(await page.evaluate(()=>roomTodos().length),0);
  await page.getByRole('button',{name:'Belüftung montieren',exact:true}).click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Belüftung montieren');await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(()=>roomTodos().length),0);
@@ -2011,6 +1954,56 @@ test('Room log: old completed tasks are read-only history and layouts fit light/
  await page.evaluate(async()=>{await putFormItems([{id:'old-room',type:'roomTodo',title:'Früher aufgeräumt',category:'Ordnung',done:true,doneAt:nowLocal(),archived:true,note:'Alte Notiz'}]);go({v:'roomTodos',todoFilter:'log'})});assert.equal(await page.locator('[data-room-log]').count(),1);assert.equal(await page.evaluate(()=>all('roomLog').length),0);
  for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:900});await page.evaluate(theme=>{setTheme(theme);go({v:'roomTodos',todoFilter:'log'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(width===665)await page.screenshot({path:'/tmp/room-log-'+theme+'.png',fullPage:true});
+ }
+}));
+
+
+test('Unified stock: legacy locations aggregate without migration and old routes show one inventory',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'u',type:'stockProduct',name:'Coco',unit:'Säcke',category:'Substrat'},
+ {id:'ua',type:'stockMove',productId:'u',amount:3,place:'Regal A',reason:'in',created:new Date().toISOString()},
+ {id:'ub',type:'stockMove',productId:'u',amount:5,place:'Regal B',reason:'in',created:new Date().toISOString()},
+ {id:'ut',type:'stockMove',productId:'u',amount:2,place:'Regal A',toPlace:'Regal B',reason:'transfer',created:new Date().toISOString()},
+ {id:'uc',type:'stockMove',productId:'u',amount:-1,place:'Regal B',reason:'out',created:new Date().toISOString()},
+ {id:'legacy-place',type:'stockPlace',key:'Regal A',name:'Altes Regal',archived:true}]);go({v:'inventory',tab:'places',placeFilter:'Regal A'})});
+ assert.equal(await page.evaluate(()=>stockBalance('u')),7);assert.equal(await page.locator('.storage-card,[data-place-filter]').count(),0);assert.equal(await page.getByRole('button',{name:'Lagerplätze',exact:true}).count(),0);
+ assert.equal(await page.evaluate(()=>R.tab),'stock');assert.equal(await page.evaluate(()=>get('ua').place),'Regal A');assert.equal(await page.evaluate(()=>all('stockMove').length),4);
+ assert.match(await page.locator('[data-product-id=u] .inventory-balance').textContent(),/7 Säcke/);
+ await page.evaluate(()=>editStockMove('u','out'));assert.equal(await page.locator('.overlay [name=place]').count(),0);await page.locator('.overlay [name=amount]').fill('6');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('u')),1);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>stockBalance('u')),1);
+}));
+test('Unified stock: edit all product settings and convert units while preserving history and prices',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(async()=>{await putFormItems([{id:'up',type:'productPrice',productId:'stock',name:'Enzyme',cents:1000,quantity:1000,unit:'ml',date:ymd()}]);editStockProduct('stock')});
+ await page.locator('.overlay [name=name]').fill('Meine Enzyme');await page.locator('.overlay [name=category]').fill('Eigene Kategorie');await page.locator('.overlay [name=minStock]').fill('100');await page.locator('.overlay [name=unit]').fill('L');await page.locator('.overlay [name=note]').click();
+ assert.equal(await page.locator('.overlay [name=balance]').inputValue(),'0.5');assert.equal(await page.locator('.overlay [name=minStock]').inputValue(),'0.1');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('stock').name,get('stock').category,get('stock').unit,stockBalance('stock'),get('stock').minStock]),['Meine Enzyme','Eigene Kategorie','L',0.5,0.1]);
+ assert.equal(await page.evaluate(()=>stockMoveUnit(get('opening'),get('stock'))),'ml');assert.equal(await page.evaluate(()=>get('opening').amount),500);
+ assert.equal(await page.evaluate(()=>livePurchasePrice({name:'Meine Enzyme',productId:'stock',unit:'L',quantity:1}).totalCents),1000);
+ await page.evaluate(()=>editStockMove('stock','in'));await page.locator('.overlay [name=amount]').fill('0.2');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock')),0.7);
+ await page.evaluate(()=>editStockProduct('stock'));await page.locator('.overlay [name=unit]').fill('Flaschen');await page.locator('.overlay [name=note]').click();assert.equal(await page.locator('.overlay [name=balance]').inputValue(),'');await page.locator('.overlay [name=balance]').fill('2');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock')),2);assert.equal(await page.evaluate(()=>get('stock').unit),'Flaschen');
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>stockBalance('stock')),2);assert.equal(await page.evaluate(()=>get('up').unit),'ml');
+}));
+test('Unified stock: starting stock, correction, custom fields and reversible product archive',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'inventory',tab:'stock'});editStockProduct()});await page.locator('.overlay [name=name]').fill('Erde');await page.locator('.overlay [name=unit]').fill('Beutel');await page.locator('.overlay [name=category]').fill('Eigene Erde');await page.locator('.overlay [name=balance]').fill('3');await page.locator('.overlay [name=minStock]').fill('1');await saveSheet(page);
+ const id=await page.evaluate(()=>stockProducts()[0].id);assert.equal(await page.evaluate(id=>stockBalance(id),id),3);
+ await page.evaluate(id=>editStockProduct(id),id);await page.locator('.overlay [name=balance]').fill('5');await saveSheet(page);assert.equal(await page.evaluate(id=>stockBalance(id),id),5);
+ await page.evaluate(id=>editStockProduct(id),id);await page.locator('.overlay [data-stock-archive]').click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>stockProducts().length),0);assert.equal(await page.evaluate(id=>stockBalance(id),id),5);
+ await page.locator('[data-stock-archive-filter]').click();await page.evaluate(id=>editStockProduct(id),id);await page.locator('.overlay [data-stock-archive]').click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>stockProducts().length),1);
+}));
+test('Unified stock: failed combined save and concurrent changes cannot overwrite the balance',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(()=>{window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;};editStockProduct('stock')});
+ await page.locator('.overlay [name=balance]').fill('800');await page.locator('.overlay [name=name]').fill('Neuer Name');await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>stockBalance('stock')),500);assert.equal(await page.evaluate(()=>get('stock').name),'Enzyme');
+ await page.evaluate(()=>{idb.transaction=originalTransaction});await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('stock')),800);
+ await page.evaluate(()=>editStockProduct('stock'));await page.evaluate(()=>putFormItems([{...stockMoveRecord(get('stock'),-10,'out'),id:'elsewhere'}]));await page.locator('.overlay [data-s]').click();await page.getByText('Der Bestand wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>stockBalance('stock')),790);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>receivePurchase('buy'));await page.locator('.overlay [name=product]').selectOption('stock');await page.evaluate(async()=>{const p=get('stock'),revision='remote-revision';await putFormItems([{...p,unit:'L',stockRevision:revision,stockUnitHistory:{legacy:'ml'}},{id:'remote-start',type:'stockMove',productId:p.id,amount:0.79,unit:'L',stockRevision:revision,place:'',reason:'unitChange',created:new Date().toISOString()}])});await page.locator('.overlay [data-s]').click();await page.getByText('Die Bestandseinheit wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>stockReceipt('buy')),undefined);
+}));
+test('Unified stock: mobile layouts, category search and filter consumption use the total',()=>isolated(async page=>{
+ await seedStock(page);await page.evaluate(async()=>{await putFormItems([{id:'coal',type:'stockProduct',name:'Aktivkohle-Granulat',unit:'kg',category:'Filter'},{id:'ca',type:'stockMove',productId:'coal',amount:2,place:'Regal 1',created:new Date().toISOString()},{id:'cb',type:'stockMove',productId:'coal',amount:3,place:'Regal 2',created:new Date().toISOString()}]);});
+ assert.equal(await page.evaluate(()=>filterStockOptions().find(x=>x.p.id==='coal').qty),5);assert.equal(await page.evaluate(()=>filterStockOptions().filter(x=>x.p.id==='coal').length),1);
+ await page.evaluate(()=>editFilterService('b','replace'));assert.equal(await page.locator('.overlay [name=spare]').inputValue(),JSON.stringify(['coal','']));await page.locator('.overlay [name=spareAmount]').fill('4');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('coal')),1);
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory',tab:'stock'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('[data-place-filter],.storage-card').count(),0);
+  if(width===665)await page.screenshot({path:'/tmp/general-stock-'+theme+'.png',fullPage:true});
+  await page.evaluate(()=>editStockProduct('stock'));await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(width===390)await page.screenshot({path:'/tmp/general-stock-editor-'+theme+'.png',fullPage:true});await page.locator('.overlay [data-x]').click();
  }
 }));
 
