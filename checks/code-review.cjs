@@ -2074,6 +2074,12 @@ test('Microscopy tent: one upload per strain applies to its current plants',()=>
  for(const checkbox of await group.locator('[data-micro-select]').all())await checkbox.check();
  await group.getByRole('button',{name:'Zwei Bilder vergleichen'}).click();
  assert.equal(await page.locator('.micro-viewport').count(),2);
+ await page.locator('.overlay [data-x]').click();
+ await page.evaluate(async()=>{await putFormItems([{...get('a'),kind:'nursery',name:'Anzuchtzelt'}]);go({v:'env',id:'a',tab:'micro'})});
+ assert.equal(await page.locator('.micro-entry').count(),0);
+ assert.equal(await page.locator('.micro-section').count(),0);
+ assert.equal(await page.evaluate(()=>microscopyOf('plant').length),2);
+
 }));
 test('Microscopy sync: individual photo failures hold archive records and allow retry',()=>isolated(async page=>{
  await withCloud(page,[]);
