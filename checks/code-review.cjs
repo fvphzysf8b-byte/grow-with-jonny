@@ -2056,6 +2056,25 @@ test('Microscopy archive: original fidelity, comparison, finish and reload',()=>
  assert.equal(await page.evaluate(()=>archiveOf('jar').incomplete),true);
 }));
 
+test('Microscopy tent: one upload per strain applies to its current plants',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const p=get('plant');
+  await putFormItems([{...p,strain:'Coco'},{...p,id:'second',name:'Zweite',strain:' coco '},{...p,id:'other',name:'Andere',strain:'Andere Sorte'}]);
+  go({v:'env',id:'a'});
+ });
+ await page.getByRole('button',{name:'Mikroskopie nach Sorte'}).click();
+ const group=page.locator('section.micro-section').filter({has:page.getByRole('heading',{name:'Coco',exact:true})});
+ assert.match(await group.textContent(),/2 aktive Pflanzen/);
+ await group.getByRole('button',{name:'+ Aufnahmen'}).click();
+ const png=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/png').split(',')[1]);
+ const file={name:'mikroskop.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
+ await page.locator('[name=files]').setInputFiles([file,file]);
+ await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[all('microscopy').length,microscopyOf('plant').length,microscopyOf('second').length,microscopyOf('other').length]),[2,2,2,0]);
+ for(const checkbox of await group.locator('[data-micro-select]').all())await checkbox.check();
+ await group.getByRole('button',{name:'Zwei Bilder vergleichen'}).click();
+ assert.equal(await page.locator('.micro-viewport').count(),2);
+}));
 test('Microscopy sync: individual photo failures hold archive records and allow retry',()=>isolated(async page=>{
  await withCloud(page,[]);
  const result=await page.evaluate(async()=>{
