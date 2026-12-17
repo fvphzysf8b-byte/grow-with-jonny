@@ -2107,6 +2107,56 @@ test('Microscopy sync: individual photo failures hold archive records and allow 
  assert.deepEqual(result,{held:true,published:true,mime:'image/png',bytes:'original-bytes',paths:['u1/micro-original.jpg','u1/micro-thumb.jpg']});
 }));
 
+const bmp4=()=>{const w=4,h=4,row=w*3,size=54+row*h,b=Buffer.alloc(size);b.write('BM',0);b.writeUInt32LE(size,2);b.writeUInt32LE(54,10);b.writeUInt32LE(40,14);b.writeInt32LE(w,18);b.writeInt32LE(h,22);b.writeUInt16LE(1,26);b.writeUInt16LE(24,28);b.writeUInt32LE(row*h,34);for(let i=54;i<size;i+=3){b[i]=40;b[i+1]=160;b[i+2]=90}return b};
+test('Microscopy 17.12: unsupported formats are stored as cloud-safe JPEG, supported originals stay untouched',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));
+ await page.getByRole('button',{name:'+ Aufnahmen',exact:true}).click();
+ await page.locator('[name=files]').setInputFiles([{name:'usb-mikroskop.bmp',mimeType:'image/bmp',buffer:bmp4()}]);
+ await saveSheet(page);
+ const r=await page.evaluate(async()=>{const m=microscopyOf('plant')[0],b=await getPhoto(m.original);return {type:b.type,name:m.filename,ok:photoCloudSafe(b),same:await cloudSafeBlob(new Blob(['x'],{type:'image/png'})).then(x=>x.type)}});
+ assert.deepEqual(r,{type:'image/jpeg',name:'usb-mikroskop.jpg',ok:true,same:'image/png'});
+}));
+test('Sync 17.12: a photo that cannot be uploaded no longer blocks pulling cloud changes',()=>isolated(async page=>{
+ await withCloud(page,[{id:'remote',type:'roomLog',data:{id:'remote',type:'roomLog',title:'Vom anderen Gerät',updated:Date.now()}}]);
+ const r=await page.evaluate(async()=>{
+  const uploads=[];sb.storage.from=()=>({async upload(path,blob){uploads.push(blob.type);return {error:new Error('Test: abgelehnt')}},async remove(){return {error:null}}});
+  await putFormItems([{id:'m-bad',type:'microscopy',plantId:'plant',captured:nowLocal(),created:new Date().toISOString(),original:'bad-orig',thumb:'bad-thumb',photos:['bad-orig','bad-thumb']}],[['bad-orig',new Blob(['a'],{type:'image/jpeg'})],['bad-thumb',new Blob(['b'],{type:'image/jpeg'})]]);
+  clearTimeout(syncTimer);await syncNow();const res={remote:!!get('remote'),err:!!syncErr,held:!cloud.table.has('m-bad'),queued:outbox.has('i:m-bad')};session=null;return res});
+ assert.deepEqual(r,{remote:true,err:true,held:true,queued:true});
+}));
+test('Sync 17.12: queued photos in unsupported formats are converted before upload',()=>isolated(async page=>{
+ await withCloud(page,[]);
+ const bmp=bmp4().toString('base64');
+ const r=await page.evaluate(async bmp=>{
+  const types=[];sb.storage.from=()=>({async upload(path,blob,o){types.push(o.contentType);return {error:null}}});
+  const blob=await (await fetch('data:image/bmp;base64,'+bmp)).blob();
+  await putFormItems([{id:'m-bmp',type:'microscopy',plantId:'plant',captured:nowLocal(),created:new Date().toISOString(),original:'bmp-orig',thumb:'bmp-orig',photos:['bmp-orig']}],[['bmp-orig',blob]]);
+  await flush();const local=await getPhoto('bmp-orig');session=null;return {types,local:local.type,synced:cloud.table.has('m-bmp')}},bmp);
+ assert.deepEqual(r,{types:['image/jpeg'],local:'image/jpeg',synced:true});
+}));
+test('Microscopy 17.12: deleting a plant removes its own microscopy and archive, deleting a shot asks first',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'mate',type:'plant',name:'Nachbar',envId:'a',phases:{veg:ymd()}},
+   {id:'m-own',type:'microscopy',plantId:'plant',captured:nowLocal(),created:'1',original:'own-o',thumb:'own-t',photos:['own-o','own-t']},
+   {id:'m-group',type:'microscopy',plantIds:['mate','plant'],envId:'a',strainKey:'x',strain:'X',captured:nowLocal(),created:'2',original:'grp-o',thumb:'grp-t',photos:['grp-o','grp-t']},
+   {id:'m-solo',type:'microscopy',plantId:'mate',captured:nowLocal(),created:'3',original:'solo-o',thumb:'solo-t',photos:['solo-o','solo-t']},
+   {id:'harvest-archive:plant',type:'harvestArchive',plantId:'plant',photos:['own-o','arch-o']}],
+   ['own-o','own-t','grp-o','grp-t','solo-o','solo-t','arch-o'].map(id=>[id,new Blob([id],{type:'image/jpeg'})]));
+  go({v:'plant',id:'plant',tab:'log'})});
+ await page.evaluate(()=>{plantMenu()});await page.locator('.dlgbg [data-k=del]').click();await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
+ const after=await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,200));return {own:!!get('m-own'),arch:!!get('harvest-archive:plant'),group:get('m-group')?.plantIds,ownPhoto:!!(await getPhoto('own-o')),archPhoto:!!(await getPhoto('arch-o')),grpPhoto:!!(await getPhoto('grp-o'))}});
+ assert.deepEqual(after,{own:false,arch:false,group:['mate'],ownPhoto:false,archPhoto:false,grpPhoto:true});
+ await page.evaluate(()=>go({v:'plant',id:'mate',tab:'micro'}));
+ assert.equal(await page.locator('.micro-card').count(),2);
+ await page.locator('.micro-card').filter({hasText:'Sorte: X'}).locator('[data-micro-del]').click();await page.locator('.dlgbg [data-k=no]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
+ assert.equal(await page.locator('.micro-card').count(),2,'Abbrechen löscht nichts');
+ await page.locator('.micro-card').filter({hasText:'Sorte: X'}).locator('[data-micro-del]').click();
+ assert.match(await page.locator('.dlgbg').textContent(),/Aufnahme vom .* löschen\?/);
+ await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
+ assert.equal(await page.locator('.micro-card').count(),1);
+ assert.equal(await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,200));return !!(await getPhoto('grp-o'))}),false);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
