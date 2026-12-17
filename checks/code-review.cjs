@@ -2007,6 +2007,81 @@ test('Unified stock: mobile layouts, category search and filter consumption use 
  }
 }));
 
+test('Microscopy archive: original fidelity, comparison, finish and reload',()=>isolated(async page=>{
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1800;c.height=1200;c.getContext('2d').fillRect(0,0,1800,1200);return c.toDataURL('image/png').split(',')[1]});
+ const buffer=Buffer.from(png,'base64'),file={name:'mikroskop.png',mimeType:'image/png',buffer};
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));
+ await page.getByRole('button',{name:'+ Aufnahmen',exact:true}).click();
+ await page.locator('[name=files]').setInputFiles([file,{...file,name:'zweite.png'}]);
+ await page.locator('[name=magnification]').fill('60×');
+ await page.locator('.overlay [name=note]').fill('Beobachtung');
+ await saveSheet(page);
+ assert.equal(await page.locator('.micro-card').count(),2);
+ const record=await page.evaluate(()=>microscopyOf('plant')[0]);
+ assert.equal(await page.evaluate(async id=>{const b=await getPhoto(id);return (await blobToB64(b)).split(',')[1]},record.original),png);
+ assert.equal(await page.evaluate(()=>microscopyOf('jar').length),0);
+ for(const box of await page.locator('[data-micro-select]').all())await box.check();
+ await page.getByRole('button',{name:'Zwei Bilder vergleichen'}).click();
+ assert.equal(await page.locator('.micro-viewport').count(),2);
+ await page.locator('.micro-viewport img').first().evaluate(img=>img.decode());
+ assert.equal(await page.locator('.micro-viewport img').first().evaluate(img=>img.naturalWidth),1800);
+ await page.getByRole('button',{name:'Vergrößern',exact:true}).first().click();
+ assert.match(await page.locator('.micro-viewport img').first().evaluate(img=>img.style.transform),/scale\(1.5\)/);
+ await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>finishPlant('plant'));
+ await page.locator('[name=plantFile]').setInputFiles(file);
+ await page.locator('[data-pick=micro]').nth(1).click();
+ await saveSheet(page);
+ assert.equal(await page.evaluate(()=>archiveOf('plant').incomplete),false);
+ assert.equal(await page.evaluate(()=>get('plant').archived),true);
+ assert.equal(await page.evaluate(()=>all('log').length),1);
+ await page.reload();await page.locator('.tabbar').waitFor();
+ await page.evaluate(()=>go({v:'archive'}));
+ await page.getByRole('button',{name:'Details anzeigen',exact:true}).click();
+ assert.equal(await page.locator('.micro-card').count(),2);
+ assert.match(await page.locator('#app').textContent(),/Testnotiz/);
+ const firstMain=await page.evaluate(()=>archiveOf('plant').plantImage.original);
+ await page.getByRole('button',{name:'Abschlussdokumentation bearbeiten'}).click();
+ await page.locator('[name=plantFile]').setInputFiles({...file,name:'abschluss-neu.png'});
+ await saveSheet(page);
+ assert.equal(await page.evaluate(id=>archiveOf('plant').imageHistory.plant.some(m=>m.original===id),firstMain),true);
+ assert.equal(await page.evaluate(()=>archiveOf('plant').imageHistory.plant.length),2);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.evaluate(()=>go({v:'archive'}));
+ await page.locator('[name=search]').fill('Nicht vorhanden');
+ await page.getByRole('button',{name:'Filtern',exact:true}).click();
+ assert.equal(await page.locator('.micro-archive-card').count(),0);
+ await page.evaluate(()=>finishPlant('jar'));await saveSheet(page);
+ assert.equal(await page.evaluate(()=>archiveOf('jar').incomplete),true);
+}));
+
+test('Microscopy sync: individual photo failures hold archive records and allow retry',()=>isolated(async page=>{
+ await withCloud(page,[]);
+ const result=await page.evaluate(async()=>{
+  const files=new Map();
+  let failed=true;
+  sb.storage.from=()=>({
+   async upload(path,blob){if(failed&&path.endsWith('/micro-original.jpg'))return {error:new Error('Test: Speicherlimit')};files.set(path,blob);return {error:null}},
+   async download(path){return {data:files.get(path),error:null}}
+  });
+  const a={id:'harvest-archive:plant',type:'harvestArchive',plantId:'plant',photos:['micro-original','micro-thumb']};
+  await putFormItems([a,{...get('plant'),archived:true,harvestArchiveId:a.id},{id:'independent',type:'roomLog'}],[
+   ['micro-original',new Blob(['original-bytes'],{type:'image/png'})],
+   ['micro-thumb',new Blob(['preview-bytes'],{type:'image/jpeg'})]
+  ]);
+  let rejected=false;try{await flush()}catch{rejected=true}
+  const held=rejected&&!cloud.table.has(a.id)&&!cloud.table.has('plant')&&cloud.table.has('independent');
+  failed=false;await flush();
+  mem.photos.delete('micro-original');
+  await req('photos','readwrite',store=>store.delete('micro-original'));
+  const restored=await getPhoto('micro-original');
+  session=null;
+  return {held,published:cloud.table.has(a.id)&&cloud.table.has('plant'),mime:restored.type,bytes:await restored.text(),paths:[...files.keys()].sort()};
+ });
+ assert.deepEqual(result,{held:true,published:true,mime:'image/png',bytes:'original-bytes',paths:['u1/micro-original.jpg','u1/micro-thumb.jpg']});
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

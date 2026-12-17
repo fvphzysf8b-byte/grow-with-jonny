@@ -1,0 +1,177 @@
+/* Observational images and archive records use the existing photo store and sync. */
+const microscopyOf = id => all('microscopy').filter(m => m.plantId === id).sort((a,b) => b.captured.localeCompare(a.captured) || b.created.localeCompare(a.created));
+const archiveOf = id => get('harvest-archive:' + id);
+const archiveDate = p => archiveOf(p.id)?.date || p.phases?.done || '';
+const plantPhotoIds = p => [...new Set([p.cover, ...photosOf(logsOfPlant(p.id)).map(x => x.id)].filter(Boolean))];
+const archiveRun = p => logsOfPlant(p.id).find(isHarvestLog);
+const microImage = (id, alt) => '<img data-ph="' + esc(id) + '" alt="' + esc(alt) + '" decoding="async">';
+
+async function prepareMicroPhoto(file) {
+ const url = URL.createObjectURL(file);
+ try {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const ratio = Math.min(1, 640 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const preview = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',.84));
+  if(!preview) throw new Error('Vorschau nicht verfügbar');
+  const original = uid(), thumb = uid();
+  return {original,thumb,filename:file.name,blobs:[[original,file],[thumb,preview]]};
+ } finally { URL.revokeObjectURL(url); }
+}
+
+function editMicroscopy(pid) {
+ const plant = get(pid); if(plant?.type !== 'plant') return;
+ const o = formSheet('Mikroskopie dokumentieren',[
+  {n:'captured',l:'Aufnahmezeit · bei Import ggf. korrigieren',t:'datetime-local',d:nowLocal()},
+  {n:'magnification',l:'Vergrößerung · optional',ph:'z. B. 60×'},
+  {n:'note',l:'Mikroskopische Beobachtung · optional',t:'textarea'}
+ ],null,async v => {
+  const files = [...$('[name=files]',o).files,...$('[name=camera]',o).files];
+  if(!files.length || !v.captured){toast('Bitte Bilder und Aufnahmezeit angeben');return false}
+  const entries = [], blobs = [];
+  for(const file of files){
+   let photo;
+   try { photo = await prepareMicroPhoto(file); }
+   catch { toast('Bild nicht lesbar: '+file.name+' · bitte z. B. als JPEG oder PNG importieren');return false }
+   blobs.push(...photo.blobs);
+   entries.push({id:uid(),type:'microscopy',plantId:pid,captured:v.captured,magnification:v.magnification,note:v.note,original:photo.original,thumb:photo.thumb,filename:photo.filename,photos:[photo.original,photo.thumb],created:new Date().toISOString()});
+  }
+  if(get(pid)?.type !== 'plant'){toast('Die Pflanze ist nicht mehr verfügbar');return false}
+  await putFormItems(entries,blobs);
+  render();toast('Mikroskopie gespeichert');
+ });
+ $('form',o).insertAdjacentHTML('afterbegin','<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>');
+}
+
+function microscopyGrid(p) {
+ const entries = microscopyOf(p.id);
+ return '<section class="micro-section"><div class="h2">Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">+ Aufnahmen</button><button class="btn" data-micro-compare onclick="'+invCall('compareMicroscopy',p.id)+'">Zwei Bilder vergleichen</button></div>'+
+ (entries.length ? '<div class="micro-grid">'+entries.map(m => '<article class="card micro-card"><button class="micro-image" aria-label="Aufnahme vergrößern" onclick="'+invCall('openMicroImages',[{id:m.original,label:m.captured.replace('T',' '),filename:m.filename}])+'">'+microImage(m.thumb,'Mikroskopaufnahme')+'</button><p>'+esc(m.captured.replace('T',' '))+(m.magnification?' · '+esc(m.magnification):'')+'</p>'+(m.note?'<p class="enote" data-user-text>'+esc(m.note)+'</p>':'')+'<label><input type="checkbox" data-micro-select value="'+esc(m.id)+'"> Vergleichen</label></article>').join('')+'</div>' : '<div class="empty">Noch keine Mikroskopaufnahmen.</div>')+'</section>';
+}
+function compareMicroscopy(pid){
+ const ids = $$('[data-micro-select]:checked').map(el=>el.value);
+ const entries = microscopyOf(pid).filter(m=>ids.includes(m.id));
+ if(entries.length!==2){toast('Bitte genau zwei Aufnahmen auswählen');return}
+ openMicroImages(entries.map(m=>({id:m.original,label:[m.captured.replace('T',' '),m.magnification,m.note].filter(Boolean).join(' · '),filename:m.filename})));
+}
+
+function openMicroImages(images){
+ const o = openOverlay('<div class="shead"><button class="btn" data-x>Schließen</button><b>'+ (images.length===2?'Bildvergleich':'Originalaufnahme')+'</b></div><div class="sbody"><div class="micro-viewers" data-count="'+images.length+'">'+images.map(x=>'<figure><div class="micro-viewport">'+microImage(x.id,x.label)+'</div><figcaption data-user-text>'+esc(x.label)+'</figcaption><div class="micro-actions"><button class="btn" data-zoom="down" aria-label="Verkleinern">−</button><button class="btn" data-zoom="up" aria-label="Vergrößern">+</button><button class="btn" data-zoom="reset">Zurücksetzen</button><a class="btn" data-download hidden>Original laden</a></div><p class="muted small" data-image-state>Lädt …</p></figure>').join('')+'</div></div>');
+ $$('figure',o).forEach(async (figure,i)=>{
+  const view=$('.micro-viewport',figure),image=$('img',view),state=$('[data-image-state]',figure);
+  const url=await photoURL(images[i].id);
+  if(!url){state.textContent='Bild auf diesem Gerät nicht verfügbar. Cloud-Sync und Anmeldung prüfen.';return}
+  image.src=url;state.hidden=true;
+  const download=$('[data-download]',figure);
+  download.href=url;download.download=images[i].filename||'aufnahme';download.hidden=false;
+  let scale=1,x=0,y=0;
+  const paint=()=>{image.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'};
+  const zoom=n=>{scale=Math.max(1,Math.min(16,n));if(scale===1)x=y=0;paint()};
+  $$('[data-zoom]',figure).forEach(b=>b.onclick=()=>zoom(b.dataset.zoom==='reset'?1:scale*(b.dataset.zoom==='up'?1.5:1/1.5)));
+  const points=new Map();
+  const span=()=>{const [a,b]=points.values();return b?Math.hypot(a.x-b.x,a.y-b.y):0};
+  view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+  view.onpointermove=e=>{const before=points.get(e.pointerId);if(!before)return;const distance=span();points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(distance)zoom(scale*span()/distance);else if(scale>1){x+=e.clientX-before.x;y+=e.clientY-before.y;paint()}};
+  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>points.delete(e.pointerId);
+ });
+}
+
+function editHarvestArchive(pid, finish=false){
+ const p=get(pid);if(p?.type!=='plant')return;
+ const old=archiveOf(pid), choices={plant:old?.plantImage||null,micro:old?.microImage||null};
+ const micros=microscopyOf(pid),revision=p.updated;
+ const o=formSheet('Abschlussdokumentation',[
+  {n:'date',l:'Abschlussdatum',t:'date',d:old?.date||p.phases?.done||ymd()},
+  {n:'note',l:'Persönliche Notizen · optional',t:'textarea',d:old?.note||''}
+ ],null,async v=>{
+  if(!v.date){toast('Bitte ein Abschlussdatum eintragen');return false}
+  const current=get(pid);
+  if(current?.type!=='plant'||current.updated!==revision||archiveOf(pid)?.updated!==old?.updated){toast('Daten wurden geändert. Bitte erneut öffnen');return false}
+  const images={...choices},blobs=[];
+  for(const key of ['plant','micro']){
+   const file=$('[name='+key+'File]',o).files[0]||$('[name='+key+'Camera]',o).files[0];
+   if(file){
+    let photo;
+    try{photo=await prepareMicroPhoto(file)}catch{toast('Bild nicht lesbar: '+file.name);return false}
+    const {blobs:files,...meta}=photo;images[key]=meta;blobs.push(...files);
+   }
+  }
+  if(get(pid)?.updated!==revision||archiveOf(pid)?.updated!==old?.updated){toast('Daten wurden geändert. Bitte erneut öffnen');return false}
+  const logs=logsOfPlant(pid).filter(l=>(l.acts||[]).includes('harvest'));
+  const imageHistory = {...old?.imageHistory};
+  for(const key of ['plant','micro']){
+   const known=[...(old?.imageHistory?.[key]||[]),old?.[key+'Image'],images[key]].filter(Boolean);
+   imageHistory[key]=[...new Map(known.map(image=>[image.original,image])).values()];
+  }
+  const photos=[...new Set([...(old?.photos||[]),...plantPhotoIds(current),...microscopyOf(pid).flatMap(m=>m.photos),...Object.values(imageHistory).flatMap(list=>list.flatMap(m=>[m.original,m.thumb]))].filter(Boolean))];
+  const archive={id:'harvest-archive:'+pid,type:'harvestArchive',plantId:pid,plantName:current.name,date:v.date,note:v.note,plantImage:images.plant,microImage:images.micro,imageHistory,incomplete:!images.plant||!images.micro,photos,yield:{wet:plantShare(current,'wet'),dry:plantShare(current,'dry')},harvest:logs.map(l=>({id:l.id,date:l.date,phase:l.phase,weight:l.harvest})),runId:archiveRun(current)?.id||old?.runId||null};
+  const items=[archive];
+  if(finish)items.push({...current,archived:true,harvestArchiveId:archive.id,envId:finish===true?null:current.envId,phases:{...current.phases,done:v.date}});
+  await putFormItems(items,blobs);render();toast(finish?'Pflanze archiviert':'Abschlussdokumentation gespeichert');
+ });
+ const form=$('form',o);
+ form.insertAdjacentHTML('beforeend',['plant','micro'].map((key,i)=>{
+  const candidates=i?micros.map(m=>({original:m.original,thumb:m.thumb,filename:m.filename})):plantPhotoIds(p).map(id=>({original:id,thumb:id}));
+  return '<fieldset><legend>'+ (i?'Bild B – Trichomfoto':'Bild A – Pflanzenfoto')+'</legend><div class="micro-picker">'+[null,...candidates].map((image,n)=>'<button type="button" data-pick="'+key+'" data-choice="'+n+'" aria-pressed="'+(image?.original===choices[key]?.original)+'">'+(image?microImage(image.thumb,'Vorhandene Aufnahme'):'Ohne Bild')+'</button>').join('')+'</div><label class="field"><span>Neues Bild importieren</span><input type="file" accept="image/*" name="'+key+'File"></label><label class="field"><span>Kamera</span><input type="file" accept="image/*" capture="environment" name="'+key+'Camera"></label></fieldset>';
+ }).join('')+'<p class="muted small">Fehlt eines der Hauptbilder, bleibt die Dokumentation unvollständig und kann später ergänzt werden.</p>');
+ for(const key of ['plant','micro']){
+  const choicesFor=key==='micro'?micros.map(m=>({original:m.original,thumb:m.thumb,filename:m.filename})):plantPhotoIds(p).map(id=>({original:id,thumb:id}));
+  const buttons=$$('[data-pick='+key+']',o);
+  buttons.forEach(b=>b.onclick=()=>{
+   choices[key]=choicesFor[Number(b.dataset.choice)-1]||null;
+   buttons.forEach(other=>other.setAttribute('aria-pressed',String(other===b)));
+   $('[name='+key+'File]',o).value='';$('[name='+key+'Camera]',o).value='';
+  });
+ }
+ hydrate(form);
+}
+function archiveImage(image,label,cls=''){
+ return image?'<button class="micro-image '+cls+'" aria-label="'+esc(label)+' vergrößern" onclick="'+invCall('openMicroImages',[{id:image.original,label,filename:image.filename}])+'">'+microImage(image.thumb||image.original,label)+'</button>':'<p class="muted small">'+esc(label)+' fehlt</p>';
+}
+function archiveYield(p){
+ return ['wet','dry'].map((k,i)=>{const amount=archiveOf(p.id)?.yield?.[k]||plantShare(p,k);return amount?(i?'Trocken':'Nass')+' '+(amount.avg?'Ø ':'')+fmtN(amount.v,2)+' g':''}).filter(Boolean).join(' · ');
+}
+function harvestArchiveCards(plants){
+ const runs=new Map();
+ for(const p of plants){const log=archiveRun(p),id=log?.id||archiveOf(p.id)?.runId;if(id)runs.set(id,log?.date?.slice(0,10)||archiveDate(p))}
+ const options=[...runs].sort((a,b)=>b[1].localeCompare(a[1]));
+ const shown=plants.filter(p=>{
+  const date=archiveDate(p),a=archiveOf(p.id);
+  return (a?.plantName||p.name).toLocaleLowerCase('de').includes((R.archiveSearch||'').trim().toLocaleLowerCase('de'))&&(!R.archiveFrom||date>=R.archiveFrom)&&(!R.archiveTo||date&&date<=R.archiveTo)&&(!R.archiveRun||(archiveRun(p)?.id||a?.runId)===R.archiveRun);
+ });
+ return '<form class="card" onsubmit="applyHarvestFilters(event)"><label class="field"><span>Pflanzenname</span><input name="search" value="'+esc(R.archiveSearch||'')+'"></label><div class="grid2"><label class="field"><span>Abschluss ab</span><input name="from" type="date" value="'+esc(R.archiveFrom||'')+'"></label><label class="field"><span>Abschluss bis</span><input name="to" type="date" value="'+esc(R.archiveTo||'')+'"></label></div><label class="field"><span>Erntedurchlauf</span><select name="run"><option value="">Alle Durchläufe</option>'+options.map(([id,date],i)=>'<option value="'+esc(id)+'" '+(R.archiveRun===id?'selected':'')+'>'+esc(date)+' · Durchlauf '+(options.length-i)+'</option>').join('')+'</select></label><button class="btn" type="submit">Filtern</button></form>'+
+ (shown.length?'<div class="cards2">'+shown.map(p=>archivePlantCard(p)).join('')+'</div>':'<div class="empty">Keine Pflanzen für diese Filter.</div>');
+}
+function applyHarvestFilters(event){
+ event.preventDefault();
+ const f=new FormData(event.currentTarget);
+ Object.assign(R,{archiveSearch:f.get('search'),archiveFrom:f.get('from'),archiveTo:f.get('to'),archiveRun:f.get('run')});render();
+}
+function archivePlantCard(p,details=false){
+ const a=archiveOf(p.id),date=archiveDate(p);
+ return '<article class="card micro-archive-card"><h2 data-user-text>'+esc(a?.plantName||p.name)+'</h2><p class="muted small">'+esc(date||'Abschlussdatum fehlt')+(archiveYield(p)?' · '+archiveYield(p):'')+'</p>'+
+ archiveImage(a?.plantImage,'Pflanzenfoto','micro-archive-a')+archiveImage(a?.microImage,'Trichomfoto','micro-archive-b')+
+ (!a||a.incomplete?'<p class="muted small">Abschlussdokumentation unvollständig</p>':'')+
+ (details?'':'<button class="btn" onclick="'+invCall('go',{v:'plant',id:p.id,tab:'archiveDetails'})+'">Details anzeigen</button>')+'</article>';
+}
+function archivePlantDetails(p){
+ const a=archiveOf(p.id), micros=microscopyOf(p.id);
+ const microscopyIds=new Set(micros.flatMap(m=>m.photos));
+ const history=a?.imageHistory||{plant:[a?.plantImage].filter(Boolean),micro:[a?.microImage].filter(Boolean)};
+ const managedIds=new Set(Object.values(history).flatMap(list=>list.flatMap(m=>[m.original,m.thumb])));
+ const ids=[...new Set([...plantPhotoIds(p),...(a?.photos||[]).filter(id=>!microscopyIds.has(id)&&!managedIds.has(id))])];
+ const plantImages=[...new Map([...ids.map(id=>({original:id,thumb:id})),...history.plant].map(m=>[m.original,m])).values()];
+ const additionalMicros=history.micro.filter(m=>!microscopyIds.has(m.original));
+ return '<section>'+archivePlantCard(p,true)+
+ (a?.note?'<p class="enote" data-user-text>'+esc(a.note)+'</p>':'')+
+ (p.notes?'<p class="enote" data-user-text>'+esc(p.notes)+'</p>':'')+
+ '<button class="btn primary" onclick="'+invCall('editHarvestArchive',p.id,false)+'">Abschlussdokumentation bearbeiten</button><div class="h2">Fotohistorie</div><div class="micro-grid">'+(plantImages.map(m=>archiveImage(m,'Pflanzenaufnahme')).join('')||'<p class="muted small">Keine Pflanzenfotos gespeichert.</p>')+'</div>'+microscopyGrid(p)+(additionalMicros.length?'<div class="h2">Mikroskopische Abschlussaufnahmen</div><div class="micro-grid">'+additionalMicros.map(m=>archiveImage(m,'Mikroskopische Abschlussaufnahme')).join('')+'</div>':'')+'<div class="h2">Pflanzentagebuch</div>'+timeline(logsOfPlant(p.id),'plant',p)+'</section>';
+}
