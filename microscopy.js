@@ -26,8 +26,9 @@ async function prepareMicroPhoto(file) {
   context.drawImage(image,0,0,canvas.width,canvas.height);
   const preview = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',.84));
   if(!preview) throw new Error('Vorschau nicht verfügbar');
+  const stored = await cloudSafeBlob(file), converted = stored !== file;
   const original = uid(), thumb = uid();
-  return {original,thumb,filename:file.name,blobs:[[original,file],[thumb,preview]]};
+  return {original,thumb,converted,filename:converted?file.name.replace(/\.[^.]*$/,'')+'.jpg':file.name,blobs:[[original,stored],[thumb,preview]]};
  } finally { URL.revokeObjectURL(url); }
 }
 
@@ -43,24 +44,31 @@ function editMicroscopy(pid, group) {
   const files = [...$('[name=files]',o).files,...$('[name=camera]',o).files];
   if(!files.length || !v.captured){toast('Bitte Bilder und Aufnahmezeit angeben');return false}
   if(group&&files.length>2){toast('Bitte je Sorte eine oder zwei Aufnahmen wählen');return false}
-  const entries = [], blobs = [];
+  const entries = [], blobs = [];let converted = 0;
   for(const file of files){
    let photo;
    try { photo = await prepareMicroPhoto(file); }
    catch { toast('Bild nicht lesbar: '+file.name+' · bitte z. B. als JPEG oder PNG importieren');return false }
-   blobs.push(...photo.blobs);
+   blobs.push(...photo.blobs);if(photo.converted)converted++;
    entries.push({id:uid(),type:'microscopy',...(group?{plantIds,envId:group.envId,strainKey:group.key,strain:group.name}:{plantId:pid}),captured:v.captured,magnification:v.magnification,note:v.note,original:photo.original,thumb:photo.thumb,filename:photo.filename,photos:[photo.original,photo.thumb],created:new Date().toISOString()});
   }
   if(group?JSON.stringify(members())!==JSON.stringify(plantIds):get(pid)?.type!=='plant'){toast('Die Pflanzenzuordnung hat sich geändert. Bitte erneut öffnen');return false}
   await putFormItems(entries,blobs);
-  render();toast('Mikroskopie gespeichert');
+  render();toast(converted?'Mikroskopie gespeichert · '+converted+' Datei'+(converted===1?'':'en')+' als JPEG gespeichert (Format oder Größe passt sonst nicht in die Cloud)':'Mikroskopie gespeichert');
  });
  $('form',o).insertAdjacentHTML('afterbegin','<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>');
 }
 
 function microscopyCards(entries){
  if(!entries.length)return '<p class="muted small">Noch keine Mikroskopaufnahmen.</p>';
- return '<div class="micro-grid">'+entries.map(m => '<article class="card micro-card"><button class="micro-image" aria-label="Aufnahme vergrößern" onclick="'+invCall('openMicroImages',[{id:m.original,label:m.captured.replace('T',' '),filename:m.filename}])+'">'+microImage(m.thumb,'Mikroskopaufnahme')+'</button><p>'+esc(m.captured.replace('T',' '))+(m.magnification?' · '+esc(m.magnification):'')+(m.strain?' · Sorte: '+esc(m.strain):'')+'</p>'+(m.note?'<p class="enote" data-user-text>'+esc(m.note)+'</p>':'')+'<label><input type="checkbox" data-micro-select value="'+esc(m.id)+'"> Vergleichen</label></article>').join('')+'</div>';
+ return '<div class="micro-grid">'+entries.map(m => '<article class="card micro-card"><button class="micro-image" aria-label="Aufnahme vergrößern" onclick="'+invCall('openMicroImages',[{id:m.original,label:m.captured.replace('T',' '),filename:m.filename}])+'">'+microImage(m.thumb,'Mikroskopaufnahme')+'</button><p>'+esc(m.captured.replace('T',' '))+(m.magnification?' · '+esc(m.magnification):'')+(m.strain?' · Sorte: '+esc(m.strain):'')+'</p>'+(m.note?'<p class="enote" data-user-text>'+esc(m.note)+'</p>':'')+'<div class="row"><label class="grow1"><input type="checkbox" data-micro-select value="'+esc(m.id)+'"> Vergleichen</label><button class="btn danger" data-micro-del aria-label="Aufnahme löschen" onclick="'+invCall('deleteMicroscopy',m.id)+'">Löschen</button></div></article>').join('')+'</div>';
+}
+async function deleteMicroscopy(id){
+ const m=get(id);if(m?.type!=='microscopy')return;
+ const n=(m.plantIds||[]).length,shared=n>1?' Sie gilt für alle '+n+' Pflanzen dieser Sorte.':'';
+ if(!await confirmDlg('Aufnahme vom '+esc(m.captured.replace('T',' '))+' löschen?'+shared+' Wird sie in einer Abschlussdokumentation verwendet, bleibt das Bild dort erhalten.','Löschen',true))return;
+ if(get(id)?.type!=='microscopy')return;
+ del(id);(m.photos||[]).forEach(releasePhoto);render();toast('Aufnahme gelöscht');
 }
 function microscopyGrid(p) {
  const entries=microscopyOf(p.id);
@@ -127,7 +135,7 @@ function editHarvestArchive(pid, finish=false){
    if(file){
     let photo;
     try{photo=await prepareMicroPhoto(file)}catch{toast('Bild nicht lesbar: '+file.name);return false}
-    const {blobs:files,...meta}=photo;images[key]=meta;blobs.push(...files);
+    const {blobs:files,converted,...meta}=photo;images[key]=meta;blobs.push(...files);
    }
   }
   if(get(pid)?.updated!==revision||archiveOf(pid)?.updated!==old?.updated){toast('Daten wurden geändert. Bitte erneut öffnen');return false}

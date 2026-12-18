@@ -292,3 +292,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Beim Abhaken als gekauft Preis in `shopping.priceSnapshot` festhalten, einschließlich fehlendem Preis als `null`. Neue Preis-Einträge und reine Notizänderungen schreiben alte Kaufpreise nicht um. Alte Käufe ohne Snapshot bleiben ohne damaligen Preis. Erneut öffnen verwirft den Snapshot; bewusste Änderung von Menge/Einheit/Produkt/Shop/Preisauswahl berechnet neu.
 - Preis-Eingabe akzeptiert auch Tausenderpunkt/Leerzeichen und €-Zeichen („1.299,00“, „1 299,00 €“); „1,299“ ohne Nachkommastellen bleibt als mehrdeutig ungültig.
 - `prices.js` im Offline-Shell. Bestehende Kontosynchronisierung, Backups, `putFormItems`, `saveAction` und Schutz gegen veraltete Formulare verwenden.
+
+## Mikroskopie-Fotos und Aufräumen (17.12.2026)
+- Cloud-Bucket `photos` nimmt nur JPEG/PNG/WebP bis 10 MB. Passende Mikroskopie-Originale bleiben unverändert; andere Formate (z. B. BMP) oder zu große Dateien werden in voller Auflösung (max. 16 MP, iOS-Canvas-Grenze) als JPEG unter dem Limit gespeichert (`cloudSafeBlob`). Bereits wartende Fotos werden vor dem Hochladen genauso umgewandelt.
+- Ein Foto-Upload-Fehler darf den Abruf neuer Cloud-Daten nicht blockieren: `syncNow` ruft `pull()` auch nach fehlgeschlagenem `flush()` auf und meldet den Fehler danach.
+- Pflanze löschen entfernt ihre eigenen `microscopy`-Einträge und `harvest-archive:<id>` samt nicht mehr genutzter Fotos; Sorten-Aufnahmen im Zelt verlieren nur die Pflanzen-ID. Einzelne Mikroskopie-Aufnahmen lassen sich mit Rückfrage löschen; in einer Abschlussdokumentation verwendete Bilder bleiben erhalten.

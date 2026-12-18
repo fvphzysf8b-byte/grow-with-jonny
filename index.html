@@ -1009,8 +1009,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-log.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.38';
-const APP_BUILD=122;
+const APP_VERSION='1.0.39';
+const APP_BUILD=123;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1126,6 +1126,15 @@ const urlCache=new Map();
 async function photoURL(id){if(urlCache.has(id))return urlCache.get(id);const b=await getPhoto(id);if(!b)return'';const u=URL.createObjectURL(b);urlCache.set(id,u);return u}
 function hydrate(root=document){$$('img[data-ph]',root).forEach(async im=>{const u=await photoURL(im.dataset.ph);if(u)im.src=u;else im.remove()})}
 const img=(id,attrs='')=>id?`<img data-ph="${esc(id)}" alt="" ${attrs}>`:'';
+/* Der Cloud-Speicher nimmt nur JPEG/PNG/WebP bis 10 MB an. Passende Dateien bleiben unverändert,
+   andere werden in voller Auflösung (iOS-Canvas-Grenze beachtet) als JPEG unter dem Limit gespeichert. */
+const PHOTO_TYPES=['image/jpeg','image/png','image/webp'],PHOTO_MAX=10*1024*1024;
+const photoCloudSafe=b=>PHOTO_TYPES.includes(b.type)&&b.size<=PHOTO_MAX;
+async function cloudSafeBlob(blob){if(photoCloudSafe(blob))return blob;const u=URL.createObjectURL(blob);
+ try{const im=new Image();im.src=u;await im.decode();const w=im.naturalWidth,h=im.naturalHeight;let s=Math.min(1,Math.sqrt(16e6/(w*h))),q=.92;
+  for(let i=0;i<20;i++){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(!b)throw new Error('Bild konnte nicht umgewandelt werden');if(b.size<=PHOTO_MAX*.95)return b;if(q>.76)q-=.08;else s*=.8}
+  throw new Error('Bild ist zu groß')}finally{URL.revokeObjectURL(u)}}
 function shrink(file,max=1600,q=.82){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();
  im.onload=()=>{const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Bild')),'image/jpeg',q)};
@@ -1534,9 +1543,12 @@ async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','P
   if(t){p.envId=t==='jar'?null:t;if(p.archived&&p.phases)delete p.phases.done;p.archived=false;put(p);toast('Verschoben');render()}}
  if(k==='arch')editHarvestArchive(p.id,'archive');
  if(k==='restore')restorePlant(p.id);
- if(k==='del'&&await confirmDlg(`„${esc(p.name)}“ löschen? Einträge, die nur diese Pflanze betreffen, werden mitgelöscht.`,'Löschen',true)){
+ if(k==='del'&&await confirmDlg(`„${esc(p.name)}“ löschen? Einträge, die nur diese Pflanze betreffen, sowie ihre Mikroskopie-Aufnahmen und Abschlussdokumentation werden mitgelöscht.`,'Löschen',true)){
+  /* Eigene Mikroskopie und Abschlussdokumentation zuerst entfernen, sonst bleiben ihre Fotos dauerhaft geschützt */
+  const freed=[];all('microscopy').forEach(m=>{if(m.plantId===p.id){freed.push(...(m.photos||[]));del(m.id)}else if((m.plantIds||[]).includes(p.id))put({...m,plantIds:m.plantIds.filter(x=>x!==p.id)})});
+  const arch=get('harvest-archive:'+p.id);if(arch){freed.push(...(arch.photos||[]));del(arch.id)}
   logsOfPlant(p.id).forEach(l=>{l.plantIds=l.plantIds.filter(x=>x!==p.id);if(!l.plantIds.length&&!l.lighting){(l.photos||[]).forEach(delPhoto);del(l.id)}else put(l)});
-  all('task').filter(t=>(t.plantIds||[]).includes(p.id)).forEach(t=>{const rest=t.plantIds.filter(x=>x!==p.id);t.plantIds=rest.length?rest:null;put(t)});const cv=p.cover;del(p.id);releasePhoto(cv);back()}}
+  all('task').filter(t=>(t.plantIds||[]).includes(p.id)).forEach(t=>{const rest=t.plantIds.filter(x=>x!==p.id);t.plantIds=rest.length?rest:null;put(t)});const cv=p.cover;del(p.id);releasePhoto(cv);[...new Set(freed)].forEach(releasePhoto);back()}}
 
 /* ================= Tagebuch-Ansichten ================= */
 const LF=[['all','Alle'],['acts','⚡ Aktionen'],['photos','📷 Fotos'],['notes','📝 Notizen'],['env','🌡️ Klima'],['light','💡 Licht']];
@@ -2513,7 +2525,7 @@ function scheduleSync(){updSync();if(!session)return;clearTimeout(syncTimer);syn
 function startSync(){syncNow();if(channel||!sb||!session)return;const u=session.user.id;
  try{channel=sb.channel('items-'+u).on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'user_id=eq.'+u},async p=>{if(p.new&&p.new.id&&await applyRow(p.new))render()}).subscribe()}catch(e){}}
 async function syncNow(){if(!sb||!session||!navigator.onLine){updSync();return}if(syncing){syncAgain=true;return}syncing=true;updSync();
- try{const fl=await flush(),ch=await pull(),first=!cloudReady;cloudReady=true;if(fl||ch||first)render();syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
+ try{let fl=false,flushErr=null;try{fl=await flush()}catch(e){flushErr=e}/* ein hängendes Foto darf den Abruf neuer Cloud-Daten nicht blockieren */const ch=await pull(),first=!cloudReady;cloudReady=true;if(fl||ch||first)render();if(flushErr)throw flushErr;syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
  syncing=false;updSync();if(syncAgain){syncAgain=false;scheduleSync()}}
 async function unqueue(op){const cur=outbox.get(op.key);if(cur&&cur.v===op.v){outbox.delete(op.key);await req('outbox','readwrite',s=>s.delete(op.key)).catch(()=>{})}}
 const rowStamp=r=>+(r&&r.data&&r.data.updated)||0;
@@ -2550,7 +2562,9 @@ async function flushPhoto(o,u){const path=u+'/'+o.id+'.jpg';
   if(o.del){const{error}=await sb.storage.from('photos').remove([path]);if(error)throw error}
   else{const b=mem.photos.get(o.id)||await req('photos','readonly',s=>s.get(o.id)).catch(()=>null);
    if(!b&&o.beforeMetadata)throw new Error('Eine Bilddatei fehlt im lokalen Speicher');
-   if(b){const{error}=await sb.storage.from('photos').upload(path,b,{upsert:true,contentType:b.type||'image/jpeg'});if(error)throw error}}
+   if(b){let up=b;if(!photoCloudSafe(b)){try{up=await cloudSafeBlob(b)}catch(e){throw new Error('Ein Bild hat ein Format oder eine Größe, die der Cloud-Speicher nicht annimmt')}
+     mem.photos.set(o.id,up);const old=urlCache.get(o.id);if(old){URL.revokeObjectURL(old);urlCache.delete(o.id)}await req('photos','readwrite',s=>s.put(up,o.id)).catch(()=>{})}
+    const{error}=await sb.storage.from('photos').upload(path,up,{upsert:true,contentType:up.type||'image/jpeg'});if(error)throw error}}
   await unqueue(o)}
 async function applyRow(r){if(outbox.has('i:'+r.id))return false;const cur=mem.items.get(r.id);
  if(r.deleted){if(!cur)return false;const ds=rowStamp(r);if(ds&&cur.updated&&cur.updated>ds){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}await localDel(r.id);return true}
