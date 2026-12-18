@@ -7,7 +7,7 @@ const strainMicroscopy = (envId,key) => sortMicroscopy(all('microscopy').filter(
 const archiveOf = id => get('harvest-archive:' + id);
 const archiveDate = p => archiveOf(p.id)?.date || p.phases?.done || '';
 const plantPhotoIds = p => [...new Set([p.cover, ...photosOf(logsOfPlant(p.id)).map(x => x.id)].filter(Boolean))];
-const archiveRun = p => logsOfPlant(p.id).find(isHarvestLog);
+const archiveRun = p => recordedRunOfPlant(p.id)||logsOfPlant(p.id).find(isHarvestLog);
 const microImage = (id, alt) => '<img data-ph="' + esc(id) + '" alt="' + esc(alt) + '" decoding="async">';
 
 async function prepareMicroPhoto(file) {
@@ -148,7 +148,7 @@ function editHarvestArchive(pid, finish=false){
   const photos=[...new Set([...(old?.photos||[]),...plantPhotoIds(current),...microscopyOf(pid).flatMap(m=>m.photos),...Object.values(imageHistory).flatMap(list=>list.flatMap(m=>[m.original,m.thumb]))].filter(Boolean))];
   const archive={id:'harvest-archive:'+pid,type:'harvestArchive',plantId:pid,plantName:current.name,date:v.date,note:v.note,plantImage:images.plant,microImage:images.micro,imageHistory,incomplete:!images.plant||!images.micro,photos,yield:{wet:plantShare(current,'wet'),dry:plantShare(current,'dry')},harvest:logs.map(l=>({id:l.id,date:l.date,phase:l.phase,weight:l.harvest})),runId:archiveRun(current)?.id||old?.runId||null};
   const items=[archive];
-  if(finish)items.push({...current,archived:true,harvestArchiveId:archive.id,envId:finish===true?null:current.envId,phases:{...current.phases,done:v.date}});
+  if(finish)items.push({...current,archived:true,harvestArchiveId:archive.id,envId:finish===true?null:current.envId,phases:{...current.phases,done:v.date}},...closingCuringReminders(pid));
   await putFormItems(items,blobs);render();toast(finish?'Pflanze archiviert':'Abschlussdokumentation gespeichert');
  });
  const form=$('form',o);
@@ -171,17 +171,20 @@ function archiveImage(image,label,cls=''){
  return image?'<button class="micro-image '+cls+'" aria-label="'+esc(label)+' vergrößern" onclick="'+invCall('openMicroImages',[{id:image.original,label,filename:image.filename}])+'">'+microImage(image.thumb||image.original,label)+'</button>':'<p class="muted small">'+esc(label)+' fehlt</p>';
 }
 function archiveYield(p){
- return ['wet','dry'].map((k,i)=>{const amount=archiveOf(p.id)?.yield?.[k]||plantShare(p,k);return amount?(i?'Trocken':'Nass')+' '+(amount.avg?'Ø ':'')+fmtN(amount.v,2)+' g':''}).filter(Boolean).join(' · ');
+ return ['wet','dry'].map((k,i)=>{const amount=plantShare(p,k);return amount?(i?'Trocken':'Nass')+' '+(amount.avg?'Ø ':'')+fmtN(amount.v,2)+' g':''}).filter(Boolean).join(' · ');
 }
 function harvestArchiveCards(plants){
  const runs=new Map();
- for(const p of plants){const log=archiveRun(p),id=log?.id||archiveOf(p.id)?.runId;if(id)runs.set(id,log?.date?.slice(0,10)||archiveDate(p))}
- const options=[...runs].sort((a,b)=>b[1].localeCompare(a[1]));
+ for(const p of plants){
+  const run=archiveRun(p),id=run?.id||archiveOf(p.id)?.runId;
+  if(id)runs.set(id,{date:run?.date?.slice(0,10)||archiveDate(p),label:run?.type==='tentRun'?(run.envName||get(run.envId)?.name||'Zelt')+' · Run '+run.sequence:'Ernte-Eintrag'});
+ }
+ const options=[...runs].sort((a,b)=>b[1].date.localeCompare(a[1].date));
  const shown=plants.filter(p=>{
   const date=archiveDate(p),a=archiveOf(p.id);
   return (a?.plantName||p.name).toLocaleLowerCase('de').includes((R.archiveSearch||'').trim().toLocaleLowerCase('de'))&&(!R.archiveFrom||date>=R.archiveFrom)&&(!R.archiveTo||date&&date<=R.archiveTo)&&(!R.archiveRun||(archiveRun(p)?.id||a?.runId)===R.archiveRun);
  });
- return '<form class="card" onsubmit="applyHarvestFilters(event)"><label class="field"><span>Pflanzenname</span><input name="search" value="'+esc(R.archiveSearch||'')+'"></label><div class="grid2"><label class="field"><span>Abschluss ab</span><input name="from" type="date" value="'+esc(R.archiveFrom||'')+'"></label><label class="field"><span>Abschluss bis</span><input name="to" type="date" value="'+esc(R.archiveTo||'')+'"></label></div><label class="field"><span>Erntedurchlauf</span><select name="run"><option value="">Alle Durchläufe</option>'+options.map(([id,date],i)=>'<option value="'+esc(id)+'" '+(R.archiveRun===id?'selected':'')+'>'+esc(date)+' · Durchlauf '+(options.length-i)+'</option>').join('')+'</select></label><button class="btn" type="submit">Filtern</button></form>'+
+ return '<form class="card" onsubmit="applyHarvestFilters(event)"><label class="field"><span>Pflanzenname</span><input name="search" value="'+esc(R.archiveSearch||'')+'"></label><div class="grid2"><label class="field"><span>Abschluss ab</span><input name="from" type="date" value="'+esc(R.archiveFrom||'')+'"></label><label class="field"><span>Abschluss bis</span><input name="to" type="date" value="'+esc(R.archiveTo||'')+'"></label></div><label class="field"><span>Erntedurchlauf</span><select name="run"><option value="">Alle Durchläufe</option>'+options.map(([id,item])=>'<option value="'+esc(id)+'" '+(R.archiveRun===id?'selected':'')+'>'+esc(item.date+' · '+item.label)+'</option>').join('')+'</select></label><button class="btn" type="submit">Filtern</button></form>'+
  (shown.length?'<div class="cards2">'+shown.map(p=>archivePlantCard(p)).join('')+'</div>':'<div class="empty">Keine Pflanzen für diese Filter.</div>');
 }
 function applyHarvestFilters(event){
