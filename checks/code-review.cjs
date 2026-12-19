@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1957,6 +1957,71 @@ test('Room log: old completed tasks are read-only history and layouts fit light/
  }
 }));
 
+
+test('Room climate: header opens manual measurements, validates input and survives reload',()=>isolated(async page=>{
+ const header=page.locator('.page-header .header-room-climate');
+ assert.match(await header.getAttribute('aria-label'),/Noch keine Messung/);
+ await header.click();
+ await page.locator('[data-new-room-measurement]').click();
+ const form=page.locator('.overlay');
+ await form.locator('[name=temp]').fill('22.5');
+ await form.locator('[name=rh]').fill('101');
+ await form.locator('[data-s]').click();
+ await page.getByText('Luftfeuchte muss zwischen 0 und 100 % liegen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>all('roomClimate').length),0);
+ await form.locator('[name=rh]').fill('0');
+ await form.locator('[name=note]').fill('Manuell abgelesen');
+ await saveSheet(page);
+ const measurement=page.locator('[data-room-measurement]');
+ assert.match(await measurement.innerText(),/22,5 °C · 0 %/);
+ assert.match(await measurement.innerText(),/Manuell abgelesen/);
+ const stored=await page.evaluate(()=>{const m=all('roomClimate')[0];return {temp:m.temp,rh:m.rh,queued:outbox.has('i:'+m.id),logs:all('log').length}});
+ assert.deepEqual(stored,{temp:22.5,rh:0,queued:true,logs:1});
+ await measurement.getByRole('button',{name:'Bearbeiten'}).click();
+ await form.locator('[name=rh]').fill('55');
+ await saveSheet(page);
+ assert.equal(await measurement.count(),1);
+ await page.reload();
+ await header.waitFor();
+ assert.match(await header.getAttribute('aria-label'),/22,5 °C · 55 %/);
+}));
+
+test('Room climate: rolling periods, room log events and compact layouts',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const timestamp=hours=>{const d=new Date(Date.now()-hours*36e5);return ymd(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes())};
+  await putFormItems([
+   {id:'today-room',type:'roomClimate',date:timestamp(2),temp:25,rh:40},
+   {id:'week-room',type:'roomClimate',date:timestamp(50),temp:18,rh:65},
+   {id:'old-room',type:'roomClimate',date:timestamp(200),temp:17,rh:60},
+   {id:'ventilation',type:'roomLog',date:timestamp(1),title:'Belüftung geprüft',category:'Belüftung'},
+   {id:'cancelled-room',type:'roomLog',date:timestamp(1),title:'Storniert',cancelled:true},
+   {id:'tent-climate',type:'log',date:timestamp(1),envId:'a',env:{temp:31,rh:95}}
+  ]);
+  render();
+ });
+ const header=page.locator('.page-header .header-room-climate');
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(theme=>{setTheme(theme);tab('today')},theme);
+  assert.ok(await header.evaluate(b=>b.scrollWidth<=b.clientWidth&&b.getBoundingClientRect().height>=44&&getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)'));
+  await header.click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ const period=page.getByLabel('Zeitraum',{exact:true});
+ assert.equal(await page.locator('[data-room-measurement]').count(),1);
+ const ticks=await page.evaluate(()=>charts[0].scales.x.ticks.map(tick=>tick.label));
+ assert.ok(ticks.length>=2&&new Set(ticks).size===ticks.length,'The 24-hour chart distinguishes the start and end dates');
+ assert.equal(await page.locator('[data-room-climate-event]').count(),1);
+ assert.match(await page.locator('[data-room-climate-event]').innerText(),/Belüftung geprüft/);
+ await period.selectOption('7');
+ assert.equal(await page.locator('[data-room-measurement]').count(),2);
+ assert.match(await page.locator('.room-climate-ranges').innerText(),/18 bis 25 °C/);
+ await page.getByLabel('Messwert',{exact:true}).selectOption('rh');
+ await page.waitForFunction(()=>charts[0]?.data.datasets[0].data.length===2);
+ assert.deepEqual(await page.evaluate(()=>charts[0].data.datasets[0].data.map(p=>p.y)),[65,40]);
+ await period.selectOption('0');
+ assert.equal(await page.locator('[data-room-measurement]').count(),3);
+}));
 
 test('Unified stock: legacy locations aggregate without migration and old routes show one inventory',()=>isolated(async page=>{
  await page.evaluate(async()=>{await putFormItems([{id:'u',type:'stockProduct',name:'Coco',unit:'Säcke',category:'Substrat'},

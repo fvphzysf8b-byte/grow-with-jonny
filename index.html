@@ -747,6 +747,26 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .page-header[data-task-header] .header-subtitle{margin:0 0 4px;font-size:13px}
 .page-header[data-task-header] .header-facts{min-width:0;margin:0;gap:6px}
 .page-header[data-task-header] .header-fact{min-width:0;flex:1;padding:9px 10px}
+.header-room-climate{display:flex;align-items:center;gap:6px;min-width:44px;min-height:44px;padding:2px 4px;background:transparent;color:var(--text);font-size:12px;text-align:left}
+.header-room-climate .ui-symbol{width:24px;height:24px;margin:0}
+.header-room-climate-copy{display:grid;line-height:1.25}
+.header-room-climate-values{display:flex;gap:5px;color:var(--muted);white-space:nowrap}
+.header-room-climate:hover b{text-decoration:underline}
+.header-room-climate:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media(max-width:499px){
+ .header-room-climate{padding-inline:3px}
+ .header-room-climate-copy:has(.header-room-climate-values) b{display:none}
+ .header-room-climate-values{display:grid;gap:1px}
+}
+@media(max-width:359px){
+ .header-room-climate{justify-content:center}
+ .header-room-climate-copy{display:none}
+}
+.room-climate .chart-controls{margin-top:12px}
+.room-climate-ranges{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0 0 12px}
+.room-climate-ranges span,.room-climate-row time{display:block;color:var(--muted)}
+.room-climate-row .grow1{min-width:0;overflow-wrap:anywhere}
+.room-climate-row .enote{margin:8px 0 0}
 .header-task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
 .header-task-heading h2{margin:0;font-size:14px;font-weight:750}
 .header-task-heading>button{min-height:32px;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
@@ -1007,10 +1027,11 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="maintenance.js"></script>
 <script src="room-todos.js"></script>
 <script src="room-log.js"></script>
+<script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.41';
-const APP_BUILD=125;
+const APP_VERSION='1.0.42';
+const APP_BUILD=126;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1202,7 +1223,7 @@ function render(){
  ensureEnvColors();
  charts.splice(0).forEach(c=>{try{c.destroy()}catch(e){}});window._cd=null;
  if((R.v==='env'||R.v==='plant'||R.v==='plan'||R.v==='addon')&&!get(R.id))R=stack.pop()||{v:'today'};
- const V={roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
+ const V={roomClimate:vRoomClimate,roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
  const app=$('#app');app.dataset.view=R.v;const colorEnv=R.v==='env'?get(R.id):R.v==='plant'?get((get(R.id)||{}).envId):null;app.dataset.tone=colorEnv?envTone(colorEnv):'steel';
  let html;viewCache=new Map();try{html=V()+tabbar()}finally{viewCache=null}app.innerHTML=html;hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
@@ -1660,8 +1681,8 @@ function chartFlowerSection(scope){const groups=chartFlowerRows(scope);if(!group
 function chartDataTable(def){const rows=new Map();for(const [i,set] of def.sets.entries())for(const p of set.data){if(!rows.has(p.logId))rows.set(p.logId,{...p,values:[]});rows.get(p.logId).values[i]=p.y}const sorted=[...rows.values()].sort((a,b)=>b.x-a.x);
  return `<details class="chart-data"><summary>Messwerte (${sorted.length})</summary><div class="chart-table-scroll"><table><thead><tr><th>Zeitpunkt</th>${def.sets.map(s=>'<th>'+esc(s.label)+'</th>').join('')}</tr></thead><tbody>${sorted.map(p=>`<tr><td><button onclick="showChartMeasurement(${esc(JSON.stringify(p.logId))})">${esc(fmtDay(p.date.slice(0,10))+' · '+p.date.slice(11,16))}${p.light?'<small>'+esc(p.light)+'</small>':''}</button></td>${def.sets.map((s,i)=>'<td>'+(p.values[i]!=null?esc(fmtN(p.values[i],2)+' '+def.unit):'—')+'</td>').join('')}</tr>`).join('')}</tbody></table></div></details>`;
 }
-function chartSection(defs){const def=defs[0];def.sets=def.sets.filter(s=>s.data.length);if(!def.sets.length)return '<div class="card chart-empty">Keine Messwerte im gewählten Zeitraum.</div>';
- window._cd=[def];return `<div class="chartcard chart-main"><h3>${esc(def.title+(def.unit?' ('+def.unit+')':''))}</h3>${window.Chart?`<div class="chartbox"><canvas id="ch0" role="img" aria-label="${esc(def.title+' im Zeitverlauf; genaue Werte in der aufklappbaren Messwertliste')}"></canvas></div>`:'<p class="muted small">Diagramm gerade nicht verfügbar. Die Messwerte findest du in der Liste.</p>'}${def.events.length?'<button class="chart-marker-help" onclick="setChartArea(\'care\')">▴ Pflegemarker · antippen</button>':''}${chartDataTable(def)}</div>`;
+function chartSection(defs,withTable=true){const def=defs[0];def.sets=def.sets.filter(s=>s.data.length);if(!def.sets.length)return '<div class="card chart-empty">Keine Messwerte im gewählten Zeitraum.</div>';
+ window._cd=[def];return `<div class="chartcard chart-main"><h3>${esc(def.title+(def.unit?' ('+def.unit+')':''))}</h3>${window.Chart?`<div class="chartbox"><canvas id="ch0" role="img" aria-label="${esc(def.title+' im Zeitverlauf; genaue Werte in der Messwertliste')}"></canvas></div>`:'<p class="muted small">Diagramm gerade nicht verfügbar. Die Messwerte findest du in der Liste.</p>'}${def.events.length?'<button class="chart-marker-help" onclick="setChartArea(\'care\')">▴ Pflegemarker · antippen</button>':''}${withTable?chartDataTable(def):''}</div>`;
 }
 function chartDashboard(env,plant=null){const scope=chartScope(env,plant),area=CHART_AREAS.some(([k])=>k===R.chartArea)?R.chartArea:'climate',days=[0,7,30].includes(R.chartDays)?R.chartDays:30,range=chartPeriod(scope,days),care=chartCareLogs(scope,range);
  const period=`<label class="field"><span>Zeitraum</span><select aria-label="Verlaufszeitraum" onchange="setChartPeriod(this.value)">${[[7,'7 Tage'],[30,'30 Tage'],[0,'Gesamter Verlauf']].map(([value,label])=>`<option value="${value}" ${days===value?'selected':''}>${label}</option>`).join('')}</select></label>`;
@@ -1679,8 +1700,8 @@ function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedS
  const dayLabel=x=>deFmt({day:'numeric',month:'numeric',timeZone:'UTC'}).format(new Date(Math.floor(x)*864e5));
  window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,tension:0,spanGaps:false}));
  if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
- charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point.date);else if(point?.logId)showChartMeasurement(point.logId)},
- scales:{x:{type:'linear',min:d.range.min,max:d.range.max,ticks:{color:muted,maxTicksLimit:5,callback:dayLabel},grid:{color:light?'#25364a10':'#ffffff12'},border:{color:line}},y:{...(d.metric==='temp'?{suggestedMin:15,suggestedMax:30}:{}),ticks:{color:muted,...(d.metric==='temp'?{stepSize:5}:{})},grid:{color:light?'#25364a10':'#ffffff12'},border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
+ charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point.date);else if(point?.logId)(d.openPoint||showChartMeasurement)(point.logId)},
+ scales:{x:{type:'linear',min:d.range.min,max:d.range.max,ticks:{color:muted,maxTicksLimit:5,callback:d.tickLabel||dayLabel,...d.xTicks},grid:{color:light?'#25364a10':'#ffffff12'},border:{color:line}},y:{...(d.metric==='temp'?{suggestedMin:15,suggestedMax:30}:{}),ticks:{color:muted,...(d.metric==='temp'?{stepSize:5}:{})},grid:{color:light?'#25364a10':'#ffffff12'},border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
  plugins:{legend:{display:d.sets.length>1,labels:{color:text,usePointStyle:true,boxWidth:8,boxHeight:8,filter:item=>!sets[item.datasetIndex].isCare}},tooltip:{backgroundColor:card,borderColor:line,borderWidth:1,titleColor:text,bodyColor:text,callbacks:{title:items=>{const raw=items[0]?.raw;return raw?.logIds?fmtDay(raw.date):raw?.date?fmtDay(raw.date.slice(0,10))+' · '+raw.date.slice(11,16):''},label:item=>item.dataset.isCare?[...new Set(item.raw.labels)]:item.dataset.label+': '+fmtN(item.parsed.y,2)+(d.unit?' '+d.unit:''),afterBody:items=>items.find(x=>x.raw?.light)?.raw.light||''}}}}}));
  });
 }
@@ -2625,7 +2646,7 @@ applyTheme();
 /* Visual replacements only: stored emoji values and native form options stay intact. */
 const PICSART_ICONS={"tent": "Zelt", "dryingTent": "Trockenzelt", "enzyme": "Enzyme", "lightOff": "Licht aus", "action": "Aktion", "defense": "Abwehrmittel", "phase": "Phase", "transplant": "Umtopfen", "training": "Training", "feed": "Düngen", "climate": "Klima", "water": "Nährlösung", "photo": "Foto", "note": "Notiz", "reminder": "Erinnern", "measure": "Messen", "prune": "Beschneiden", "net": "Netz spannen", "germination": "Keimung", "seedling": "Sämling", "veg": "Wachstum", "flower": "Blüte", "drying": "Trocknung", "curing": "Curing", "harvest": "Ernte", "problem": "Problem", "calendar": "Kalender", "strains": "Sorten", "plan": "Düngeplan", "archive": "Archiv", "export": "Backup sichern", "import": "Backup laden", "delete": "Löschen", "sync": "Cloud-Sync", "fan": "Abluft", "circ": "Umluft", "filter": "Kohlefilter", "hum": "Befeuchter", "dehum": "Entfeuchter", "heat": "Heizung", "ac": "Kühlung", "lightOn": "Licht an", "growLight": "Zusatzlicht", "irrig": "Bewässerung", "ctrl": "Controller", "tools": "Werkzeug", "inspect": "Kontrolle", "repeat": "Wiederholen", "offline": "Offline"};
 Object.assign(PICSART_ICONS,{"pestTraps": "Gelbtafeln & Blautafeln", "pestGarlic": "Knoblauchsud", "pestNeem": "Neemöl", "pestSulfur": "Netzschwefel", "pestNicotine": "Nikotin", "pestPurolyte": "Purolyte"});
-Object.assign(PICSART_ICONS,{microscope:'Mikroskopie',imageCompare:'Bildvergleich'});
+Object.assign(PICSART_ICONS,{microscope:'Mikroskopie',imageCompare:'Bildvergleich',roomClimate:'Growraum-Klima'});
 Object.assign(PICSART_ICONS,{yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',cocoBag:'Coco-Sack',distilledWater:'Destilliertes Wasser',phDown:'pH Down'});
 Object.assign(PICSART_ICONS,{shopping:'Bestellliste',roomTodo:'Growraum-To-dos',stockIn:'Wareneingang',stock:'Lagerbestand',stockPlace:'Lagerplatz',clean:'Reinigung',substrate:'Substrat',reorder:'Nachkaufen',stockTransfer:'Umbuchen',tidy:'Ordnung'});
 function picsartIcon(key,fallback=''){
@@ -2734,7 +2755,7 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nod
  .observe(document.body,{childList:true,subtree:true});
 
 const HEADER_ICON='icon-192.png?v=41';
-const HEADER_LABELS={roomTodos:'Growraum-To-dos',inventory:'Inventar & Bestellliste',today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};
+const HEADER_LABELS={roomClimate:'Growraum-Klima',roomTodos:'Growraum-To-dos',inventory:'Inventar & Bestellliste',today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};
 const headerButton=(label,icon,onclick,primary=false)=>`<button class="btn ${primary?'primary':''}" onclick="${onclick}" aria-label="${esc(label)}">${icon}<span class="action-label">${esc(label)}</span></button>`;
 function headerFlowerGroups(ps){const groups=new Map();for(const p of ps){const e=get(p.envId),target=flowerTarget(p);if(!e||e.kind==='dry'||!target)continue;const key=e.id+':'+target.start+':'+target.days;if(!groups.has(key))groups.set(key,{envId:e.id,envName:e.name,count:0,target});groups.get(key).count++}return [...groups.values()].sort((a,b)=>a.target.date.localeCompare(b.target.date)||a.envName.localeCompare(b.envName)||a.target.days-b.target.days)}
 function headerPhaseDay(ps,phase){const days=ps.map(p=>ageAt(p)).filter(a=>a.ph.k===phase&&Number.isFinite(a.pday)).map(a=>a.pday);if(!days.length)return'—';const lo=Math.min(...days),hi=Math.max(...days);return 'T'+lo+(hi!==lo?'–'+hi:'')}
@@ -2760,7 +2781,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
   const dueAll=due+filterDueTents().length+roomDueTodos().length+(stockReorder().length?1:0);
   facts=[fact(dueAll,'heute fällig',false,dueAll>0),fact(flowering,flowering===1?'Pflanze in Blüte':'Pflanzen in Blüte'),next?fact('ca. '+fmtFlowerTarget(next.target.date),next.target.reached?'Blüteziel erreicht':'Nächstes Blüteziel',true,false,'go('+JSON.stringify({v:'env',id:next.envId,tab:'plants'})+')',next.envName):fact('—','Blüteziel',true,false,'','Keine Blüte aktiv')];
   subtitle=new Date().toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' · '+envs().length+(envs().length===1?' Zelt':' Zelte')+' · '+activePlants().length+(activePlants().length===1?' Pflanze':' Pflanzen');
-  actions=headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
+  actions=roomClimateHeader()+headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
  }else if(view==='garden'){
   const grow=envs().filter(e=>e.kind!=='dry').length;
   facts=[fact(activePlants().length,'aktive Pflanzen'),fact(grow,'Growzelte'),fact(dryEnvs().length,'Trockenzelt')];subtitle='Deine Zelte, Pflanzen und ihr Fortschritt.';
@@ -2788,7 +2809,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
   }
  }else if(view==='plant'&&p){const a=ageAt(p);subtitle=[p.strain,env?env.name:'Gläser (Curing)'].filter(Boolean).join(' · ');facts=[fact(a.age,'Tage gesamt'),fact(a.ph.l,'aktuelle Phase',true),fact(a.pday,'Tag dieser Phase')];
  }else if(view==='cal'){subtitle='Ernteplanung, Phasen, Einträge und Erinnerungen.';facts=[fact(all('task').filter(t=>!t.done).length+roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben')];
- } else {const subtitles={plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
+ } else {const subtitles={roomClimate:'Messwerte im Raum außerhalb der Zelte.',plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
  if(menu)actions+=headerButton('Menü',IC.more,menu);
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
  if(view==='inventory')facts=facts.map((f,i)=>({...f,icon:['shopping','stock','reorder'][i]}));
