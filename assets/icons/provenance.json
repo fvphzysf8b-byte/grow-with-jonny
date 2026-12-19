@@ -420,7 +420,29 @@
       "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
       "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nOne compact coral-red pH-lowering solution bottle with a safety screw cap, ivory label with one large downward arrow and small blue droplet emblem. No letters, no numbers, no warning text. Distinct from a green fertilizer bottle.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nExactly ONE icon centered within the square canvas, occupying about 80 percent of width and height.\n\nTransparent background with true alpha. No floor or backdrop, no outer shadow, no tile, no frame, no lettering or brand logos. Bold simple silhouette legible at 28 pixels.\n\nGently rounded forms and consistent upper-left soft lighting; match the reference style. This is a standalone app icon, not a scene.",
       "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
-    }
+    },
+      {
+        "file": "microscope.webp",
+        "provider": "Picsart",
+        "createdBy": "ChatGPT",
+        "date": "2026-12-19",
+        "generationModel": "gpt-image-2.6-sunburst",
+        "sourceUrl": "https://gcdn.picsart.com/pipeline-output/80e03397-9b0c-4a6c-a004-6194cc63535c.png",
+        "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+        "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nA compact ivory and sage-green desktop digital microscope, three-quarter angle. One thick angled lens barrel above a small dark sample platform. Clear iconic silhouette recognizable at 24 pixels.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nOne centered icon on transparent background with true alpha. No floor, shadow halo, frame, text, letters or logos. Bold silhouette recognizable at 24 pixels. Soft upper-left lighting.",
+        "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+      },
+      {
+        "file": "imageCompare.webp",
+        "provider": "Picsart",
+        "createdBy": "ChatGPT",
+        "date": "2026-12-19",
+        "generationModel": "gpt-image-2.6-sunburst",
+        "sourceUrl": "https://gcdn.picsart.com/pipeline-output/ad1331d5-d683-4bf2-a282-d20c5d88b16e.png",
+        "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+        "prompt": "One cohesive premium app-icon family: soft rounded three-dimensional clay illustration, gently glossy tactile surfaces, warm ivory, sage-green accents and soft grey. Match the dimensional illustration treatment in IMAGE 1. Square 1:1 framing.\n\nTwo upright compact overlapping image cards positioned side-by-side, with a slim dark divider between them. One card has a muted sage circular specimen motif, the other a muted warm amber specimen motif. Simple recognizable photo comparison icon.\n\nIMAGE 1 — Style reference only for the existing app-icon illustration treatment; do not copy any of its subjects or lettering.\n\nAll references give appearance ONLY — the face, the garment, the object. Do not reproduce a reference's pose, framing, lighting, backdrop or catalogue stance.\n\nSpace: Foreground: Empty transparent padding. Midground: One centered isolated compact icon silhouette. Background: Completely transparent alpha channel, without scenery, floor, frame or tile.\n\nOne centered icon on transparent background with true alpha. No floor, shadow halo, frame, text, letters or logos. Bold silhouette recognizable at 24 pixels. Soft upper-left lighting.",
+        "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+      }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",
   "recompression": {
