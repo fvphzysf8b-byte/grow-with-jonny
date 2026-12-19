@@ -1030,8 +1030,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.42';
-const APP_BUILD=126;
+const APP_VERSION='1.0.43';
+const APP_BUILD=127;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1635,6 +1635,10 @@ function gallery(list,p){if(!list.length)return `<div class="empty"><div class="
 const X=l=>(utc(l.date)+(Number(l.date.slice(11,13))||0)*36e5+(Number(l.date.slice(14,16))||0)*6e4)/864e5;
 const CHART_AREAS=[['climate','Klima','climate'],['feed','Düngung','feed'],['flower','Blüte','phase'],['care','Pflege','action']];
 const CHART_METRICS={temp:{title:'Temperatur',unit:'°C'},rh:{title:'Luftfeuchte',unit:'% RLF'},vpd:{title:'VPD',unit:'kPa'},ph:{title:'pH',unit:''},ec:{title:'EC',unit:'µS/cm'}};
+const CHART_VALUE_SCALE={
+ temp:{minSpan:4},rh:{minSpan:10,min:0,max:100},vpd:{minSpan:0.4,min:0},
+ ph:{minSpan:0.6},ec:{minSpan:200,min:0}
+};
 function setChartArea(area){R.chartArea=area;R.chartMetric=null;R.chartEventLimit=5;render()}
 function setChartMetric(metric){R.chartMetric=metric;render()}
 function setChartPeriod(value){R.chartDays=Number(value);R.chartEventLimit=5;render()}
@@ -1696,12 +1700,53 @@ function chartDashboard(env,plant=null){const scope=chartScope(env,plant),area=C
  return h+'</section>';
 }
 function chartGappedData(points){const data=[];for(const p of points){const before=data[data.length-1];if(before&&p.x-before.x>2)data.push({x:(before.x+p.x)/2,y:null});data.push(p)}return data}
+function chartValueScale(def){
+ const settings=CHART_VALUE_SCALE[def.metric];
+ let low=Infinity,high=-Infinity;
+ for(const set of def.sets)for(const point of set.data){
+  low=Math.min(low,point.y);high=Math.max(high,point.y);
+ }
+ const lowerBound=low>=settings.min?settings.min:-Infinity;
+ const upperBound=high<=settings.max?settings.max:Infinity;
+ const width=Math.max(settings.minSpan,(high-low)*1.16);
+ let min=low-(width-(high-low))/2,max=min+width;
+ // Keep the minimum span at the ends of bounded scales, without clipping imported values.
+ if(min<lowerBound){max+=lowerBound-min;min=lowerBound}
+ if(max>upperBound){min-=max-upperBound;max=upperBound}
+ const target=width/4,base=10**Math.floor(Math.log10(target));
+ const step=[1,2,2.5,5,10].map(n=>n*base).find(n=>n>=target);
+ return {
+  min:Math.max(lowerBound,Number((Math.floor(min/step+1e-10)*step).toPrecision(12))),
+  max:Math.min(upperBound,Number((Math.ceil(max/step-1e-10)*step).toPrecision(12))),
+  ticks:{stepSize:step,maxTicksLimit:6,callback:value=>fmtN(value,2)}
+ };
+}
+function chartTimeScale(def){
+ const {min,max}=def.range,span=max-min;
+ const showHours=span<=1.05;
+ const idealStep=Math.max(showHours?0.25:1,span/5);
+ const step=[0.25,0.5,1,2,3,5,7,14,30,60,90,180,365].find(n=>n>=idealStep)||Math.ceil(idealStep/365)*365;
+ const zone=def.localTime?{}:{timeZone:'UTC'};
+ const dateLabel=value=>deFmt({day:'numeric',month:'numeric',...(span>=365?{year:'2-digit'}:{}),...zone}).format(Math.round(value*864e5));
+ const label=(value,index,ticks)=>{
+  const day=dateLabel(value);
+  if(!showHours)return day;
+  const time=deFmt({hour:'2-digit',minute:'2-digit',...zone}).format(Math.round(value*864e5));
+  return [time,index===0||dateLabel(ticks[index-1].value)!==day?day:''];
+ };
+ return {min,max,ticks:{maxTicksLimit:6,callback:label},
+  afterBuildTicks(axis){
+   const ticks=[];
+   for(let index=Math.ceil(min/step);index<=Math.floor(max/step);index++)ticks.push({value:index*step});
+   axis.ticks=ticks;
+  }};
+}
 function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedStyle(document.documentElement),light=document.documentElement.dataset.theme==='light',text=cs.getPropertyValue('--text').trim(),muted=cs.getPropertyValue('--muted').trim(),card=cs.getPropertyValue('--card').trim(),line=cs.getPropertyValue('--line').trim(),colors=light?['#2165ad','#b55520']:['#8dbdf1','#f0b484'];
- const dayLabel=x=>deFmt({day:'numeric',month:'numeric',timeZone:'UTC'}).format(new Date(Math.floor(x)*864e5));
  window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,tension:0,spanGaps:false}));
  if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
+ const timeScale=chartTimeScale(d),valueScale=chartValueScale(d),grid={color:light?'#25364a10':'#ffffff12'};
  charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point.date);else if(point?.logId)(d.openPoint||showChartMeasurement)(point.logId)},
- scales:{x:{type:'linear',min:d.range.min,max:d.range.max,ticks:{color:muted,maxTicksLimit:5,callback:d.tickLabel||dayLabel,...d.xTicks},grid:{color:light?'#25364a10':'#ffffff12'},border:{color:line}},y:{...(d.metric==='temp'?{suggestedMin:15,suggestedMax:30}:{}),ticks:{color:muted,...(d.metric==='temp'?{stepSize:5}:{})},grid:{color:light?'#25364a10':'#ffffff12'},border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
+ scales:{x:{type:'linear',...timeScale,ticks:{...timeScale.ticks,color:muted},grid,border:{color:line}},y:{...valueScale,ticks:{...valueScale.ticks,color:muted},grid,border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
  plugins:{legend:{display:d.sets.length>1,labels:{color:text,usePointStyle:true,boxWidth:8,boxHeight:8,filter:item=>!sets[item.datasetIndex].isCare}},tooltip:{backgroundColor:card,borderColor:line,borderWidth:1,titleColor:text,bodyColor:text,callbacks:{title:items=>{const raw=items[0]?.raw;return raw?.logIds?fmtDay(raw.date):raw?.date?fmtDay(raw.date.slice(0,10))+' · '+raw.date.slice(11,16):''},label:item=>item.dataset.isCare?[...new Set(item.raw.labels)]:item.dataset.label+': '+fmtN(item.parsed.y,2)+(d.unit?' '+d.unit:''),afterBody:items=>items.find(x=>x.raw?.light)?.raw.light||''}}}}}));
  });
 }

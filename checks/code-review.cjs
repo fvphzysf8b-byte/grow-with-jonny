@@ -1275,6 +1275,33 @@ test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=
  }
 }));
 
+test('Chart dashboard: axes follow each measurement and stay readable with sparse data',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ const scale=()=>page.evaluate(()=>{const {x,y}=charts[0].scales;return {
+  min:y.min,max:y.max,labels:x.ticks.map(t=>String(t.label)),values:window._cd[0].sets.flatMap(s=>s.data.map(p=>p.y))
+ }});
+ const temperature=await scale();
+ assert.ok(temperature.min<20&&temperature.max>24&&temperature.max-temperature.min<12);
+ await page.getByLabel('Verlaufsmesswert').selectOption('rh');
+ const humidity=await scale();
+ assert.ok(humidity.min<45&&humidity.max>55&&humidity.max-humidity.min<30);
+ await page.getByRole('button',{name:'Düngung',exact:true}).click();
+ await page.getByLabel('Verlaufsmesswert').selectOption('ec');
+ const ec=await scale();
+ assert.deepEqual(ec.values,[1400,1500,1800]);
+ assert.ok(ec.min<1400&&ec.max>1800&&ec.max-ec.min<1000);
+ await page.evaluate(async()=>{
+  await put({id:'sparse-test',type:'log',envId:'dry',date:ymd()+'T08:00',acts:['env'],env:{temp:19,rh:100}});
+  go({v:'env',id:'dry',tab:'charts',chartDays:0});
+ });
+ await page.getByLabel('Verlaufsmesswert').selectOption('rh');
+ const single=await scale();
+ assert.deepEqual(single.values,[100]);
+ assert.equal(single.max,100);
+ assert.ok(single.min<=90&&single.min>=85);
+ assert.ok(single.labels.length>=2&&new Set(single.labels).size===single.labels.length);
+}));
+
 test('Recent activity starts with the latest 30 entries across tents', () => isolated(async page => {
  await page.evaluate(async () => {
   for(let i=1;i<=30;i++)await put({id:'recent'+i,type:'log',envId:i===2?'dry':'a',
@@ -2009,7 +2036,7 @@ test('Room climate: rolling periods, room log events and compact layouts',()=>is
  }
  const period=page.getByLabel('Zeitraum',{exact:true});
  assert.equal(await page.locator('[data-room-measurement]').count(),1);
- const ticks=await page.evaluate(()=>charts[0].scales.x.ticks.map(tick=>tick.label));
+ const ticks=await page.evaluate(()=>charts[0].scales.x.ticks.map(tick=>String(tick.label)));
  assert.ok(ticks.length>=2&&new Set(ticks).size===ticks.length,'The 24-hour chart distinguishes the start and end dates');
  assert.equal(await page.locator('[data-room-climate-event]').count(),1);
  assert.match(await page.locator('[data-room-climate-event]').innerText(),/Belüftung geprüft/);

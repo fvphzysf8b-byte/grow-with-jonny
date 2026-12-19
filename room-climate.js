@@ -84,9 +84,6 @@ function vRoomClimate() {
   const limit = R.roomClimateLimit || 20;
   const data = measurements.map(m => ({x: Date.parse(m.date) / 864e5, y: m[metric], logId: m.id, date: m.date})).reverse();
   if (!days && data.length) range.min = Math.min(max - 1, data[0].x);
-  const tickLabel = value => deFmt(days === 1 ? {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'} : {day: 'numeric', month: 'numeric'})
-    .format(new Date(value * 864e5));
-  const xTicks = days === 1 ? {stepSize: 0.25, includeBounds: false} : {precision: 0, includeBounds: false};
   return head('Growraum-Klima') + `<div class="wrap room-climate">
     <button class="btn primary" data-new-room-measurement onclick="editRoomMeasurement()">+ Messung eintragen</button>
     <div class="chart-controls">
@@ -104,7 +101,7 @@ function vRoomClimate() {
       ${roomClimateRange(measurements, 'temp', 'Temperatur', '°C')}
       ${roomClimateRange(measurements, 'rh', 'Luftfeuchte', '%')}
     </div>
-    ${chartSection([{title, unit, metric, range, events: [], sets: [{label: title, data}], tickLabel, xTicks, openPoint: editRoomMeasurement}], false)}
+    ${chartSection([{title, unit, metric, range, events: [], sets: [{label: title, data}], localTime: true, openPoint: editRoomMeasurement}], false)}
     <h2 class="h2">Messungen und Raumaktionen</h2>
     ${history.slice(0, limit).map(roomClimateRow).join('') || '<p class="muted">Keine Einträge im gewählten Zeitraum.</p>'}
     ${history.length > limit ? '<button class="btn block" onclick="showMore(\'roomClimateLimit\', (R.roomClimateLimit || 20) + 20)">Weitere Einträge anzeigen</button>' : ''}
