@@ -11,7 +11,11 @@ const stockIndex=()=>viewCached('stockIndex',()=>{const index=new Map();for(cons
 const stockMoves=id=>(stockIndex().get(id)?.moves||[]).slice();
 const stockReceipt=id=>get('receipt:'+id);
 const stockRound=n=>Math.round(n*1e6)/1e6;
-const stockBalance=(id,place)=>{const x=stockIndex().get(id);return x?stockRound(place===undefined?x.total:x.places.get(place)||0):0};
+/* Concurrent offline withdrawals remain in the ledger. A deficit is visible separately
+   so available stock cannot become negative or be consumed a second time. */
+const stockLedgerBalance=(id,place)=>{const x=stockIndex().get(id);return x?stockRound(place===undefined?x.total:x.places.get(place)||0):0};
+const stockBalance=(id,place)=>place===undefined?Math.max(0,stockLedgerBalance(id)):stockLedgerBalance(id,place);
+const stockDeficit=id=>Math.max(0,-stockLedgerBalance(id));
 const stockPlaces=id=>[...(stockIndex().get(id)?.places.keys()||[])].sort();
 const invCall=(name,...args)=>esc(name+'('+args.map(a=>JSON.stringify(a)).join(',')+')');
 const stockQty=(n,u)=>fmtN(n,3)+' '+esc(u||'Stück');
@@ -24,9 +28,9 @@ const stockLow=p=>stockMin(p)!==null&&stockBalance(p.id)<=stockMin(p);
 const stockOnList=p=>openBuyItems().some(x=>x.productId===p.id||(!x.productId&&sameStockName(x.name,p.name)));
 const stockReorder=()=>stockProducts().filter(p=>stockLow(p)&&!stockOnList(p));
 const stockLastShop=p=>buyItems().find(x=>(x.productId===p.id||sameStockName(x.name,p.name))&&x.shop)?.shop||'';
-function reorderStock(id){const p=get(id);if(!p)return;let quantity=stockRound((stockMin(p)??0)-stockBalance(id));quantity=STOCK_COUNT_UNITS.includes(p.unit)?Math.max(1,Math.ceil(quantity)):(quantity>0?quantity:1);editBuyItem(null,{name:p.name,unit:p.unit,shop:stockLastShop(p),quantity,productId:id,iconKey:p.iconKey||''})}
+function reorderStock(id){const p=get(id);if(!p)return;let quantity=stockRound((stockMin(p)??0)-stockLedgerBalance(id));quantity=STOCK_COUNT_UNITS.includes(p.unit)?Math.max(1,Math.ceil(quantity)):(quantity>0?quantity:1);editBuyItem(null,{name:p.name,unit:p.unit,shop:stockLastShop(p),quantity,productId:id,iconKey:p.iconKey||''})}
 function openReorderList(){go({v:'inventory',tab:'stock',lowOnly:true})}
-function stockReminderRows(){const low=stockReorder();if(!low.length)return'';return `<div class="task stock-reminder" data-stock-reminder><button class="chk" aria-label="Nachkaufen ansehen" onclick="openReorderList()">${picsartIcon('reorder','🛒')}</button><button data-color="action" class="grow1" style="text-align:left" onclick="openReorderList()"><div class="tt">Nachkaufen</div><div class="due late" data-user-text>Mindestbestand erreicht: ${low.slice(0,3).map(p=>esc(p.name)).join(', ')}${low.length>3?' und '+(low.length-3)+' weitere':''}</div></button></div>`}
+function stockReminderRows(){const conflicts=stockProducts().filter(p=>stockDeficit(p.id)>0);const warning=conflicts.length?`<div class="task stock-reminder" data-stock-conflict><button class="chk" aria-label="Bestand prüfen" onclick="go({v:'inventory',tab:'stock'})">⚠️</button><button class="grow1" style="text-align:left" onclick="go({v:'inventory',tab:'stock'})"><div class="tt st bad">Bestand prüfen · ${conflicts.length} Artikel</div><div class="due">Offene Fehlmengen nach Abgleich</div></button></div>`:'';const low=stockReorder();if(!low.length)return warning;return warning+`<div class="task stock-reminder" data-stock-reminder><button class="chk" aria-label="Nachkaufen ansehen" onclick="openReorderList()">${picsartIcon('reorder','🛒')}</button><button data-color="action" class="grow1" style="text-align:left" onclick="openReorderList()"><div class="tt">Nachkaufen</div><div class="due late" data-user-text>Mindestbestand erreicht: ${low.slice(0,3).map(p=>esc(p.name)).join(', ')}${low.length>3?' und '+(low.length-3)+' weitere':''}</div></button></div>`}
 /* Shopping groups follow the free-text shop field; items without a shop come last. */
 function shopGroups(items){const groups=new Map();for(const x of items){const key=(x.shop||'').trim().toLocaleLowerCase('de');if(!groups.has(key))groups.set(key,{key,label:(x.shop||'').trim()||'Ohne Shop',items:[]});groups.get(key).items.push(x)}
  return [...groups.values()].sort((a,b)=>(a.key?0:1)-(b.key?0:1)||a.label.localeCompare(b.label,'de'))}
