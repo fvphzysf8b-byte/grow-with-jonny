@@ -69,30 +69,22 @@ function roomClimateRow(entry) {
 }
 
 function vRoomClimate() {
-  const days = [0, 7].includes(R.days) ? R.days : 1;
-  const metric = R.metric === 'rh' ? 'rh' : 'temp';
+  const days = chartSelectedPeriod(1);
+  const metric = R.chartMetric === 'rh' ? 'rh' : 'temp';
   const {title, unit} = CHART_METRICS[metric];
-  const max = Date.now() / 864e5;
-  const range = {min: max - days, max};
-  const inPeriod = entry => {
-    const time = Date.parse(entry.date) / 864e5;
-    return Number.isFinite(time) && (!days || time >= range.min) && time <= range.max;
-  };
-  const measurements = roomMeasurements().filter(inPeriod);
-  const events = roomLogEntries().filter(entry => !entry.cancelled && !entry.archived && inPeriod(entry));
+  const roomEntries = roomMeasurements();
+  const logEntries = roomLogEntries().filter(entry => !entry.cancelled && !entry.archived);
+  const range = chartPeriod(days, [...roomEntries, ...logEntries]);
+  const measurements = roomEntries.filter(entry => chartInPeriod(entry, range));
+  const events = logEntries.filter(entry => chartInPeriod(entry, range));
   const history = [...measurements, ...events].sort(byDate);
   const limit = R.roomClimateLimit || 20;
-  const data = measurements.map(m => ({x: Date.parse(m.date) / 864e5, y: m[metric], logId: m.id, date: m.date})).reverse();
-  if (!days && data.length) range.min = Math.min(max - 1, data[0].x);
+  const data = chartPoints(measurements, entry => entry[metric]);
   return head('Growraum-Klima') + `<div class="wrap room-climate">
     <button class="btn primary" data-new-room-measurement onclick="editRoomMeasurement()">+ Messung eintragen</button>
+    ${chartPeriodControls(days)}
     <div class="chart-controls">
-      <label class="field"><span>Zeitraum</span><select aria-label="Zeitraum" onchange="R.days=Number(this.value);R.roomClimateLimit=20;render()">
-        <option value="1" ${days === 1 ? 'selected' : ''}>24 Stunden</option>
-        <option value="7" ${days === 7 ? 'selected' : ''}>7 Tage</option>
-        <option value="0" ${days === 0 ? 'selected' : ''}>Gesamter Verlauf</option>
-      </select></label>
-      <label class="field"><span>Messwert</span><select aria-label="Messwert" onchange="R.metric=this.value;render()">
+      <label class="field"><span>Messwert</span><select data-chart-metric aria-label="Messwert" onchange="setChartMetric(this.value)">
         <option value="temp" ${metric === 'temp' ? 'selected' : ''}>Temperatur</option><option value="rh" ${metric === 'rh' ? 'selected' : ''}>Luftfeuchte</option>
       </select></label>
     </div>
@@ -101,7 +93,7 @@ function vRoomClimate() {
       ${roomClimateRange(measurements, 'temp', 'Temperatur', '°C')}
       ${roomClimateRange(measurements, 'rh', 'Luftfeuchte', '%')}
     </div>
-    ${chartSection([{title, unit, metric, range, events: [], sets: [{label: title, data}], localTime: true, openPoint: editRoomMeasurement}], false)}
+    ${chartSection([{title, unit, metric, range, events: [], sets: [{label: title, data}], openPoint: editRoomMeasurement}], false)}
     <h2 class="h2">Messungen und Raumaktionen</h2>
     ${history.slice(0, limit).map(roomClimateRow).join('') || '<p class="muted">Keine Einträge im gewählten Zeitraum.</p>'}
     ${history.length > limit ? '<button class="btn block" onclick="showMore(\'roomClimateLimit\', (R.roomClimateLimit || 20) + 20)">Weitere Einträge anzeigen</button>' : ''}

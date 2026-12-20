@@ -762,7 +762,6 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
  .header-room-climate{justify-content:center}
  .header-room-climate-copy{display:none}
 }
-.room-climate .chart-controls{margin-top:12px}
 .room-climate-ranges{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0 0 12px}
 .room-climate-ranges span,.room-climate-row time{display:block;color:var(--muted)}
 .room-climate-row .grow1{min-width:0;overflow-wrap:anywhere}
@@ -872,9 +871,13 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .chart-areas .chip{min-width:0;padding:7px 3px;border-radius:10px;font-size:13px;overflow-wrap:anywhere;min-height:44px}
 :root[data-theme=dark] .chart-areas .chip{border-color:var(--menu-edge);color:var(--menu-ink)}
 :root[data-theme=dark] .chart-areas .chip.on{background:color-mix(in srgb,var(--menu-edge) 25%,var(--card));border-color:var(--menu-ink);color:var(--text);box-shadow:inset 0 -3px var(--menu-edge)}
-.chart-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
-.chart-controls .field{min-width:0}.chart-controls .field>span{font-size:12px}
-.chart-controls-single{grid-template-columns:minmax(0,180px);justify-content:end}
+.chart-periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 10px}
+.chart-periods .chip{min-width:0;min-height:44px;padding:5px 3px;border-radius:10px;font-size:12px}
+.chart-controls{max-width:320px;margin-bottom:10px}
+.chart-controls .field>span{font-size:12px}
+@media(max-width:599px){.chart-controls{max-width:none}}
+.room-climate>.chart-periods{margin-top:12px}
+.chart-view>.tabs{margin-top:0}
 .chart-main{margin-top:0}.chart-main .chartbox{height:240px}
 .chart-caption{margin:8px 3px;line-height:1.5}
 .chart-empty{margin-top:10px;font-size:14px;color:var(--muted);line-height:1.5}
@@ -1030,8 +1033,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.43';
-const APP_BUILD=127;
+const APP_VERSION='1.0.44';
+const APP_BUILD=128;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1205,9 +1208,15 @@ function targetText(phase){const tg=TARGET[phase];if(!tg)return'';return `Ziel $
 function lightAt(e,date){if(e&&e.kind!=='dry'&&date?.length>=16){const lamps=effectiveLamps(e,date);if((lamps.length||Array.isArray(e.lamps))&&lamps.every(l=>!l.enabled||l.dimmable&&l.percent===0))return'off'}if(!e||e.kind==='dry'||!e.lightOn||!e.lightOff||!date||date.length<16)return null;
  const m=t=>{const[a,b]=t.split(':').map(Number);return a*60+b},x=m(date.slice(11,16)),a=m(e.lightOn),b=m(e.lightOff);if(a===b)return'on';
  return (a<b?(x>=a&&x<b):(x>=a||x<b))?'on':'off'}
+function savedClimateLight(log){const state=log.env?.lightState;return state==='on'||state==='off'?state:null}
+function climateLightSnapshot(env,date){
+ const state=lightAt(env,date);
+ return state?{lightState:state,lightStateSource:'schedule'}:{};
+}
+function climateLightState(log){return savedClimateLight(log)||lightAt(get(log.envId),log.date)}
 const lightTag=s=>s==='on'?'<span class="nowrap">☀️ Licht an</span>':s==='off'?'<span class="nowrap">🌙 Licht aus</span>':'';
 function climLine(e){const l=lastClimate(e);if(!l)return `<div class="clim muted">🌡️ Noch kein Klima eingetragen</div>`;
- const t=l.env.temp,h=l.env.rh,v=vpd(t,h),dry=e.kind==='dry',phase=envPhase(e),check=climateCheck(t,h,phase),lt=lightAt(e,l.date);
+ const t=l.env.temp,h=l.env.rh,v=vpd(t,h),dry=e.kind==='dry',phase=envPhase(e),check=climateCheck(t,h,phase),lt=climateLightState(l);
  const metric=(label,value,unit,issues)=>`<div class="climate-metric"><span class="climate-label">${label}</span><b>${value==null?'—':fmtN(value,label==='VPD'?2:label==='Luftfeuchte'?0:1)}${value==null?'':` <small>${unit}</small>`}</b>${issues.length?`<span class="climate-warning st bad">⚠︎ ${issues.join(', ')}</span>`:''}</div>`;
  return `<div class="clim"><div class="climate-grid" style="--climate-columns:${dry?2:3}">${metric('Temperatur',t,'°C',check.iss.filter(x=>x==='zu kalt'||x==='zu warm'))}${metric('Luftfeuchte',h,'%',check.iss.filter(x=>x.startsWith('RLF')).map(x=>x.replace('RLF ','')))}${dry?'':metric('VPD',v,'kPa',check.iss.filter(x=>x.startsWith('VPD')).map(x=>x.replace('VPD ','')))}</div><span class="muted small climate-stamp">🌡️ ${agoT(l.date)}${lt?' · gemessen bei '+lightTag(lt):''}</span>${check.tg&&!check.iss.length?`<span class="climate-status st ok">✓ Im Zielbereich (${PH[phase].l})</span>`:''}</div>`}
 
@@ -1235,7 +1244,14 @@ const head=(title,menu)=>makeHeader(title,'','',menu,true);
 const bighead=(title,sub,right='')=>makeHeader(title,sub,right);
 const tabs=(list,on)=>`<div class="tabs">${list.map(([k,l])=>`<button data-tab="${k}" class="tab ${k==on?'on':''}" onclick="tabTo('${k}')">${l}</button>`).join('')}</div>`;
 const PAGE=60;
-function tabTo(k){R.tab=k;R.lim=0;R.glim=0;render()}
+function tabTo(k){
+ const enteringChart=k==='charts';
+ R.tab=k;R.lim=0;R.glim=0;render();
+ if(enteringChart){
+  window.scrollTo(0,0);
+  $('[data-tab="charts"]')?.focus({preventScroll:true});
+ }
+}
 function filterTo(k){R.lf=k;R.lim=0;render()}
 function showMore(key,n){R[key]=n;render()}
 function ctx(){if(R.v==='env')return{envId:R.id};if(R.v==='plant'){const p=get(R.id);return{envId:p.envId,plantIds:[p.id]}}return{}}
@@ -1402,7 +1418,11 @@ function editLighting(eid,onSave){let env=get(eid)||envs().find(e=>e.kind!=='dry
 }
 
 /* ================= Zelt ================= */
-function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id,true),dry=e.kind==='dry',hasMicroscopy=!dry&&!isNurseryEnv(e),t=R.tab==='micro'&&!hasMicroscopy?'plants':R.tab||'plants',cov=envCover(e.id),ph=envPhase(e);
+function vEnv(){
+ const e=get(R.id),dry=e.kind==='dry',hasMicroscopy=!dry&&!isNurseryEnv(e),t=R.tab==='micro'&&!hasMicroscopy?'plants':R.tab||'plants';
+ const navigation=tabs([['plants','Pflanzen'],['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['equip','Ausrüstung']],t);
+ if(t==='charts')return head(e.name,'envMenu()')+`<div class="wrap chart-view">${navigation}${chartDashboard(e)}</div>`;
+ const ps=plantsIn(e.id),ls=logsOfEnv(e.id,true),cov=envCover(e.id),ph=envPhase(e);
  let h=head(e.name,'envMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):(dry?'🍂':'⛺')}<div class="hname">${esc(e.name)}</div><div class="hchips"><span class="hchip">${dry?'🍂 Trockenzelt':'⛺ Growzelt'}</span>${!dry&&e.schedule?`<span class="hchip">☀️ ${esc(e.schedule)}</span>`:''}${effectiveLamps(e).length?`<span class="hchip">💡 ${effectiveLamps(e).length} Lampe(n)</span>`:''}<span class="hchip">🌱 ${ps.length} Pflanze${ps.length==1?'':'n'}</span></div></div>
  `+weekStrip(null,e)+`<div class="card tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div><div class="tent-info">${climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${lampSummary(e)}</div>${dry?dryTotals(e):''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:4px 10px;font-size:12px;min-height:0;border-radius:9px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
@@ -1410,7 +1430,7 @@ function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id,true),dry=
  if(t!=='equip'&&filterState(e.id).due&&!dry&&!isNurseryEnv(e))h+=`<button class="btn block" data-color="reminder" onclick="tabTo('equip')">Aktivkohlefilter wechseln · ${filterState(e.id).count}/3 Runs</button>`;
  if(hasMicroscopy)h+=`<button class="btn block micro-entry" onclick="tabTo('${t==='micro'?'plants':'micro'}')">${t==='micro'?'Zurück zu den Pflanzen':picsartIcon('microscope','🔬')+' Mikroskopie nach Sorte'}</button>`;
  if(t==='micro')return h+tentMicroscopy(e,ps)+'</div>';
- h+=tabs([['plants','Pflanzen'],['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['equip','Ausrüstung']],t);
+ h+=navigation;
  if(t==='equip')h+=equipView(e);
  if(t==='plants'){h+=`<div style="height:14px"></div>`+(ps.length?`<div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty">${dry?'Hier landen Pflanzen nach der Ernte.':'Noch keine Pflanzen in diesem Zelt.'}</div>`);
   const fl=ps.filter(p=>curPhase(p).k==='flower');
@@ -1418,7 +1438,6 @@ function vEnv(){const e=get(R.id),ps=plantsIn(e.id),ls=logsOfEnv(e.id,true),dry=
   else{if(isNurseryEnv(e)&&ps.length)h+=`<button data-color="phase" class="btn block" style="margin-bottom:8px" onclick="editLog({envId:'${e.id}',acts:['move']})">⛺ Ins Blütezelt verschieben</button>`;
    else if(fl.length)h+=`<button data-color="harvest" class="btn block" style="margin-bottom:8px" onclick="stageFlow('drying',{envId:'${e.id}'})">🌾 Ernten (${fl.length})</button>`;h+=`<button data-new-item class="btn block" onclick="editPlant(null,'${e.id}')">+ Pflanze hinzufügen</button>`}}
  if(t==='log')h+=logFilterBar(ls)+timeline(filterLogs(ls),'env');
- if(t==='charts')h+=chartDashboard(e);
  if(t==='gallery')h+=gallery(photosOf(ls));
  return h+`</div>`}
 function equipView(e){const it=e.equipment||[];
@@ -1441,7 +1460,12 @@ async function envMenu(){const e=get(R.id);const k=await sheetMenu([['edit','Zel
   logsOfEnv(e.id).forEach(l=>{if(!(l.plantIds||[]).length){(l.photos||[]).forEach(delPhoto);del(l.id)}});all('task').filter(t=>t.envId===e.id).forEach(t=>{t.envId=null;put(t)});all('plant').filter(p=>p.envId===e.id).forEach(p=>{p.envId=null;put(p)});const cv=e.cover;del(e.id);releasePhoto(cv);back()}}
 
 /* ================= Pflanze ================= */
-function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.id),cov=plantCover(p.id),t=R.tab||'log',ci=PHASES.indexOf(a.ph);
+function vPlant(){
+ const p=get(R.id),e=get(p.envId),t=R.tab||'log';
+ const navigation=tabs([['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['micro','Trichom-Mikroskopie'],['info','Info'],...(p.archived?[['archiveDetails','Abschlussdokumentation']]:[])],t);
+ if(t==='charts')return head(p.name,'plantMenu()')+`<div class="wrap chart-view">${navigation}${chartDashboard(e,p)}</div>`;
+ if(t==='archiveDetails'&&p.archived)return head(p.name,'plantMenu()')+'<div class="wrap">'+archivePlantDetails(p)+'</div>';
+ const a=ageAt(p),ls=logsOfPlant(p.id),cov=plantCover(p.id),ci=PHASES.indexOf(a.ph);
  const where=p.archived?'📦 Archiv':e?(e.kind==='dry'?'🍂 ':'⛺ ')+esc(e.name):'🫙 Gläser';
  let next='';
  if(p.archived)next=`<button class="btn block" style="margin-top:12px" onclick="restorePlant('${p.id}')">Aus dem Archiv holen</button>`;
@@ -1450,16 +1474,14 @@ function vPlant(){const p=get(R.id),e=get(p.envId),a=ageAt(p),ls=logsOfPlant(p.i
  else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
  else next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
- if(t==='archiveDetails'&&p.archived)return head(p.name,'plantMenu()')+'<div class="wrap">'+archivePlantDetails(p)+'</div>';
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">⏱ ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
  if(!p.archived)h+=`<div class="qa4"><button data-action="action" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp()})"><span>⚡</span>Aktion</button><button data-action="note" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp(),focusNote:1})"><span>📝</span>Notiz</button><button data-action="photo" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],acts:['photo'],date:dayStamp()})"><span>📷</span>Foto</button><button data-action="more" onclick="plusMenu()"><span>⋯</span>Mehr</button></div>`+(['drying','curing'].includes(a.ph.k)?'':sofort(p.envId?`'${p.envId}'`:'null',`['${p.id}']`,'Sofortmaßnahmen'));
  h+=dayActions(p)+`
  <div class="card" style="margin-top:10px"><div class="row"><div class="grow1">${p.strain&&strainByName(p.strain)?`<button style="font-weight:700;text-align:left" onclick="editStrain(strainByName(get('${p.id}').strain))">🧬 ${esc(p.strain)} ›</button>`:`<div style="font-weight:700">${esc(p.strain||'Sorte unbekannt')}</div>`}<div class="muted small">${[p.breeder,p.ptype,p.pot].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>${harvestETA(p)}</div>${e&&!p.archived?`<button class="pill" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="pill">${where}</span>`}</div>
  <div class="phasebar">${PHASES.map((x,i)=>`<div style="background:${i<=ci?x.c:''}"></div>`).join('')}</div><div class="phaselabels" role="list" aria-label="Phasen">${PHASES.map(x=>`<span role="listitem" class="${x.k===a.ph.k?'on':''}" title="${x.l}"><span class="sr-only">${x.l}${x.k===a.ph.k?' (aktuell)':''}</span>${picsartIcon(x.k,x.i)}</span>`).join('')}</div>${next}</div>`;
- h+=tabs([['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie'],['micro','Trichom-Mikroskopie'],['info','Info'],...(p.archived?[['archiveDetails','Abschlussdokumentation']]:[])],t);
+ h+=navigation;
  if(t==='micro')h+=microscopyGrid(p);
  if(t==='log')h+=logFilterBar(ls)+timeline(filterLogs(ls),'plant',p);
- if(t==='charts')h+=chartDashboard(e,p);
  if(t==='gallery')h+=gallery(photosOf(ls),p);
  if(t==='info')h+=`<div class="card" style="margin-top:14px"><div class="kv"><span class="k">Sorte</span><span>${esc(p.strain||'–')}</span><span class="k">Breeder</span><span>${esc(p.breeder||'–')}</span><span class="k">Typ</span><span>${esc(p.ptype||'–')}</span><span class="k">Topf</span><span>${esc(p.pot||'–')}</span><span class="k">Ort</span><span>${where}</span>${(()=>{const x=plantShare(p,'wet');return x?`<span class="k">Nass</span><span>${x.avg?'Ø ':''}${fmtN(x.v,0)} g</span>`:''})()}${(()=>{const x=plantShare(p,'dry');return x?`<span class="k">Trocken</span><span>${x.avg?'Ø ':''}${fmtN(x.v,0)} g</span>`:''})()}</div>${p.notes?`<div class="enote" style="margin-top:12px">${esc(p.notes)}</div>`:''}</div>
  <div class="h2">Phasen</div><div class="card"><div class="muted small" style="margin-bottom:10px">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div>${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}" onchange="setPhaseDate('${p.id}','${x.k}',this.value)"></div>`).join('')}</div>`;
@@ -1581,7 +1603,7 @@ function recentUnits(ls){const out=[],groups=new Map();
  for(const l of ls){if(!isPlainClimate(l)){out.push(l);continue}const k=l.date.slice(0,10)+'|'+(l.envId||'');let g=groups.get(k);if(!g){g={id:'climate-'+k,climateGroup:true,envId:l.envId||null,date:l.date,logs:[]};groups.set(k,g);out.push(g)}g.logs.push(l)}
  return out}
 function climateBlock(g){const n=g.logs.length;
- const rows=g.logs.map(l=>{const e=get(l.envId),v=l.env||{},vp=vpd(v.temp,v.rh),lt=lightAt(e,l.date);
+ const rows=g.logs.map(l=>{const e=get(l.envId),v=l.env||{},vp=vpd(v.temp,v.rh),lt=climateLightState(l);
   const vals=[v.temp!=null?fmtN(v.temp)+' °C':null,v.rh!=null?fmtN(v.rh,0)+' % RLF':null,vp!=null&&e?.kind!=='dry'?'VPD '+fmtN(vp,2):null].filter(Boolean).map(x=>'<span class="nowrap">'+x+'</span>').join('&nbsp;· ')||'–';
   return `<button type="button" class="climate-day-row" onclick="editLog(get('${l.id}'))"><span class="etime">${l.date.slice(11,16)}</span><span class="climate-day-values">${vals}${lt?'&nbsp;· '+lightTag(lt):''}</span></button>`}).join('');
  return `<section data-color="climate" class="entry log-entry climate-day" aria-label="Klima, ${n===1?'1 Messung':n+' Messungen'}"><div class="etop"><span class="eicons" aria-hidden="true">${logActionIcon(g.logs[0],'env')}</span><b>Klima</b><span class="grow1"></span>${n>1?`<span class="muted small">${n} Messungen</span>`:''}</div>${rows}</section>`}
@@ -1600,7 +1622,7 @@ function timeline(ls,cx,p,limit){
  ls.slice(0,lim).forEach(l=>{const d=l.date.slice(0,10);if(d!==last){last=d;let right='';if(p&&d>=plantStart(p)){const a=ageAt(p,d);right=`Tag ${a.age} · ${a.ph.i} ${a.ph.l} T${a.pday}`}h+=`<div class="dayhead"><b>${fmtDay(d)}</b><span>${right}</span></div>`}h+=logCard(l,cx)});
  if(ls.length>lim)h+=`<button class="btn block" style="margin-top:10px" onclick="showMore('lim',${lim+PAGE})">Weitere Einträge anzeigen <span class="muted">· ${lim} von ${ls.length}</span></button>`;
  return h}
-function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,text)=>`<span class="eline-icon">${icon}</span><span class="eline-content">${text}</span>`;
+function logLines(l,showClimateLight=true){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,text)=>`<span class="eline-icon">${icon}</span><span class="eline-content">${text}</span>`;
  if((l.acts||[]).includes('clean'))L.push(line(logActionIcon(l,'clean'),CLEAN_TITLE));
  if(l.water){const w=l.water,p=[];if(w.amount!=null)p.push(fmtN(w.amount,2)+' L'+((l.plantIds||[]).length>1?' je Pflanze':''));if(w.ph!=null)p.push('pH '+fmtN(w.ph,2));if(w.ecin!=null)p.push(k('Ausgang')+' '+fmtN(w.ecin,0)+' µS');if(w.ec!=null)p.push('EC '+fmtN(w.ec,0)+' µS');
   const nw=x=>'<span class="nowrap">'+x+'</span>';
@@ -1608,7 +1630,7 @@ function logLines(l){const L=[],k=a=>`<span class="k">${a}</span>`,line=(icon,te
  if(l.nutrients&&l.nutrients.length)L.push(line('🧪',(l.mixName?`<b>${esc(l.mixName)}</b>: `:'')+l.nutrients.map(n=>productIcon(n,'feed')+' '+esc(n.name)+(n.dose!=null?' <span class="nowrap">'+k(fmtN(n.dose,2)+' '+(n.unit||'ml/L'))+'</span>':'')).join(', ')));
  if(l.addons&&l.addons.length)L.push(line('🧫',l.addons.map(x=>esc(x.name)+': '+esc(x.product)).join(' · ')));
  if(l.planStage){const q=l.planStage,c=rangeCheck(l.water&&l.water.ec,q.ec);L.push(line('📋',esc(q.name)+(q.pct&&q.pct!==100?' · '+q.pct+' %':'')+' '+k('· Ziel-EC '+rng(q.ec,' µS',0))+(c==='high'?' <span class="st bad">⚠︎ EC zu hoch</span>':c==='low'?' <span class="st bad">⚠︎ EC zu niedrig</span>':c==='ok'?' <span class="st ok">✓ im Ziel</span>':'')))}
- if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=lightAt(get(l.envId),l.date);if(p.length)L.push(line('🌡️',p.map(x=>'<span class="nowrap">'+x+'</span>').join('&nbsp;· ')+(lt?'&nbsp;· '+lightTag(lt):'')))}
+ if(l.env){const v=l.env,p=[];if(v.temp!=null)p.push(fmtN(v.temp)+' °C');if(v.rh!=null)p.push(fmtN(v.rh,0)+' % RLF');const vp=vpd(v.temp,v.rh);if(vp!=null)p.push('VPD '+fmtN(vp,2));const lt=showClimateLight?climateLightState(l):null;if(p.length)L.push(line('🌡️',p.map(x=>'<span class="nowrap">'+x+'</span>').join('&nbsp;· ')+(lt?'&nbsp;· '+lightTag(lt):'')))}
  if(l.height!=null)L.push(line('📏','Höhe '+fmtN(l.height)+' cm'));
  if(l.pot)L.push(line('🪴','Umgetopft in '+esc(l.pot)));
  if(l.training&&l.training.length)L.push(line(logActionIcon(l,'train'),l.training.map(esc).join(', ')));
@@ -1632,16 +1654,26 @@ function gallery(list,p){if(!list.length)return `<div class="empty"><div class="
  return `<div class="gallery">${shown.map((x,i)=>`<button onclick="lightbox(window._lb,${i})">${img(x.id,'loading="lazy"')}<span>${p&&x.date.slice(0,10)>=plantStart(p)?'T'+ageAt(p,x.date.slice(0,10)).age:fmtShort(x.date)}</span></button>`).join('')}</div>`+(list.length>lim?`<button class="btn block" style="margin-top:10px" onclick="showMore('glim',${lim+PAGE})">Weitere Fotos anzeigen <span class="muted">· ${lim} von ${list.length}</span></button>`:'')}
 
 /* One selected area and one measurement chart keep the history compact. */
-const X=l=>(utc(l.date)+(Number(l.date.slice(11,13))||0)*36e5+(Number(l.date.slice(14,16))||0)*6e4)/864e5;
+const X=l=>typeof l.date==='string'?Date.parse(l.date.length===10?l.date+'T00:00':l.date)/864e5:NaN;
 const CHART_AREAS=[['climate','Klima','climate'],['feed','Düngung','feed'],['flower','Blüte','phase'],['care','Pflege','action']];
+const CHART_PERIODS=[[1,'24 Std.','24 Stunden'],[7,'7 Tage'],[30,'30 Tage'],[0,'Gesamt','Gesamter Verlauf']];
 const CHART_METRICS={temp:{title:'Temperatur',unit:'°C'},rh:{title:'Luftfeuchte',unit:'% RLF'},vpd:{title:'VPD',unit:'kPa'},ph:{title:'pH',unit:''},ec:{title:'EC',unit:'µS/cm'}};
 const CHART_VALUE_SCALE={
  temp:{minSpan:4},rh:{minSpan:10,min:0,max:100},vpd:{minSpan:0.4,min:0},
  ph:{minSpan:0.6},ec:{minSpan:200,min:0}
 };
-function setChartArea(area){R.chartArea=area;R.chartMetric=null;R.chartEventLimit=5;render()}
-function setChartMetric(metric){R.chartMetric=metric;render()}
-function setChartPeriod(value){R.chartDays=Number(value);R.chartEventLimit=5;render()}
+function renderChartFilter(selector){render();$(selector)?.focus({preventScroll:true})}
+function setChartArea(area){R.chartArea=area;R.chartMetric=null;R.chartEventLimit=5;renderChartFilter('[data-chart-area="'+area+'"]')}
+function setChartMetric(metric){R.chartMetric=metric;renderChartFilter('[data-chart-metric]')}
+function setChartPeriod(value){
+ R.chartDays=value;
+ if(R.v==='roomClimate')R.roomClimateLimit=20;else R.chartEventLimit=5;
+ renderChartFilter('[data-chart-period="'+value+'"]');
+}
+function chartSelectedPeriod(fallback){return CHART_PERIODS.some(([value])=>value===R.chartDays)?R.chartDays:fallback}
+function chartPeriodControls(days){
+ return `<div class="chart-periods" role="group" aria-label="Zeitraum">${CHART_PERIODS.map(([value,label,name])=>`<button class="chip ${value===days?'on':''}" type="button" data-chart-period="${value}" aria-label="${name||label}" aria-pressed="${value===days}" onclick="setChartPeriod(${value})">${label}</button>`).join('')}</div>`;
+}
 function chartScope(env,plant){
  const records=all('log'),logs=records.filter(l=>plant?(l.plantIds||[]).includes(plant.id):l.envId===env.id);
  const moves=plant?records.filter(l=>l.move&&(l.plantIds||[]).includes(plant.id)).sort(byDate):[];
@@ -1649,12 +1681,26 @@ function chartScope(env,plant){
  return{env,plant,logs,climate,plants:plant?[plant]:plantsIn(env.id)};
 }
 function currentChartScope(){const p=R.v==='plant'?get(R.id):null;return chartScope(p?get(p.envId):get(R.id),p)}
-function chartPeriod(scope,days){const allDates=[...scope.logs,...scope.climate].filter(l=>l.date&&Number.isFinite(X(l))).map(X);const today=utc(ymd())/864e5;
- return{min:days?today+1-days:Math.min(today,...allDates.map(Math.floor)),max:today+1-1/86400};
+function chartPeriod(days,records){
+ const max=Date.now()/864e5;
+ if(days)return{min:max-days,max};
+ let min=max-1;
+ for(const log of records){const time=X(log);if(Number.isFinite(time))min=Math.min(min,time)}
+ return{min,max};
 }
-function chartInPeriod(log,range){return !!log.date&&Number.isFinite(X(log))&&X(log)>=range.min&&X(log)<=range.max}
-function chartLightText(log){const saved=log.env?.lightState;if(saved==='on'||saved==='off')return saved==='on'?'Licht an':'Licht aus';const state=lightAt(get(log.envId),log.date);return state?(state==='on'?'Licht an':'Licht aus')+' · laut Lichtplan':'Lichtzustand nicht erfasst'}
-function chartPoints(logs,value){return logs.filter(l=>l.date&&Number.isFinite(X(l))).map(l=>{const y=value(l);return y==null||y===''||!Number.isFinite(Number(y))?null:{x:X(l),y:Number(y),logId:l.id,date:l.date,light:l.env?chartLightText(l):''}}).filter(Boolean).sort((a,b)=>a.x-b.x)}
+function chartInPeriod(log,range){const time=X(log);return time>=range.min&&time<=range.max}
+function chartLightText(log){
+ const saved=savedClimateLight(log),state=climateLightState(log);
+ if(!state)return 'Lichtzustand nicht erfasst';
+ const source=saved?(log.env.lightStateSource==='schedule'?' · laut Lichtplan bei Erfassung':''):' · laut aktuellem Lichtplan';
+ return (state==='on'?'Licht an':'Licht aus')+source;
+}
+function chartMeasurementSource(log){return log.envName||get(log.envId)?.name||(log.envId?'Zelt nicht mehr vorhanden':log.env?'Messort nicht erfasst':'')}
+function chartPoints(logs,value){return logs.flatMap(log=>{
+ const x=X(log),y=value(log);
+ if(!Number.isFinite(x)||y==null||y===''||!Number.isFinite(Number(y)))return [];
+ return [{x,y:Number(y),logId:log.id,date:log.date,source:chartMeasurementSource(log),light:log.env?chartLightText(log):''}];
+ }).sort((a,b)=>a.x-b.x)}
 function climateChartDefs(logs,dry=false){const set=(key,f,unit)=>({title:CHART_METRICS[key].title,metric:key,unit,sets:[{label:CHART_METRICS[key].title,data:chartPoints(logs,f)}]});
  return[set('temp',l=>l.env?.temp,'°C'),set('rh',l=>l.env?.rh,'% RLF'),...dry?[]:[set('vpd',l=>vpd(l.env?.temp,l.env?.rh),'kPa')]];
 }
@@ -1669,13 +1715,13 @@ function chartCareActions(log){const acts=log.acts||[],result=[];
  return result;
 }
 function chartCareLogs(scope,range){return scope.logs.filter(l=>chartInPeriod(l,range)&&chartCareActions(l).length).sort(byDate)}
-function chartDayMarkers(logs){const days=new Map();for(const log of logs){const day=log.date.slice(0,10);if(!days.has(day))days.set(day,{x:utc(day)/864e5+.5,y:1,date:day,logIds:[],labels:[]});const d=days.get(day);d.logIds.push(log.id);d.labels.push(...chartCareActions(log).map(a=>a.label))}return [...days.values()].sort((a,b)=>a.x-b.x)}
+function chartDayMarkers(logs){const days=new Map();for(const log of logs){const day=log.date.slice(0,10);if(!days.has(day))days.set(day,{x:X(log),y:1,date:day,logIds:[],labels:[]});const d=days.get(day);d.x=Math.min(d.x,X(log));d.logIds.push(log.id);d.labels.push(...chartCareActions(log).map(a=>a.label))}return [...days.values()].sort((a,b)=>a.x-b.x)}
 function chartLogButton(log){const actions=chartCareActions(log),icons=actions.map(a=>a.icon===pestSymbolKey(log.pest)&&log.pest?pestIcon(log.pest):picsartIcon(a.icon)).join('');return `<button class="chart-event-row" data-chart-log="${esc(log.id)}" onclick="openChartLog(${esc(JSON.stringify(log.id))})"><span class="chart-event-icons">${icons}</span><span class="grow1"><b>${esc(actions.map(a=>a.label).join(' · '))}</b><span class="muted small">${esc(fmtDay(log.date.slice(0,10))+' · '+log.date.slice(11,16))}</span></span><span aria-hidden="true">›</span></button>`}
 function openChartLog(id){const log=get(id);if(log?.type==='log')editLog(log)}
-function showChartEventDay(day){const scope=currentChartScope(),range={min:utc(day)/864e5,max:utc(day)/864e5+1-1/86400},logs=chartCareLogs(scope,range);
- const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Pflege · ${fmtDay(day)}</b></div><div class="sbody"><div class="in">${logs.map(chartLogButton).join('')||'<p class="muted">Keine Pflegeeinträge mehr für diesen Tag.</p>'}</div></div>`);$$('[data-chart-log]',o).forEach(b=>b.onclick=()=>{closeOverlay(o);openChartLog(b.dataset.chartLog)});
+function showChartEventDay(marker){const logs=marker.logIds.map(get).filter(log=>log?.type==='log'&&chartCareActions(log).length);
+ const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Pflege · ${fmtDay(marker.date)}</b></div><div class="sbody"><div class="in">${logs.map(chartLogButton).join('')||'<p class="muted">Keine Pflegeeinträge mehr für diesen Tag.</p>'}</div></div>`);$$('[data-chart-log]',o).forEach(b=>b.onclick=()=>{closeOverlay(o);openChartLog(b.dataset.chartLog)});
 }
-function showChartMeasurement(id){const log=get(id);if(!log||log.type!=='log')return;const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Messung</b></div><div class="sbody"><div class="in"><p><b>${fmtDay(log.date.slice(0,10))} · ${esc(log.date.slice(11,16))}</b></p>${log.env?`<p class="muted small">${esc(chartLightText(log))}</p>`:''}${logLines(log).map(line=>'<div class="chart-measure-line">'+line+'</div>').join('')}<button class="btn block" data-chart-open-log>Eintrag öffnen</button></div></div>`);$('[data-chart-open-log]',o).onclick=()=>{closeOverlay(o);openChartLog(id)}}
+function showChartMeasurement(id){const log=get(id);if(!log||log.type!=='log')return;const source=chartMeasurementSource(log),o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Messung</b></div><div class="sbody"><div class="in"><p><b>${fmtDay(log.date.slice(0,10))} · ${esc(log.date.slice(11,16))}</b></p>${source?`<p class="muted small">${esc(source)}</p>`:''}${log.env?`<p class="muted small">${esc(chartLightText(log))}</p>`:''}${logLines(log,false).map(line=>'<div class="chart-measure-line">'+line+'</div>').join('')}<button class="btn block" data-chart-open-log>Eintrag öffnen</button></div></div>`);$('[data-chart-open-log]',o).onclick=()=>{closeOverlay(o);openChartLog(id)}}
 function chartFlowerRows(scope){const groups=new Map();for(const p of scope.plants){const target=flowerTarget(p);if(!target||get(p.envId)?.kind==='dry')continue;const key=target.start+':'+target.days;if(!groups.has(key))groups.set(key,{key,target,plants:[]});groups.get(key).plants.push(p)}return [...groups.values()].sort((a,b)=>a.target.date.localeCompare(b.target.date))}
 function showChartFlowerGroup(key){const group=chartFlowerRows(currentChartScope()).find(g=>g.key===key);if(!group)return;const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Blüte · T${group.target.day}/${group.target.days}</b></div><div class="sbody"><div class="in"><p>Start ${fmtDay(group.target.start)} · Blüteziel ca. ${fmtFlowerTarget(group.target.date)}</p><p class="muted small">Ungefähres Ziel aus Pflanzen- oder Sortenangabe, sonst 60 Tage.</p>${group.plants.map(p=>`<button class="card goal-header-row" data-chart-flower-plant="${esc(p.id)}"><b>${esc(p.name)}</b><span>${esc(p.strain||'Sorte nicht angegeben')}</span></button>`).join('')}</div></div>`);$$('[data-chart-flower-plant]',o).forEach(b=>b.onclick=()=>{closeOverlay(o);go({v:'plant',id:b.dataset.chartFlowerPlant,tab:'charts'})})}
 function chartFlowerSection(scope){const groups=chartFlowerRows(scope);if(!groups.length){const starts=[...new Set(scope.plants.map(p=>p.phases?.flower).filter(d=>d&&d<=ymd()))].sort();return `<div class="card chart-empty">${starts.length?'Erfasster Blütestart: '+starts.map(d=>esc(fmtDay(d))).join(', ')+'<p class="muted small">Keine aktive Blüte mit geplantem Ziel.</p>':'Noch kein aktiver Blütestart erfasst.'}</div>`}
@@ -1683,20 +1729,20 @@ function chartFlowerSection(scope){const groups=chartFlowerRows(scope);if(!group
  return groups.slice(0,3).map(row).join('')+(groups.length>3?`<details class="chart-extra"><summary>Weitere ${groups.length-3} Blüteziele</summary>${groups.slice(3).map(row).join('')}</details>`:'')+`<p class="muted small chart-caption">Ungefähre Blüteziele; keine automatische Ernte.</p>`;
 }
 function chartDataTable(def){const rows=new Map();for(const [i,set] of def.sets.entries())for(const p of set.data){if(!rows.has(p.logId))rows.set(p.logId,{...p,values:[]});rows.get(p.logId).values[i]=p.y}const sorted=[...rows.values()].sort((a,b)=>b.x-a.x);
- return `<details class="chart-data"><summary>Messwerte (${sorted.length})</summary><div class="chart-table-scroll"><table><thead><tr><th>Zeitpunkt</th>${def.sets.map(s=>'<th>'+esc(s.label)+'</th>').join('')}</tr></thead><tbody>${sorted.map(p=>`<tr><td><button onclick="showChartMeasurement(${esc(JSON.stringify(p.logId))})">${esc(fmtDay(p.date.slice(0,10))+' · '+p.date.slice(11,16))}${p.light?'<small>'+esc(p.light)+'</small>':''}</button></td>${def.sets.map((s,i)=>'<td>'+(p.values[i]!=null?esc(fmtN(p.values[i],2)+' '+def.unit):'—')+'</td>').join('')}</tr>`).join('')}</tbody></table></div></details>`;
+ return `<details class="chart-data"><summary>Messwerte (${sorted.length})</summary><div class="chart-table-scroll"><table><thead><tr><th>Zeitpunkt</th>${def.sets.map(s=>'<th>'+esc(s.label)+'</th>').join('')}</tr></thead><tbody>${sorted.map(p=>`<tr><td><button onclick="showChartMeasurement(${esc(JSON.stringify(p.logId))})">${esc(fmtDay(p.date.slice(0,10))+' · '+p.date.slice(11,16))}${p.source?'<small>'+esc(p.source)+'</small>':''}${p.light?'<small>'+esc(p.light)+'</small>':''}</button></td>${def.sets.map((s,i)=>'<td>'+(p.values[i]!=null?esc(fmtN(p.values[i],2)+' '+def.unit):'—')+'</td>').join('')}</tr>`).join('')}</tbody></table></div></details>`;
 }
 function chartSection(defs,withTable=true){const def=defs[0];def.sets=def.sets.filter(s=>s.data.length);if(!def.sets.length)return '<div class="card chart-empty">Keine Messwerte im gewählten Zeitraum.</div>';
  window._cd=[def];return `<div class="chartcard chart-main"><h3>${esc(def.title+(def.unit?' ('+def.unit+')':''))}</h3>${window.Chart?`<div class="chartbox"><canvas id="ch0" role="img" aria-label="${esc(def.title+' im Zeitverlauf; genaue Werte in der Messwertliste')}"></canvas></div>`:'<p class="muted small">Diagramm gerade nicht verfügbar. Die Messwerte findest du in der Liste.</p>'}${def.events.length?'<button class="chart-marker-help" onclick="setChartArea(\'care\')">▴ Pflegemarker · antippen</button>':''}${withTable?chartDataTable(def):''}</div>`;
 }
-function chartDashboard(env,plant=null){const scope=chartScope(env,plant),area=CHART_AREAS.some(([k])=>k===R.chartArea)?R.chartArea:'climate',days=[0,7,30].includes(R.chartDays)?R.chartDays:30,range=chartPeriod(scope,days),care=chartCareLogs(scope,range);
- const period=`<label class="field"><span>Zeitraum</span><select aria-label="Verlaufszeitraum" onchange="setChartPeriod(this.value)">${[[7,'7 Tage'],[30,'30 Tage'],[0,'Gesamter Verlauf']].map(([value,label])=>`<option value="${value}" ${days===value?'selected':''}>${label}</option>`).join('')}</select></label>`;
- let h=`<section class="chart-dashboard" aria-label="Verlauf"><div class="chart-areas" role="group" aria-label="Verlaufsbereich">${CHART_AREAS.map(([key,label,color])=>`<button class="chip ${area===key?'on':''}" data-color="${color}" aria-pressed="${area===key}" onclick="setChartArea('${key}')">${label}</button>`).join('')}</div>`;
+function chartDashboard(env,plant=null){const scope=chartScope(env,plant),area=CHART_AREAS.some(([k])=>k===R.chartArea)?R.chartArea:'climate',days=chartSelectedPeriod(30),range=chartPeriod(days,[...scope.logs,...scope.climate]),care=chartCareLogs(scope,range);
+ let h=`<section class="chart-dashboard" aria-label="Verlauf"><div class="chart-areas" role="group" aria-label="Verlaufsbereich">${CHART_AREAS.map(([key,label,color])=>`<button class="chip ${area===key?'on':''}" data-color="${color}" data-chart-area="${key}" aria-pressed="${area===key}" onclick="setChartArea('${key}')">${label}</button>`).join('')}</div>`;
  if(area==='flower')return h+chartFlowerSection(scope)+'</section>';
- if(area==='care'){const limit=R.chartEventLimit||5;return h+`<div class="chart-controls chart-controls-single">${period}</div><div class="card chart-care-list">${care.length?care.slice(0,limit).map(chartLogButton).join(''):'<p class="muted small">Keine Pflegeaktionen im gewählten Zeitraum.</p>'}</div>${care.length>limit?`<button class="btn block" onclick="R.chartEventLimit=${limit+10};render()">Weitere ${Math.min(10,care.length-limit)} anzeigen</button>`:''}</section>`}
+ h+=chartPeriodControls(days);
+ if(area==='care'){const limit=R.chartEventLimit||5;return h+`<div class="card chart-care-list">${care.length?care.slice(0,limit).map(chartLogButton).join(''):'<p class="muted small">Keine Pflegeaktionen im gewählten Zeitraum.</p>'}</div>${care.length>limit?`<button class="btn block" onclick="R.chartEventLimit=${limit+10};render()">Weitere ${Math.min(10,care.length-limit)} anzeigen</button>`:''}</section>`}
  const logs=(area==='climate'?scope.climate:scope.logs).filter(l=>chartInPeriod(l,range)),defs=area==='climate'?climateChartDefs(logs,env?.kind==='dry'):feedingChartDefs(logs),selected=defs.find(d=>d.metric===R.chartMetric)||defs[0];
  selected.range=range;selected.events=chartDayMarkers(care);
- h+=`<div class="chart-controls"><label class="field"><span>Messwert</span><select aria-label="Verlaufsmesswert" onchange="setChartMetric(this.value)">${defs.map(d=>`<option value="${d.metric}" ${d===selected?'selected':''}>${esc(d.title)}</option>`).join('')}</select></label>${period}</div>`+chartSection([selected]);
- if(area==='climate')h+='<p class="muted small chart-caption">Licht an/aus aus aktuellem Lichtplan abgeleitet. '+(plant?'Klima nach vorhandener Standort-Historie. ':'')+'VPD wird berechnet.</p>';
+ h+=`<div class="chart-controls"><label class="field"><span>Messwert</span><select data-chart-metric aria-label="Verlaufsmesswert" onchange="setChartMetric(this.value)">${defs.map(d=>`<option value="${d.metric}" ${d===selected?'selected':''}>${esc(d.title)}</option>`).join('')}</select></label></div>`+chartSection([selected]);
+ if(area==='climate')h+='<p class="muted small chart-caption">Fehlt ein gespeicherter Lichtzustand, gilt der aktuelle Lichtplan als Anhaltspunkt. '+(plant?'Klima nach vorhandener Standort-Historie. ':'')+'VPD wird berechnet.</p>';
  return h+'</section>';
 }
 function chartGappedData(points){const data=[];for(const p of points){const before=data[data.length-1];if(before&&p.x-before.x>2)data.push({x:(before.x+p.x)/2,y:null});data.push(p)}return data}
@@ -1726,12 +1772,11 @@ function chartTimeScale(def){
  const showHours=span<=1.05;
  const idealStep=Math.max(showHours?0.25:1,span/5);
  const step=[0.25,0.5,1,2,3,5,7,14,30,60,90,180,365].find(n=>n>=idealStep)||Math.ceil(idealStep/365)*365;
- const zone=def.localTime?{}:{timeZone:'UTC'};
- const dateLabel=value=>deFmt({day:'numeric',month:'numeric',...(span>=365?{year:'2-digit'}:{}),...zone}).format(Math.round(value*864e5));
+ const dateLabel=value=>deFmt({day:'numeric',month:'numeric',...(span>=365?{year:'2-digit'}:{})}).format(Math.round(value*864e5));
  const label=(value,index,ticks)=>{
   const day=dateLabel(value);
   if(!showHours)return day;
-  const time=deFmt({hour:'2-digit',minute:'2-digit',...zone}).format(Math.round(value*864e5));
+  const time=deFmt({hour:'2-digit',minute:'2-digit'}).format(Math.round(value*864e5));
   return [time,index===0||dateLabel(ticks[index-1].value)!==day?day:''];
  };
  return {min,max,ticks:{maxTicksLimit:6,callback:label},
@@ -1742,12 +1787,12 @@ function chartTimeScale(def){
   }};
 }
 function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedStyle(document.documentElement),light=document.documentElement.dataset.theme==='light',text=cs.getPropertyValue('--text').trim(),muted=cs.getPropertyValue('--muted').trim(),card=cs.getPropertyValue('--card').trim(),line=cs.getPropertyValue('--line').trim(),colors=light?['#2165ad','#b55520']:['#8dbdf1','#f0b484'];
- window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,tension:0,spanGaps:false}));
- if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
+ window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,pointHitRadius:9,tension:0,spanGaps:false}));
+ if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,pointHitRadius:9,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
  const timeScale=chartTimeScale(d),valueScale=chartValueScale(d),grid={color:light?'#25364a10':'#ffffff12'};
- charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point.date);else if(point?.logId)(d.openPoint||showChartMeasurement)(point.logId)},
+ charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:true},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point);else if(point?.logId)(d.openPoint||showChartMeasurement)(point.logId)},
  scales:{x:{type:'linear',...timeScale,ticks:{...timeScale.ticks,color:muted},grid,border:{color:line}},y:{...valueScale,ticks:{...valueScale.ticks,color:muted},grid,border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},
- plugins:{legend:{display:d.sets.length>1,labels:{color:text,usePointStyle:true,boxWidth:8,boxHeight:8,filter:item=>!sets[item.datasetIndex].isCare}},tooltip:{backgroundColor:card,borderColor:line,borderWidth:1,titleColor:text,bodyColor:text,callbacks:{title:items=>{const raw=items[0]?.raw;return raw?.logIds?fmtDay(raw.date):raw?.date?fmtDay(raw.date.slice(0,10))+' · '+raw.date.slice(11,16):''},label:item=>item.dataset.isCare?[...new Set(item.raw.labels)]:item.dataset.label+': '+fmtN(item.parsed.y,2)+(d.unit?' '+d.unit:''),afterBody:items=>items.find(x=>x.raw?.light)?.raw.light||''}}}}}));
+ plugins:{legend:{display:d.sets.length>1,labels:{color:text,usePointStyle:true,boxWidth:8,boxHeight:8,filter:item=>!sets[item.datasetIndex].isCare}},tooltip:{backgroundColor:card,borderColor:line,borderWidth:1,titleColor:text,bodyColor:text,callbacks:{title:items=>{const raw=items[0]?.raw;return raw?.logIds?fmtDay(raw.date):raw?.date?fmtDay(raw.date.slice(0,10))+' · '+raw.date.slice(11,16):''},label:item=>item.dataset.isCare?[...new Set(item.raw.labels)]:item.dataset.label+': '+fmtN(item.parsed.y,2)+(d.unit?' '+d.unit:''),afterBody:items=>{const point=items[0]?.raw;return [point?.source,point?.light].filter(Boolean)}}}}}}));
  });
 }
 
@@ -2386,7 +2431,8 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
  $$('[data-env]',o).forEach(b=>b.onclick=()=>pick(b.dataset.env));T.oninput=upd;H.oninput=upd;upd();setTimeout(()=>T.focus(),250);
  const save=async()=>{const v={temp:num(T.value),rh:num(H.value)};if(!validClimate(v.temp,v.rh))return false;Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
   if(!Object.keys(v).length){toast('Bitte Temperatur oder Luftfeuchte eintragen');return false}
-  const l={id:uid(),type:'log',envId:eid,plantIds:[],date:nowLocal(),acts:['env'],env:v,note:$('[name=note]',o).value.trim(),photos:[]};await putFormItems([l]);if(onSave)onSave(l);return true};
+  const date=nowLocal(),env=get(eid);
+  const l={id:uid(),type:'log',envId:eid,envName:env?.name,plantIds:[],date,acts:['env'],env:{...v,...climateLightSnapshot(env,date)},note:$('[name=note]',o).value.trim(),photos:[]};await putFormItems([l]);if(onSave)onSave(l);return true};
  $('[data-s]',o).onclick=saveAction(o,async()=>{if(await save()){closeOverlay(o);render();toast('Gespeichert')}});
  nx.onclick=saveAction(o,async()=>{if(!await save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()})}
 
@@ -2507,7 +2553,17 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
   }
   if(acts.has('water'))out.water=pack({amount:val('w_amount'),ph:val('w_ph'),ecin:val('w_ecin'),ec:val('w_ec'),rph:val('w_rph'),rec:val('w_rec')})||{};
   if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(keptStage())out.planStage=structuredClone(e0.planStage);else if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));if(ad.length)out.addons=ad}
-  if(acts.has('env')){if(!validClimate(val('v_temp'),val('v_rh')))return;const o0=e0.env||{};out.env=pack({temp:val('v_temp'),rh:val('v_rh'),ppfd:o0.ppfd??null,co2:o0.co2??null,dli:o0.dli??null})}
+  if(acts.has('env')){
+   const temp=val('v_temp'),rh=val('v_rh'),old=e0.env||{};
+   if(!validClimate(temp,rh))return;
+   out.env=pack({temp,rh,ppfd:old.ppfd,co2:old.co2,dli:old.dli});
+   if(out.env){
+    const sameMeasurement=ex&&out.envId===e0.envId&&X(out)===X(e0);
+    const light=sameMeasurement&&e0.env?pack({lightState:old.lightState,lightStateSource:old.lightStateSource}):climateLightSnapshot(get(out.envId),out.date);
+    Object.assign(out.env,light);
+   }
+  }
+  if(out.env||out.water){const name=(ex&&out.envId===e0.envId?e0.envName:null)||get(out.envId)?.name;if(name)out.envName=name}
   if(acts.has('measure')){const h=val('height');if(h!=null)out.height=h}
   if(acts.has('train'))out.training=$$('[data-multi=training] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('pest')){const n=$('[name=p_name]',o).value.trim();if(n){const m=$('[data-single=pmethod] .chip.on',o);out.pest={name:n,dose:val('p_dose'),unit:$('[name=p_unit]',o).value,method:m?m.dataset.v:null}}}
