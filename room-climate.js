@@ -20,7 +20,7 @@ function editRoomMeasurement(id) {
   const old = id ? get(id) : null;
   if (id && old?.type !== 'roomClimate') return;
   const revision = old?.updated;
-  formSheet(old ? 'Messung bearbeiten' : 'Raumklima messen', [
+  const sheet=formSheet(old ? 'Messung bearbeiten' : 'Raumklima messen', [
     {n: 'date', l: 'Datum und Uhrzeit', t: 'datetime-local'},
     [{n: 'temp', l: 'Temperatur (°C)', t: 'number'}, {n: 'rh', l: 'Luftfeuchte (%)', t: 'number'}],
     {n: 'note', l: 'Notiz · optional', t: 'textarea'}
@@ -43,6 +43,13 @@ function editRoomMeasurement(id) {
     render();
     toast('Messung gespeichert');
   });
+  if(old){
+    $('form',sheet).insertAdjacentHTML('beforeend','<button type="button" class="btn danger block" data-remove-room-measurement>Messung löschen</button>');
+    $('[data-remove-room-measurement]',sheet).onclick=saveAction(sheet,async()=>{
+      if(!invCurrent(id,revision,'Diese Messung')||!await confirmDlg('Diese Raumklima-Messung wirklich löschen?','Löschen',true)||!invCurrent(id,revision,'Diese Messung'))return;
+      await putFormItems([],[],[id]);closeOverlay(sheet);render();toast('Messung gelöscht');
+    });
+  }
 }
 
 function roomClimateRange(measurements, key, label, unit) {

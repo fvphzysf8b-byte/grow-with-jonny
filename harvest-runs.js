@@ -157,30 +157,23 @@ function harvestPhaseDateValid(p,phase,date){
  return keys.every((key,i)=>!p.phases?.[key]||i===index||(i<index?p.phases[key]<=date:p.phases[key]>=date));
 }
 function bookingForPlant(p,phase){return logsOfPlant(p.id).find(l=>isHarvestBooking(l)&&l.phase===phase)}
-function editHarvestBooking(id){
- const l=get(id);if(!isHarvestBooking(l))return;
- const curing=l.phase==='curing',ps=(l.plantIds||[]).map(get).filter(Boolean);
- const o=formSheet(curing?'Curing-Charge korrigieren':'Erntebuchung korrigieren',[
-  {n:'date',l:'Datum',t:'date',d:l.date.slice(0,10)},
-  ...(curing?[{n:'total',l:'Trockengewicht gesamt (g) · optional',t:'number',d:l.harvest?.dry}]:[])
- ],null,async v=>{
-  const current=get(id),weight=num(v.total),logDay=l.date.slice(0,10);
-  if(!current||current.updated!==l.updated||ps.some(p=>get(p.id)?.updated!==p.updated)){toast('Die Charge wurde inzwischen geändert. Bitte neu öffnen');return false}
-  if(!validHarvestDate(v.date)||v.date>ymd()||ps.some(p=>!harvestPhaseDateValid(p,l.phase,v.date))){toast('Das Datum muss innerhalb der Phasenfolge liegen und darf nicht in der Zukunft sein');return false}
-  if(curing&&($('[name=total]',o).validity.badInput||v.total!==''&&(weight==null||weight<0))){toast('Bitte ein Trockengewicht ab 0 g eingeben');return false}
-  const updated={...l,date:v.date+l.date.slice(10),harvest:{...l.harvest}};
+/* All entry points use the same booking correction and dependent records. */
+function harvestBookingRecords(l,date,weight,ps=(l.plantIds||[]).map(get).filter(Boolean)){
+ const curing=l.phase==='curing',previousDate=l.date.slice(0,10),id=l.id;
+ if(!validHarvestDate(date)||date>ymd()||ps.some(p=>!harvestPhaseDateValid(p,l.phase,date))){toast('Das Datum muss innerhalb der Phasenfolge liegen und darf nicht in der Zukunft sein');return null}
+  const updated={...l,date:date+l.date.slice(10),harvest:{...l.harvest}};
   if(curing){if(weight==null)delete updated.harvest.dry;else updated.harvest.dry=weight}
   const records=[updated];
   for(const p of ps){
-   if(v.date!==logDay&&bookingForPlant(p,l.phase)?.id===id)records.push({...p,phases:{...p.phases,[l.phase]:v.date}});
+   if(p.phases?.[l.phase]!==date&&bookingForPlant(p,l.phase)?.id===id)records.push({...p,phases:{...p.phases,[l.phase]:date}});
    const a=archiveOf(p.id);if(!a)continue;
    const share=num(p.dry)!=null&&num(p.dry)>=0?{v:num(p.dry),avg:false}:weight==null?null:{v:weight/Math.max(new Set(l.plantIds).size,l.harvest?.n||0),avg:true};
    records.push({...a,harvest:(a.harvest||[]).map(h=>h.id===id?{...h,date:updated.date,weight:updated.harvest}:h),yield:curing&&bookingForPlant(p,'curing')?.id===id?{...a.yield,dry:share}:a.yield});
   }
-  if(v.date!==logDay){
+  if(date!==previousDate){
    for(const t of all('task').filter(t=>t.curingLogId===id||t.harvestLogId===id&&!t.done)){
-    const due=t.curingReminder?(t.relativeDays?addDays(v.date,t.relativeDays):t.due):v.date;
-    if(!validHarvestDate(due)){toast('Das Erinnerungsdatum ist ungültig');return false}
+    const due=t.curingReminder?(t.relativeDays?addDays(date,t.relativeDays):t.due):date;
+    if(!validHarvestDate(due)){toast('Das Erinnerungsdatum ist ungültig');return null}
     records.push({...t,due});
    }
    for(const run of allHarvestRuns().filter(r=>r.logId===id||(r.harvestLogIds||[]).includes(id))){
@@ -188,6 +181,19 @@ function editHarvestBooking(id){
     records.push({...run,date:run.logId===id?updated.date:run.date,firstHarvestDate:days[0]||run.firstHarvestDate});
    }
   }
+ return records;
+}
+function editHarvestBooking(id,requestedDate){
+ const l=get(id);if(!isHarvestBooking(l))return;
+ const curing=l.phase==='curing',ps=(l.plantIds||[]).map(get).filter(Boolean);
+ const o=formSheet(curing?'Curing-Charge korrigieren':'Erntebuchung korrigieren',[
+  {n:'date',l:'Datum',t:'date',d:requestedDate||l.date.slice(0,10)},
+  ...(curing?[{n:'total',l:'Trockengewicht gesamt (g) · optional',t:'number',d:l.harvest?.dry}]:[])
+ ],null,async v=>{
+  const current=get(id),weight=num(v.total);
+  if(!current||current.updated!==l.updated||ps.some(p=>get(p.id)?.updated!==p.updated)){toast('Die Charge wurde inzwischen geändert. Bitte neu öffnen');return false}
+  if(curing&&($('[name=total]',o).validity.badInput||v.total!==''&&(weight==null||weight<0))){toast('Bitte ein Trockengewicht ab 0 g eingeben');return false}
+  const records=harvestBookingRecords(l,v.date,weight,ps);if(!records)return false;
   await putFormItems(records);render();toast('Charge korrigiert');
  });
  if(curing){const field=$('[name=total]',o);field.min='0';field.step='any'}
@@ -259,4 +265,25 @@ function editLegacyDryWeight(pid){
   await putFormItems(records);render();toast('Trockengewicht gespeichert');
  });
  $('[name=total]',o).min='0';
+}
+
+/* Date corrections for plants without a shared booking also retain reminder consistency. */
+function phaseCorrectionRecords(before,after){
+ const records=new Map([[after.id,after]]);
+ for(const phase of ['germination','seedling','veg','flower']){const date=after.phases?.[phase];if(date&&date!==before.phases?.[phase]&&!harvestPhaseDateValid(after,phase,date)){toast('Das Datum muss innerhalb der Phasenfolge liegen und darf nicht in der Zukunft sein');return null}}
+ for(const phase of ['drying','curing']){
+  const old=before.phases?.[phase],date=after.phases?.[phase];if(old===date)continue;
+  const booking=bookingForPlant(before,phase);
+  if(!old&&date&&!booking){toast('Bitte Ernten bzw. Ins Glas für den Phasenwechsel verwenden');return null}
+  if(booking){
+   if(!date||(booking.plantIds||[]).length!==1){toast('Bitte die gemeinsame Erntebuchung korrigieren oder stornieren');return null}
+   const corrected=harvestBookingRecords(booking,date,num(booking.harvest?.dry),[after]);if(!corrected)return null;
+   for(const record of corrected){const existing=records.get(record.id);if(existing?.type==='harvestArchive'){records.set(record.id,{...record,harvest:existing.harvest.map(h=>h.id===booking.id?(record.harvest.find(x=>x.id===h.id)||h):h),yield:phase==='curing'?record.yield:existing.yield})}else records.set(record.id,record)}
+  }else if(date&&!harvestPhaseDateValid(after,phase,date)){toast('Das Datum muss innerhalb der Phasenfolge liegen und darf nicht in der Zukunft sein');return null}
+  if(phase==='curing'&&!booking){
+   if(!date)closingCuringReminders(before.id).forEach(t=>records.set(t.id,t));
+   else{const t=curingReminderFor(before);if(t?.relativeDays&&!t.done){const start=(t.plantIds||[]).map(id=>id===after.id?date:get(id)?.phases?.curing).filter(Boolean).sort()[0];if(start){const due=addDays(start,t.relativeDays);if(!validHarvestDate(due)){toast('Das Erinnerungsdatum ist ungültig');return null}records.set(t.id,{...t,due})}}}
+  }
+ }
+ return [...records.values()];
 }

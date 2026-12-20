@@ -143,6 +143,7 @@ test('Task editor cancellation, completion, repetition and undo', () => isolated
   assert.ok(await page.evaluate(() => { const t = get('task'); return t.done && get(t.logId)?.acts.includes('feed') && get(t.nextId)?.due === addDays(t.due, 7); }));
   await page.evaluate(() => { toggleTask('task'); });
   await answerDialog(page, 'drop');
+  await page.waitForFunction(()=>!get('task').done);
   assert.equal(await page.evaluate(() => all('task').length), 1);
   assert.equal(await page.evaluate(() => all('log').filter(l => l.acts.includes('feed')).length), 0);
 }));
@@ -157,6 +158,7 @@ test('Direct task actions and plain reminders can complete and undo', () => isol
   assert.ok(await page.evaluate(() => get('plain').done && get(get('plain').nextId)?.due === addDays(ymd(), 1)));
   await page.evaluate(() => { toggleTask('plain'); toggleTask('direct'); });
   await answerDialog(page, 'drop');
+  await page.waitForFunction(()=>!get('plain').done&&!get('direct').done);
   assert.equal(await page.evaluate(() => all('task').length), 2);
   assert.equal(await page.evaluate(() => all('log').length), 1);
 }));
@@ -1142,7 +1144,7 @@ test('Reminder options: inspection logs only an inspection and supports editing 
  const data=await page.evaluate(id=>{const t=get(id),l=get(t.logId);return{done:t.done,log:l,label:logLabel(l),icon:logActionIcon(l,'inspect')}},id);
  assert.equal(data.done,true);assert.deepEqual(data.log.acts,['inspect']);assert.equal(data.log.pest,undefined);assert.equal(data.label,'Schädlingskontrolle');assert.match(data.icon,/data-symbol="inspect"/);
  await page.evaluate(id=>editLog(get(get(id).logId)),id);await page.locator('[name=note]').fill('Kontrolle dokumentiert');await saveSheet(page);
- assert.deepEqual(await page.evaluate(id=>get(get(id).logId).acts,id),['inspect']);await page.evaluate(id=>{toggleTask(id)},id);await answerDialog(page,'drop');assert.equal(await page.evaluate(id=>get(id).done,id),false);assert.equal(await page.evaluate(id=>get(id),data.log.id),undefined);
+ assert.deepEqual(await page.evaluate(id=>get(get(id).logId).acts,id),['inspect']);await page.evaluate(id=>{toggleTask(id)},id);await answerDialog(page,'drop');await page.waitForFunction(id=>!get(id).done,id);assert.equal(await page.evaluate(id=>get(id).done,id),false);assert.equal(await page.evaluate(id=>get(id),data.log.id),undefined);
 }));
 test('Reminder options: repotting stays pending until the new pot is saved',()=>isolated(async page=>{
  await page.evaluate(()=>editTask());await page.locator('#tact [data-a=transplant]').click();await page.locator('[name=env]').selectOption('a');await saveSheet(page);
@@ -1175,11 +1177,11 @@ test('Unticking a completed reminder asks before deleting its linked entry',()=>
  const text=await page.locator('.dlgbg').innerText();assert.match(text,/Erinnerung wieder öffnen/);assert.match(text,/1 Foto/);
  await answerDialog(page,'no');
  assert.deepEqual(await page.evaluate(id=>({done:get('rt').done,log:!!get(id)}),logId),{done:true,log:true},'Abbrechen ändert nichts');
- await page.evaluate(()=>{toggleTask('rt')});await answerDialog(page,'keep');
+ await page.evaluate(()=>{toggleTask('rt')});await answerDialog(page,'keep');await page.waitForFunction(()=>!get('rt').done);
  assert.deepEqual(await page.evaluate(id=>({done:get('rt').done,logId:get('rt').logId,note:get(id)?.note,photo:mem.photos.has('rt-photo')}),logId),{done:false,logId:null,note:'Wurzeln gesund',photo:true},'Eintrag behalten lässt Eintrag und Foto stehen');
  await page.evaluate(()=>{toggleTask('rt')});await page.locator('.overlay [name=pot]').fill('15 L Stofftopf');await saveSheet(page);
  const second=await page.evaluate(async()=>{const l=structuredClone(get(get('rt').logId));l.photos=[await putPhoto(new Blob(['y'],{type:'image/jpeg'}),'rt-photo-2')];await put(l);return l.id});
- await page.evaluate(()=>{toggleTask('rt')});await answerDialog(page,'drop');
+ await page.evaluate(()=>{toggleTask('rt')});await answerDialog(page,'drop');await page.waitForFunction(()=>!get('rt').done&&!mem.photos.has('rt-photo-2'));
  assert.deepEqual(await page.evaluate(([a,b])=>({done:get('rt').done,first:!!get(a),second:!!get(b),photo:mem.photos.has('rt-photo-2')}),[logId,second]),{done:false,first:true,second:false,photo:false},'Löschen entfernt nur den verknüpften Eintrag samt Fotos');
 }));
 test('Reminder options: editing existing nutrient and light reminders preserves their action',()=>isolated(async page=>{
@@ -2720,6 +2722,103 @@ test('Harvest 1.0.51: unknown weight, legacy curing in drying tent, safe cancell
  await page.evaluate(()=>go({v:'curing'}));for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
  await page.evaluate(()=>editHarvestBooking(curingBatch(get('undo')).log.id));await page.locator('[data-cancel-booking]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'hidden'});
  assert.deepEqual(await page.evaluate(()=>[curPhase(get('undo')).k,get('undo').envId,all('log').filter(l=>l.phase==='curing').length,all('task').filter(t=>t.curingReminder).length]),['drying','a',0,0]);
+}));
+
+test('1.0.52 phase dates keep booked charge, reminders and history consistent',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const date=addDays(ymd(),-5),l={id:'cur',type:'log',phase:'curing',acts:['harvest','phase'],date:date+'T12:00',plantIds:['jar'],harvest:{dry:50,n:1},fromEnvs:{dry:['jar']},photos:[]};
+  await putFormItems([{...get('jar'),phases:{drying:addDays(ymd(),-10),curing:date}},l,makeCuringReminder(l,['jar'],addDays(date,10),10)]);go({v:'plant',id:'jar',tab:'info'});
+ });
+ await page.locator('input[onchange*="curing"]').fill(await page.evaluate(()=>addDays(ymd(),-3)));
+ await page.waitForFunction(()=>get('cur').date.slice(0,10)===addDays(ymd(),-3));
+ assert.deepEqual(await page.evaluate(()=>[get('jar').phases.curing===addDays(ymd(),-3),curingReminderFor(get('jar')).due===addDays(ymd(),7)]),[true,true]);
+ await page.locator('input[onchange*="curing"]').fill('');await page.getByText('Bitte die gemeinsame Erntebuchung korrigieren oder stornieren',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>curPhase(get('jar')).k),'curing');
+ await page.evaluate(()=>editPlant(get('jar')));await page.locator('.overlay [name=ph_curing]').fill(await page.evaluate(()=>addDays(ymd(),-2)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('cur').date.slice(0,10),get('jar').phases.curing,curingReminderFor(get('jar')).due]),await page.evaluate(()=>[addDays(ymd(),-2),addDays(ymd(),-2),addDays(ymd(),8)]));
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>get('cur').date.slice(0,10)===get('jar').phases.curing),true);
+}));
+test('1.0.52 shared charge dates can be corrected together via plant info',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const date=addDays(ymd(),-5),l={id:'shared-curing',type:'log',phase:'curing',acts:['harvest','phase'],date:date+'T12:00',plantIds:['jar','mate'],harvest:{dry:50,n:2},fromEnvs:{dry:['jar','mate']},photos:[]};await putFormItems([{...get('jar'),phases:{drying:addDays(ymd(),-10),curing:date}},{id:'mate',type:'plant',name:'Mate',envId:null,phases:{drying:addDays(ymd(),-10),curing:date}},l,makeCuringReminder(l,l.plantIds,addDays(date,10),10)]);go({v:'plant',id:'jar',tab:'info'})});
+ const date=await page.evaluate(()=>addDays(ymd(),-3));await page.locator('input[onchange*="curing"]').fill(date);assert.equal(await page.locator('.overlay [name=date]').inputValue(),date);await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('jar').phases.curing,get('mate').phases.curing,get('shared-curing').date.slice(0,10),curingReminderFor(get('jar')).due]),[date,date,date,await page.evaluate(()=>addDays(ymd(),7))]);
+ for(const theme of ['light','dark']){await page.setViewportSize({width:320,height:844});await page.evaluate(theme=>{setTheme(theme);editPlant(get('jar'))},theme);assert.ok(await page.locator('.overlay').getByRole('button',{name:'Charge bearbeiten'}).isVisible());assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));await page.locator('.overlay [data-x]').click()}
+}));
+test('1.0.52 a phase entry routes to actual harvest and Curing booking',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'flower',type:'plant',envId:'b',name:'Blüte',phases:{flower:addDays(ymd(),-35)}}]);go({v:'env',id:'b'});editLog({envId:'b',plantIds:['flower'],acts:['phase']})});
+ await page.locator('.overlay [data-sec=phase] .phase-trigger').click();await page.locator('.overlay [data-sec=phase] [role=option][data-value=drying]').click();await page.locator('.overlay [name=note]').fill('Ernte-Notiz');await page.locator('.overlay [data-s]').click();
+ assert.equal(await page.locator('.overlay').count(),2);await page.locator('.overlay').last().locator('[data-s]').click();await page.waitForFunction(()=>!document.querySelector('.overlay'));
+ assert.deepEqual(await page.evaluate(()=>[curPhase(get('flower')).k,get('flower').envId,all('log').find(isHarvestLog).note,all('tentRun').length,all('task').filter(t=>t.act==='clean'&&t.envId==='b').length]),['drying','dry','Ernte-Notiz',1,1]);
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['flower']}));await page.locator('.overlay [name=total]').fill('42');await page.locator('.overlay [name=curingDays]').fill('7');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[curPhase(get('flower')).k,plantShare(get('flower'),'dry').v,all('task').filter(t=>t.act==='clean'&&t.envId==='dry').length]),['curing',42,1]);
+}));
+test('1.0.52 changing tents through menu and plant editor preserves prior climate and movement',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{...get('plant'),phases:{flower:addDays(ymd(),-20)}},{id:'climA',type:'log',envId:'a',date:addDays(ymd(),-2)+'T12:00',plantIds:[],acts:['env'],env:{temp:23,rh:45},photos:[]}]);go({v:'plant',id:'plant',tab:'log'});plantMenu()});
+ await page.locator('.dlgbg [data-k=move]').click();await page.locator('.dlgbg [data-k=b]').click();await page.waitForFunction(()=>get('plant').envId==='b');
+ assert.deepEqual(await page.evaluate(()=>[plantEnvOn(get('plant'),addDays(ymd(),-2)),logsOfPlant('plant').filter(l=>l.move).length,chartScope(null,get('plant')).climate.map(l=>l.id)]),['a',1,['climA']]);
+ await page.evaluate(()=>editPlant(get('plant')));await page.locator('.overlay [name=envId]').selectOption('a');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>logsOfPlant('plant').filter(l=>l.move).length),2);assert.equal(await page.evaluate(()=>plantEnvOn(get('plant'),addDays(ymd(),-2))),'a');
+}));
+test('1.0.52 stale tent and diary forms cannot overwrite synced changes',()=>isolated(async page=>{
+ await page.evaluate(()=>editEnv(get('a')));await page.evaluate(async()=>{await putFormItems([{...get('plant'),envId:'b',notes:'Neu vom zweiten Gerät'}])});
+ await page.locator('.overlay [name=ph_veg]').fill(await page.evaluate(()=>addDays(ymd(),-15)));await page.locator('.overlay [data-s]').click();await page.getByText('Pflanzen im Zelt wurden inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[get('plant').envId,get('plant').notes]),['b','Neu vom zweiten Gerät']);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editLog(get('log')));await page.evaluate(async()=>{await putFormItems([{...get('log'),note:'Neue Notiz vom zweiten Gerät',photos:['new-photo']}])});
+ await page.locator('.overlay [name=note]').fill('Alte Notiz editiert');await page.locator('.overlay [data-s]').click();await page.getByText('Dieser Eintrag wurde inzwischen geändert. Bitte neu öffnen',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[get('log').note,get('log').photos]),['Neue Notiz vom zweiten Gerät',['new-photo']]);
+}));
+test('1.0.52 invalid pH and EC are rejected without losing form input',()=>isolated(async page=>{
+ await page.evaluate(()=>editLog({envId:'a',plantIds:['plant'],acts:['feed']}));await page.locator('.overlay [name=w_ph]').fill('99');await page.locator('.overlay [name=w_ec]').fill('-1200');await page.locator('.overlay [data-s]').click();await page.getByText('pH muss zwischen 0 und 14 liegen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.acts.includes('feed')).length),0);assert.equal(await page.locator('.overlay [name=w_ec]').inputValue(),'-1200');
+ await page.locator('.overlay [name=w_ph]').fill('6');await page.locator('.overlay [data-s]').click();await page.getByText('EC muss bei 0 oder höher liegen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=w_ec]').fill('1200');await page.locator('.overlay [name=w_rph]').fill('-1');await page.locator('.overlay [data-s]').click();await page.getByText('Runoff-pH muss zwischen 0 und 14 liegen',{exact:true}).waitFor();await page.locator('.overlay [name=w_rph]').fill('6');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('log').find(l=>l.acts.includes('feed')).water.ec),1200);
+}));
+test('1.0.52 pH and EC validation also covers mixes, plan targets and quick reminders',()=>isolated(async page=>{
+ await page.evaluate(()=>editMix());await page.locator('.overlay [name=name]').fill('Prüfmix');await page.locator('.overlay [name=mph]').fill('99');await page.locator('.overlay [data-s]').click();await page.getByText('pH muss zwischen 0 und 14 liegen',{exact:true}).waitFor();await page.locator('.overlay [name=mph]').fill('6');await saveSheet(page);
+ await page.evaluate(()=>editPlan());await page.locator('.overlay [name=pname]').fill('Prüfplan');await page.locator('.overlay [name=pbase]').fill('-10');await page.locator('.overlay [data-s]').click();await page.getByText('Ausgangs-EC muss bei 0 oder höher liegen',{exact:true}).waitFor();await page.locator('.overlay [name=pbase]').fill('400');await page.locator('.overlay [data-f=ecmin]').fill('-5');await page.locator('.overlay [data-s]').click();await page.getByText('Ziel-EC muss bei 0 oder höher liegen',{exact:true}).waitFor();await page.locator('.overlay [data-f=ecmin]').fill('1200');await page.locator('.overlay [data-f=phmax]').fill('15');await page.locator('.overlay [data-s]').click();await page.getByText('pH muss zwischen 0 und 14 liegen',{exact:true}).waitFor();await page.locator('.overlay [data-f=phmax]').fill('6');await saveSheet(page);
+ await page.evaluate(async()=>{await putFormItems([{id:'old-mix',type:'mix',name:'Ungültiger alter Mix',ph:99,items:[]},{id:'feed-task',type:'task',title:'Düngen',act:'feed',envId:'a',mixId:'old-mix',done:false}]);toggleTask('feed-task')});
+ await page.locator('.overlay [name=w_ph]').waitFor();assert.equal(await page.evaluate(()=>get('feed-task').done),false);await page.locator('.overlay [name=w_ph]').fill('6');await saveSheet(page);assert.equal(await page.evaluate(()=>get('feed-task').done),true);
+}));
+test('1.0.52 missing backup photos require explicit incomplete export',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{...get('log'),photos:['unavailable-photo']}]);window.backupOperation=exportData()});
+ await page.locator('.dlgbg').getByText(/1 Foto fehlt/).waitFor();await answerDialog(page,'no');await page.evaluate(()=>window.backupOperation);
+ await page.getByText('Backup abgebrochen',{exact:true}).waitFor();
+ await page.evaluate(()=>{window.backupOperation=exportData()});await page.locator('.dlgbg').waitFor();const download=page.waitForEvent('download');await answerDialog(page,'ok');const file=await download;await page.evaluate(()=>window.backupOperation);
+ const data=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.match(file.suggestedFilename(),/unvollstaendig/);assert.deepEqual(data.missingPhotos,['unavailable-photo']);
+}));
+test('1.0.52 backup restore abort rolls back records, photos and outbox and can be retried',()=>isolated(async page=>{
+ await page.evaluate(()=>{window.backupJSON=JSON.stringify({app:'growbuch',version:2,items:[{id:'restored',type:'plant',name:'Wiederhergestellt',envId:'a',phases:{veg:ymd()},cover:'restore-photo',updated:123}],photos:{'restore-photo':'data:image/png;base64,eA=='}});
+  window.originalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('items')&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx};
+  window.importPromise=importData(new File([backupJSON],'backup.json',{type:'application/json'}))});
+ await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);await page.getByText('Backup konnte nicht gespeichert werden. Es wurde nichts übernommen.',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[!!get('restored'),mem.photos.has('restore-photo'),outbox.has('i:restored'),outbox.has('p:restore-photo')]),[false,false,false,false]);
+ await page.evaluate(()=>{idb.transaction=originalTransaction;window.importPromise=importData(new File([backupJSON],'backup.json',{type:'application/json'}))});await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(await page.evaluate(async()=>[get('restored').updated,!!await getPhoto('restore-photo'),outbox.has('i:restored')]),[123,true,true]);
+}));
+test('1.0.52 deleting a completed diary entry reopens its reminder atomically',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'clean1',type:'task',title:'Gründliche Reinigung',envId:'dry',due:ymd(),act:'clean',done:false,repeat:0}]);await toggleTask('clean1');editLog(get(get('clean1').logId))});
+ const id=await page.evaluate(()=>get('clean1').logId);await page.locator('.overlay [data-del-top]').click();await page.locator('.dlgbg').getByText(/Erinnerung wird wieder geöffnet/).waitFor();await answerDialog(page,'no');assert.equal(await page.evaluate(()=>get('clean1').done),true);
+ await page.locator('.overlay [data-del-top]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.deepEqual(await page.evaluate(id=>[get('clean1').done,get('clean1').logId,!!get(id)],id),[false,null,false]);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>get('clean1').done),false);
+}));
+test('1.0.52 concurrent offline consumption exposes deficit and supports correction',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const p={id:'stock',type:'stockProduct',name:'Messartikel',unit:'Stück'};await putFormItems([p,stockMoveRecord(p,10,'in')]);editStockMove('stock','out')});await page.locator('.overlay [name=amount]').fill('8');await saveSheet(page);
+ await page.evaluate(async()=>{const m=stockMoveRecord(get('stock'),-8,'out','Zweites offline Gerät');await applyRow({id:m.id,data:{...m,updated:Date.now()},type:m.type,deleted:false,updated_at:new Date().toISOString()});go({v:'inventory',tab:'stock'})});
+ assert.deepEqual(await page.evaluate(()=>[stockBalance('stock'),stockDeficit('stock'),stockMoves('stock').filter(m=>m.amount===-8).length]),[0,6,2]);
+ const card=page.locator('[data-product-id=stock]');assert.match(await card.locator('[data-stock-deficit]').innerText(),/6 Stück/);await page.evaluate(()=>tab('today'));await page.locator('[data-stock-conflict]').waitFor();await page.evaluate(()=>go({v:'inventory',tab:'stock'}));
+ await card.getByRole('button',{name:'Bestand korrigieren',exact:true}).first().click();await page.locator('.overlay [name=amount]').fill('0');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[stockBalance('stock'),stockDeficit('stock'),stockMoves('stock').filter(m=>m.amount===-8).length]),[0,0,2]);
+}));
+test('1.0.52 room climate measurement can be removed after confirmation',()=>isolated(async page=>{
+ await page.evaluate(()=>editRoomMeasurement());await page.locator('.overlay [name=temp]').fill('24');await page.locator('.overlay [name=rh]').fill('45');await saveSheet(page);await page.evaluate(()=>go({v:'roomClimate'}));await page.locator('[data-room-measurement]').getByRole('button',{name:'Bearbeiten'}).click();
+ await page.locator('[data-remove-room-measurement]').click();await answerDialog(page,'no');assert.equal(await page.evaluate(()=>roomMeasurements().length),1);
+ await page.locator('[data-remove-room-measurement]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'hidden'});await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>roomMeasurements().length),0);
+}));
+test('1.0.52 strain rename keeps microscope group and individual history',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const p={...get('plant'),strain:'Altname'},st={id:'strain1',type:'strain',name:'Altname'};await putFormItems([p,st,{id:'micro-old',type:'microscopy',envId:'a',strainKey:'altname',plantIds:['plant'],captured:nowLocal(),created:new Date().toISOString(),photos:[],original:'photo-1',thumb:'photo-1'}]);editStrain(get('strain1'))});
+ await page.locator('.overlay [name=name]').fill('Neuname');await saveSheet(page);await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(await page.evaluate(()=>[get('plant').strain,strainMicroscopy('a',microStrainKey(get('plant'))).length,microscopyOf('plant').length,get('micro-old').strainKey]),['Neuname',1,1,'neuname']);
 }));
 
 (async () => {
