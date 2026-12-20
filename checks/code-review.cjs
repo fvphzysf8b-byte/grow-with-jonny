@@ -1508,14 +1508,16 @@ test('Harvest cleanup is tent-scoped and waits for the last plant', () => isolat
  assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean' && t.envId === 'b').length), 2);
 }));
 
-test('Drying tent actions are limited to climate and jars on cards and in tent context', () => isolated(async page => {
+test('Drying tent actions offer climate, jars, photo and note on cards and in tent context', () => isolated(async page => {
  await page.setViewportSize({width:320,height:760});
  const card=page.locator('.ecard[data-tent-kind="dry"] .eqa');
  const jar={name:/Pflanzen ins Glas/},climate={name:/Klima/};
  const assertActions=async group=>{
-  assert.equal(await group.getByRole('button').count(),2);
+  assert.equal(await group.getByRole('button').count(),4);
   assert.equal(await group.getByRole('button',climate).count(),1);
   assert.equal(await group.getByRole('button',jar).count(),1);
+  assert.equal(await group.getByRole('button',{name:'Foto',exact:true}).count(),1);
+  assert.equal(await group.getByRole('button',{name:'Notiz',exact:true}).count(),1);
   assert.ok(await group.evaluate(el=>el.scrollWidth<=el.clientWidth));
  };
  await assertActions(card);
@@ -1537,6 +1539,20 @@ test('Drying tent actions are limited to climate and jars on cards and in tent c
   assert.equal(await page.locator('.overlay .hrow[data-pid="plant"] .chk.on').count(),1);
   await page.locator('.overlay [data-x]').click();
  }
+ await page.locator('.tbplus').click();
+ await page.locator('.pgrid [data-k=note]').click();
+ const note=page.locator('.overlay [name=note]');
+ await page.waitForFunction(()=>document.activeElement?.name==='note');
+ await note.fill('Kontrollnotiz im Trockenzelt');
+ await saveSheet(page);
+ const png=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/png').split(',')[1]);
+ await page.locator('.eqa.dry-tent-actions [data-action=photo]').click();
+ await page.locator('.overlay #phs input[type=file]').setInputFiles({name:'trockenzelt.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await page.locator('.overlay #phs .ph').waitFor();
+ await saveSheet(page);
+ const entries=await page.evaluate(()=>logsOfEnv('dry').map(l=>({plantIds:l.plantIds,note:l.note,photos:l.photos.length})));
+ assert.ok(entries.some(l=>l.note==='Kontrollnotiz im Trockenzelt'&&l.plantIds.includes('plant')));
+ assert.ok(entries.some(l=>l.photos===1&&l.plantIds.includes('plant')));
 }));
 
 test('Harvest cleanup in a drying tent waits for the last plant going into jars', () => isolated(async page => {

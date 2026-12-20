@@ -1036,8 +1036,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.45';
-const APP_BUILD=129;
+const APP_VERSION='1.0.47';
+const APP_BUILD=131;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1336,7 +1336,9 @@ const JAR_PLANTS_LABEL='Pflanzen ins Glas';
 function hasDryingPlants(envId){return plantsIn(envId).some(p=>curPhase(p).k==='drying')}
 function dryTentQuick(e,plantId){
  const context=plantId?{envId:e.id,plantIds:[plantId]}:{envId:e.id};
- return `<div class="eqa dry-tent-actions"><button data-action="climate" onclick="${invCall('quickClimate',e.id)}">🌡️ Klima</button><button data-color="harvest" onclick="${invCall('stageFlow','curing',context)}" ${hasDryingPlants(e.id)?'':'disabled'}>🫙 ${JAR_PLANTS_LABEL}</button></div>`;
+ return `<div class="eqa dry-tent-actions"><button data-action="climate" onclick="${invCall('quickClimate',e.id)}">🌡️ Klima</button><button data-color="harvest" onclick="${invCall('stageFlow','curing',context)}" ${hasDryingPlants(e.id)?'':'disabled'}>🫙 ${JAR_PLANTS_LABEL}</button>
+ <button data-action="photo" onclick="${invCall('editLog',{...context,acts:['photo']})}">📷 Foto</button>
+ <button data-action="note" onclick="${invCall('editLog',{...context,focusNote:true})}">📝 Notiz</button></div>`;
 }
 function envQuick(e){return e.kind==='dry'?dryTentQuick(e):`<div class="eqa"><button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button></div>`;}
 function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry';
@@ -2418,7 +2420,7 @@ function stageFlow(phase,c={}){
 
 /* ================= Plus-Menü & Klima ================= */
 async function plusMenu(){const c=ctx(),dry=get(c.envId)?.kind==='dry';
- const items=dry?[['env','🌡️','Klima'],['curing','🫙',JAR_PLANTS_LABEL]]:[['feed','🧪','Düngen'],['env','🌡️','Klima'],['light','💡','Licht einstellen'],['photo','📷','Foto'],['train','✂️','Training'],['transplant','🪴','Umtopfen'],['measure','📏','Messen'],['problem','🐛','Problem'],['note','📝','Notiz'],['harvest','🌾','Ernten'],['task','🔔','Erinnerung'],['plant','🌱','Pflanze']];
+ const items=dry?[['env','🌡️','Klima'],['curing','🫙',JAR_PLANTS_LABEL],['photo','📷','Foto'],['note','📝','Notiz']]:[['feed','🧪','Düngen'],['env','🌡️','Klima'],['light','💡','Licht einstellen'],['photo','📷','Foto'],['train','✂️','Training'],['transplant','🪴','Umtopfen'],['measure','📏','Messen'],['problem','🐛','Problem'],['note','📝','Notiz'],['harvest','🌾','Ernten'],['task','🔔','Erinnerung'],['plant','🌱','Pflanze']];
  const k=await dialog(`<div class="pgrid${dry?' dry-tent-actions':''}">${items.map(([k,i,l])=>`<button data-k="${k}" ${k==='curing'?`data-color="harvest" ${hasDryingPlants(c.envId)?'':'disabled'}`:''}><span>${i}</span>${l}</button>`).join('')}</div><button class="btn" data-k="">Abbrechen</button>`);
  if(!k)return;if(!envs().length&&k!=='task'){toast('Lege zuerst deine Zelte an');tab('garden');return}
  if(k==='env')return quickClimate(c.envId);
@@ -2427,7 +2429,7 @@ async function plusMenu(){const c=ctx(),dry=get(c.envId)?.kind==='dry';
  if(k==='harvest')return stageFlow('drying',c);
  if(k==='task')return editTask(null,c.envId);
  if(k==='plant')return editPlant(null,c.envId&&get(c.envId).kind!=='dry'?c.envId:null);
- editLog({...c,acts:k==='note'?[]:[k]})}
+ editLog({...c,acts:k==='note'?[]:[k],focusNote:dry&&k==='note'})}
 function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid=envId||es[0].id;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>🌡️ Klima</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Zelt</div><div class="chips" id="qenv">${es.map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${e.kind==='dry'?'🍂':'⛺'} ${esc(e.name)}</button>`).join('')}</div>
