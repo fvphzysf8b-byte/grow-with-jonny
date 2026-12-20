@@ -151,7 +151,7 @@ test('Direct task actions and plain reminders can complete and undo', () => isol
     await put({ id: 'mix', type: 'mix', name: 'Testmix', items: [{ name: 'Testdünger', dose: 2, unit: 'ml/L' }] });
     await put({ id: 'direct', type: 'task', title: 'Düngen', act: 'feed', envId: 'a', mixId: 'mix', done: false });
     await put({ id: 'plain', type: 'task', title: 'Kontrolle', done: false, due: ymd(), repeat: 1 });
-    toggleTask('direct'); toggleTask('plain');
+    await toggleTask('direct'); await toggleTask('plain');
   });
   assert.ok(await page.evaluate(() => get('direct').done && get(get('direct').logId)?.mixName === 'Testmix'));
   assert.ok(await page.evaluate(() => get('plain').done && get(get('plain').nextId)?.due === addDays(ymd(), 1)));
@@ -962,7 +962,7 @@ test('Header reminders remain editable and repeating tasks advance after complet
  await upcomingHeaderFixture(page);const row=()=>page.locator('.header-task-panel .task').filter({hasText:'Schädlingskontrolle'});
  await row().locator('.grow1').click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'🔍 Schädlingskontrolle');
  await page.locator('.overlay [data-x]').click();await row().locator('.chk').click();
- assert.equal(await page.evaluate(()=>get('inspect').done),true);
+ await page.waitForFunction(()=>get('inspect').done===true);
  assert.ok(await page.evaluate(()=>{const t=get(get('inspect').nextId);return t&&!t.done&&t.due===addDays(ymd(),4)}));
  assert.equal(await row().count(),0,'The repeat lies beyond the three-day upcoming window');
  await page.locator('.header-task-heading button').click();assert.match(await page.locator('.overlay .shead').innerText(),/Neue Erinnerung/);
@@ -2631,6 +2631,40 @@ test('Microscopy 17.12: deleting a plant removes its own microscopy and archive,
  assert.equal(await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,200));return !!(await getPhoto('grp-o'))}),false);
 }));
 
+test('Code-Prüfung 20.12: reminders save atomically on the current state', () => isolated(async page => {
+  // Wiederholung: Erledigt-Stand und nächste Erinnerung entstehen gemeinsam oder gar nicht
+  const failed = await page.evaluate(async () => {
+    await put({ id: 'rep', type: 'task', title: 'Kontrolle', done: false, due: ymd(), repeat: 7 });
+    const real = window.putFormItems; window.putFormItems = async () => { throw new Error('Quota'); };
+    try { await toggleTask('rep'); } finally { window.putFormItems = real; }
+    return { done: get('rep').done, nextId: get('rep').nextId || null, tasks: all('task').length };
+  });
+  assert.deepEqual(failed, { done: false, nextId: null, tasks: 1 }, 'Fehlgeschlagenes Speichern verändert die Erinnerung nicht');
+  const ok = await page.evaluate(async () => { await toggleTask('rep'); const t = get('rep'); return { done: t.done, nextOk: get(t.nextId)?.due === addDays(ymd(), 7), tasks: all('task').length }; });
+  assert.deepEqual(ok, { done: true, nextOk: true, tasks: 2 });
+  // Formular baut auf dem aktuellen Stand auf: auf einem anderen Gerät erledigt bleibt erledigt
+  await page.evaluate(async () => { await put({ id: 'edit', type: 'task', title: 'Alt', done: false, due: ymd() }); editTask(get('edit')); });
+  await page.locator('.overlay [name=title]').fill('Neu');
+  await page.evaluate(async () => { await put({ ...get('edit'), done: true, logId: null }); });
+  await saveSheet(page);
+  assert.deepEqual(await page.evaluate(() => ({ title: get('edit').title, done: get('edit').done })), { title: 'Neu', done: true });
+  // Während das Formular offen ist gelöscht: nichts wiederherstellen, Formular bleibt offen
+  await page.evaluate(async () => { await put({ id: 'gone', type: 'task', title: 'Weg', done: false }); editTask(get('gone')); await del('gone'); });
+  await page.locator('.overlay [data-s]').click();
+  await page.locator('.toast:has-text("inzwischen gelöscht")').waitFor();
+  assert.equal(await page.evaluate(() => get('gone')), undefined);
+  assert.equal(await page.locator('.overlay [name=title]').count(), 1);
+}));
+test('Code-Prüfung 20.12: service worker installs the shell bypassing the HTTP cache', async () => {
+  const listeners = {}; let added = [];
+  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
+  class FakeRequest { constructor(url, init = {}) { this.url = url; this.cache = init.cache; } }
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), { self: worker, URL, Promise, Request: FakeRequest, caches: { open: async () => ({ addAll: async list => { added = list; } }) } });
+  let wait; listeners.install({ waitUntil: p => wait = p }); await wait;
+  assert.ok(added.length > 50);
+  assert.ok(added.every(r => r instanceof FakeRequest && r.cache === 'reload'), 'Jede Shell-Datei frisch vom Server');
+  assert.ok(added.some(r => r.url === './room-climate.js'));
+});
 test('Harvest 1.0.51: mixed harvest, stable charge, weight correction, bulk archive and review',()=>isolated(async page=>{
  await page.evaluate(async()=>{
   const date=addDays(ymd(),-40);
