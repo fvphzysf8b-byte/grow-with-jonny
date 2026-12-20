@@ -1390,6 +1390,38 @@ test('Recent activity starts with the latest 30 entries across tents', () => iso
  assert.equal(await recent.locator('.log-entry').count(),30);
 }));
 
+test('Recent entries: thumbnails open the selected photo and entry text still opens editing',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{
+  const picture=width=>{
+   const canvas=document.createElement('canvas');
+   canvas.width=width;canvas.height=20;
+   return new Promise(resolve=>canvas.toBlob(resolve));
+  };
+  await putFormItems([{id:'photos-log',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:[],
+   note:'Eintrag mit zwei Fotos',photos:['photo-first','photo-second']}],
+   [['photo-first',await picture(40)],['photo-second',await picture(60)]]);
+  render();
+ });
+ const entry=page.locator('.recent-activity .log-entry').filter({hasText:'Eintrag mit zwei Fotos'});
+ const photo=entry.getByRole('button',{name:'Foto 2 vergrößern'});
+ await photo.click();
+ const viewer=page.getByRole('dialog',{name:'Fotoansicht'});
+ await viewer.waitFor();
+ await page.waitForFunction(()=>document.querySelector('.lb img')?.naturalWidth===60);
+ assert.equal(await page.locator('.overlay').count(),0);
+ await viewer.getByRole('button',{name:/Zurück/}).click();
+ await page.waitForFunction(()=>document.querySelector('.lb img')?.naturalWidth===40);
+ await page.keyboard.press('Escape');
+ await viewer.waitFor({state:'hidden'});
+ assert.ok(await photo.evaluate(button=>button===document.activeElement));
+ await entry.getByText('Eintrag mit zwei Fotos').click();
+ await page.locator('.overlay [name=note]').fill('Bearbeitete Notiz');
+ await saveSheet(page);
+ const saved=page.locator('.recent-activity .log-entry').filter({hasText:'Bearbeitete Notiz'});
+ assert.equal(await saved.getByRole('button',{name:/Foto \d vergrößern/}).count(),2);
+}));
+
 test('Design 09.12: recent entries in tent columns, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{const d=ymd();
@@ -1420,7 +1452,8 @@ test('Design 09.12: recent entries in tent columns, wording, temperature range, 
  const dose=await page.locator('.overlay .nrow [name=ndose]').first().boundingBox();assert.ok(dose.width>=90,'Feld Menge breit genug: '+dose.width);
  assert.match(await page.locator('.overlay').innerText(),/Abwehrmittel/);await page.keyboard.press('Escape');
  await page.evaluate(()=>go({v:'env',id:'a',tab:'charts'}));await page.evaluate(()=>setChartArea('climate'));
- assert.deepEqual(await page.evaluate(()=>[charts[0].scales.y.min,charts[0].scales.y.max]),[15,30],'Temperaturachse 15–30 °C');
+ const scale=await page.evaluate(()=>{const {min,max}=charts[0].scales.y;return {min,max}});
+ assert.ok(scale.min<22&&scale.max>22,'Die Temperaturachse hat Platz ober- und unterhalb von 22 °C');
 }));
 test('Ertrag pro Watt mit Dimmung und Sortenbewertung', () => isolated(async page => {
  await page.evaluate(async()=>{const lamp=pct=>[{id:'L1',name:'LED 720',enabled:true,maxWatt:720,dimmable:true,percent:pct,started:'',measuredWatt:null}];

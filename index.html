@@ -100,8 +100,13 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .eline{margin-top:6px;font-size:14px}
 .eline .k{color:var(--muted)}
 .enote{margin-top:8px;font-size:14px;color:var(--muted);white-space:pre-wrap}
-.strip{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
-.strip img{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:var(--card2)}
+.log-entry:not(.climate-day){padding:0}
+.log-entry-edit{display:block;width:100%;padding:12px 14px;text-align:left;border-radius:inherit}
+.log-entry-edit .enote{display:block}
+.strip{display:flex;gap:6px;margin:0 14px 12px;overflow-x:auto}
+.strip button{width:84px;height:84px;flex:none;border-radius:10px;background:var(--card2)}
+.strip img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.strip button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 /* plants */
 .pcard{display:flex;width:100%;text-align:left;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;margin-bottom:8px}
 .pthumb{width:64px;height:64px;border-radius:14px;background:var(--card2);flex:none;display:grid;place-items:center;font-size:28px;overflow:hidden}
@@ -1042,8 +1047,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.48';
-const APP_BUILD=132;
+const APP_VERSION='1.0.49';
+const APP_BUILD=133;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1663,9 +1668,17 @@ function logLines(l,showClimateLight=true){const L=[],k=a=>`<span class="k">${a}
 function logCard(l,cx){const e=get(l.envId),ps=(l.plantIds||[]).map(get).filter(Boolean);const who=[];
  if(cx==='all'&&e)who.push(`<span class="pill">${esc(e.name)}</span>`);
  if(cx!=='plant'){if(ps.length>3)who.push(`<span class="pill">${ps.length} Pflanzen</span>`);else ps.forEach(p=>who.push(`<span class="pill">${esc(p.name)}</span>`))}
- const icons=(l.acts||[]).map(a=>logActionIcon(l,a)).join('')+((l.photos||[]).length?'📷':'')+(l.note?'📝':'');
- return `<button data-color="action" class="entry log-entry" onclick="editLog(get('${l.id}'))"><div class="etop"><span class="etime">${l.date.slice(11,16)}</span><span class="eicons" role="img" aria-label="${esc(logLabel(l))}">${icons}</span><span class="grow1"></span><span class="plist">${who.join('')}</span></div>
- ${logLines(l).map(x=>`<div class="eline">${x}</div>`).join('')}${l.note?`<div class="enote">${esc(l.note)}</div>`:''}${(l.photos||[]).length?`<div class="strip">${l.photos.map(id=>img(id)).join('')}</div>`:''}</button>`}
+ const photos=l.photos||[],icons=(l.acts||[]).map(a=>logActionIcon(l,a)).join('')+(photos.length?'📷':'')+(l.note?'📝':'');
+ return `<article data-color="action" class="entry log-entry">
+ <button class="log-entry-edit" type="button" onclick="editLog(get(${esc(JSON.stringify(l.id))}))"><span class="etop"><span class="etime">${l.date.slice(11,16)}</span><span class="eicons" role="img" aria-label="${esc(logLabel(l))}">${icons}</span><span class="grow1"></span><span class="plist">${who.join('')}</span></span>
+ ${logLines(l).map(x=>`<span class="eline">${x}</span>`).join('')}${l.note?`<span class="enote">${esc(l.note)}</span>`:''}</button>
+ ${photos.length?`<div class="strip">${photos.map((id,i)=>`<button type="button" aria-label="Foto ${i+1} vergrößern" onclick="${invCall('openLogPhoto',l.id,i)}">${img(id)}</button>`).join('')}</div>`:''}</article>`}
+function openLogPhoto(id,index){
+ const log=get(id);
+ if(!log?.photos?.[index])return;
+ const cap=fmtDay(log.date.slice(0,10))+' · '+log.date.slice(11,16);
+ lightbox(log.photos.map(photo=>({id:photo,cap})),index);
+}
 function gallery(list,p){if(!list.length)return `<div class="empty"><div class="big">📷</div>Noch keine Fotos.</div>`;
  const lim=R.glim||PAGE,shown=list.slice(0,lim);
  window._lb=shown.map(x=>({id:x.id,cap:fmtDay(x.date)+(p&&x.date.slice(0,10)>=plantStart(p)?' · Tag '+ageAt(p,x.date.slice(0,10)).age:'')}));
@@ -2634,7 +2647,7 @@ function prepareModal(scope,label){const previous=document.activeElement;modalFo
 function restoreModalFocus(scope){const previous=modalFocus.get(scope);if(previous?.isConnected)previous.focus({preventScroll:true});modalFocus.delete(scope)}
 function openOverlay(html){const o=document.createElement('div');o.className='overlay';o.innerHTML=html;document.body.appendChild(o);document.body.style.overflow='hidden';document.body.classList.add('modal');const x=$('[data-x]',o);if(x)x.onclick=()=>closeOverlay(o);prepareModal(o,$('.shead b',o)?.textContent.trim());return o}
 function closeOverlay(o){o.remove();restoreModalFocus(o);if(!$('.overlay')){document.body.style.overflow='';document.body.classList.remove('modal')}}
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=$$('.dlgbg').pop();if(d){d.click();return}const lb=$$('.lb').pop();if(lb){lb.remove();return}const o=$$('.overlay').pop();if(o){const x=$('[data-x]',o);x&&x.click()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=$$('.dlgbg').pop();if(d){d.click();return}const lb=$$('.lb').pop();if(lb){$('[data-c]',lb).click();return}const o=$$('.overlay').pop();if(o){const x=$('[data-x]',o);x&&x.click()}});
 function dialog(inner){return new Promise(res=>{const bg=document.createElement('div');bg.className='dlgbg';bg.innerHTML=`<div class="dlg">${inner}</div>`;document.body.appendChild(bg);prepareModal($('.dlg',bg));
  bg.onclick=e=>{const b=e.target.closest('[data-k]');if(b||e.target===bg){bg.remove();restoreModalFocus($('.dlg',bg));res(b?b.dataset.k:null)}}})}
 async function confirmDlg(text,ok,danger){return(await dialog(`<p>${text}</p><button class="btn ${danger?'danger':'primary'}" data-k="ok">${ok}</button><button class="btn" data-k="no">Abbrechen</button>`))==='ok'}
@@ -2642,9 +2655,23 @@ function sheetMenu(opts){return dialog(`<div class="menu">${opts.map(([k,l,c])=>
 let tt;function toast(m,actions){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t)}t.textContent='';const sp=document.createElement('span');sp.textContent=m;t.appendChild(sp);
  (actions||[]).forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{t.remove();f()};t.appendChild(b)});clearTimeout(tt);tt=setTimeout(()=>t.remove(),actions?5000:2200)}
 function lightbox(list,i){const o=document.createElement('div');o.className='lb';document.body.appendChild(o);
- const draw=async()=>{o.innerHTML=`<div class="bar"><button class="ib" data-c aria-label="Foto schließen">✕</button><div class="cap">${esc(list[i].cap)}</div><span class="tiny muted">${i+1}/${list.length}</span></div><div class="imgw"><img alt=""></div><div class="bar" style="padding-bottom:calc(10px + var(--sab))"><button class="btn grow1" data-p ${i?'':'disabled'}>‹ Zurück</button><button class="btn grow1" data-n ${i<list.length-1?'':'disabled'}>Weiter ›</button></div>`;
-  $('img',o).src=await photoURL(list[i].id);$('[data-c]',o).onclick=()=>o.remove();$('[data-p]',o).onclick=()=>{if(i>0){i--;draw()}};$('[data-n]',o).onclick=()=>{if(i<list.length-1){i++;draw()}}};
- let sx=null;o.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});o.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(dx<-50&&i<list.length-1){i++;draw()}else if(dx>50&&i>0){i--;draw()}});draw()}
+ const draw=async()=>{
+  const focused=o.contains(document.activeElement);
+  const photo=list[i];
+  o.innerHTML=`<div class="bar"><button class="ib" data-c aria-label="Foto schließen">✕</button><div class="cap">${esc(photo.cap)}</div><span class="tiny muted">${i+1}/${list.length}</span></div><div class="imgw"><img alt="Foto ${i+1} von ${list.length}"></div><div class="bar" style="padding-bottom:calc(10px + var(--sab))"><button class="btn grow1" data-p ${i?'':'disabled'}>‹ Zurück</button><button class="btn grow1" data-n ${i<list.length-1?'':'disabled'}>Weiter ›</button></div>`;
+  const image=$('img',o),close=$('[data-c]',o);
+  close.onclick=()=>{o.remove();restoreModalFocus(o)};
+  $('[data-p]',o).onclick=()=>{if(i>0){i--;draw()}};
+  $('[data-n]',o).onclick=()=>{if(i<list.length-1){i++;draw()}};
+  if(focused)close.focus({preventScroll:true});
+  const url=await photoURL(photo.id).catch(()=>null);
+  if(!image.isConnected)return;
+  if(url)image.src=url;
+  else image.replaceWith('Foto derzeit nicht verfügbar.');
+ };
+ let sx=null;o.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});o.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(dx<-50&&i<list.length-1){i++;draw()}else if(dx>50&&i>0){i--;draw()}});
+ draw();prepareModal(o,'Fotoansicht');
+}
 
 /* ================= Cloud-Sync (Supabase, Server in Frankfurt) ================= */
 const SB_URL='https://metezpitwrudpzgroqzm.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ldGV6cGl0d3J1ZHB6Z3JvcXptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMDAzNDEsImV4cCI6MjExMDg3NjM0MX0.-yBgeiUP-Le0HbaWeGx2loTczUJOsmMB9ONzz24MBCg';
