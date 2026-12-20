@@ -452,6 +452,36 @@
       "sourceUrl": "https://gcdn.picsart.com/pipeline-output/f6c3dc22-12c6-44cb-8884-003980c830a2.png",
       "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
       "processing": "Technical alpha-bound trim (threshold 16 for bounds only), centered with 4px minimum padding, downsampled to 128x128 WebP, quality 92, preserving alpha."
+    },
+    {
+      "file": "airPurifier.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-20",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/b0cd8b91-7721-4f64-a8ff-295cb912eee0.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "processing": "Alpha trimmed and centered on a 128x128 WebP, quality 92, preserving transparency."
+    },
+    {
+      "file": "electricPump.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-20",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/af02a5b1-586f-4417-856d-035494286d54.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "processing": "Alpha trimmed and centered on a 128x128 WebP, quality 92, preserving transparency."
+    },
+    {
+      "file": "meter.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-20",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/22a16804-866d-42e6-8978-d6208cea11bf.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
+      "processing": "Alpha trimmed and centered on a 128x128 WebP, quality 92, preserving transparency."
     }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",

@@ -1,6 +1,16 @@
 /* Room work has a separate history and never creates plant/tent diary entries. */
 function roomLogEntries(){return viewCached('roomLogEntries',()=>{const entries=all('roomLog'),logged=new Set(entries.map(l=>l.todoId)),legacy=roomTodos().filter(t=>t.done&&t.doneAt&&!t.roomLogId&&!logged.has(t.id)).map(t=>({id:'legacy:'+t.id,type:'roomLog',title:t.title,category:t.category,note:t.note,date:t.doneAt,todoId:t.id,legacy:true}));return [...entries,...legacy].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.id.localeCompare(b.id))}).slice()}
-function roomTodoTabs(filter){const todos=roomTodos();return `<div class="tabs" aria-label="Aufgabenstatus">${[['open','Offen'],['done','Erledigt'],['archive','Archiv'],['log','Logbuch']].map(([key,title])=>`<button class="tab ${filter===key?'on':''}" data-color="${key==='open'?'action':'note'}" onclick="R.todoFilter='${key}';render()">${title} · ${key==='log'?roomLogEntries().filter(l=>!l.archived).length:todos.filter(t=>key==='archive'?t.archived:!t.archived&&(key==='done'?t.done:!t.done)).length}</button>`).join('')}</div>`}
+function roomTodoTabs(filter){
+ const todos=roomTodos();
+ const options=[
+  ['open','Offen',todos.filter(t=>!t.archived&&!t.done).length],
+  ['done','Erledigt',todos.filter(t=>!t.archived&&t.done).length],
+  ['archive','Archiv',todos.filter(t=>t.archived).length],
+  ['log','Logbuch',roomLogEntries().filter(l=>!l.archived).length],
+  ['equipment','Ausrüstung']
+ ];
+ return `<div class="tabs room-tabs" aria-label="Growraum">${options.map(([key,label,count])=>`<button class="tab ${filter===key?'on':''}" data-color="${key==='open'?'action':'note'}" onclick="R.todoFilter='${key}';render()">${label}${count!=null?' · '+count:''}</button>`).join('')}</div>`;
+}
 function roomCompletionRecords(t,done){
  const next={...t,done,doneAt:done?nowLocal():null};
  if(done){const cycle=(Number(t.roomLogCycle)||0)+1,id='room-log:'+t.id+':'+cycle;next.roomLogCycle=cycle;next.roomLogId=id;return[next,{id,type:'roomLog',todoId:t.id,source:'task',title:t.title,category:t.category||'Sonstiges',note:t.note||'',date:next.doneAt,created:new Date().toISOString(),cancelled:false}]}

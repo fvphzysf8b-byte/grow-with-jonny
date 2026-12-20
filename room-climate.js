@@ -81,7 +81,10 @@ function vRoomClimate() {
   const limit = R.roomClimateLimit || 20;
   const data = chartPoints(measurements, entry => entry[metric]);
   return head('Growraum-Klima') + `<div class="wrap room-climate">
-    <button class="btn primary" data-new-room-measurement onclick="editRoomMeasurement()">+ Messung eintragen</button>
+    <div class="row room-climate-actions">
+      <button class="btn primary" data-new-room-measurement onclick="editRoomMeasurement()">+ Messung eintragen</button>
+      <button class="btn" type="button" onclick="go({v:'roomTodos',todoFilter:'equipment'})">${picsartIcon('tools')} Ausrüstung</button>
+    </div>
     ${chartPeriodControls(days)}
     <div class="chart-controls">
       <label class="field"><span>Messwert</span><select data-chart-metric aria-label="Messwert" onchange="setChartMetric(this.value)">

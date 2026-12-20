@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -2104,6 +2104,66 @@ test('Room log: old completed tasks are read-only history and layouts fit light/
  }
 }));
 
+
+test('Room equipment: navigation, editing, reload and archive keep devices in the grow room',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ const openEquipment=async()=>{
+  await page.evaluate(()=>tab('more'));
+  await page.locator('[data-room-link]').click();
+  await page.getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ };
+ await openEquipment();
+ assert.match(await page.locator('.page-header h1').innerText(),/Growraum-Ausrüstung/);
+ await page.getByRole('button',{name:'+ Gerät hinzufügen',exact:true}).click();
+ const form=page.locator('.overlay');
+ await form.locator('[name=name]').fill('Entfeuchter');
+ await form.locator('[name=category]').selectOption('dehum');
+ await form.locator('[name=model]').fill('Modell 200');
+ await form.locator('[name=location]').fill('Neben der Tür');
+ await form.locator('[name=note]').fill('Kondensatbehälter wöchentlich leeren');
+ await saveSheet(page);
+ const row=page.locator('[data-room-equipment]');
+ assert.match(await row.innerText(),/Modell 200.*Neben der Tür/);
+ assert.match(await row.innerText(),/Kondensatbehälter/);
+ assert.equal(await row.locator('[data-symbol="dehum"]').count(),1);
+ assert.equal(await page.evaluate(()=>get('a').equipment),undefined);
+ assert.equal(await page.evaluate(()=>outbox.has('i:'+roomEquipment()[0].id)),true);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.reload();
+ await openEquipment();
+ await row.click();
+ await form.locator('[name=location]').fill('An der Rückwand');
+ await saveSheet(page);
+ assert.match(await row.innerText(),/An der Rückwand/);
+ await row.click();
+ await form.getByRole('button',{name:'Gerät archivieren'}).click();
+ await form.waitFor({state:'hidden'});
+ assert.equal(await row.count(),0);
+ await page.locator('[data-room-equipment-archive]').click();
+ await row.click();
+ await form.getByRole('button',{name:'Gerät wiederherstellen'}).click();
+ await form.waitFor({state:'hidden'});
+ await page.locator('[data-room-equipment-archive]').click();
+ assert.match(await row.innerText(),/An der Rückwand/);
+ assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/"\.\/room-equipment\.js"/);
+}));
+
+test('Room equipment: climate shortcut opens the room list with the three new equipment icons',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.locator('.header-room-climate').click();
+ await page.locator('.room-climate-actions').getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ assert.match(await page.locator('.page-header h1').innerText(),/Growraum-Ausrüstung/);
+ for(const [category,label] of [['airPurifier','Raumluftfilter'],['electricPump','Elektrische Wasserpumpe'],['meter','Messgeräte']]){
+  await page.getByRole('button',{name:'+ Gerät hinzufügen',exact:true}).click();
+  await page.locator('.overlay [name=name]').fill(label);
+  await page.locator('.overlay [name=category]').selectOption({label});
+  await saveSheet(page);
+  const icon=page.locator(`[data-room-equipment] [data-symbol="${category}"]`);
+  assert.equal(await icon.evaluate(async img=>{await img.decode();return img.naturalWidth}),128);
+ }
+ await page.getByRole('button',{name:'Zurück',exact:true}).first().click();
+ assert.equal(await page.locator('.room-climate').count(),1);
+}));
 
 test('Room climate: header opens manual measurements, validates input and survives reload',()=>isolated(async page=>{
  const header=page.locator('.page-header .header-room-climate');
