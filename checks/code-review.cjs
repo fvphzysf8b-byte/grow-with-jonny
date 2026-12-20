@@ -1508,6 +1508,37 @@ test('Harvest cleanup is tent-scoped and waits for the last plant', () => isolat
  assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean' && t.envId === 'b').length), 2);
 }));
 
+test('Drying tent actions are limited to climate and jars on cards and in tent context', () => isolated(async page => {
+ await page.setViewportSize({width:320,height:760});
+ const card=page.locator('.ecard[data-tent-kind="dry"] .eqa');
+ const jar={name:/Pflanzen ins Glas/},climate={name:/Klima/};
+ const assertActions=async group=>{
+  assert.equal(await group.getByRole('button').count(),2);
+  assert.equal(await group.getByRole('button',climate).count(),1);
+  assert.equal(await group.getByRole('button',jar).count(),1);
+  assert.ok(await group.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ };
+ await assertActions(card);
+ assert.equal(await card.getByRole('button',jar).isEnabled(),false);
+ await page.evaluate(async()=>{
+  await put({...get('plant'),envId:'dry',phases:{drying:addDays(ymd(),-2)}});
+  render();
+ });
+ assert.equal(await card.getByRole('button',jar).isEnabled(),true);
+ await card.getByRole('button',climate).click();
+ assert.equal(await page.locator('.overlay [data-env="dry"].on').count(),1);
+ await page.locator('.overlay [data-x]').click();
+ for(const route of [{v:'env',id:'dry'},{v:'plant',id:'plant'}]){
+  await page.evaluate(route=>go(route),route);
+  await assertActions(page.locator('.eqa.dry-tent-actions'));
+  await page.locator('.tbplus').click();
+  await assertActions(page.locator('.pgrid'));
+  await page.locator('.pgrid').getByRole('button',jar).click();
+  assert.equal(await page.locator('.overlay .hrow[data-pid="plant"] .chk.on').count(),1);
+  await page.locator('.overlay [data-x]').click();
+ }
+}));
+
 test('Harvest cleanup in a drying tent waits for the last plant going into jars', () => isolated(async page => {
  await page.evaluate(async () => {
   await put({ id:'dry2', type:'env', kind:'dry', name:'Zweites Trockenzelt' });
@@ -1516,13 +1547,14 @@ test('Harvest cleanup in a drying tent waits for the last plant going into jars'
   }
   go({v:'env',id:'dry',tab:'plants'});
  });
- await page.getByRole('button',{name:/Ins Glas/}).click();
+ await page.getByRole('button',{name:/Pflanzen ins Glas/}).click();
+ assert.equal(await page.locator('.overlay .hrow[data-pid="drying3"]').count(),0);
  await page.locator('.hrow[data-pid="drying2"] .chk').click();
  await saveSheet(page);
  assert.equal(await page.evaluate(() => get('drying1').envId), null);
  assert.equal(await page.evaluate(() => get('drying2').envId), 'dry');
  assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean').length), 0);
- await page.getByRole('button',{name:/Ins Glas/}).click();
+ await page.getByRole('button',{name:/Pflanzen ins Glas/}).click();
  await saveSheet(page);
  assert.deepEqual(await page.evaluate(() => all('task').filter(t => t.act === 'clean').map(t => [t.envId,t.due,t.done])),
   [['dry',await page.evaluate(() => ymd()),false]]);

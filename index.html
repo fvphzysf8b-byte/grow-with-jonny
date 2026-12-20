@@ -674,6 +674,9 @@ select[hidden]{display:none!important}
 .tent-light-line,.tent-details-line{display:block}
 .tent-details-line{margin-top:3px;color:var(--muted);font-weight:600}
 .ecard>.eqa{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.eqa.dry-tent-actions,.pgrid.dry-tent-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dry-tent-actions button{white-space:normal;min-height:44px}
+.dry-tent-actions button:disabled{opacity:.5;cursor:default}
 .ecard>.eqa button{min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;padding:8px 4px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .ecard>.eqa button>.ui-symbol{width:23px;height:23px;vertical-align:0}
 .ecard>.eqa button>.climate-humidity{width:16px;height:22px;margin-left:-3px;margin-right:0}
@@ -1033,8 +1036,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.44';
-const APP_BUILD=128;
+const APP_VERSION='1.0.45';
+const APP_BUILD=129;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1329,7 +1332,13 @@ function envTone(e){if(['teal','indigo','olive','steel','brown'].includes(e.colo
 function envMeta(e){const dry=e.kind==='dry';
  const light=!dry&&e.schedule?'☀️ '+esc(e.schedule)+(e.lightOn&&e.lightOff?' ('+esc(e.lightOn)+'–'+esc(e.lightOff)+') · jetzt '+(lightAt(e,ymd()+'T'+nowTime())==='on'?'☀️ an':'🌙 aus'):''):'';
  return light?'<span class="tent-light-line">'+light+'</span>':'';}
-function envQuick(e){const dry=e.kind==='dry';return `<div class="eqa">${dry?'':`<button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button>`}<button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?`<button data-action="note" onclick="editLog({envId:'${e.id}'})">📝 Notiz</button>`:''}</div>`}
+const JAR_PLANTS_LABEL='Pflanzen ins Glas';
+function hasDryingPlants(envId){return plantsIn(envId).some(p=>curPhase(p).k==='drying')}
+function dryTentQuick(e,plantId){
+ const context=plantId?{envId:e.id,plantIds:[plantId]}:{envId:e.id};
+ return `<div class="eqa dry-tent-actions"><button data-action="climate" onclick="${invCall('quickClimate',e.id)}">🌡️ Klima</button><button data-color="harvest" onclick="${invCall('stageFlow','curing',context)}" ${hasDryingPlants(e.id)?'':'disabled'}>🫙 ${JAR_PLANTS_LABEL}</button></div>`;
+}
+function envQuick(e){return e.kind==='dry'?dryTentQuick(e):`<div class="eqa"><button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button></div>`;}
 function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry';
  let h=`<div class="ecard tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}"><button class="ehead" onclick="go({v:'env',id:'${e.id}',tab:'plants'})"><div class="grow1"><div class="tent-heading"><div class="ename">${dry?'🍂':'⛺'} ${esc(e.name)}</div><div class="pills tent-phase">${phasePills(ps)}${ps.length?'':`<span class="pill">${dry?'Leer':'Keine Pflanzen'}</span>`}</div></div>${envMeta(e)?`<div class="muted small">${envMeta(e)}</div>`:''}</div><span class="muted tent-open">›</span></button>
  <div class="tent-info">${climLine(e)}${addonLine(e)}${lampSummary(e)}</div>${dry?dryTotals(e):''}${planBox(e,false)}${envQuick(e)}`;
@@ -1424,7 +1433,7 @@ function vEnv(){
  if(t==='charts')return head(e.name,'envMenu()')+`<div class="wrap chart-view">${navigation}${chartDashboard(e)}</div>`;
  const ps=plantsIn(e.id),ls=logsOfEnv(e.id,true),cov=envCover(e.id),ph=envPhase(e);
  let h=head(e.name,'envMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):(dry?'🍂':'⛺')}<div class="hname">${esc(e.name)}</div><div class="hchips"><span class="hchip">${dry?'🍂 Trockenzelt':'⛺ Growzelt'}</span>${!dry&&e.schedule?`<span class="hchip">☀️ ${esc(e.schedule)}</span>`:''}${effectiveLamps(e).length?`<span class="hchip">💡 ${effectiveLamps(e).length} Lampe(n)</span>`:''}<span class="hchip">🌱 ${ps.length} Pflanze${ps.length==1?'':'n'}</span></div></div>
- `+weekStrip(null,e)+`<div class="card tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div><div class="tent-info">${climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${lampSummary(e)}</div>${dry?dryTotals(e):''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:4px 10px;font-size:12px;min-height:0;border-radius:9px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${planBox(e,true)}${addonBox(e)}<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button>${dry?'':`<button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button>`}</div></div>`;
+ `+weekStrip(null,e)+`<div class="card tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div><div class="tent-info">${climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(ph)}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${lampSummary(e)}</div>${dry?dryTotals(e):''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:4px 10px;font-size:12px;min-height:0;border-radius:9px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${planBox(e,true)}${addonBox(e)}${dry?dryTentQuick(e):`<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button><button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button></div>`}</div>`;
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
  h+=dayActionsEnv(e);
  if(t!=='equip'&&filterState(e.id).due&&!dry&&!isNurseryEnv(e))h+=`<button class="btn block" data-color="reminder" onclick="tabTo('equip')">Aktivkohlefilter wechseln · ${filterState(e.id).count}/3 Runs</button>`;
@@ -1433,9 +1442,7 @@ function vEnv(){
  h+=navigation;
  if(t==='equip')h+=equipView(e);
  if(t==='plants'){h+=`<div style="height:14px"></div>`+(ps.length?`<div class="cards2">`+ps.map(plantCard).join('')+`</div>`:`<div class="empty">${dry?'Hier landen Pflanzen nach der Ernte.':'Noch keine Pflanzen in diesem Zelt.'}</div>`);
-  const fl=ps.filter(p=>curPhase(p).k==='flower');
-  if(dry){if(ps.length)h+=`<button data-color="harvest" class="btn primary block" onclick="stageFlow('curing',{envId:'${e.id}'})">🫙 Ins Glas (Curing)</button>`}
-  else{if(isNurseryEnv(e)&&ps.length)h+=`<button data-color="phase" class="btn block" style="margin-bottom:8px" onclick="editLog({envId:'${e.id}',acts:['move']})">⛺ Ins Blütezelt verschieben</button>`;
+  if(!dry){const fl=ps.filter(p=>curPhase(p).k==='flower');if(isNurseryEnv(e)&&ps.length)h+=`<button data-color="phase" class="btn block" style="margin-bottom:8px" onclick="editLog({envId:'${e.id}',acts:['move']})">⛺ Ins Blütezelt verschieben</button>`;
    else if(fl.length)h+=`<button data-color="harvest" class="btn block" style="margin-bottom:8px" onclick="stageFlow('drying',{envId:'${e.id}'})">🌾 Ernten (${fl.length})</button>`;h+=`<button data-new-item class="btn block" onclick="editPlant(null,'${e.id}')">+ Pflanze hinzufügen</button>`}}
  if(t==='log')h+=logFilterBar(ls)+timeline(filterLogs(ls),'env');
  if(t==='gallery')h+=gallery(photosOf(ls));
@@ -1466,16 +1473,19 @@ function vPlant(){
  if(t==='charts')return head(p.name,'plantMenu()')+`<div class="wrap chart-view">${navigation}${chartDashboard(e,p)}</div>`;
  if(t==='archiveDetails'&&p.archived)return head(p.name,'plantMenu()')+'<div class="wrap">'+archivePlantDetails(p)+'</div>';
  const a=ageAt(p),ls=logsOfPlant(p.id),cov=plantCover(p.id),ci=PHASES.indexOf(a.ph);
+ const dry=e?.kind==='dry';
  const where=p.archived?'📦 Archiv':e?(e.kind==='dry'?'🍂 ':'⛺ ')+esc(e.name):'🫙 Gläser';
  let next='';
  if(p.archived)next=`<button class="btn block" style="margin-top:12px" onclick="restorePlant('${p.id}')">Aus dem Archiv holen</button>`;
- else if(ci===2&&isNurseryEnv(e))next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="editLog({envId:'${e.id}',plantIds:['${p.id}'],acts:['move']})">⛺ Ins Zelt verschieben</button>`;
- else if(ci<3)next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="nextPhase('${p.id}')">${PHASES[ci+1].i} Weiter zu „${PHASES[ci+1].l}“</button>`;
- else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
- else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
- else next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
+ else if(!dry){
+  if(ci===2&&isNurseryEnv(e))next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="editLog({envId:'${e.id}',plantIds:['${p.id}'],acts:['move']})">⛺ Ins Zelt verschieben</button>`;
+  else if(ci<3)next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="nextPhase('${p.id}')">${PHASES[ci+1].i} Weiter zu „${PHASES[ci+1].l}“</button>`;
+  else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
+  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
+  else next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
+ }
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">⏱ ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
- if(!p.archived)h+=`<div class="qa4"><button data-action="action" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp()})"><span>⚡</span>Aktion</button><button data-action="note" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp(),focusNote:1})"><span>📝</span>Notiz</button><button data-action="photo" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],acts:['photo'],date:dayStamp()})"><span>📷</span>Foto</button><button data-action="more" onclick="plusMenu()"><span>⋯</span>Mehr</button></div>`+(['drying','curing'].includes(a.ph.k)?'':sofort(p.envId?`'${p.envId}'`:'null',`['${p.id}']`,'Sofortmaßnahmen'));
+ if(!p.archived)h+=dry?dryTentQuick(e,p.id):`<div class="qa4"><button data-action="action" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp()})"><span>⚡</span>Aktion</button><button data-action="note" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp(),focusNote:1})"><span>📝</span>Notiz</button><button data-action="photo" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],acts:['photo'],date:dayStamp()})"><span>📷</span>Foto</button><button data-action="more" onclick="plusMenu()"><span>⋯</span>Mehr</button></div>`+(['drying','curing'].includes(a.ph.k)?'':sofort(p.envId?`'${p.envId}'`:'null',`['${p.id}']`,'Sofortmaßnahmen'));
  h+=dayActions(p)+`
  <div class="card" style="margin-top:10px"><div class="row"><div class="grow1">${p.strain&&strainByName(p.strain)?`<button style="font-weight:700;text-align:left" onclick="editStrain(strainByName(get('${p.id}').strain))">🧬 ${esc(p.strain)} ›</button>`:`<div style="font-weight:700">${esc(p.strain||'Sorte unbekannt')}</div>`}<div class="muted small">${[p.breeder,p.ptype,p.pot].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>${harvestETA(p)}</div>${e&&!p.archived?`<button class="pill" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="pill">${where}</span>`}</div>
  <div class="phasebar">${PHASES.map((x,i)=>`<div style="background:${i<=ci?x.c:''}"></div>`).join('')}</div><div class="phaselabels" role="list" aria-label="Phasen">${PHASES.map(x=>`<span role="listitem" class="${x.k===a.ph.k?'on':''}" title="${x.l}"><span class="sr-only">${x.l}${x.k===a.ph.k?' (aktuell)':''}</span>${picsartIcon(x.k,x.i)}</span>`).join('')}</div>${next}</div>`;
@@ -2361,7 +2371,8 @@ function editPlant(p,envId){const isNew=!p;const eid=p?p.envId:envId||(envs().fi
 
 /* ================= Ernte / Trocknung / Curing ================= */
 function stageFlow(phase,c={}){
- const from=phase==='drying'?'flower':'drying',cands=activePlants().filter(p=>curPhase(p).k===from);
+ const dryTent=phase==='curing'&&get(c.envId)?.kind==='dry'?c.envId:null;
+ const from=phase==='drying'?'flower':'drying',cands=activePlants().filter(p=>curPhase(p).k===from&&(!dryTent||p.envId===dryTent));
  const sourceByPlant=new Map(cands.map(p=>[p.id,p.envId]));
  if(!cands.length){toast(phase==='drying'?'Keine Pflanze in der Blüte':'Keine Pflanze in der Trocknung');return}
  cands.sort((a,b)=>((get(a.envId)||{}).name||'').localeCompare((get(b.envId)||{}).name||'')||byName(a,b));
@@ -2406,11 +2417,12 @@ function stageFlow(phase,c={}){
  })}
 
 /* ================= Plus-Menü & Klima ================= */
-async function plusMenu(){const c=ctx();
- const items=[['feed','🧪','Düngen'],['env','🌡️','Klima'],['light','💡','Licht einstellen'],['photo','📷','Foto'],['train','✂️','Training'],['transplant','🪴','Umtopfen'],['measure','📏','Messen'],['problem','🐛','Problem'],['note','📝','Notiz'],['harvest','🌾','Ernten'],['task','🔔','Erinnerung'],['plant','🌱','Pflanze']];
- const k=await dialog(`<div class="pgrid">${items.map(([k,i,l])=>`<button data-k="${k}"><span>${i}</span>${l}</button>`).join('')}</div><button class="btn" data-k="">Abbrechen</button>`);
+async function plusMenu(){const c=ctx(),dry=get(c.envId)?.kind==='dry';
+ const items=dry?[['env','🌡️','Klima'],['curing','🫙',JAR_PLANTS_LABEL]]:[['feed','🧪','Düngen'],['env','🌡️','Klima'],['light','💡','Licht einstellen'],['photo','📷','Foto'],['train','✂️','Training'],['transplant','🪴','Umtopfen'],['measure','📏','Messen'],['problem','🐛','Problem'],['note','📝','Notiz'],['harvest','🌾','Ernten'],['task','🔔','Erinnerung'],['plant','🌱','Pflanze']];
+ const k=await dialog(`<div class="pgrid${dry?' dry-tent-actions':''}">${items.map(([k,i,l])=>`<button data-k="${k}" ${k==='curing'?`data-color="harvest" ${hasDryingPlants(c.envId)?'':'disabled'}`:''}><span>${i}</span>${l}</button>`).join('')}</div><button class="btn" data-k="">Abbrechen</button>`);
  if(!k)return;if(!envs().length&&k!=='task'){toast('Lege zuerst deine Zelte an');tab('garden');return}
  if(k==='env')return quickClimate(c.envId);
+ if(k==='curing')return stageFlow('curing',c);
  if(k==='light')return editLighting(c.envId);
  if(k==='harvest')return stageFlow('drying',c);
  if(k==='task')return editTask(null,c.envId);
