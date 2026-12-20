@@ -243,7 +243,7 @@ await step('Ernten · kein Nassgewicht, nur Pflanzenauswahl',async()=>{
 await step('Ins Glas · ein Trockengewicht gesamt',async()=>{
  await p.evaluate(()=>stageFlow('curing',{envId:'ed'}));await p.waitForTimeout(450);
  const f=await p.evaluate(()=>{const o=document.querySelector('.overlay');
-  return{gewichtsfelder:o.querySelectorAll('input[type=number]').length,hatGesamt:!!o.querySelector('[name=total]')}});
+  return{gewichtsfelder:o.querySelectorAll('input[type=number]:not([name=curingDays])').length,hatGesamt:!!o.querySelector('[name=total]')}});
  if(!f.hatGesamt||f.gewichtsfelder!==1)return false;
  await p.evaluate(()=>{document.querySelectorAll('.overlay [data-pid]').forEach(x=>{if(!x.classList.contains('on'))x.click()});
   document.querySelector('.overlay [name=total]').value='420'});
