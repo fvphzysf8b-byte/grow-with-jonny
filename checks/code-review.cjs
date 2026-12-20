@@ -8,8 +8,8 @@ const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tests = [];
 const test = (name, run) => { if (!process.env.TEST_FILTER || name.includes(process.env.TEST_FILTER)) tests.push({ name, run }); };
 let browser;
-async function isolated(run, { cloudLib = false } = {}) {
-  const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
+async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId } = {}) {
+  const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, hasTouch, ...(timezoneId ? { timezoneId } : {}) });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1205,7 +1205,7 @@ async function chartDashboardFixture(page){await page.evaluate(async()=>{
  await put({...get('plant'),phases:{flower:addDays(ymd(),-23)}});
  for(const [id,date,temp,rh] of [['climate-off',addDays(ymd(),-2)+'T06:00',20,55],['climate-on',addDays(ymd(),-2)+'T18:00',24,45]])await put({id,type:'log',envId:'a',plantIds:[],date,acts:['env'],env:{temp,rh},photos:[]});
  await put({id:'feed-history',type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-1)+'T12:00',acts:['water','feed'],water:{ph:5.8,ec:1400,rph:6.1,rec:1800},photos:[]});
- await put({id:'feed-missing',type:'log',envId:'a',plantIds:['plant'],date:ymd()+'T08:00',acts:['water','feed'],water:{ph:5.9,ec:1500},photos:[]});
+ await put({id:'feed-missing',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:['water','feed'],water:{ph:5.9,ec:1500},photos:[]});
  const actions=[['transplant',{pot:'11 L'}],['train',{training:['Entlauben']}],['train',{training:['LST']}],['net',{}],['inspect',{}],['pest',{pest:{name:'Neemöl'}}]];
  for(const [i,[act,fields]]of actions.entries())await put({id:'care-chart-'+i,type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-2)+'T'+String(10+i).padStart(2,'0')+':00',acts:[act],photos:[],...fields});
  go({v:'env',id:'a',tab:'charts'});
@@ -1228,13 +1228,85 @@ test('Chart dashboard: feeding compares solution and runoff without invented mis
 test('Chart dashboard: plant climate follows recorded moves and tent measurements stay at source',()=>isolated(async page=>{
  await chartDashboardFixture(page);await page.evaluate(async()=>{
   await put({...get('plant'),envId:'b'});await put({id:'chart-move',type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-1)+'T09:00',acts:['move'],move:{from:'a',to:'b'},photos:[]});
-  await put({id:'after-in-b',type:'log',envId:'b',plantIds:[],date:ymd()+'T09:00',acts:['env'],env:{temp:23,rh:48}});
-  await put({id:'after-in-a',type:'log',envId:'a',plantIds:[],date:ymd()+'T09:00',acts:['env'],env:{temp:26,rh:50}});
+  await put({id:'after-in-b',type:'log',envId:'b',plantIds:[],date:nowLocal(),acts:['env'],env:{temp:23,rh:48}});
+  await put({id:'after-in-a',type:'log',envId:'a',plantIds:[],date:nowLocal(),acts:['env'],env:{temp:26,rh:50}});
   go({v:'plant',id:'plant',tab:'charts'});
  });
  let ids=await page.evaluate(()=>window._cd[0].sets[0].data.map(p=>p.logId));assert.ok(ids.includes('climate-on'));assert.ok(ids.includes('after-in-b'));assert.ok(!ids.includes('after-in-a'));
+ await page.locator('.chart-data summary').click();
+ assert.match(await page.locator('.chart-data').innerText(),/Blühzelt 1/);
+ assert.match(await page.locator('.chart-data').innerText(),/Zelt B/);
+ await page.locator('.chart-data button').filter({hasText:'Zelt B'}).click();
+ assert.match(await page.locator('.overlay').innerText(),/Zelt B/);
+ await page.locator('.overlay [data-x]').click();
  await page.evaluate(()=>go({v:'env',id:'a',tab:'charts'}));ids=await page.evaluate(()=>window._cd[0].sets[0].data.map(p=>p.logId));assert.ok(ids.includes('after-in-a'));assert.ok(!ids.includes('after-in-b'));
 }));
+
+test('Chart dashboard: saved light and tent remain consistent after schedule changes and note edits',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ await page.evaluate(async()=>{
+  await put({...get('a'),lightOn:'00:00',lightOff:'00:00'});
+  quickClimate('a');
+ });
+ await page.locator('.overlay [name=t]').fill('23.5');
+ await saveSheet(page);
+ const measurement=await page.evaluate(()=>all('log').find(l=>l.env?.temp===23.5));
+ assert.equal(measurement.env.lightState,'on');
+ assert.equal(measurement.env.lightStateSource,'schedule');
+ assert.equal(measurement.envName,'Blühzelt 1');
+ await page.evaluate(async()=>{
+  await put({...get('a'),name:'Umbenanntes Zelt',lightOn:'06:00',lightOff:'16:00',lamps:[{id:'off',name:'Aus',maxWatt:100,enabled:false}]});
+  showChartMeasurement(all('log').find(l=>l.env?.temp===23.5).id);
+ });
+ const detail=page.locator('.overlay');
+ assert.match(await detail.innerText(),/Licht an · laut Lichtplan bei Erfassung/);
+ assert.match(await detail.innerText(),/Blühzelt 1/);
+ assert.doesNotMatch(await detail.innerText(),/Licht aus/);
+ await detail.getByRole('button',{name:'Eintrag öffnen'}).click();
+ await detail.locator('[name=note]').fill('Ergänzt');
+ await saveSheet(page);
+ assert.deepEqual(await page.evaluate(id=>[get(id).env.lightState,get(id).envName],measurement.id),['on','Blühzelt 1']);
+ await page.evaluate(()=>showChartMeasurement('climate-on'));
+ assert.match(await detail.innerText(),/Licht aus · laut aktuellem Lichtplan/);
+}));
+
+test('Chart dashboard: mobile history starts above the fold and quick periods keep focus',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ await page.setViewportSize({width:390,height:844});
+ for(const [view,id] of [['env','a'],['plant','plant']]){
+  await page.evaluate(([v,id])=>go({v,id}),[view,id]);
+  await page.locator('[data-tab=charts]').click();
+  await page.waitForFunction(()=>window.scrollY===0);
+  const chart=await page.locator('#ch0').boundingBox();
+  assert.ok(chart.y<650,'Chart begins on the first mobile screen');
+  const periods=page.getByRole('group',{name:'Zeitraum',exact:true});
+  assert.deepEqual(await periods.getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label'))),
+   ['24 Stunden','7 Tage','30 Tage','Gesamter Verlauf']);
+  const day=periods.getByRole('button',{name:'24 Stunden'});
+  await day.click();
+  assert.equal(await day.getAttribute('aria-pressed'),'true');
+  assert.equal(await day.evaluate(node=>document.activeElement===node),true);
+  assert.match(await page.locator('.chart-empty').innerText(),/Keine Messwerte/);
+  await periods.getByRole('button',{name:'7 Tage'}).click();
+  assert.equal(await page.locator('#ch0').count(),1);
+ }
+}));
+
+test('Chart dashboard: blank canvas taps stay idle and taps near a measurement open it',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await chartDashboardFixture(page);
+ await page.locator('#ch0').scrollIntoViewIfNeeded();
+ const {empty,near}=await page.evaluate(()=>{
+  const chart=charts[0],r=chart.canvas.getBoundingClientRect(),point=chart.getDatasetMeta(0).data[0];
+  return {empty:{x:r.x+chart.chartArea.left+10,y:r.y+chart.chartArea.top+10},
+   near:{x:r.x+point.x-8,y:r.y+point.y}};
+ });
+ await page.touchscreen.tap(empty.x,empty.y);
+ assert.equal(await page.locator('.overlay').count(),0);
+ await page.touchscreen.tap(near.x,near.y);
+ await page.locator('.overlay').waitFor();
+ assert.match(await page.locator('.overlay').innerText(),/20 °C/);
+},{hasTouch:true}));
 test('Chart dashboard: flower starts, day and estimated goals follow existing duration rules',()=>isolated(async page=>{
  await chartDashboardFixture(page);await page.evaluate(async()=>{await put({id:'chart-strain',type:'strain',name:'Sortenziel',flowerWeeks:9});await put({...get('plant'),strain:'Sortenziel'});setChartArea('flower')});
  assert.match(await page.locator('.chart-flower-row').innerText(),/T24\/63/);assert.match(await page.locator('.chart-flower-row').innerText(),/Start/);assert.match(await page.locator('.chart-flower-row').innerText(),/Ziel ca\./);assert.equal(await page.locator('canvas').count(),0);
@@ -1250,9 +1322,9 @@ test('Chart dashboard: care markers open actual actions and the compact list exp
  await page.locator('.chart-care-list .chart-event-row').filter({hasText:'Umtopfen'}).click();assert.equal(await page.locator('.overlay [name=pot]').inputValue(),'11 L');
 }));
 test('Chart dashboard: periods, zero readings, gaps and offline values remain honest',()=>isolated(async page=>{
- await chartDashboardFixture(page);await page.evaluate(async()=>{await put({id:'chart-zero',type:'log',envId:'a',date:ymd()+'T09:00',plantIds:[],acts:['env'],env:{temp:0,rh:0}});await put({id:'chart-old',type:'log',envId:'a',date:addDays(ymd(),-40)+'T10:00',plantIds:[],acts:['env'],env:{temp:18,rh:60}});render()});
+ await chartDashboardFixture(page);await page.evaluate(async()=>{await put({id:'chart-zero',type:'log',envId:'a',date:nowLocal(),plantIds:[],acts:['env'],env:{temp:0,rh:0}});await put({id:'chart-old',type:'log',envId:'a',date:addDays(ymd(),-40)+'T10:00',plantIds:[],acts:['env'],env:{temp:18,rh:60}});render()});
  assert.ok(await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.y===0)));assert.ok(!await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.logId==='chart-old')));
- await page.getByLabel('Verlaufszeitraum').selectOption('0');assert.ok(await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.logId==='chart-old')));assert.ok(await page.evaluate(()=>charts[0].data.datasets[0].data.some(p=>p.y===null)));
+ await page.getByRole('button',{name:'Gesamter Verlauf',exact:true}).click();assert.ok(await page.evaluate(()=>window._cd[0].sets[0].data.some(p=>p.logId==='chart-old')));assert.ok(await page.evaluate(()=>charts[0].data.datasets[0].data.some(p=>p.y===null)));
  await page.evaluate(()=>{window.Chart=undefined;render()});assert.equal(await page.locator('.chart-data').count(),1);await page.locator('.chart-data summary').click();assert.match(await page.locator('.chart-data').innerText(),/18/);
 }));
 test('Chart dashboard: measurement-only histories and drying tents render without care markers',()=>isolated(async page=>{
@@ -1262,7 +1334,7 @@ test('Chart dashboard: measurement-only histories and drying tents render withou
   const metrics=await page.getByLabel('Verlaufsmesswert').locator('option').evaluateAll(ns=>ns.map(n=>n.value));
   for(const metric of metrics){await page.getByLabel('Verlaufsmesswert').selectOption(metric);assert.equal(await page.evaluate(()=>charts.length),1);assert.equal(await page.evaluate(()=>charts[0].data.datasets.some(d=>d.isCare)),false);}
  }
- await page.evaluate(async()=>{await put({id:'dry-climate',type:'log',envId:'dry',plantIds:[],date:ymd()+'T08:00',acts:['env'],env:{temp:19,rh:58}});go({v:'env',id:'dry',tab:'charts'})});
+ await page.evaluate(async()=>{await put({id:'dry-climate',type:'log',envId:'dry',plantIds:[],date:nowLocal(),acts:['env'],env:{temp:19,rh:58}});go({v:'env',id:'dry',tab:'charts'})});
  assert.deepEqual(await page.getByLabel('Verlaufsmesswert').locator('option').evaluateAll(ns=>ns.map(n=>n.value)),['temp','rh']);await page.getByLabel('Verlaufsmesswert').selectOption('rh');assert.equal(await page.evaluate(()=>window._cd[0].sets[0].data[0].y),58);
  await page.evaluate(()=>go({v:'plant',id:'jar',tab:'charts'}));assert.match(await page.locator('.chart-empty').innerText(),/Keine Messwerte/);
 }));
@@ -1274,6 +1346,61 @@ test('Chart dashboard: selected areas fit mobile and desktop in both themes',()=
   if(width===665&&area==='climate'){await page.locator('.chart-dashboard').scrollIntoViewIfNeeded();await page.screenshot({path:require('node:os').tmpdir()+'/chart-dashboard-'+theme+'.png',animations:'disabled'});}
  }
 }));
+
+test('Chart dashboard: axes follow each measurement and stay readable with sparse data',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ const scale=()=>page.evaluate(()=>{const {x,y}=charts[0].scales;return {
+  min:y.min,max:y.max,labels:x.ticks.map(t=>String(t.label)),values:window._cd[0].sets.flatMap(s=>s.data.map(p=>p.y))
+ }});
+ const temperature=await scale();
+ assert.deepEqual([temperature.min,temperature.max],[15,30],'Temperaturachse fest 15–30 °C');
+ await page.getByLabel('Verlaufsmesswert').selectOption('rh');
+ const humidity=await scale();
+ assert.ok(humidity.min<45&&humidity.max>55&&humidity.max-humidity.min<30);
+ await page.getByRole('button',{name:'Düngung',exact:true}).click();
+ await page.getByLabel('Verlaufsmesswert').selectOption('ec');
+ const ec=await scale();
+ assert.deepEqual(ec.values,[1400,1500,1800]);
+ assert.ok(ec.min<1400&&ec.max>1800&&ec.max-ec.min<1000);
+ await page.evaluate(async()=>{
+  await put({id:'sparse-test',type:'log',envId:'dry',date:nowLocal(),acts:['env'],env:{temp:19,rh:100}});
+  go({v:'env',id:'dry',tab:'charts',chartDays:0});
+ });
+ await page.getByLabel('Verlaufsmesswert').selectOption('rh');
+ const single=await scale();
+ assert.deepEqual(single.values,[100]);
+ assert.equal(single.max,100);
+ assert.ok(single.min<=90&&single.min>=85);
+ assert.ok(single.labels.length>=2&&new Set(single.labels).size===single.labels.length);
+}));
+
+test('Review 20.12: temperature 15–30 °C, later entries of today, local ticks and finishing curing plants',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ const r=await page.evaluate(async()=>{
+  const now=new Date(),later=new Date(now.getTime()+60*6e4),out={};
+  const stamp=d=>ymd(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes());
+  await put({id:'hot',type:'log',envId:'a',plantIds:[],date:stamp(new Date(now.getTime()-2*36e5)),acts:['env'],env:{temp:33,rh:50}});
+  if(ymd(later)===ymd())await put({id:'later-today',type:'log',envId:'a',plantIds:[],date:stamp(later),acts:['env'],env:{temp:24,rh:50}});
+  out.laterPossible=ymd(later)===ymd();
+  for(const days of [1,7,30]){
+   go({v:'env',id:'a',tab:'charts',chartDays:days});await new Promise(r=>setTimeout(r,100));
+   const ids=window._cd[0].sets[0].data.map(p=>p.logId);
+   out['d'+days]={axis:[charts[0].scales.y.min,charts[0].scales.y.max],step:charts[0].options.scales.y.ticks.stepSize,later:ids.includes('later-today'),hot:ids.includes('hot'),
+    ticks:charts[0].scales.x.ticks.map(t=>{const d=new Date(t.value*864e5);return [d.getHours(),d.getMinutes()]})};
+  }
+  await put({id:'dryroom',type:'env',name:'Trocken 2',kind:'dry'});
+  await put({id:'cured',type:'plant',name:'Glas-Test',envId:'dryroom',phases:{germination:addDays(ymd(),-120),veg:addDays(ymd(),-100),flower:addDays(ymd(),-60),drying:addDays(ymd(),-10),curing:addDays(ymd(),-2)}});
+  go({v:'plant',id:'cured'});out.finish=[...document.querySelectorAll('#app button')].some(b=>/Abschließen/.test(b.textContent));
+  return out;
+ });
+ for(const k of ['d1','d7','d30']){
+  assert.deepEqual(r[k].axis,[15,35],k+': 33 °C erweitert die Achse bis 35 °C');assert.equal(r[k].step,5);assert.ok(r[k].hot);
+  if(r.laterPossible)assert.ok(r[k].later,k+': späterer Eintrag von heute bleibt sichtbar');
+ }
+ assert.ok(r.d1.ticks.length>=2&&r.d1.ticks.every(([h,m])=>m===0&&h%6===0),'24 Std.: Ticks auf vollen Ortszeit-Stunden '+JSON.stringify(r.d1.ticks));
+ assert.ok(r.d7.ticks.every(([h,m])=>h===0&&m===0),'7 Tage: Ticks um Mitternacht Ortszeit '+JSON.stringify(r.d7.ticks));
+ assert.ok(r.finish,'Curing-Pflanze im Trockenzelt kann abgeschlossen werden');
+},{timezoneId:'Europe/Berlin'}));
 
 test('Recent activity starts with the latest 30 entries across tents', () => isolated(async page => {
  await page.evaluate(async () => {
@@ -1289,6 +1416,38 @@ test('Recent activity starts with the latest 30 entries across tents', () => iso
  assert.equal(await recent.locator('.log-entry').count(),31);
  await recent.getByRole('button',{name:'7 Tage',exact:true}).click();
  assert.equal(await recent.locator('.log-entry').count(),30);
+}));
+
+test('Recent entries: thumbnails open the selected photo and entry text still opens editing',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{
+  const picture=width=>{
+   const canvas=document.createElement('canvas');
+   canvas.width=width;canvas.height=20;
+   return new Promise(resolve=>canvas.toBlob(resolve));
+  };
+  await putFormItems([{id:'photos-log',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:[],
+   note:'Eintrag mit zwei Fotos',photos:['photo-first','photo-second']}],
+   [['photo-first',await picture(40)],['photo-second',await picture(60)]]);
+  render();
+ });
+ const entry=page.locator('.recent-activity .log-entry').filter({hasText:'Eintrag mit zwei Fotos'});
+ const photo=entry.getByRole('button',{name:'Foto 2 vergrößern'});
+ await photo.click();
+ const viewer=page.getByRole('dialog',{name:'Fotoansicht'});
+ await viewer.waitFor();
+ await page.waitForFunction(()=>document.querySelector('.lb img')?.naturalWidth===60);
+ assert.equal(await page.locator('.overlay').count(),0);
+ await viewer.getByRole('button',{name:/Zurück/}).click();
+ await page.waitForFunction(()=>document.querySelector('.lb img')?.naturalWidth===40);
+ await page.keyboard.press('Escape');
+ await viewer.waitFor({state:'hidden'});
+ assert.ok(await photo.evaluate(button=>button===document.activeElement));
+ await entry.getByText('Eintrag mit zwei Fotos').click();
+ await page.locator('.overlay [name=note]').fill('Bearbeitete Notiz');
+ await saveSheet(page);
+ const saved=page.locator('.recent-activity .log-entry').filter({hasText:'Bearbeitete Notiz'});
+ assert.equal(await saved.getByRole('button',{name:/Foto \d vergrößern/}).count(),2);
 }));
 
 test('Design 09.12: recent entries in tent columns, wording, temperature range, focus and feed rows',()=>isolated(async page=>{
@@ -1409,6 +1568,53 @@ test('Harvest cleanup is tent-scoped and waits for the last plant', () => isolat
  assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean' && t.envId === 'b').length), 2);
 }));
 
+test('Drying tent actions offer climate, jars, photo and note on cards and in tent context', () => isolated(async page => {
+ await page.setViewportSize({width:320,height:760});
+ const card=page.locator('.ecard[data-tent-kind="dry"] .eqa');
+ const jar={name:/Pflanzen ins Glas/},climate={name:/Klima/};
+ const assertActions=async group=>{
+  assert.equal(await group.getByRole('button').count(),4);
+  assert.equal(await group.getByRole('button',climate).count(),1);
+  assert.equal(await group.getByRole('button',jar).count(),1);
+  assert.equal(await group.getByRole('button',{name:'Foto',exact:true}).count(),1);
+  assert.equal(await group.getByRole('button',{name:'Notiz',exact:true}).count(),1);
+  assert.ok(await group.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ };
+ await assertActions(card);
+ assert.equal(await card.getByRole('button',jar).isEnabled(),false);
+ await page.evaluate(async()=>{
+  await put({...get('plant'),envId:'dry',phases:{drying:addDays(ymd(),-2)}});
+  render();
+ });
+ assert.equal(await card.getByRole('button',jar).isEnabled(),true);
+ await card.getByRole('button',climate).click();
+ assert.equal(await page.locator('.overlay [data-env="dry"].on').count(),1);
+ await page.locator('.overlay [data-x]').click();
+ for(const route of [{v:'env',id:'dry'},{v:'plant',id:'plant'}]){
+  await page.evaluate(route=>go(route),route);
+  await assertActions(page.locator('.eqa.dry-tent-actions'));
+  await page.locator('.tbplus').click();
+  await assertActions(page.locator('.pgrid'));
+  await page.locator('.pgrid').getByRole('button',jar).click();
+  assert.equal(await page.locator('.overlay .hrow[data-pid="plant"] .chk.on').count(),1);
+  await page.locator('.overlay [data-x]').click();
+ }
+ await page.locator('.tbplus').click();
+ await page.locator('.pgrid [data-k=note]').click();
+ const note=page.locator('.overlay [name=note]');
+ await page.waitForFunction(()=>document.activeElement?.name==='note');
+ await note.fill('Kontrollnotiz im Trockenzelt');
+ await saveSheet(page);
+ const png=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/png').split(',')[1]);
+ await page.locator('.eqa.dry-tent-actions [data-action=photo]').click();
+ await page.locator('.overlay #phs input[type=file]').setInputFiles({name:'trockenzelt.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await page.locator('.overlay #phs .ph').waitFor();
+ await saveSheet(page);
+ const entries=await page.evaluate(()=>logsOfEnv('dry').map(l=>({plantIds:l.plantIds,note:l.note,photos:l.photos.length})));
+ assert.ok(entries.some(l=>l.note==='Kontrollnotiz im Trockenzelt'&&l.plantIds.includes('plant')));
+ assert.ok(entries.some(l=>l.photos===1&&l.plantIds.includes('plant')));
+}));
+
 test('Harvest cleanup in a drying tent waits for the last plant going into jars', () => isolated(async page => {
  await page.evaluate(async () => {
   await put({ id:'dry2', type:'env', kind:'dry', name:'Zweites Trockenzelt' });
@@ -1417,13 +1623,14 @@ test('Harvest cleanup in a drying tent waits for the last plant going into jars'
   }
   go({v:'env',id:'dry',tab:'plants'});
  });
- await page.getByRole('button',{name:/Ins Glas/}).click();
+ await page.getByRole('button',{name:/Pflanzen ins Glas/}).click();
+ assert.equal(await page.locator('.overlay .hrow[data-pid="drying3"]').count(),0);
  await page.locator('.hrow[data-pid="drying2"] .chk').click();
  await saveSheet(page);
  assert.equal(await page.evaluate(() => get('drying1').envId), null);
  assert.equal(await page.evaluate(() => get('drying2').envId), 'dry');
  assert.equal(await page.evaluate(() => all('task').filter(t => t.act === 'clean').length), 0);
- await page.getByRole('button',{name:/Ins Glas/}).click();
+ await page.getByRole('button',{name:/Pflanzen ins Glas/}).click();
  await saveSheet(page);
  assert.deepEqual(await page.evaluate(() => all('task').filter(t => t.act === 'clean').map(t => [t.envId,t.due,t.done])),
   [['dry',await page.evaluate(() => ymd()),false]]);
@@ -1460,8 +1667,9 @@ test('Harvest audit: partial harvest, multi-tent curing, reminders, run totals a
  await page.locator('.task').filter({hasText:'Gründliche Reinigung'}).getByRole('button',{name:'Erledigt'}).click();
  await page.waitForFunction(()=>all('task').some(t=>t.envId==='b'&&t.done));
  await page.evaluate(()=>go({v:'env',id:'dry',tab:'plants'}));
- await page.getByRole('button',{name:/Ins Glas/}).click();
- await page.locator('.hrow[data-pid="three"] .chk').click();
+ await page.getByRole('button',{name:/ins Glas/i}).click();
+ await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['one','two','three']}));
  await page.locator('.overlay [name=total]').fill('150');
  await page.locator('.overlay [name=curingDays]').fill('2');
  await saveSheet(page);
@@ -2096,6 +2304,134 @@ test('Room log: old completed tasks are read-only history and layouts fit light/
 }));
 
 
+test('Room equipment: navigation, editing, reload and archive keep devices in the grow room',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ const openEquipment=async()=>{
+  await page.evaluate(()=>tab('more'));
+  await page.locator('[data-room-link]').click();
+  await page.getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ };
+ await openEquipment();
+ assert.match(await page.locator('.page-header h1').innerText(),/Growraum-Ausrüstung/);
+ await page.getByRole('button',{name:'+ Gerät hinzufügen',exact:true}).click();
+ const form=page.locator('.overlay');
+ await form.locator('[name=name]').fill('Entfeuchter');
+ await form.locator('[name=category]').selectOption('dehum');
+ await form.locator('[name=model]').fill('Modell 200');
+ await form.locator('[name=location]').fill('Neben der Tür');
+ await form.locator('[name=note]').fill('Kondensatbehälter wöchentlich leeren');
+ await saveSheet(page);
+ const row=page.locator('[data-room-equipment]');
+ assert.match(await row.innerText(),/Modell 200.*Neben der Tür/);
+ assert.match(await row.innerText(),/Kondensatbehälter/);
+ assert.equal(await row.locator('[data-symbol="dehum"]').count(),1);
+ assert.equal(await page.evaluate(()=>get('a').equipment),undefined);
+ assert.equal(await page.evaluate(()=>outbox.has('i:'+roomEquipment()[0].id)),true);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.reload();
+ await openEquipment();
+ await row.click();
+ await form.locator('[name=location]').fill('An der Rückwand');
+ await saveSheet(page);
+ assert.match(await row.innerText(),/An der Rückwand/);
+ await row.click();
+ await form.getByRole('button',{name:'Gerät archivieren'}).click();
+ await form.waitFor({state:'hidden'});
+ assert.equal(await row.count(),0);
+ await page.locator('[data-room-equipment-archive]').click();
+ await row.click();
+ await form.getByRole('button',{name:'Gerät wiederherstellen'}).click();
+ await form.waitFor({state:'hidden'});
+ await page.locator('[data-room-equipment-archive]').click();
+ assert.match(await row.innerText(),/An der Rückwand/);
+ assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/"\.\/room-equipment\.js"/);
+}));
+
+test('Room equipment: climate shortcut opens the room list with the three new equipment icons',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.locator('.header-room-climate').click();
+ await page.locator('.room-climate-actions').getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ assert.match(await page.locator('.page-header h1').innerText(),/Growraum-Ausrüstung/);
+ for(const [category,label] of [['airPurifier','Raumluftfilter'],['electricPump','Elektrische Wasserpumpe'],['meter','Messgeräte']]){
+  await page.getByRole('button',{name:'+ Gerät hinzufügen',exact:true}).click();
+  await page.locator('.overlay [name=name]').fill(label);
+  await page.locator('.overlay [name=category]').selectOption({label});
+  await saveSheet(page);
+  const icon=page.locator(`[data-room-equipment] [data-symbol="${category}"]`);
+  assert.equal(await icon.evaluate(async img=>{await img.decode();return img.naturalWidth}),128);
+ }
+ await page.getByRole('button',{name:'Zurück',exact:true}).first().click();
+ assert.equal(await page.locator('.room-climate').count(),1);
+}));
+
+test('Room climate: header opens manual measurements, validates input and survives reload',()=>isolated(async page=>{
+ const header=page.locator('.page-header .header-room-climate');
+ assert.match(await header.getAttribute('aria-label'),/Noch keine Messung/);
+ await header.click();
+ await page.locator('[data-new-room-measurement]').click();
+ const form=page.locator('.overlay');
+ await form.locator('[name=temp]').fill('22.5');
+ await form.locator('[name=rh]').fill('101');
+ await form.locator('[data-s]').click();
+ await page.getByText('Luftfeuchte muss zwischen 0 und 100 % liegen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>all('roomClimate').length),0);
+ await form.locator('[name=rh]').fill('0');
+ await form.locator('[name=note]').fill('Manuell abgelesen');
+ await saveSheet(page);
+ const measurement=page.locator('[data-room-measurement]');
+ assert.match(await measurement.innerText(),/22,5 °C · 0 %/);
+ assert.match(await measurement.innerText(),/Manuell abgelesen/);
+ const stored=await page.evaluate(()=>{const m=all('roomClimate')[0];return {temp:m.temp,rh:m.rh,queued:outbox.has('i:'+m.id),logs:all('log').length}});
+ assert.deepEqual(stored,{temp:22.5,rh:0,queued:true,logs:1});
+ await measurement.getByRole('button',{name:'Bearbeiten'}).click();
+ await form.locator('[name=rh]').fill('55');
+ await saveSheet(page);
+ assert.equal(await measurement.count(),1);
+ await page.reload();
+ await header.waitFor();
+ assert.match(await header.getAttribute('aria-label'),/22,5 °C · 55 %/);
+}));
+
+test('Room climate: rolling periods, room log events and compact layouts',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const timestamp=hours=>{const d=new Date(Date.now()-hours*36e5);return ymd(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes())};
+  await putFormItems([
+   {id:'today-room',type:'roomClimate',date:timestamp(2),temp:25,rh:40},
+   {id:'week-room',type:'roomClimate',date:timestamp(50),temp:18,rh:65},
+   {id:'old-room',type:'roomClimate',date:timestamp(200),temp:17,rh:60},
+   {id:'older-room',type:'roomClimate',date:timestamp(800),temp:16,rh:62},
+   {id:'ventilation',type:'roomLog',date:timestamp(1),title:'Belüftung geprüft',category:'Belüftung'},
+   {id:'cancelled-room',type:'roomLog',date:timestamp(1),title:'Storniert',cancelled:true},
+   {id:'tent-climate',type:'log',date:timestamp(1),envId:'a',env:{temp:31,rh:95}}
+  ]);
+  render();
+ });
+ const header=page.locator('.page-header .header-room-climate');
+ for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(theme=>{setTheme(theme);tab('today')},theme);
+  assert.ok(await header.evaluate(b=>b.scrollWidth<=b.clientWidth&&b.getBoundingClientRect().height>=44&&getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)'));
+  await header.click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ const period=name=>page.getByRole('group',{name:'Zeitraum',exact:true}).getByRole('button',{name,exact:true});
+ assert.equal(await page.locator('[data-room-measurement]').count(),1);
+ const ticks=await page.evaluate(()=>charts[0].scales.x.ticks.map(tick=>String(tick.label)));
+ assert.ok(ticks.length>=2&&new Set(ticks).size===ticks.length,'The 24-hour chart distinguishes the start and end dates');
+ assert.equal(await page.locator('[data-room-climate-event]').count(),1);
+ assert.match(await page.locator('[data-room-climate-event]').innerText(),/Belüftung geprüft/);
+ await period('7 Tage').click();
+ assert.equal(await page.locator('[data-room-measurement]').count(),2);
+ assert.match(await page.locator('.room-climate-ranges').innerText(),/18 bis 25 °C/);
+ await page.getByLabel('Messwert',{exact:true}).selectOption('rh');
+ await page.waitForFunction(()=>charts[0]?.data.datasets[0].data.length===2);
+ assert.deepEqual(await page.evaluate(()=>charts[0].data.datasets[0].data.map(p=>p.y)),[65,40]);
+ await period('30 Tage').click();
+ assert.equal(await page.locator('[data-room-measurement]').count(),3);
+ await period('Gesamter Verlauf').click();
+ assert.equal(await page.locator('[data-room-measurement]').count(),4);
+}));
+
 test('Unified stock: legacy locations aggregate without migration and old routes show one inventory',()=>isolated(async page=>{
  await page.evaluate(async()=>{await putFormItems([{id:'u',type:'stockProduct',name:'Coco',unit:'Säcke',category:'Substrat'},
  {id:'ua',type:'stockMove',productId:'u',amount:3,place:'Regal A',reason:'in',created:new Date().toISOString()},
@@ -2293,6 +2629,63 @@ test('Microscopy 17.12: deleting a plant removes its own microscopy and archive,
  await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
  assert.equal(await page.locator('.micro-card').count(),1);
  assert.equal(await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,200));return !!(await getPhoto('grp-o'))}),false);
+}));
+
+test('Harvest 1.0.51: mixed harvest, stable charge, weight correction, bulk archive and review',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const date=addDays(ymd(),-40);
+  await putFormItems(['m1','m2'].map(id=>({id,type:'plant',name:id,envId:'b',strain:'Sorte X',phases:{flower:date}})));
+  go({v:'env',id:'b',tab:'plants'});
+ });
+ await page.getByRole('button',{name:/Ernten/}).click();
+ await page.locator('.hrow[data-pid=m2] .chk').click();await page.locator('.overlay [name=to]').selectOption('');
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-8)));await saveSheet(page);
+ await page.getByRole('button',{name:/Ernten/}).click();await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-7)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('run:b:1').plantIds.sort(),filterState('b').count]),[['m1','m2'],1]);
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['m1','m2']}));
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-4)));
+ await page.locator('.overlay [name=curingDays]').fill('8');await saveSheet(page);
+ await page.evaluate(()=>go({v:'curing'}));
+ const batch=page.locator('[data-curing-batch]').filter({hasText:'m1'});
+ assert.match(await batch.innerText(),/Gewicht offen/);
+ await batch.getByRole('button',{name:'Gewicht / Datum'}).click();await page.locator('.overlay [name=total]').fill('120');
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-3)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const t=curingReminderFor(get('m1'));return [get('m1').phases.curing===addDays(ymd(),-3),t.due===addDays(ymd(),5),plantShare(get('m2'),'dry').v,all('task').filter(t=>t.curingReminder).length]}),[true,true,60,1]);
+ await page.evaluate(()=>editLog(curingBatch(get('m1')).log));
+ assert.ok(await page.locator('.overlay [data-pid=m2]').isDisabled());assert.ok(await page.locator('.overlay [data-del]').isDisabled());
+ await page.locator('.overlay [name=note]').fill('Charge geprüft');await saveSheet(page);
+ await batch.getByRole('button',{name:'Gemeinsam archivieren'}).click();await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-1)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>['m1','m2'].map(id=>[get(id).archived,archiveOf(id).yield.dry.v,curingReminderFor(get(id)).done])),[[true,60,true],[true,60,true]]);
+ await page.getByRole('button',{name:'Ernte bewerten',exact:true}).last().click();
+ // The two partial harvests have separate reviews; choose one of them.
+ await page.locator('.overlay').last().getByRole('button',{name:/Sorte X/}).first().click();
+ await page.locator('.overlay').last().locator('label:has([name=rSmell][value="4"])').click();
+ await page.locator('.overlay').last().locator('[data-s]').click();await page.waitForFunction(()=>all('harvestReview').some(r=>r.rSmell===4));
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'archive'}));
+ assert.match(await page.locator('.tiles').first().innerText(),/120 g/);
+ await page.evaluate(()=>editHarvestArchive('m1',false));await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-5)));await page.locator('.overlay [data-s]').click();
+ await page.getByText('Abschlussdatum muss ab letzter Phase bis heute liegen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>ymd()));await saveSheet(page);
+ assert.equal(await page.evaluate(()=>archiveOf('m1').date===get('m1').phases.done),true);
+ await page.evaluate(()=>editHarvestBooking(bookingForPlant(get('m1'),'curing').id));await page.locator('.overlay [name=total]').fill('150');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[batchWeight(['m1','m2'].map(get),'dry'),archiveOf('m1').yield.dry.v,archiveOf('m2').yield.dry.v]),[150,75,75]);
+}));
+test('Harvest 1.0.51: unknown weight, legacy curing in drying tent, safe cancellation',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'legacy',type:'plant',name:'Legacy',envId:'dry',phases:{curing:addDays(ymd(),-2)}},{id:'undo',type:'plant',name:'Undo',envId:'a',phases:{drying:addDays(ymd(),-3)}}]);
+  go({v:'plant',id:'legacy',tab:'log'});
+ });
+ assert.ok(await page.getByRole('button',{name:/Curing-Erinnerung planen/}).isVisible());
+ await page.getByRole('button',{name:/Abschließen/}).click();await saveSheet(page);
+ await page.evaluate(()=>go({v:'archive'}));assert.match(await page.locator('.tiles').first().innerText(),/–\s*Ertrag trocken/);
+ await page.getByRole('button',{name:'Details anzeigen'}).click();await page.getByRole('button',{name:'Trockengewicht',exact:true}).click();await page.locator('.overlay [name=total]').fill('30');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>archiveOf('legacy').yield.dry.v),30);
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['undo']}));await page.locator('.overlay [name=total]').fill('25');await page.locator('.overlay [name=curingDays]').fill('4');await saveSheet(page);
+ await page.evaluate(()=>editPlant(get('undo')));await page.locator('.overlay [name=ph_curing]').fill(await page.evaluate(()=>addDays(ymd(),-1)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[curingReminderFor(get('undo')).due===addDays(ymd(),3),all('task').filter(t=>t.curingReminder).length]),[true,1]);
+ await page.evaluate(()=>go({v:'curing'}));for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+ await page.evaluate(()=>editHarvestBooking(curingBatch(get('undo')).log.id));await page.locator('[data-cancel-booking]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.deepEqual(await page.evaluate(()=>[curPhase(get('undo')).k,get('undo').envId,all('log').filter(l=>l.phase==='curing').length,all('task').filter(t=>t.curingReminder).length]),['drying','a',0,0]);
 }));
 
 (async () => {
