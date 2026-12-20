@@ -1047,8 +1047,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.49';
-const APP_BUILD=133;
+const APP_VERSION='1.0.50';
+const APP_BUILD=134;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1497,6 +1497,7 @@ function vPlant(){
   else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
   else next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
  }
+ else if(a.ph.k==='curing')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">⏱ ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
  if(!p.archived)h+=dry?dryTentQuick(e,p.id):`<div class="qa4"><button data-action="action" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp()})"><span>⚡</span>Aktion</button><button data-action="note" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],date:dayStamp(),focusNote:1})"><span>📝</span>Notiz</button><button data-action="photo" onclick="editLog({envId:${p.envId?`'${p.envId}'`:'null'},plantIds:['${p.id}'],acts:['photo'],date:dayStamp()})"><span>📷</span>Foto</button><button data-action="more" onclick="plusMenu()"><span>⋯</span>Mehr</button></div>`+(['drying','curing'].includes(a.ph.k)?'':sofort(p.envId?`'${p.envId}'`:'null',`['${p.id}']`,'Sofortmaßnahmen'));
  h+=dayActions(p)+`
@@ -1713,9 +1714,15 @@ function chartScope(env,plant){
 }
 function currentChartScope(){const p=R.v==='plant'?get(R.id):null;return chartScope(p?get(p.envId):get(R.id),p)}
 function chartPeriod(days,records){
- const max=Date.now()/864e5;
- if(days)return{min:max-days,max};
- let min=max-1;
+ // Periods end with the local day, so later entries of today stay visible.
+ const now=Date.now()/864e5,dayStart=day=>Date.parse(day+'T00:00')/864e5,max=dayStart(addDays(ymd(),1))-1/864e5;
+ if(days===1){
+  let end=now;
+  for(const log of records){const time=X(log);if(time>end&&time<=max)end=time}
+  return{min:now-1,max:end};
+ }
+ if(days)return{min:dayStart(addDays(ymd(),1-days)),max};
+ let min=now-1;
  for(const log of records){const time=X(log);if(Number.isFinite(time))min=Math.min(min,time)}
  return{min,max};
 }
@@ -1783,6 +1790,11 @@ function chartValueScale(def){
  for(const set of def.sets)for(const point of set.data){
   low=Math.min(low,point.y);high=Math.max(high,point.y);
  }
+ // Fixed user decision: temperature shows 15–30 °C in 5 °C steps; values outside extend the axis.
+ if(def.metric==='temp')return {
+  min:Math.floor(Math.min(15,low)/5)*5,max:Math.ceil(Math.max(30,high)/5)*5,
+  ticks:{stepSize:5,callback:value=>fmtN(value,0)}
+ };
  const lowerBound=low>=settings.min?settings.min:-Infinity;
  const upperBound=high<=settings.max?settings.max:Infinity;
  const width=Math.max(settings.minSpan,(high-low)*1.16);
@@ -1800,7 +1812,7 @@ function chartValueScale(def){
 }
 function chartTimeScale(def){
  const {min,max}=def.range,span=max-min;
- const showHours=span<=1.05;
+ const showHours=span<2;
  const idealStep=Math.max(showHours?0.25:1,span/5);
  const step=[0.25,0.5,1,2,3,5,7,14,30,60,90,180,365].find(n=>n>=idealStep)||Math.ceil(idealStep/365)*365;
  const dateLabel=value=>deFmt({day:'numeric',month:'numeric',...(span>=365?{year:'2-digit'}:{})}).format(Math.round(value*864e5));
@@ -1811,11 +1823,23 @@ function chartTimeScale(def){
   return [time,index===0||dateLabel(ticks[index-1].value)!==day?day:''];
  };
  return {min,max,ticks:{maxTicksLimit:6,callback:label},
-  afterBuildTicks(axis){
-   const ticks=[];
-   for(let index=Math.ceil(min/step);index<=Math.floor(max/step);index++)ticks.push({value:index*step});
-   axis.ticks=ticks;
-  }};
+  afterBuildTicks(axis){axis.ticks=chartLocalTicks(min,max,step)}};
+}
+/* Ticks sit on local midnight and local full hours, not on UTC boundaries. */
+function chartLocalTicks(min,max,step){
+ const ticks=[],cursor=new Date(min*864e5);cursor.setHours(0,0,0,0);
+ if(step<1){
+  const hours=Math.round(step*24);
+  for(;cursor.getTime()<=max*864e5;cursor.setHours(cursor.getHours()+hours)){
+   const value=cursor.getTime()/864e5;if(value>=min)ticks.push({value});
+  }
+  return ticks;
+ }
+ for(;cursor.getTime()<=max*864e5;cursor.setDate(cursor.getDate()+1)){
+  const value=cursor.getTime()/864e5,dayIndex=Math.round(Date.UTC(cursor.getFullYear(),cursor.getMonth(),cursor.getDate())/864e5);
+  if(value>=min&&dayIndex%step===0)ticks.push({value});
+ }
+ return ticks;
 }
 function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedStyle(document.documentElement),light=document.documentElement.dataset.theme==='light',text=cs.getPropertyValue('--text').trim(),muted=cs.getPropertyValue('--muted').trim(),card=cs.getPropertyValue('--card').trim(),line=cs.getPropertyValue('--line').trim(),colors=light?['#2165ad','#b55520']:['#8dbdf1','#f0b484'];
  window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,pointHitRadius:9,tension:0,spanGaps:false}));

@@ -8,8 +8,8 @@ const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tests = [];
 const test = (name, run) => { if (!process.env.TEST_FILTER || name.includes(process.env.TEST_FILTER)) tests.push({ name, run }); };
 let browser;
-async function isolated(run, { cloudLib = false, hasTouch = false } = {}) {
-  const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, hasTouch });
+async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId } = {}) {
+  const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, hasTouch, ...(timezoneId ? { timezoneId } : {}) });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
@@ -1353,7 +1353,7 @@ test('Chart dashboard: axes follow each measurement and stay readable with spars
   min:y.min,max:y.max,labels:x.ticks.map(t=>String(t.label)),values:window._cd[0].sets.flatMap(s=>s.data.map(p=>p.y))
  }});
  const temperature=await scale();
- assert.ok(temperature.min<20&&temperature.max>24&&temperature.max-temperature.min<12);
+ assert.deepEqual([temperature.min,temperature.max],[15,30],'Temperaturachse fest 15–30 °C');
  await page.getByLabel('Verlaufsmesswert').selectOption('rh');
  const humidity=await scale();
  assert.ok(humidity.min<45&&humidity.max>55&&humidity.max-humidity.min<30);
@@ -1373,6 +1373,34 @@ test('Chart dashboard: axes follow each measurement and stay readable with spars
  assert.ok(single.min<=90&&single.min>=85);
  assert.ok(single.labels.length>=2&&new Set(single.labels).size===single.labels.length);
 }));
+
+test('Review 20.12: temperature 15–30 °C, later entries of today, local ticks and finishing curing plants',()=>isolated(async page=>{
+ await chartDashboardFixture(page);
+ const r=await page.evaluate(async()=>{
+  const now=new Date(),later=new Date(now.getTime()+60*6e4),out={};
+  const stamp=d=>ymd(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes());
+  await put({id:'hot',type:'log',envId:'a',plantIds:[],date:stamp(new Date(now.getTime()-2*36e5)),acts:['env'],env:{temp:33,rh:50}});
+  if(ymd(later)===ymd())await put({id:'later-today',type:'log',envId:'a',plantIds:[],date:stamp(later),acts:['env'],env:{temp:24,rh:50}});
+  out.laterPossible=ymd(later)===ymd();
+  for(const days of [1,7,30]){
+   go({v:'env',id:'a',tab:'charts',chartDays:days});await new Promise(r=>setTimeout(r,100));
+   const ids=window._cd[0].sets[0].data.map(p=>p.logId);
+   out['d'+days]={axis:[charts[0].scales.y.min,charts[0].scales.y.max],step:charts[0].options.scales.y.ticks.stepSize,later:ids.includes('later-today'),hot:ids.includes('hot'),
+    ticks:charts[0].scales.x.ticks.map(t=>{const d=new Date(t.value*864e5);return [d.getHours(),d.getMinutes()]})};
+  }
+  await put({id:'dryroom',type:'env',name:'Trocken 2',kind:'dry'});
+  await put({id:'cured',type:'plant',name:'Glas-Test',envId:'dryroom',phases:{germination:addDays(ymd(),-120),veg:addDays(ymd(),-100),flower:addDays(ymd(),-60),drying:addDays(ymd(),-10),curing:addDays(ymd(),-2)}});
+  go({v:'plant',id:'cured'});out.finish=[...document.querySelectorAll('#app button')].some(b=>/Abschließen/.test(b.textContent));
+  return out;
+ });
+ for(const k of ['d1','d7','d30']){
+  assert.deepEqual(r[k].axis,[15,35],k+': 33 °C erweitert die Achse bis 35 °C');assert.equal(r[k].step,5);assert.ok(r[k].hot);
+  if(r.laterPossible)assert.ok(r[k].later,k+': späterer Eintrag von heute bleibt sichtbar');
+ }
+ assert.ok(r.d1.ticks.length>=2&&r.d1.ticks.every(([h,m])=>m===0&&h%6===0),'24 Std.: Ticks auf vollen Ortszeit-Stunden '+JSON.stringify(r.d1.ticks));
+ assert.ok(r.d7.ticks.every(([h,m])=>h===0&&m===0),'7 Tage: Ticks um Mitternacht Ortszeit '+JSON.stringify(r.d7.ticks));
+ assert.ok(r.finish,'Curing-Pflanze im Trockenzelt kann abgeschlossen werden');
+},{timezoneId:'Europe/Berlin'}));
 
 test('Recent activity starts with the latest 30 entries across tents', () => isolated(async page => {
  await page.evaluate(async () => {
@@ -1452,8 +1480,7 @@ test('Design 09.12: recent entries in tent columns, wording, temperature range, 
  const dose=await page.locator('.overlay .nrow [name=ndose]').first().boundingBox();assert.ok(dose.width>=90,'Feld Menge breit genug: '+dose.width);
  assert.match(await page.locator('.overlay').innerText(),/Abwehrmittel/);await page.keyboard.press('Escape');
  await page.evaluate(()=>go({v:'env',id:'a',tab:'charts'}));await page.evaluate(()=>setChartArea('climate'));
- const scale=await page.evaluate(()=>{const {min,max}=charts[0].scales.y;return {min,max}});
- assert.ok(scale.min<22&&scale.max>22,'Die Temperaturachse hat Platz ober- und unterhalb von 22 °C');
+ assert.deepEqual(await page.evaluate(()=>[charts[0].scales.y.min,charts[0].scales.y.max]),[15,30],'Temperaturachse 15–30 °C');
 }));
 test('Ertrag pro Watt mit Dimmung und Sortenbewertung', () => isolated(async page => {
  await page.evaluate(async()=>{const lamp=pct=>[{id:'L1',name:'LED 720',enabled:true,maxWatt:720,dimmable:true,percent:pct,started:'',measuredWatt:null}];
