@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1647,6 +1647,145 @@ test('Harvest cleanup in a drying tent waits for the last plant going into jars'
  }
 }));
 
+test('Harvest audit: partial harvest, multi-tent curing, reminders, run totals and archive reload',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'dry2',type:'env',kind:'dry',name:'Zweites Trockenzelt'},
+   ...[['one','b','Sorte A'],['two','b','Sorte A'],['three','a','Sorte B']].map(([id,envId,strain])=>({id,type:'plant',name:id,envId,strain,phases:{flower:addDays(ymd(),-40)}}))]);
+  go({v:'env',id:'b',tab:'plants'});
+ });
+ await page.getByRole('button',{name:/Ernten/}).click();
+ await page.locator('.hrow[data-pid="two"] .chk').click();await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('tentRun').length),0);
+ await page.getByRole('button',{name:/Ernten/}).click();await saveSheet(page);
+ const firstRun=await page.evaluate(()=>all('tentRun').find(r=>r.envId==='b'));
+ assert.deepEqual(firstRun.plantIds.sort(),['one','two']);assert.equal(firstRun.harvestLogIds.length,2);
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ await page.getByRole('button',{name:/Ernten/}).click();await page.locator('.overlay [name=to]').selectOption('dry2');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('tentRun').length),2);
+ // Source tents still show the same harvest event, and cleaning is scoped.
+ await page.evaluate(()=>tab('today'));
+ await page.locator('.task').filter({hasText:'Gründliche Reinigung'}).getByRole('button',{name:'Erledigt'}).click();
+ await page.waitForFunction(()=>all('task').some(t=>t.envId==='b'&&t.done));
+ await page.evaluate(()=>go({v:'env',id:'dry',tab:'plants'}));
+ await page.getByRole('button',{name:/ins Glas/i}).click();
+ await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['one','two','three']}));
+ await page.locator('.overlay [name=total]').fill('150');
+ await page.locator('.overlay [name=curingDays]').fill('2');
+ await saveSheet(page);
+ const saved=await page.evaluate(()=>{
+  const l=all('log').find(l=>l.phase==='curing'),task=all('task').find(t=>t.curingReminder);
+  return {id:l.id,logCount:all('log').filter(l=>l.phase==='curing').length,source:l.fromEnvs,task,expected:addDays(ymd(),2),shares:['one','two','three'].map(id=>plantShare(get(id),'dry').v)};
+ });
+ assert.deepEqual(saved.source,{dry:['one','two'],dry2:['three']});
+ assert.equal(saved.logCount,1);assert.equal(saved.task.due,saved.expected);assert.deepEqual(saved.shares,[50,50,50]);
+ for(const id of ['dry','dry2']){
+  await page.evaluate(id=>go({v:'env',id,tab:'plants'}),id);
+  await page.getByRole('button',{name:'Tagebuch',exact:true}).click();
+  assert.equal(await page.locator('.log-entry').filter({hasText:'Gesamtbuchung mehrerer Zelte'}).count(),1);
+  assert.equal(await page.evaluate(id=>logsOfEnv(id).filter(l=>l.phase==='curing').length,id),1);
+ }
+ await page.evaluate(()=>tab('today'));
+ assert.equal(await page.getByText('Curing prüfen · 3 Pfl.',{exact:false}).count(),1);
+ const cleanRows=page.locator('.task').filter({hasText:'Gründliche Reinigung'});
+ assert.equal(await cleanRows.count(),2);
+ for(const expected of [1,0]){await cleanRows.first().getByRole('button',{name:'Erledigt'}).click();await page.waitForFunction(count=>[...document.querySelectorAll('.header-task-panel .task')].filter(el=>el.textContent.includes('Gründliche Reinigung')).length===count,expected)}
+ await page.evaluate(()=>go({v:'plant',id:'one',tab:'log'}));
+ await page.getByRole('button',{name:/Curing-Erinnerung/}).click();
+ await page.locator('.overlay [name=due]').fill(await page.evaluate(()=>ymd()));await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('task').filter(t=>t.curingReminder).length),1);
+ await page.evaluate(()=>tab('today'));
+ await page.locator('.task').filter({hasText:'Curing prüfen'}).getByRole('button',{name:'Erledigt'}).click();
+ await page.waitForFunction(()=>all('task').find(t=>t.curingReminder).done);
+ assert.equal(await page.evaluate(()=>curPhase(get('one')).k),'curing');
+ await page.evaluate(()=>toggleTask(all('task').find(t=>t.curingReminder).id));
+ assert.equal(await page.evaluate(()=>all('task').find(t=>t.curingReminder).done),false);
+ await page.evaluate(()=>go({v:'plant',id:'one',tab:'log'}));
+ await page.getByRole('button',{name:/Abschließen/}).click();await saveSheet(page);
+ // No artificial wait for IndexedDB: the overlay is hidden only after commit.
+ await page.reload();await page.locator('.tabbar').waitFor();
+ await page.evaluate(()=>go({v:'archive'}));
+ assert.equal(await page.evaluate(()=>batchWeight(all('plant').filter(p=>p.archived),'dry')),50);
+ assert.match(await page.locator('.tiles').first().innerText(),/50 g/);
+ assert.equal(await page.evaluate(()=>archiveOf('one').yield.dry.v),50);
+ assert.equal(await page.evaluate(()=>all('task').find(t=>t.curingReminder).done),false);
+ await page.getByRole('button',{name:/Run-Zusammenfassungen/}).click();
+ const b=page.locator('[data-run-summary="run:b:1"]'),a=page.locator('[data-run-summary="run:a:1"]');
+ await b.locator('summary').click();await a.locator('summary').click();
+ assert.match(await b.innerText(),/100 g/);assert.match(await b.innerText(),/1 von 2 archiviert/);assert.match(await a.innerText(),/50 g/);
+ for(const id of ['two','three']){
+  await page.evaluate(id=>go({v:'plant',id,tab:'log'}),id);
+  await page.getByRole('button',{name:/Abschließen/}).click();await saveSheet(page);
+ }
+ await page.reload();await page.locator('.tabbar').waitFor();
+ await page.evaluate(()=>go({v:'archive'}));
+ assert.equal(await page.evaluate(()=>batchWeight(all('plant').filter(p=>p.archived),'dry')),150);
+ assert.equal(await page.evaluate(()=>all('harvestArchive').length),3);
+ assert.equal(await page.evaluate(()=>all('task').find(t=>t.curingReminder).done),true);
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.acts.includes('clean')).length),3);
+ assert.match(await page.locator('.tiles').first().innerText(),/150 g/);
+ await page.locator('[name=run]').selectOption('run:b:1');
+ await page.getByRole('button',{name:'Filtern',exact:true}).click();
+ assert.equal(await page.locator('.micro-archive-card').count(),2);
+ for(const width of [390,1280])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});
+  await page.evaluate(theme=>{setTheme(theme);go({v:'runs',runEnv:'b'})},theme);
+  await page.locator('[data-run-summary] summary').click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Run-Zusammenfassung bleibt im sichtbaren Bereich');
+ }
+}));
+
+test('Harvest audit: bad weights and invalid Curing duration never commit, zero stays valid',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'bad',type:'plant',name:'Prüfpflanze',envId:'dry',phases:{drying:addDays(ymd(),-2)}}]);stageFlow('curing',{plantIds:['bad']});});
+ await page.locator('.overlay [name=total]').fill('-15');
+ await page.locator('.overlay [data-s]').click();
+ await page.getByText('Bitte ein Trockengewicht ab 0 g eingeben',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>get('bad').envId),'dry');
+ await page.locator('.overlay [name=total]').fill('0');await page.locator('.overlay [name=curingDays]').fill('1.5');
+ await page.locator('.overlay [data-s]').click();
+ await page.getByText('Bitte eine positive ganze Tageszahl für die Erinnerung eingeben',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>all('task').length),0);
+ await page.locator('.overlay [name=curingDays]').fill('');
+ await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>plantShare(get('bad'),'dry')),{v:0,avg:true});
+ assert.equal(await page.evaluate(()=>all('task').some(t=>t.curingReminder)),false);
+ await page.evaluate(()=>go({v:'plant',id:'bad',tab:'log'}));
+ await page.getByRole('button',{name:/Curing-Erinnerung planen/}).click();
+ await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('task').filter(t=>t.curingReminder).length),1);
+}));
+
+test('Harvest audit: aborted archive commit leaves plant and reminder open; retry survives reload',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'curing-x',type:'plant',name:'Curing X',envId:null,phases:{curing:ymd()}},makeCuringReminder(null,['curing-x'],ymd())]);
+  go({v:'plant',id:'curing-x',tab:'log'});
+  window.originalTransaction=idb.transaction.bind(idb);
+  idb.transaction=(stores,mode)=>{const tx=originalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx};
+ });
+ await page.getByRole('button',{name:/Abschließen/}).click();
+ await page.locator('.overlay [data-s]').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[!!get('curing-x').archived,!!archiveOf('curing-x'),get('curing-task:curing-x').done]),[false,false,false]);
+ await page.evaluate(()=>{idb.transaction=originalTransaction});
+ await saveSheet(page);await page.reload();await page.locator('.tabbar').waitFor();
+ assert.deepEqual(await page.evaluate(()=>[!!get('curing-x').archived,!!archiveOf('curing-x'),get('curing-task:curing-x').done]),[true,true,true]);
+}));
+
+test('Harvest audit: legacy run summary and archived shares preserve original batch count',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const d=n=>addDays(ymd(),n);
+  await putFormItems([{id:'old-p',type:'plant',name:'Archivpflanze',strain:'Sorte Alt',archived:true,phases:{flower:d(-40),drying:d(-10),curing:d(-4),done:d(-1)}},
+   {id:'old-q',type:'plant',name:'Noch aktiv',strain:'Sorte Alt',envId:null,phases:{flower:d(-40),drying:d(-8),curing:d(-4)}},
+   {id:'old-h1',type:'log',envId:'dry',date:d(-10)+'T12:00',acts:['harvest','phase'],phase:'drying',plantIds:['old-p'],fromEnvs:{b:['old-p']}},
+   {id:'old-h2',type:'log',envId:'dry',date:d(-8)+'T12:00',acts:['harvest','phase'],phase:'drying',plantIds:['old-q'],fromEnvs:{b:['old-q']}},
+   {id:'old-curing',type:'log',envId:'dry',date:d(-4)+'T12:00',acts:['harvest','phase'],phase:'curing',plantIds:['old-p','old-q'],harvest:{dry:150,n:3}},
+   {id:'run:b:1',type:'tentRun',envId:'b',sequence:1,date:d(-8)+'T12:00',logId:'old-h2'}]);
+  go({v:'runs'});
+ });
+ await page.locator('[data-run-summary="run:b:1"] summary').click();
+ assert.match(await page.locator('[data-run-summary="run:b:1"]').innerText(),/100 g/);
+ assert.match(await page.locator('[data-run-summary="run:b:1"]').innerText(),/Älterer Run/);
+ assert.equal(await page.evaluate(()=>batchWeight(all('plant').filter(p=>p.archived),'dry')),50);
+}));
 test('Harvest review opens after saving and remains per harvest in the strain library', () => isolated(async page => {
  await page.evaluate(async () => {
   await put({ id:'bloom', type:'plant', name:'F1', strain:'Test-Sorte', envId:'b', phases:{ flower:addDays(ymd(),-25) } });
@@ -2526,6 +2665,62 @@ test('Code-Prüfung 20.12: service worker installs the shell bypassing the HTTP 
   assert.ok(added.every(r => r instanceof FakeRequest && r.cache === 'reload'), 'Jede Shell-Datei frisch vom Server');
   assert.ok(added.some(r => r.url === './room-climate.js'));
 });
+test('Harvest 1.0.51: mixed harvest, stable charge, weight correction, bulk archive and review',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const date=addDays(ymd(),-40);
+  await putFormItems(['m1','m2'].map(id=>({id,type:'plant',name:id,envId:'b',strain:'Sorte X',phases:{flower:date}})));
+  go({v:'env',id:'b',tab:'plants'});
+ });
+ await page.getByRole('button',{name:/Ernten/}).click();
+ await page.locator('.hrow[data-pid=m2] .chk').click();await page.locator('.overlay [name=to]').selectOption('');
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-8)));await saveSheet(page);
+ await page.getByRole('button',{name:/Ernten/}).click();await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-7)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('run:b:1').plantIds.sort(),filterState('b').count]),[['m1','m2'],1]);
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['m1','m2']}));
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-4)));
+ await page.locator('.overlay [name=curingDays]').fill('8');await saveSheet(page);
+ await page.evaluate(()=>go({v:'curing'}));
+ const batch=page.locator('[data-curing-batch]').filter({hasText:'m1'});
+ assert.match(await batch.innerText(),/Gewicht offen/);
+ await batch.getByRole('button',{name:'Gewicht / Datum'}).click();await page.locator('.overlay [name=total]').fill('120');
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-3)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const t=curingReminderFor(get('m1'));return [get('m1').phases.curing===addDays(ymd(),-3),t.due===addDays(ymd(),5),plantShare(get('m2'),'dry').v,all('task').filter(t=>t.curingReminder).length]}),[true,true,60,1]);
+ await page.evaluate(()=>editLog(curingBatch(get('m1')).log));
+ assert.ok(await page.locator('.overlay [data-pid=m2]').isDisabled());assert.ok(await page.locator('.overlay [data-del]').isDisabled());
+ await page.locator('.overlay [name=note]').fill('Charge geprüft');await saveSheet(page);
+ await batch.getByRole('button',{name:'Gemeinsam archivieren'}).click();await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-1)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>['m1','m2'].map(id=>[get(id).archived,archiveOf(id).yield.dry.v,curingReminderFor(get(id)).done])),[[true,60,true],[true,60,true]]);
+ await page.getByRole('button',{name:'Ernte bewerten',exact:true}).last().click();
+ // The two partial harvests have separate reviews; choose one of them.
+ await page.locator('.overlay').last().getByRole('button',{name:/Sorte X/}).first().click();
+ await page.locator('.overlay').last().locator('label:has([name=rSmell][value="4"])').click();
+ await page.locator('.overlay').last().locator('[data-s]').click();await page.waitForFunction(()=>all('harvestReview').some(r=>r.rSmell===4));
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'archive'}));
+ assert.match(await page.locator('.tiles').first().innerText(),/120 g/);
+ await page.evaluate(()=>editHarvestArchive('m1',false));await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-5)));await page.locator('.overlay [data-s]').click();
+ await page.getByText('Abschlussdatum muss ab letzter Phase bis heute liegen',{exact:true}).waitFor();
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>ymd()));await saveSheet(page);
+ assert.equal(await page.evaluate(()=>archiveOf('m1').date===get('m1').phases.done),true);
+ await page.evaluate(()=>editHarvestBooking(bookingForPlant(get('m1'),'curing').id));await page.locator('.overlay [name=total]').fill('150');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[batchWeight(['m1','m2'].map(get),'dry'),archiveOf('m1').yield.dry.v,archiveOf('m2').yield.dry.v]),[150,75,75]);
+}));
+test('Harvest 1.0.51: unknown weight, legacy curing in drying tent, safe cancellation',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'legacy',type:'plant',name:'Legacy',envId:'dry',phases:{curing:addDays(ymd(),-2)}},{id:'undo',type:'plant',name:'Undo',envId:'a',phases:{drying:addDays(ymd(),-3)}}]);
+  go({v:'plant',id:'legacy',tab:'log'});
+ });
+ assert.ok(await page.getByRole('button',{name:/Curing-Erinnerung planen/}).isVisible());
+ await page.getByRole('button',{name:/Abschließen/}).click();await saveSheet(page);
+ await page.evaluate(()=>go({v:'archive'}));assert.match(await page.locator('.tiles').first().innerText(),/–\s*Ertrag trocken/);
+ await page.getByRole('button',{name:'Details anzeigen'}).click();await page.getByRole('button',{name:'Trockengewicht',exact:true}).click();await page.locator('.overlay [name=total]').fill('30');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>archiveOf('legacy').yield.dry.v),30);
+ await page.evaluate(()=>stageFlow('curing',{plantIds:['undo']}));await page.locator('.overlay [name=total]').fill('25');await page.locator('.overlay [name=curingDays]').fill('4');await saveSheet(page);
+ await page.evaluate(()=>editPlant(get('undo')));await page.locator('.overlay [name=ph_curing]').fill(await page.evaluate(()=>addDays(ymd(),-1)));await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[curingReminderFor(get('undo')).due===addDays(ymd(),3),all('task').filter(t=>t.curingReminder).length]),[true,1]);
+ await page.evaluate(()=>go({v:'curing'}));for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+ await page.evaluate(()=>editHarvestBooking(curingBatch(get('undo')).log.id));await page.locator('[data-cancel-booking]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.deepEqual(await page.evaluate(()=>[curPhase(get('undo')).k,get('undo').envId,all('log').filter(l=>l.phase==='curing').length,all('task').filter(t=>t.curingReminder).length]),['drying','a',0,0]);
+}));
 
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
