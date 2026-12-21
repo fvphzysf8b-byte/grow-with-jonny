@@ -897,9 +897,7 @@ test('Empty flowering tents show lights off and restore the climate display when
  const tent=page.locator('.ecard').filter({hasText:'Blühzelt 1'});
  assert.match(await tent.innerText(),/Licht aus · Zelt leer/);
  assert.equal(await tent.locator('.clim,.lamp-summary').count(),0);
- for(const name of ['Trockenzelt','Anzuchtzelt']){
-  assert.equal(await page.locator('.ecard').filter({hasText:name}).locator('.clim').count(),1);
- }
+ assert.equal(await page.locator('.ecard').filter({hasText:'Anzuchtzelt'}).locator('.clim').count(),1);
  await page.evaluate(()=>tab('garden'));
  await page.getByRole('button',{name:/Umgebungen/}).click();
  assert.match(await tent.innerText(),/Licht aus · Zelt leer/);
@@ -911,6 +909,25 @@ test('Empty flowering tents show lights off and restore the climate display when
  assert.match(await page.locator('.tent-info .clim').innerText(),/23/);
  assert.equal(await page.locator('.tent-info .lamp-summary').count(),1);
  assert.equal(await page.evaluate(()=>get('a').lightOn),'00:00');
+}));
+
+test('Empty drying tents hide current climate and drying details until occupied',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await put({id:'dry-old-climate',type:'log',envId:'dry',date:nowLocal(),acts:['env'],env:{temp:19,rh:56}});
+  tab('today');
+ });
+ const tent=page.locator('.ecard[data-tent-kind="dry"]');
+ assert.match(await tent.innerText(),/Zelt leer/);
+ assert.equal(await tent.locator('.clim').count(),0);
+ await tent.locator('.ehead').click();
+ assert.match(await page.locator('.page-header').innerText(),/Zelt leer/);
+ assert.doesNotMatch(await page.locator('.page-header').innerText(),/Trocknungsstart|Trockengewicht/);
+ assert.equal(await page.locator('.tent-info .clim').count(),0);
+ assert.equal(await page.locator('.dry-tent-actions button').count(),4);
+ await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{drying:ymd()}});render()});
+ assert.match(await page.locator('.page-header').innerText(),/Trocknungsstart/);
+ assert.match(await page.locator('.tent-info .clim').innerText(),/19/);
+ assert.equal(await page.evaluate(()=>get('dry-old-climate').env.rh),56);
 }));
 
 test('Headers handle empty goals, nursery phases and actual drying information',()=>isolated(async page=>{
