@@ -884,6 +884,35 @@ test('Tent header shows flowering day and grouped goals without repeating temper
  await header.locator('button.header-fact').click();assert.equal(await page.locator('.overlay .goal-header-row').count(),2);assert.match(await page.locator('.overlay').innerText(),/T23\/60/);assert.match(await page.locator('.overlay').innerText(),/T23\/63/);
  await page.locator('.overlay .goal-header-row').first().click();assert.equal(await page.locator('.overlay').count(),0);assert.equal(await page.evaluate(()=>R.id),'a');
 }));
+test('Empty flowering tents show lights off and restore the climate display when occupied',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([
+   {...get('a'),name:'Blühzelt 1',schedule:'12/12',lightOn:'00:00',lightOff:'00:00'},
+   {...get('plant'),archived:true},
+   {id:'old-climate',type:'log',envId:'a',date:nowLocal(),acts:['env'],env:{temp:23,rh:48}},
+   {id:'nursery-test',type:'env',kind:'nursery',name:'Anzuchtzelt'}
+  ]);
+  tab('today');
+ });
+ const tent=page.locator('.ecard').filter({hasText:'Blühzelt 1'});
+ assert.match(await tent.innerText(),/Licht aus · Zelt leer/);
+ assert.equal(await tent.locator('.clim,.lamp-summary').count(),0);
+ for(const name of ['Trockenzelt','Anzuchtzelt']){
+  assert.equal(await page.locator('.ecard').filter({hasText:name}).locator('.clim').count(),1);
+ }
+ await page.evaluate(()=>tab('garden'));
+ await page.getByRole('button',{name:/Umgebungen/}).click();
+ assert.match(await tent.innerText(),/Licht aus · Zelt leer/);
+ await tent.locator('.ehead').click();
+ assert.match(await page.locator('.tent-info').innerText(),/Licht aus · Zelt leer/);
+ assert.equal(await page.locator('.tent-info .clim,.tent-info .lamp-summary').count(),0);
+ await page.evaluate(async()=>{await put({...get('plant'),archived:false});render()});
+ assert.equal(await page.locator('.tent-info .clim').count(),1);
+ assert.match(await page.locator('.tent-info .clim').innerText(),/23/);
+ assert.equal(await page.locator('.tent-info .lamp-summary').count(),1);
+ assert.equal(await page.evaluate(()=>get('a').lightOn),'00:00');
+}));
+
 test('Headers handle empty goals, nursery phases and actual drying information',()=>isolated(async page=>{
  await page.evaluate(()=>go({v:'today'}));assert.deepEqual((await page.locator('.header-fact strong').allTextContents()).slice(1),['0','—']);
  await page.evaluate(async()=>{await put({...get('a'),kind:'nursery',name:'Anzuchtzelt'});go({v:'env',id:'a'});});assert.match(await page.locator('.page-header').innerText(),/Wachstum/);assert.match(await page.locator('.page-header').innerText(),/T21/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel/);
