@@ -1654,7 +1654,9 @@ test('Drying tent actions offer climate, jars, photo and note on cards and in te
  await note.fill('Kontrollnotiz im Trockenzelt');
  await saveSheet(page);
  const png=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/png').split(',')[1]);
+ await page.evaluate(()=>go({v:'env',id:'dry'}));
  await page.locator('.eqa.dry-tent-actions [data-action=photo]').click();
+ assert.equal(await page.locator('.overlay [data-pid="plant"].on').count(),1);
  await page.locator('.overlay #phs input[type=file]').setInputFiles({name:'trockenzelt.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await page.locator('.overlay #phs .ph').waitFor();
  await saveSheet(page);
@@ -1860,6 +1862,33 @@ test('Harvest review opens after saving and remains per harvest in the strain li
  assert.deepEqual(await page.evaluate(() => all('harvestReview').map(r => r.rSmell).sort()),[2,4]);
  assert.match(await card.innerText(),/Geruch 4\/5/);
 }));
+test('Gallery photo: offscreen images wait and the viewer copies the selected image as PNG',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{
+  const canvas=document.createElement('canvas');
+  canvas.width=42;canvas.height=25;
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg'));
+  getPhoto=async()=>blob;
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{async write([item]){window.copiedPhoto=await item.getType('image/png')}}});
+  window.ClipboardItem=class{constructor(items){this.items=items}getType(type){return this.items[type]}};
+  await putFormItems([{id:'lazy-gallery',type:'log',envId:'a',date:nowLocal(),acts:['photo'],
+   photos:Array.from({length:60},(_,i)=>'lazy-photo-'+i)}]);
+  tab('gallery');
+ });
+ const photos=page.locator('.gallery button');
+ await page.waitForFunction(()=>document.querySelector('.gallery img')?.naturalWidth===42);
+ assert.equal(await photos.last().locator('img').getAttribute('src'),null);
+ await photos.last().scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>[...document.querySelectorAll('.gallery img')].at(-1)?.naturalWidth===42);
+ await photos.last().click();
+ await page.getByRole('button',{name:'Kopieren',exact:true}).click();
+ await page.getByText('Foto in die Zwischenablage kopiert',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(async()=>{
+  const bitmap=await createImageBitmap(window.copiedPhoto);
+  try{return [window.copiedPhoto.type,bitmap.width,bitmap.height]}finally{bitmap.close()}
+ }),['image/png',42,25]);
+}));
+
 test('Code-Prüfung 10.12: Galerie lädt seitenweise, verwaiste Titelbilder werden entfernt', () => isolated(async page => {
   await page.evaluate(async () => {
     for (let i = 0; i < 70; i++) await put({ id: 'gl' + i, type: 'log', envId: 'a', plantIds: ['plant'], date: addDays(ymd(), -i) + 'T08:00', acts: [], note: '', photos: ['gp' + i] });
@@ -2529,6 +2558,36 @@ test('Unified stock: mobile layouts, category search and filter consumption use 
  }
 }));
 
+test('Archive photo history: batch keeps original and preview of shared microscope images and individual photos',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const first={...get('plant'),envId:null,phases:{curing:ymd()}};
+  const second={...first,id:'archive-mate',name:'Zweite Pflanze'};
+  const canvas=document.createElement('canvas');
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+  await putFormItems([first,second,
+   {id:'archive-photo-log',type:'log',envId:'a',plantIds:[first.id],date:nowLocal(),acts:['photo'],photos:['archive-photo']},
+   {id:'archive-scope-log',type:'microscopy',plantIds:[first.id,second.id],captured:nowLocal(),created:new Date().toISOString(),
+    original:'archive-micro',thumb:'archive-thumb',photos:['archive-micro','archive-thumb']}
+  ],['archive-photo','archive-micro','archive-thumb'].map(id=>[id,blob]));
+  archiveCuringBatch([first.id,second.id]);
+ });
+ await saveSheet(page);
+ const archives=await page.evaluate(()=>[archiveOf('plant'),archiveOf('archive-mate')].map(a=>a.photos.sort()));
+ assert.deepEqual(archives,[['archive-micro','archive-photo','archive-thumb'],['archive-micro','archive-thumb']]);
+ await page.evaluate(async()=>{
+  await del('archive-scope-log');await del('archive-photo-log');
+  await Promise.all(['archive-photo','archive-micro','archive-thumb'].map(releasePhoto));
+ });
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'archiveDetails'}));
+ assert.equal(await page.getByRole('button',{name:'Pflanzenaufnahme vergrößern'}).count(),1);
+ const micro=page.getByRole('button',{name:'Mikroskopische Abschlussaufnahme vergrößern'});
+ await micro.click();
+ await page.waitForFunction(()=>document.querySelector('.micro-viewport img')?.naturalWidth>0);
+ assert.equal(await page.locator('.micro-viewport img').getAttribute('data-ph'),'archive-micro');
+}));
+
 test('Microscopy archive: original fidelity, comparison, finish and reload',()=>isolated(async page=>{
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1800;c.height=1200;c.getContext('2d').fillRect(0,0,1800,1200);return c.toDataURL('image/png').split(',')[1]});
  const buffer=Buffer.from(png,'base64'),file={name:'mikroskop.png',mimeType:'image/png',buffer};
@@ -2607,26 +2666,29 @@ test('Microscopy sync: individual photo failures hold archive records and allow 
  await withCloud(page,[]);
  const result=await page.evaluate(async()=>{
   const files=new Map();
-  let failed=true;
+  const blocked=new Set(['micro-original','plant-photo']);
   sb.storage.from=()=>({
-   async upload(path,blob){if(failed&&path.endsWith('/micro-original.jpg'))return {error:new Error('Test: Speicherlimit')};files.set(path,blob);return {error:null}},
+   async upload(path,blob){if(blocked.has(path.split('/').at(-1).slice(0,-4)))return {error:new Error('Test: Speicherlimit')};files.set(path,blob);return {error:null}},
    async download(path){return {data:files.get(path),error:null}}
   });
-  const a={id:'harvest-archive:plant',type:'harvestArchive',plantId:'plant',photos:['micro-original','micro-thumb']};
+  await putPhoto(new Blob(['plant-bytes'],{type:'image/jpeg'}),'plant-photo');
+  const a={id:'harvest-archive:plant',type:'harvestArchive',plantId:'plant',photos:['micro-original','micro-thumb','plant-photo']};
   await putFormItems([a,{...get('plant'),archived:true,harvestArchiveId:a.id},{id:'independent',type:'roomLog'}],[
    ['micro-original',new Blob(['original-bytes'],{type:'image/png'})],
    ['micro-thumb',new Blob(['preview-bytes'],{type:'image/jpeg'})]
   ]);
-  let rejected=false;try{await flush()}catch{rejected=true}
-  const held=rejected&&!cloud.table.has(a.id)&&!cloud.table.has('plant')&&cloud.table.has('independent');
-  failed=false;await flush();
+  const firstFlush=()=>flush().then(()=>false,()=>!cloud.table.has(a.id)&&!cloud.table.has('plant')&&cloud.table.has('independent'));
+  const held=await firstFlush();
+  blocked.delete('micro-original');
+  const heldByPlantPhoto=await firstFlush();
+  blocked.clear();await flush();
   mem.photos.delete('micro-original');
   await req('photos','readwrite',store=>store.delete('micro-original'));
   const restored=await getPhoto('micro-original');
   session=null;
-  return {held,published:cloud.table.has(a.id)&&cloud.table.has('plant'),mime:restored.type,bytes:await restored.text(),paths:[...files.keys()].sort()};
+  return {held,heldByPlantPhoto,published:cloud.table.has(a.id)&&cloud.table.has('plant'),mime:restored.type,bytes:await restored.text(),paths:[...files.keys()].sort()};
  });
- assert.deepEqual(result,{held:true,published:true,mime:'image/png',bytes:'original-bytes',paths:['u1/micro-original.jpg','u1/micro-thumb.jpg']});
+ assert.deepEqual(result,{held:true,heldByPlantPhoto:true,published:true,mime:'image/png',bytes:'original-bytes',paths:['u1/micro-original.jpg','u1/micro-thumb.jpg','u1/plant-photo.jpg']});
 }));
 
 const bmp4=()=>{const w=4,h=4,row=w*3,size=54+row*h,b=Buffer.alloc(size);b.write('BM',0);b.writeUInt32LE(size,2);b.writeUInt32LE(54,10);b.writeUInt32LE(40,14);b.writeInt32LE(w,18);b.writeInt32LE(h,22);b.writeUInt16LE(1,26);b.writeUInt16LE(24,28);b.writeUInt32LE(row*h,34);for(let i=54;i<size;i+=3){b[i]=40;b[i+1]=160;b[i+2]=90}return b};

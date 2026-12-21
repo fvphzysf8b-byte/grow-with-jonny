@@ -248,7 +248,7 @@ function archiveCuringBatch(ids){
   if(selected.some(p=>get(p.id)?.updated!==p.updated||!activeCuringPlant(get(p.id)))){toast('Charge wurde geändert. Bitte neu öffnen');return false}
   if(selected.some(p=>!harvestPhaseDateValid(p,'done',v.date))){toast('Abschlussdatum muss ab Curing-Start bis heute liegen');return false}
   const records=[];
-  for(const p of selected){const old=archiveOf(p.id),archive=makeHarvestArchive(p,v.date,v.note||old?.note||'',old,{plant:old?.plantImage||null,micro:old?.microImage||null});records.push(archive,{...p,archived:true,harvestArchiveId:archive.id,envId:null,phases:{...p.phases,done:v.date}})}
+  for(const p of selected){const old=archiveOf(p.id),archive=makeHarvestArchive(p,v.date,v.note||old?.note||'',old);records.push(archive,{...p,archived:true,harvestArchiveId:archive.id,envId:null,phases:{...p.phases,done:v.date}})}
   const selectedIds=selected.map(p=>p.id);await putFormItems([...records,...closingCuringReminders(selectedIds)]);render();toast('Charge archiviert',[['Ernte bewerten',()=>reviewCuringBatch(selectedIds)],['Archiv',()=>go({v:'archive'})]]);
  });
  $('form',o).insertAdjacentHTML('afterbegin',`<div class="card">${ps.map(p=>`<label class="row"><input type="checkbox" data-archive-pid="${esc(p.id)}" checked><span data-user-text>${esc(p.name)}</span></label>`).join('')}</div><p class="muted small">Bilder können später pro Pflanze ergänzt werden.</p>`);

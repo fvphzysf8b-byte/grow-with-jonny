@@ -1050,8 +1050,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.54';
-const APP_BUILD=139;
+const APP_VERSION='1.0.55';
+const APP_BUILD=140;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1167,8 +1167,35 @@ function releasePhoto(id){if(!id)return;for(const o of mem.items.values())if(o.c
 function delPhoto(id){if([...mem.items.values()].some(o=>o.cover===id||(['microscopy','harvestArchive'].includes(o.type)&&(o.photos||[]).includes(id))))return Promise.resolve();mem.photos.delete(id);const u=urlCache.get(id);if(u){URL.revokeObjectURL(u);urlCache.delete(id)}enqueue({key:'p:'+id,k:'p',id,del:true});return req('photos','readwrite',s=>s.delete(id)).catch(()=>{})}
 async function getPhoto(id){let b=mem.photos.get(id);if(!b){b=await req('photos','readonly',s=>s.get(id)).catch(()=>null);if(b)mem.photos.set(id,b)}if(!b)b=await cloudPhoto(id);return b}
 const urlCache=new Map();
-async function photoURL(id){if(urlCache.has(id))return urlCache.get(id);const b=await getPhoto(id);if(!b)return'';const u=URL.createObjectURL(b);urlCache.set(id,u);return u}
-function hydrate(root=document){$$('img[data-ph]',root).forEach(async im=>{const u=await photoURL(im.dataset.ph);if(u)im.src=u;else im.remove()})}
+async function photoURL(id){
+ if(urlCache.has(id))return urlCache.get(id);
+ const b=await getPhoto(id);
+ if(!b)return '';
+ if(!urlCache.has(id))urlCache.set(id,URL.createObjectURL(b));
+ return urlCache.get(id);
+}
+async function hydrateImage(im){
+ if(!im.isConnected)return;
+ const url=await photoURL(im.dataset.ph).catch(()=>null);
+ if(!im.isConnected)return;
+ if(url)im.src=url;else im.remove();
+}
+const lazyPhotos=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  if(!isIntersecting&&target.isConnected)continue;
+  lazyPhotos.unobserve(target);
+  if(isIntersecting)hydrateImage(target);
+ }
+},{rootMargin:'160px'}):null;
+function hydrate(root=document){
+ for(const im of $$('img[data-ph]:not([src])',root)){
+  if(lazyPhotos&&im.getAttribute('loading')==='lazy')lazyPhotos.observe(im);
+  else hydrateImage(im);
+ }
+}
+function stopLazyPhotos(root){
+ if(lazyPhotos)for(const im of $$('img[data-ph][loading="lazy"]',root))lazyPhotos.unobserve(im);
+}
 const img=(id,attrs='')=>id?`<img data-ph="${esc(id)}" alt="" ${attrs}>`:'';
 /* Der Cloud-Speicher nimmt nur JPEG/PNG/WebP bis 10 MB an. Passende Dateien bleiben unverändert,
    andere werden in voller Auflösung (iOS-Canvas-Grenze beachtet) als JPEG unter dem Limit gespeichert. */
@@ -1257,7 +1284,9 @@ function render(){
  if((R.v==='env'||R.v==='plant'||R.v==='plan'||R.v==='addon')&&!get(R.id))R=stack.pop()||{v:'today'};
  const V={runs:vRuns,curing:vCuring,roomClimate:vRoomClimate,roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
  const app=$('#app');app.dataset.view=R.v;const colorEnv=R.v==='env'?get(R.id):R.v==='plant'?get((get(R.id)||{}).envId):null;app.dataset.tone=colorEnv?envTone(colorEnv):'steel';
- let html;viewCache=new Map();try{html=V()+tabbar()}finally{viewCache=null}app.innerHTML=html;hydrate(app);
+ let html;viewCache=new Map();try{html=V()+tabbar()}finally{viewCache=null}
+ stopLazyPhotos(app);
+ app.innerHTML=html;hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
  if(window._cd)drawCharts();applyColorRoles();if(R.v==='today')restoreTentCols();
 }
@@ -1883,10 +1912,13 @@ function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedS
 function vGallery(){const f=R.gf||(R.gf={env:'',plant:'',ph:''});
  const envLogIds=f.env&&f.env!=='jar'?new Set(logsOfEnv(f.env,true).map(l=>l.id)):null;
  const plants=all('plant').filter(p=>!f.env||(f.env==='jar'?!p.envId:p.envId===f.env)||logsOfPlant(p.id).some(l=>l.envId===f.env)).sort(byName);
- let list=[];all('log').forEach(l=>(l.photos||[]).forEach(id=>list.push({id,l})));
- list=list.filter(({l})=>{if(f.env&&(envLogIds?!envLogIds.has(l.id):l.envId!==f.env))return false;if(f.plant&&!(l.plantIds||[]).includes(f.plant))return false;
-  if(f.ph){const ps=(l.plantIds||[]).map(get).filter(Boolean);if(!ps.some(p=>phaseAt(p,l.date.slice(0,10)).k===f.ph))return false}return true}).sort((a,b)=>b.l.date.localeCompare(a.l.date));
- const seen=new Set();list=list.filter(x=>!seen.has(x.id)&&seen.add(x.id));
+ const logs=all('log').filter(l=>{
+  if(!l.photos?.length)return false;
+  if(f.env&&(envLogIds?!envLogIds.has(l.id):l.envId!==f.env))return false;
+  if(f.plant&&!(l.plantIds||[]).includes(f.plant))return false;
+  return !f.ph||(l.plantIds||[]).map(get).some(p=>p&&phaseAt(p,l.date.slice(0,10)).k===f.ph);
+ }).sort(byDate);
+ const seen=new Set();let list=logs.flatMap(l=>l.photos.filter(id=>!seen.has(id)&&seen.add(id)).map(id=>({id,l})));
  const glim=R.glim||PAGE,total=list.length;list=list.slice(0,glim);
  window._lb=list.map(({id,l})=>{const e=get(l.envId),ps=(l.plantIds||[]).map(get).filter(Boolean);return{id,cap:fmtDay(l.date)+(e?' · '+e.name:'')+(ps.length&&ps.length<=3?' · '+ps.map(p=>p.name).join(', '):'')}});
  let h=bighead('Galerie',`${total} Foto${total==1?'':'s'}`)+`<div class="wrap"><div class="filters"><select onchange="R.gf.env=this.value;R.gf.plant='';R.glim=0;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${f.env===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select><select onchange="R.gf.plant=this.value;R.glim=0;render()"><option value="">Alle Pflanzen</option>${plants.map(p=>`<option value="${p.id}" ${f.plant===p.id?'selected':''}>${esc(p.name)}${p.archived?' (Archiv)':''}</option>`).join('')}</select></div>
@@ -2581,7 +2613,8 @@ function editLog(seed={}){
  const booked=isHarvestBooking(ex);
  let eid=ex?ex.envId:(seed.envId!==undefined?seed.envId:(envs().find(e=>e.kind!=='dry')||envs()[0]||{}).id);
  const e0=ex?JSON.parse(JSON.stringify(ex)):{date:seed.date||nowLocal(),acts:(seed.acts||[]).filter(a=>a!=='photo'),photos:[],nutrients:seed.nutrients||[],mixName:seed.mixName,water:seed.water};
- const acts=new Set(e0.acts);const defSel=id=>plantsIn(id).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
+ const acts=new Set(e0.acts),photoEntry=seed.acts?.includes('photo')&&!ex;
+ const defSel=id=>plantsIn(id).filter(p=>photoEntry||!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
  let sel=new Set(ex?ex.plantIds||[]:seed.plantIds||defSel(eid));
  const photos=[...(e0.photos||[])],removed=[],added=[];const W=e0.water||{},V=e0.env||{};
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${ex?'Eintrag':'Neuer Eintrag'}</b>${ex?`<button class="ib" data-del-top aria-label="Eintrag löschen" title="Eintrag löschen" style="font-size:21px">🗑️</button>`:''}<button class="btn primary" data-s>Sichern</button></div>
@@ -2795,7 +2828,7 @@ function prepareModal(scope,label){const previous=document.activeElement;modalFo
 }
 function restoreModalFocus(scope){const previous=modalFocus.get(scope);if(previous?.isConnected)previous.focus({preventScroll:true});modalFocus.delete(scope)}
 function openOverlay(html){const o=document.createElement('div');o.className='overlay';o.innerHTML=html;document.body.appendChild(o);document.body.style.overflow='hidden';document.body.classList.add('modal');const x=$('[data-x]',o);if(x)x.onclick=()=>closeOverlay(o);prepareModal(o,$('.shead b',o)?.textContent.trim());return o}
-function closeOverlay(o){o.remove();restoreModalFocus(o);if(!$('.overlay')){document.body.style.overflow='';document.body.classList.remove('modal')}}
+function closeOverlay(o){stopLazyPhotos(o);o.remove();restoreModalFocus(o);if(!$('.overlay')){document.body.style.overflow='';document.body.classList.remove('modal')}}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=$$('.dlgbg').pop();if(d){d.click();return}const lb=$$('.lb').pop();if(lb){$('[data-c]',lb).click();return}const o=$$('.overlay').pop();if(o){const x=$('[data-x]',o);x&&x.click()}});
 function dialog(inner){return new Promise(res=>{const bg=document.createElement('div');bg.className='dlgbg';bg.innerHTML=`<div class="dlg">${inner}</div>`;document.body.appendChild(bg);prepareModal($('.dlg',bg));
  bg.onclick=e=>{const b=e.target.closest('[data-k]');if(b||e.target===bg){bg.remove();restoreModalFocus($('.dlg',bg));res(b?b.dataset.k:null)}}})}
@@ -2803,12 +2836,39 @@ async function confirmDlg(text,ok,danger){return(await dialog(`<p>${text}</p><bu
 function sheetMenu(opts){return dialog(`<div class="menu">${opts.map(([k,l,c])=>`<button class="btn ${c||''}" data-k="${k}">${l}</button>`).join('')}<button class="btn" data-k="">Abbrechen</button></div>`)}
 let tt;function toast(m,actions){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t)}t.textContent='';const sp=document.createElement('span');sp.textContent=m;t.appendChild(sp);
  (actions||[]).forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{t.remove();f()};t.appendChild(b)});clearTimeout(tt);tt=setTimeout(()=>t.remove(),actions?5000:2200)}
+async function photoAsPng(id){
+ const blob=await getPhoto(id);
+ if(!blob)throw new Error('Foto nicht verfügbar');
+ if(blob.type==='image/png')return blob;
+ const url=URL.createObjectURL(blob);
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  canvas.getContext('2d').drawImage(image,0,0);
+  const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!png)throw new Error('Foto konnte nicht kopiert werden');
+  return png;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function copyPhoto(id,button){
+ if(!navigator.clipboard?.write||typeof ClipboardItem!=='function'){
+  toast('Dieser Browser unterstützt das Kopieren von Bildern nicht');return;
+ }
+ button.disabled=true;
+ try{
+  await navigator.clipboard.write([new ClipboardItem({'image/png':photoAsPng(id)})]);
+  toast('Foto in die Zwischenablage kopiert');
+ }catch{toast('Foto konnte nicht kopiert werden')}
+ finally{button.disabled=false}
+}
 function lightbox(list,i){const o=document.createElement('div');o.className='lb';document.body.appendChild(o);
  const draw=async()=>{
   const focused=o.contains(document.activeElement);
   const photo=list[i];
-  o.innerHTML=`<div class="bar"><button class="ib" data-c aria-label="Foto schließen">✕</button><div class="cap">${esc(photo.cap)}</div><span class="tiny muted">${i+1}/${list.length}</span></div><div class="imgw"><img alt="Foto ${i+1} von ${list.length}"></div><div class="bar" style="padding-bottom:calc(10px + var(--sab))"><button class="btn grow1" data-p ${i?'':'disabled'}>‹ Zurück</button><button class="btn grow1" data-n ${i<list.length-1?'':'disabled'}>Weiter ›</button></div>`;
-  const image=$('img',o),close=$('[data-c]',o);
+  o.innerHTML=`<div class="bar"><button class="ib" data-c aria-label="Foto schließen">✕</button><div class="cap">${esc(photo.cap)}</div><span class="tiny muted">${i+1}/${list.length}</span></div><div class="imgw"><img alt="Foto ${i+1} von ${list.length}"></div><div class="bar" style="padding-bottom:calc(10px + var(--sab))"><button class="btn grow1" data-p ${i?'':'disabled'}>‹ Zurück</button><button class="btn" type="button" data-copy-photo>Kopieren</button><button class="btn grow1" data-n ${i<list.length-1?'':'disabled'}>Weiter ›</button></div>`;
+  const image=$('img',o),close=$('[data-c]',o),copy=$('[data-copy-photo]',o);
+  copy.onclick=()=>copyPhoto(photo.id,copy);
   close.onclick=()=>{o.remove();restoreModalFocus(o)};
   $('[data-p]',o).onclick=()=>{if(i>0){i--;draw()}};
   $('[data-n]',o).onclick=()=>{if(i<list.length-1){i++;draw()}};
@@ -2852,8 +2912,13 @@ function noteClock(t0,t1,rows){if(t1-t0>4000||!rows||!rows.length)return;const s
 /* Hochladen nur, wenn der eigene Stand nicht älter ist als der in der Cloud – sonst wird der Cloud-Stand übernommen */
 async function flush(){const u=session.user.id,ops=[...outbox.values()];let changed=false;
  const blockedPhotos=new Set();let photoError;
- for(const o of ops.filter(o=>o.k==='p'&&o.beforeMetadata&&!o.del)){
-  try{await flushPhoto(o,u)}catch(error){blockedPhotos.add(o.id);photoError??=error}
+ const archivePhotos=new Set(ops.flatMap(o=>{
+  const record=o.k==='i'&&!o.del?get(o.id):null;
+  return record?.type==='harvestArchive'?record.photos||[]:[];
+ }));
+ const uploadFirst=o=>o.beforeMetadata||archivePhotos.has(o.id);
+ for(const o of ops.filter(o=>o.k==='p'&&uploadFirst(o)&&!o.del)){
+ try{await flushPhoto(o,u,true)}catch(error){blockedPhotos.add(o.id);photoError??=error}
  }
  const io=ops.filter(o=>{
   if(o.k!=='i')return false;
@@ -2873,13 +2938,13 @@ async function flush(){const u=session.user.id,ops=[...outbox.values()];let chan
   for(const o of chunk)await unqueue(o);
   for(const o of stale)if(await applyRow(cm.get(o.id)))changed=true}
 
- for(const o of ops.filter(o=>o.k==='p'&&(!o.beforeMetadata||o.del)))await flushPhoto(o,u);
+ for(const o of ops.filter(o=>o.k==='p'&&(!uploadFirst(o)||o.del)))await flushPhoto(o,u);
  if(photoError)throw photoError;
  return changed}
-async function flushPhoto(o,u){const path=u+'/'+o.id+'.jpg';
+async function flushPhoto(o,u,required=false){const path=u+'/'+o.id+'.jpg';
   if(o.del){const{error}=await sb.storage.from('photos').remove([path]);if(error)throw error}
   else{const b=mem.photos.get(o.id)||await req('photos','readonly',s=>s.get(o.id)).catch(()=>null);
-   if(!b&&o.beforeMetadata)throw new Error('Eine Bilddatei fehlt im lokalen Speicher');
+   if(!b&&required)throw new Error('Eine Bilddatei fehlt im lokalen Speicher');
    if(b){let up=b;if(!photoCloudSafe(b)){try{up=await cloudSafeBlob(b)}catch(e){throw new Error('Ein Bild hat ein Format oder eine Größe, die der Cloud-Speicher nicht annimmt')}
      mem.photos.set(o.id,up);const old=urlCache.get(o.id);if(old){URL.revokeObjectURL(old);urlCache.delete(o.id)}await req('photos','readwrite',s=>s.put(up,o.id)).catch(()=>{})}
     const{error}=await sb.storage.from('photos').upload(path,up,{upsert:true,contentType:up.type||'image/jpeg'});if(error)throw error}}
