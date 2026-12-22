@@ -1065,8 +1065,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.60';
-const APP_BUILD=145;
+const APP_VERSION='1.0.61';
+const APP_BUILD=146;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1142,24 +1142,35 @@ function req(store,mode,op){return new Promise((res,rej)=>{if(!idb)return res(un
  tx.oncomplete=()=>res(r.result);tx.onabort=()=>rej(tx.error||new Error('Speichertransaktion abgebrochen'));r.onerror=()=>rej(r.error);
  }catch(e){rej(e)}})}
 async function initStore(){
- try{idb=await openDB();const a=await req('items','readonly',s=>s.getAll());(a||[]).forEach(o=>mem.items.set(o.id,o));const ob=await req('outbox','readonly',s=>s.getAll());(ob||[]).forEach(o=>outbox.set(o.key,o));storeOK=true;
+ pullMark=ls.get('gwj.pullSince');/* vor den Datensätzen lesen: ein zweites Fenster kann den Merker inzwischen weiterschieben */
+ try{idb=await openDB();const a=await req('items','readonly',s=>s.getAll());(a||[]).filter(usableRecord).forEach(o=>mem.items.set(o.id,o));const ob=await req('outbox','readonly',s=>s.getAll());(ob||[]).forEach(o=>outbox.set(o.key,o));storeOK=true;
+  if(ls.get('gwj.syncedUser'))mem.items.forEach(o=>{if(!outbox.has('i:'+o.id))noteSynced(o)});
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  }catch(e){idb=null;storeOK=false}
 }
+/* Ein Eintrag ohne Datum oder eine Sorte ohne Namen würde ganze Ansichten abbrechen lassen */
+const usableRecord=o=>!!o&&typeof o==='object'&&!!o.id&&!!o.type&&(!['log','entry'].includes(o.type)||typeof o.date==='string'&&/^\d{4}-\d\d-\d\d/.test(o.date))&&(o.type!=='strain'||typeof o.name==='string'&&!!o.name);
 const saveErr=e=>toast('Speichern fehlgeschlagen'+(e&&e.name==='QuotaExceededError'?': Speicher voll':''));
 function localPut(o){if(!o||!o.id)return;viewCache=null;mem.items.set(o.id,o);return req('items','readwrite',s=>s.put(o)).catch(saveErr)}
-function localDel(id){viewCache=null;mem.items.delete(id);return req('items','readwrite',s=>s.delete(id)).catch(saveErr)}
+/* Datensatz und Warteschlange gemeinsam schreiben: sonst könnte eine Änderung nur lokal bleiben */
+function commitLocal(op,write){viewCache=null;op.v=Date.now()+Math.random();outbox.set(op.key,op);scheduleSync();if(!idb)return Promise.resolve();
+ return new Promise((resolve,reject)=>{const tx=idb.transaction(['items','outbox'],'readwrite');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||new Error('Speichertransaktion abgebrochen'));
+  try{write(tx.objectStore('items'));tx.objectStore('outbox').put(op)}catch(e){tx.abort();reject(e)}}).catch(saveErr)}
+/* Letzter gemeinsamer Stand mit der Cloud je Zelt und Pflanze. Damit lassen sich Änderungen zweier Geräte an verschiedenen Feldern zusammenführen. */
+const MERGE_TYPES=new Set(['env','plant']),synced=new Map();
+function noteSynced(o){if(MERGE_TYPES.has(o.type))synced.set(o.id,JSON.stringify(o))}
+function syncBase(id){const op=outbox.get('i:'+id),base=op?(op.del?null:op.base):synced.get(id);return base?{base}:{}}
 /* Jede Änderung kommt in die Outbox und wird beim nächsten Sync hochgeladen */
 function enqueue(op){op.v=Date.now()+Math.random();outbox.set(op.key,op);req('outbox','readwrite',s=>s.put(op)).catch(()=>{});scheduleSync()}
 /* Zeitstempel in Serverzeit (Uhrabgleich beim Sync) und immer später als der Stand, auf dem die Änderung beruht */
 let clockSkew=0;try{clockSkew=+localStorage.getItem('gwj.skew')||0}catch(e){}
 function stamp(prev){return Math.max(Math.round(Date.now()+clockSkew),(+prev||0)+1)}
-function put(o){const p=mem.items.get(o.id);o.updated=stamp(Math.max(+o.updated||0,p&&+p.updated||0));const r=localPut(o);enqueue({key:'i:'+o.id,k:'i',id:o.id});return r}
+function put(o){const p=mem.items.get(o.id);o.updated=stamp(Math.max(+o.updated||0,p&&+p.updated||0));mem.items.set(o.id,o);return commitLocal({key:'i:'+o.id,k:'i',id:o.id,...syncBase(o.id)},s=>s.put(o))}
 /* Form saves commit their records and sync queue together before confirming. */
 async function putFormItems(items,photoWrites=[],removeIds=[],{restore=false}={}){
  if(!idb||!storeOK)throw new Error('Lokaler Speicher nicht verfügbar');
  const records=items.map(o=>restore?structuredClone(o):({...structuredClone(o),updated:stamp(Math.max(+o.updated||0,+(get(o.id)?.updated||0)))}));
- const ops=records.map(o=>({key:'i:'+o.id,k:'i',id:o.id,...(restore?{restore:true}:{}),v:Date.now()+Math.random()}));
+ const ops=records.map(o=>({key:'i:'+o.id,k:'i',id:o.id,...(restore?{restore:true}:syncBase(o.id)),v:Date.now()+Math.random()}));
  for(const id of removeIds){const old=get(id);if(old)ops.push({key:'i:'+id,k:'i',id,del:true,type:old.type,at:stamp(old.updated),v:Date.now()+Math.random()})}
  for(const [id] of photoWrites)ops.push({key:'p:'+id,k:'p',id,beforeMetadata:true,v:Date.now()+Math.random()});
  await new Promise((resolve,reject)=>{const tx=idb.transaction(photoWrites.length?['items','outbox','photos']:['items','outbox'],'readwrite');
@@ -1174,7 +1185,7 @@ function saveAction(o,fn){return async()=>{if(o.dataset.saving)return;o.dataset.
 }}
 const validFeedValue=(value,max=Infinity)=>value==null||Number.isFinite(value)&&value>=0&&value<=max;
 function validClimate(t,h){if(h!=null&&(h<0||h>100)){toast('Luftfeuchte muss zwischen 0 und 100 % liegen');return false}if(t!=null&&t<=-273.15){toast('Bitte eine gültige Temperatur eingeben');return false}return true}
-function del(id){const o=mem.items.get(id);const r=localDel(id);enqueue({key:'i:'+id,k:'i',id,del:true,type:o?o.type:'x',at:stamp(o&&o.updated)});return r}
+function del(id){const o=mem.items.get(id);mem.items.delete(id);return commitLocal({key:'i:'+id,k:'i',id,del:true,type:o?o.type:'x',at:stamp(o&&o.updated)},s=>s.delete(id))}
 async function putPhoto(blob,id=uid()){const old=urlCache.get(id);if(old){URL.revokeObjectURL(old);urlCache.delete(id)}mem.photos.set(id,blob);await req('photos','readwrite',s=>s.put(blob,id)).catch(saveErr);enqueue({key:'p:'+id,k:'p',id});return id}
 /* Titelbild freigeben: nur löschen, wenn kein Eintrag und kein Objekt das Foto mehr nutzt */
 function releasePhoto(id){if(!id)return;for(const o of mem.items.values())if(o.cover===id||(o.photos||[]).includes(id))return;return delPhoto(id)}
@@ -1292,8 +1303,12 @@ function go(r){stack.push(R);R=r;render();window.scrollTo(0,0)}
 function back(){R=stack.pop()||{v:'today'};render()}
 const rootOf=()=>ROOTS.includes(R.v)?R.v:((stack.find(s=>ROOTS.includes(s.v))||{v:'garden'}).v);
 const charts=[];
+/* Datum und Lichtzustand der letzten Anzeige: die App bleibt oft über Nacht offen und soll morgens nicht den Vortag zeigen */
+let shownState='';
+const clockState=()=>ymd()+envs().map(e=>e.lightOn&&e.lightOff?lightAt(e,nowLocal()):'').join();
+function refreshClock(){if(document.visibilityState!=='visible'||clockState()===shownState||$('.overlay')||$('.dlgbg')||$('.lb')||document.activeElement?.matches('#app input,#app textarea,#app select'))return;render()}
 function render(){
- ensureEnvColors();
+ ensureEnvColors();shownState=clockState();
  charts.splice(0).forEach(c=>{try{c.destroy()}catch(e){}});window._cd=null;
  if((R.v==='env'||R.v==='plant'||R.v==='plan'||R.v==='addon')&&!get(R.id))R=stack.pop()||{v:'today'};
  const V={runs:vRuns,curing:vCuring,roomClimate:vRoomClimate,roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
@@ -1494,7 +1509,7 @@ function editLighting(eid,onSave){let env=get(eid)||envs().find(e=>e.kind!=='dry
  $('[data-light-env]',o).onchange=ev=>{env=get(ev.target.value);draw()};$('[data-light-date]',o).onchange=()=>{$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};
  $('[data-s]',o).onclick=saveAction(o,async()=>{const date=$('[data-light-date]',o).value;if(!date||!$('[data-light-date]',o).checkValidity()){toast('Bitte ein gültiges Datum mit Uhrzeit angeben');return}const after=editor.read();if(!validateLamps(after,date))return;if(!lightingEditIsCurrent(get(env.id),revision))return;
   const note=$('[data-light-note]',o).value.trim(),before=effectiveLamps(env,date);if(lampFingerprint(before)===lampFingerprint(after)&&!note){toast('Keine Änderung an der Lichteinstellung');return}
-  const ids=$$('[data-light-plant]:checked',o).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return;const records=lightingRecords(get(env.id),after,date,ids,note);await putFormItems(records);closeOverlay(o);render();toast('Lichteinstellung und Pflanzenmarker gespeichert');if(onSave)onSave(records[1]);
+  const ids=$$('[data-light-plant]:checked',o).map(x=>x.dataset.lightPlant);if(!validateLightingPlants(ids))return;const records=lightingRecords(get(env.id),after,date,ids,note);await putFormItems(records);if(onSave)await onSave(records[1]);closeOverlay(o);render();toast('Lichteinstellung und Pflanzenmarker gespeichert');
  });
 }
 
@@ -1530,8 +1545,9 @@ function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.fin
  ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Entfernen</button>`:''}</div></div>`);
  $$('[data-t]',o).forEach(b=>b.onclick=()=>{type=b.dataset.t;$$('[data-t]',o).forEach(y=>y.classList.toggle('on',y===b))});
  const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`„${esc(x.name||(EQ[x.type]||EQ.other).l)}“ aus der Ausrüstung entfernen?`,'Entfernen',true))return;const cur=get(eid);cur.equipment=(cur.equipment||[]).filter(y=>y.id!==xid);put(cur);closeOverlay(o);render()};
- $('[data-s]',o).onclick=()=>{const v={type,name:$('[name=name]',o).value.trim(),note:$('[name=note]',o).value.trim()};
-  e.equipment=x?list.map(y=>y.id===xid?{...y,...v}:y):[...list,{id:uid(),...v}];put(e);closeOverlay(o);render();toast('Gespeichert')}}
+ $('[data-s]',o).onclick=saveAction(o,async()=>{const v={type,name:$('[name=name]',o).value.trim(),note:$('[name=note]',o).value.trim()};
+  const cur=get(eid),now=cur?.equipment||[];if(!cur||x&&!now.some(y=>y.id===xid)){toast('Diese Ausrüstung wurde inzwischen entfernt');return}
+  await putFormItems([{...cur,equipment:x?now.map(y=>y.id===xid?{...y,...v}:y):[...now,{id:uid(),...v}]}]);closeOverlay(o);render();toast('Gespeichert')})}
 async function envMenu(){const e=get(R.id);const k=await sheetMenu([['edit','Zelt bearbeiten'],['cover','Titelbild ändern'],['del','Zelt löschen','danger']]);
  if(k==='edit')editEnv(e);
  if(k==='cover')coverDialog(e,photosOf(logsOfEnv(e.id)));
@@ -1650,7 +1666,7 @@ function dayActions(p){const d=R.day||ymd(),isToday=d===ymd();
  return h+`</div>`}
 function coverDialog(obj,list){const seen=new Set(),ph=list.filter(x=>!seen.has(x.id)&&seen.add(x.id)).slice(0,12);
  const bg=document.createElement('div');bg.className='dlgbg';bg.innerHTML=`<div class="dlg"><p><b>Titelbild für „${esc(obj.name)}“</b></p><label class="btn primary" style="width:100%">📷 Foto aufnehmen oder wählen<input type="file" accept="image/*" hidden></label>${ph.length?`<div class="muted small" style="margin-top:12px">Oder aus vorhandenen Fotos:</div><div class="covgrid">${ph.map(x=>`<button data-id="${x.id}">${img(x.id)}</button>`).join('')}</div>`:''}${obj.cover?`<button class="btn" data-auto>Automatisch (neuestes Foto)</button>`:''}<button class="btn" data-close>Abbrechen</button></div>`;
- document.body.appendChild(bg);hydrate(bg);const close=()=>bg.remove(),set=id=>{const old=obj.cover;if(id)obj.cover=id;else delete obj.cover;put(obj);if(old&&old!==id)releasePhoto(old);close();render();toast('Titelbild gespeichert')};
+ document.body.appendChild(bg);hydrate(bg);const close=()=>bg.remove(),set=id=>{/* Während der Auswahl kann ein anderes Gerät geändert haben: nur das Titelbild am aktuellen Stand setzen */const cur=get(obj.id);if(!cur){close();toast('Inzwischen gelöscht');return}const old=cur.cover,next={...cur};if(id)next.cover=id;else delete next.cover;put(next);if(old&&old!==id)releasePhoto(old);close();render();toast('Titelbild gespeichert')};
  bg.onclick=e=>{if(e.target===bg||e.target.closest('[data-close]'))close();const b=e.target.closest('[data-id]');if(b)set(b.dataset.id);if(e.target.closest('[data-auto]'))set(null)};
  $('input',bg).onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{toast('Foto wird verarbeitet …');set(await putPhoto(await shrink(f)))}catch(err){toast(err.message)}}}
 async function setPhaseDate(pid,k,v){const p=get(pid);if(!p||p.phases?.[k]===v)return;
@@ -1664,9 +1680,9 @@ async function nextPhase(pid){const p=get(pid),ci=PHASES.indexOf(curPhase(p)),nx
  if(['drying','curing'].includes(nx.k))return stageFlow(nx.k,{plantIds:[pid]});
  if(nx.k==='flower'&&isNurseryEnv(get(p.envId)))return editLog({envId:p.envId,plantIds:[p.id],acts:['move']});
  if(!await confirmDlg(`${esc(p.name)} ab heute in „${nx.l}“?`,'Phase wechseln'))return;
- p.phases=p.phases||{};p.phases[nx.k]=ymd();put(p);
- put({id:uid(),type:'log',envId:p.envId,plantIds:[p.id],date:nowLocal(),acts:['phase'],phase:nx.k,photos:[]});
- if(nx.k==='flower'){const e=get(p.envId);if(e&&e.schedule!=='12/12'&&!/auto/i.test(p.ptype||'')&&await confirmDlg(`Lichtzyklus von „${esc(e.name)}“ auf 12/12 umstellen?`,'Auf 12/12 stellen')){e.schedule='12/12';put(e)}}
+ const now=get(pid);if(!now||now.archived||PHASES.indexOf(curPhase(now))!==ci){toast('Pflanze wurde inzwischen geändert. Bitte neu öffnen');render();return}
+ try{await putFormItems([{...now,phases:{...now.phases,[nx.k]:ymd()}},{id:uid(),type:'log',envId:now.envId,plantIds:[pid],date:nowLocal(),acts:['phase'],phase:nx.k,photos:[]}])}catch(e){saveErr(e);return}
+ if(nx.k==='flower'){const e=get(now.envId);if(e&&e.schedule!=='12/12'&&!/auto/i.test(now.ptype||'')&&await confirmDlg(`Lichtzyklus von „${esc(e.name)}“ auf 12/12 umstellen?`,'Auf 12/12 stellen')){const cur=get(e.id);if(cur)put({...cur,schedule:'12/12'})}}
  render()}
 function finishPlant(pid){return editHarvestArchive(pid,true)}
 function restorePlant(pid){const p=get(pid);p.archived=false;if(p.phases)delete p.phases.done;
@@ -2000,7 +2016,10 @@ function taskRow(t){const late=t.due&&t.due<ymd()&&!t.done,e=get(t.envId),rep=RE
 async function completeTask(t,logId,extra=[]){
  const done={...t,done:true},writes=[...extra,done];let next=null;if(logId)done.logId=logId;
  if(done.repeat&&!done.nextId){let nd=addDays(done.due||ymd(),done.repeat);while(nd<=ymd())nd=addDays(nd,done.repeat);
-  next={...done,id:uid(),done:false,due:nd};delete next.nextId;delete next.logId;done.nextId=next.id;writes.unshift(next)}
+  /* Feste ID je Reihe und Termin: haken zwei Geräte dieselbe Erinnerung ab, entsteht der nächste Termin nur einmal */
+  const series=done.seriesId||done.id,known=get(series+'~'+nd);
+  if(known&&!known.done)done.nextId=known.id;
+  else{next={...done,id:known?uid():series+'~'+nd,seriesId:series,done:false,due:nd};delete next.nextId;delete next.logId;done.nextId=next.id;writes.unshift(next)}}
  try{await putFormItems(writes)}catch(e){saveErr(e);return false}
  render();if(next)toast('Erledigt · nächste am '+fmtShort(next.due));return true}
 function reopenReminder(t,removeIds){
@@ -2110,7 +2129,7 @@ function vPests(){const ps=pestProducts();
  return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehrmittel“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
  (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(get('${x.id}'))"><div class="pname pest-product-name">${pestIcon(x)}<span>${esc(x.name)}</span></div><div class="eline muted" data-user-text>${pestText(x)}${x.notes?' · '+esc(x.notes):''}</div></button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
  `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
-function editPest(x){let method=x?x.method||'':'';
+function editPest(x){let method=x?x.method||'':'';const revision=x?.updated;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Mittel bearbeiten':'Neues Mittel'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div data-product-preview>${pestPreview(x)}</div><div class="lbl">Name</div><input name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
  <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(x&&x.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div>
@@ -2121,8 +2140,9 @@ function editPest(x){let method=x?x.method||'':'';
  $('[name=name]',o).addEventListener('input',()=>{$('[data-product-preview]',o).innerHTML=pestPreview({name:$('[name=name]',o).value.trim()})});
  $$('[data-m]',o).forEach(b=>b.onclick=()=>{method=method===b.dataset.m?'':b.dataset.m;$$('[data-m]',o).forEach(y=>y.classList.toggle('on',y.dataset.m===method))});
  const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`„${esc(x.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true))return;del(x.id);closeOverlay(o);render()};
- $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
-  const y=x||{id:uid(),type:'pestp'};Object.assign(y,{name,dose:num($('[name=dose]',o).value),unit:$('[name=unit]',o).value,method:method||null,notes:$('[name=notes]',o).value.trim()});put(y);closeOverlay(o);render();toast('Gespeichert')}}
+ $('[data-s]',o).onclick=saveAction(o,async()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
+  if(x&&!invCurrent(x.id,revision,'Dieses Mittel'))return;
+  await putFormItems([{...(x||{id:uid(),type:'pestp'}),name,dose:num($('[name=dose]',o).value),unit:$('[name=unit]',o).value,method:method||null,notes:$('[name=notes]',o).value.trim()}]);closeOverlay(o);render();toast('Gespeichert')})}
 /* ================= Düngepläne ================= */
 const plans=()=>all('plan').sort(byName);
 const planOf=e=>e&&e.planId?get(e.planId):null;
@@ -2219,10 +2239,11 @@ function editAddon(a){let opts=a?JSON.parse(JSON.stringify(a.options||[])):[{nam
   $$('[data-rmo]',box).forEach((b,i)=>b.onclick=()=>{read();opts.splice(i,1);draw()})};draw();
  $('[data-addo]',o).onclick=()=>{read();opts.push({name:'',dose:null});draw()};
  $$('[data-ph]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.ph;phs.has(k)?phs.delete(k):phs.add(k);b.classList.toggle('on')});
- $('[data-s]',o).onclick=()=>{const name=$('[name=aname]',o).value.trim();read();const op=opts.filter(x=>x.name&&x.dose!=null);
+ const revision=a?.updated;$('[data-s]',o).onclick=saveAction(o,async()=>{const name=$('[name=aname]',o).value.trim();read();const op=opts.filter(x=>x.name&&x.dose!=null);
   if(!name||!op.length){toast('Bitte Name und mindestens ein Produkt mit Dosis eintragen');return}
-  const x=a||{id:uid(),type:'addon',created:new Date().toISOString()};Object.assign(x,{name,interval:Number($('[name=aint]',o).value)||7,tank:num($('[name=atank]',o).value)||40,phases:[...phs],options:op,notes:$('[name=anotes]',o).value.trim(),maxFlowerWeek:num($('[name=amaxfw]',o).value)||null});
-  put(x);closeOverlay(o);if(!a)go({v:'addon',id:x.id});else render();toast('Zusatzplan gespeichert')}}
+  if(a&&!invCurrent(a.id,revision,'Dieser Zusatzplan'))return;
+  const x={...(a||{id:uid(),type:'addon',created:new Date().toISOString()})};Object.assign(x,{name,interval:Number($('[name=aint]',o).value)||7,tank:num($('[name=atank]',o).value)||40,phases:[...phs],options:op,notes:$('[name=anotes]',o).value.trim(),maxFlowerWeek:num($('[name=amaxfw]',o).value)||null});
+  await putFormItems([x]);closeOverlay(o);if(!a)go({v:'addon',id:x.id});else render();toast('Zusatzplan gespeichert')})}
 function vPlans(){const ps=plans();
  return head('Düngepläne')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Ein Düngeplan legt pro Phase und Woche fest, wie viel Dünger in den Tank kommt und welcher EC- und pH-Wert das Ziel ist. Ordne ihn einem Zelt zu, dann zeigt die App jeden Tag die passende Stufe.</p>`+
  (ps.length?ps.map(pl=>{const used=envs().filter(e=>e.planId===pl.id).map(e=>e.name);return `<button class="entry" onclick="go({v:'plan',id:'${pl.id}'})"><div class="pname">${picsartIcon('plan','📋')} ${esc(pl.name)}</div><div class="eline muted">${pl.tank?pl.tank+' L Tank · ':''}${(pl.stages||[]).length} Stufen · ${used.length?used.map(esc).join(', '):'keinem Zelt zugeordnet'}</div></button>`}).join(''):`<div class="empty"><div class="big">📋</div>Noch keine Düngepläne.</div>`)+
@@ -2281,12 +2302,13 @@ function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{
  $('[name=padds]',o).onchange=ev=>{collect();adds=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
  $('[name=pprod]',o).onchange=ev=>{collect();products=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
  $('[data-addst]',o).onclick=()=>{collect();stages.push({key:'s'+uid(),name:'Neue Stufe',phases:['flower'],from:null,to:null,amounts:{},ec:null,ph:[5.8,6]});draw()};
- $('[data-s]',o).onclick=()=>{const name=$('[name=pname]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}collect();
+ const revision=pl?.updated;$('[data-s]',o).onclick=saveAction(o,async()=>{const name=$('[name=pname]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}collect();
   const baseEc=num($('[name=pbase]',o).value);if(!validFeedValue(baseEc)||$('[name=pbase]',o).validity.badInput){toast('Ausgangs-EC muss bei 0 oder höher liegen');return}
   for(const stage of stages){if(stage.ec?.some(v=>!validFeedValue(v))){toast('Ziel-EC muss bei 0 oder höher liegen');return}if(stage.ph?.some(v=>!validFeedValue(v,14))){toast('pH muss zwischen 0 und 14 liegen');return}if(stage.ec&&stage.ec[0]>stage.ec[1]||stage.ph&&stage.ph[0]>stage.ph[1]){toast('Untergrenze darf nicht über der Obergrenze liegen');return}}
-  const x=pl||{id:uid(),type:'plan',created:new Date().toISOString()};const lines=n=>$(`[name=${n}]`,o).value.split('\n').map(t=>t.trim()).filter(Boolean);
+  if(pl&&!invCurrent(pl.id,revision,'Dieser Plan'))return;
+  const x={...(pl||{id:uid(),type:'plan',created:new Date().toISOString()})};const lines=n=>$(`[name=${n}]`,o).value.split('\n').map(t=>t.trim()).filter(Boolean);
   Object.assign(x,{name,tank:num($('[name=ptank]',o).value),substrate:$('[name=psub]',o).value.trim(),baseEc,products,additives:adds,stages,steps:lines('psteps'),rules:lines('prules'),notes:$('[name=pnotes]',o).value.trim()});
-  put(x);closeOverlay(o);if(!pl)go({v:'plan',id:x.id});else render();toast('Plan gespeichert')}}
+  await putFormItems([x]);closeOverlay(o);if(!pl)go({v:'plan',id:x.id});else render();toast('Plan gespeichert')})}
 function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
  (ms.length?ms.map(m=>`<button data-color="feed" class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">${picsartIcon('feed','🧪')} ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}${m.ph!=null?' · pH '+fmtN(m.ph,2):''}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
@@ -2303,9 +2325,10 @@ function editMix(m){
  ${m?`<button class="btn danger block" style="margin-top:20px" data-del>Mix löschen</button>`:''}</div></div>`);
  const box=$('#mrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`Mix „${esc(m.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true))return;del(m.id);closeOverlay(o);render()};
- $('[data-s]',o).onclick=()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
+ const revision=m?.updated;$('[data-s]',o).onclick=saveAction(o,async()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
   const ph=num($('[name=mph]',o).value);if(!validFeedValue(ph,14)||$('[name=mph]',o).validity.badInput){toast('pH muss zwischen 0 und 14 liegen');return}
-  const x=m||{id:uid(),type:'mix'};x.name=name;x.items=readRows(box);x.ph=ph;put(x);closeOverlay(o);render()}}
+  if(m&&!invCurrent(m.id,revision,'Dieser Mix'))return;
+  await putFormItems([{...(m||{id:uid(),type:'mix'}),name,items:readRows(box),ph}]);closeOverlay(o);render()})}
 function plantShare(p,key){
  const own=num(p[key]);if(own!=null&&own>=0)return{v:own,avg:false};
  const l=logsOfPlant(p.id).find(l=>num(l.harvest?.[key])!=null&&num(l.harvest[key])>=0);
@@ -2873,12 +2896,12 @@ async function importData(file){if(!file||importingBackup)return;importingBackup
  for(const id of referenced)if(!photoIds.has(id)&&!mem.photos.has(id)&&!await req('photos','readonly',s=>s.get(id)))missing.push(id);
  const warning=missing.length?` Achtung: ${missing.length} referenzierte Fotos fehlen im Backup und im lokalen Speicher.`:'';
  if(!await confirmDlg(`Backup mit ${d.items.filter(o=>o.type==='plant').length} Pflanzen und ${photoIds.size} Fotos importieren? Was hier neuer ist, bleibt erhalten.${warning}`,'Importieren'))return;
- const records=[];let alt=0;
- for(const o of d.items){const cur=get(o.id);if(cur&&(+cur.updated||0)>=(+o.updated||0)){alt++;continue}records.push(migratedRecord(o))}
+ const records=[];let alt=0,bad=0;
+ for(const o of d.items){if(!usableRecord(o)){bad++;continue}const cur=get(o.id);if(cur&&(+cur.updated||0)>=(+o.updated||0)){alt++;continue}records.push(migratedRecord(o))}
  try{await putFormItems(records,photoWrites,[],{restore:true})}catch(e){toast('Backup konnte nicht gespeichert werden. Es wurde nichts übernommen.');return}
- render();toast(`Import abgeschlossen · ${records.length} übernommen${alt?', '+alt+' hier schon aktueller':''}${missing.length?' · '+missing.length+' Fotos fehlen':''}`);tab('today')
+ render();toast(`Import abgeschlossen · ${records.length} übernommen${alt?', '+alt+' hier schon aktueller':''}${bad?' · '+bad+' beschädigte übersprungen':''}${missing.length?' · '+missing.length+' Fotos fehlen':''}`);tab('today')
  }catch(e){toast('Datei ist kein gültiges oder vollständig lesbares Backup')}finally{importingBackup=false}}
-async function clearLocal(){mem.items.clear();mem.photos.clear();outbox.clear();for(const st of['items','photos','outbox'])await req(st,'readwrite',s=>s.clear()).catch(()=>{})}
+async function clearLocal(){mem.items.clear();mem.photos.clear();outbox.clear();synced.clear();for(const st of['items','photos','outbox'])await req(st,'readwrite',s=>s.clear()).catch(()=>{})}
 async function wipe(){const cloud=!!(sb&&session);
  const k=await dialog(`<p>Wirklich ALLE Zelte, Pflanzen, Einträge und Fotos löschen${cloud?' – auf diesem Gerät UND in der Cloud, also auch auf deinen anderen Geräten':''}? Das lässt sich nur mit einem Backup rückgängig machen.</p><p class="small muted">${backupText()}</p><button class="btn primary" data-k="backup">Zuerst Backup exportieren</button><button class="btn danger" data-k="ok">Alles löschen</button><button class="btn" data-k="no">Abbrechen</button>`);
  if(k==='backup'){await exportData();return}
@@ -2956,13 +2979,20 @@ function lightbox(list,i){const o=document.createElement('div');o.className='lb'
 const SB_URL='https://metezpitwrudpzgroqzm.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ldGV6cGl0d3J1ZHB6Z3JvcXptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMDAzNDEsImV4cCI6MjExMDg3NjM0MX0.-yBgeiUP-Le0HbaWeGx2loTczUJOsmMB9ONzz24MBCg';
 let sb=null,session=null,syncing=false,syncAgain=false,syncTimer=null,syncErr=null,channel=null;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+/* Nach dem Standby kann eine Anfrage ohne Antwort hängen bleiben; ohne Grenze würde nie wieder abgeglichen */
+const CLOUD_TIMEOUT={data:45e3,photo:180e3};
+function cloudFetch(url,opts={}){const c=new AbortController();setTimeout(()=>c.abort(),/\/storage\/v1\//.test(String(url?.url||url))?CLOUD_TIMEOUT.photo:CLOUD_TIMEOUT.data);
+ if(opts.signal){if(opts.signal.aborted)c.abort();else opts.signal.addEventListener('abort',()=>c.abort())}return fetch(url,{...opts,signal:c.signal})}
+/* Bis wohin dieses Fenster die Cloud gelesen hat. Jedes Fenster hat einen eigenen Datenstand, der gespeicherte Merker gilt nur beim Start. */
+let pullMark=null;
+function setPullMark(v){pullMark=v;if(storeOK||v==null)ls.set('gwj.pullSince',v)}
 function syncText(){if(!sb)return'☁️ Cloud nicht erreichbar';if(!session)return'☁️ Nicht angemeldet';if(syncing)return'⟳ Gleiche ab …';
  if(syncErr)return'⚠︎ Sync-Fehler – versuche es erneut';if(!navigator.onLine)return`📴 Offline · ${outbox.size} Änderung${outbox.size==1?'':'en'} warten`;
  if(outbox.size)return`⟳ ${outbox.size} Änderung${outbox.size==1?'':'en'} warten`;const t=ls.get('gwj.lastSync');return'✓ Synchronisiert'+(t?' · '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'')}
 function updSync(){$$('[data-sync]').forEach(el=>el.textContent=syncText())}
 async function initSync(){
  if(!window.supabase||!window.supabase.createClient){cloudReady=true;updSync();return}
- try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'gwj-auth'}});
+ try{sb=window.supabase.createClient(SB_URL,SB_KEY,{global:{fetch:cloudFetch},auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'gwj-auth'}});
   const{data}=await sb.auth.getSession();session=data.session;sb.auth.onAuthStateChange((ev,s)=>{session=s;updSync()});
  }catch(e){sb=null}
  if(session)startSync();else cloudReady=true;render();
@@ -2971,12 +3001,18 @@ async function initSync(){
  setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000)}
 function scheduleSync(){updSync();if(!session)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1000)}
 function startSync(){syncNow();if(channel||!sb||!session)return;const u=session.user.id;
- try{channel=sb.channel('items-'+u).on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'user_id=eq.'+u},async p=>{if(p.new&&p.new.id&&await applyRow(p.new))render()}).subscribe()}catch(e){}}
+ try{channel=sb.channel('items-'+u).on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'user_id=eq.'+u},async p=>{try{if(p.new&&p.new.id&&await applyRow(p.new))render()}catch(e){syncErr=e.message;updSync()}}).subscribe()}catch(e){}}
 async function syncNow(){if(!sb||!session||!navigator.onLine){updSync();return}if(syncing){syncAgain=true;return}syncing=true;updSync();
  try{let fl=false,flushErr=null;try{fl=await flush()}catch(e){flushErr=e}/* ein hängendes Foto darf den Abruf neuer Cloud-Daten nicht blockieren */const ch=await pull(),first=!cloudReady;cloudReady=true;if(fl||ch||first)render();if(flushErr)throw flushErr;syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
  syncing=false;updSync();if(syncAgain){syncAgain=false;scheduleSync()}}
 async function unqueue(op){const cur=outbox.get(op.key);if(cur&&cur.v===op.v){outbox.delete(op.key);await req('outbox','readwrite',s=>s.delete(op.key)).catch(()=>{})}}
 const rowStamp=r=>+(r&&r.data&&r.data.updated)||0;
+/* Vergleich ohne Rücksicht auf die Reihenfolge der Felder, die die Datenbank ändern kann */
+const canon=v=>JSON.stringify(v??null,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
+/* Feldweise zusammenführen: Hat nur ein Gerät ein Feld geändert, gilt dessen Wert. Haben es beide geändert, gilt der neuere Stand. Phasen einzeln je Datum. */
+function mergeRecord(base,mine,theirs){const mineNewer=(+mine.updated||0)>(+theirs.updated||0),same=(a,b)=>canon(a)===canon(b),pick=(b,m,t)=>same(m,b)?t:same(t,b)||mineNewer?m:t;
+ const join=(b,m,t,deep)=>{const out={};for(const k of new Set([...Object.keys(m),...Object.keys(t)])){const v=deep&&k==='phases'?join(b[k]||{},m[k]||{},t[k]||{}):pick(b[k],m[k],t[k]);if(v!==undefined)out[k]=v}return out};
+ return{...join(base,mine,theirs,true),updated:Math.max(+mine.updated||0,+theirs.updated||0)}}
 function noteClock(t0,t1,rows){if(t1-t0>4000||!rows||!rows.length)return;const srv=Math.max(...rows.map(r=>Date.parse(r.updated_at)).filter(n=>n>0));
  if(!isFinite(srv))return;clockSkew=Math.round(srv-(t0+t1)/2);ls.set('gwj.skew',String(clockSkew))}
 /* Hochladen nur, wenn der eigene Stand nicht älter ist als der in der Cloud – sonst wird der Cloud-Stand übernommen */
@@ -3002,13 +3038,19 @@ async function flush(){const u=session.user.id,ops=[...outbox.values()];let chan
   const cm=new Map((cloud||[]).map(r=>[r.id,r])),send=[],stale=[];
   for(const o of chunk){const it=mem.items.get(o.id),live=!o.del&&it;if(!live&&!o.at)o.at=stamp();
    const r=cm.get(o.id),mine=live?(+it.updated||0):o.at;
+   if(live&&o.base&&r&&!r.deleted&&r.data&&MERGE_TYPES.has(it.type)){const base=JSON.parse(o.base);
+    if(rowStamp(r)!==(+base.updated||0)&&rowStamp(r)!==mine){const merged=mergeRecord(base,it,r.data);
+     if(canon({...merged,updated:0})!==canon({...r.data,updated:0})){merged.updated=stamp(merged.updated);localPut(merged);changed=true;send.push(o);continue}
+     stale.push(o);continue}}
    if(r&&rowStamp(r)>mine&&!(o.restore&&r.deleted))stale.push(o);else send.push(o)}
   if(send.length){const rows=send.map(o=>{const it=mem.items.get(o.id);return(!o.del&&it)?{user_id:u,id:o.id,type:it.type,data:it,deleted:false}:{user_id:u,id:o.id,type:o.type||'x',data:{id:o.id,updated:o.at},deleted:true}});
-   const t0=Date.now(),{data:done,error}=await sb.from('items').upsert(rows,{onConflict:'user_id,id'}).select('updated_at');if(error)throw error;noteClock(t0,Date.now(),done)}
+   const t0=Date.now(),{data:done,error}=await sb.from('items').upsert(rows,{onConflict:'user_id,id'}).select('updated_at');if(error)throw error;noteClock(t0,Date.now(),done);
+   for(const row of rows)if(!row.deleted){noteSynced(row.data);const op=outbox.get('i:'+row.id);if(op&&op.base&&synced.has(row.id))op.base=synced.get(row.id)}else synced.delete(row.id)}
   for(const o of chunk)await unqueue(o);
-  for(const o of stale)if(await applyRow(cm.get(o.id)))changed=true}
+  for(const o of stale)if(await applyRow(cm.get(o.id),!!o.base))changed=true}
 
- for(const o of ops.filter(o=>o.k==='p'&&(!uploadFirst(o)||o.del)))await flushPhoto(o,u);
+ /* Ein Foto, das die Cloud ablehnt, hält die übrigen nicht auf. Nach drei Fehlern in Folge fehlt eher die Verbindung. */
+ let misses=0;for(const o of ops.filter(o=>o.k==='p'&&(!uploadFirst(o)||o.del))){if(misses>2)break;try{await flushPhoto(o,u);misses=0}catch(error){misses++;photoError??=error}}
  if(photoError)throw photoError;
  return changed}
 async function flushPhoto(o,u,required=false){const path=u+'/'+o.id+'.jpg';
@@ -3019,18 +3061,21 @@ async function flushPhoto(o,u,required=false){const path=u+'/'+o.id+'.jpg';
      mem.photos.set(o.id,up);const old=urlCache.get(o.id);if(old){URL.revokeObjectURL(old);urlCache.delete(o.id)}await req('photos','readwrite',s=>s.put(up,o.id)).catch(()=>{})}
     const{error}=await sb.storage.from('photos').upload(path,up,{upsert:true,contentType:up.type||'image/jpeg'});if(error)throw error}}
   await unqueue(o)}
-async function applyRow(r){if(outbox.has('i:'+r.id))return false;const cur=mem.items.get(r.id);
- if(r.deleted){if(!cur)return false;const ds=rowStamp(r);if(ds&&cur.updated&&cur.updated>ds){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}await localDel(r.id);return true}
- const d=r.data||{};if(!d.id)d.id=r.id;if(cur&&cur.updated&&cur.updated===d.updated)return false;
- if(cur&&cur.updated&&d.updated&&cur.updated>d.updated){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}
- await localPut(d);return true}
-async function pull(){const since=ls.get('gwj.pullSince');let from=0,changed=false,max=since;
- for(;;){let q=sb.from('items').select('id,type,data,deleted,updated_at').order('updated_at',{ascending:true}).range(from,from+999);
+async function applyRow(r,force=false){if(outbox.has('i:'+r.id)||!r.deleted&&!usableRecord({...r.data,id:r.id}))return false;const cur=mem.items.get(r.id);
+ if(r.deleted){if(!cur)return false;const ds=rowStamp(r);if(ds&&cur.updated&&cur.updated>ds){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}await storeRemote(s=>s.delete(r.id));viewCache=null;mem.items.delete(r.id);synced.delete(r.id);return true}
+ const d=r.data||{};if(!d.id)d.id=r.id;if(cur&&cur.updated&&cur.updated===d.updated){noteSynced(cur);return false}
+ if(!force&&cur&&cur.updated&&d.updated&&cur.updated>d.updated){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}
+ await storeRemote(s=>s.put(d));viewCache=null;mem.items.set(d.id,d);noteSynced(d);return true}
+/* Erst anzeigen, wenn der Cloud-Stand auch lokal liegt. Sonst gälte er als abgeholt und fehlte nach dem Neustart. */
+const storeRemote=write=>req('items','readwrite',write);
+async function pull(){const since=storeOK?pullMark:null;let from=0,changed=false,max=since,failed;
+ for(;;){let q=sb.from('items').select('id,type,data,deleted,updated_at').order('id',{ascending:true}).range(from,from+999);
   if(since)q=q.gt('updated_at',new Date(new Date(since).getTime()-5*60e3).toISOString());
   const{data,error}=await q;if(error)throw error;
-  for(const r of data){if(await applyRow(r))changed=true;if(!max||r.updated_at>max)max=r.updated_at}
+  for(const r of data){try{if(await applyRow(r))changed=true}catch(e){failed??=e;continue}if(!max||r.updated_at>max)max=r.updated_at}
   if(data.length<1000)break;from+=1000}
- if(max)ls.set('gwj.pullSince',max);return changed}
+ if(failed){if(changed)render();throw failed}
+ if(max)setPullMark(max);return changed}
 const photoPending=new Map();
 function cloudPhoto(id){if(!sb||!session)return Promise.resolve(null);if(photoPending.has(id))return photoPending.get(id);
  const p=(async()=>{try{const{data,error}=await sb.storage.from('photos').download(session.user.id+'/'+id+'.jpg');if(error||!data)return null;
@@ -3061,9 +3106,9 @@ async function afterLogin(){const local=mem.items.size>0,same=ls.get('gwj.synced
   if(k==='cloud')await clearLocal();else await enqueueAll()}
  /* Erneutes Anmelden (gleiches Konto): ungesyncte Änderungen liegen schon in der Warteschlange – nicht pauschal alles hochladen */
  else if(local&&!same)await enqueueAll();
- cloudReady=false;ls.set('gwj.syncedUser',session.user.id);ls.set('gwj.pullSince',null);startSync();render();toast('Cloud-Sync ist aktiv ☁️')}
+ cloudReady=false;ls.set('gwj.syncedUser',session.user.id);setPullMark(null);startSync();render();toast('Cloud-Sync ist aktiv ☁️')}
 async function signOut(){if(!await confirmDlg('Abmelden? Deine Daten bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.','Abmelden'))return;
- try{if(channel){sb.removeChannel(channel);channel=null}await sb.auth.signOut()}catch(e){}session=null;ls.set('gwj.syncedUser',null);render()}
+ try{if(channel){sb.removeChannel(channel);channel=null}await sb.auth.signOut()}catch(e){}session=null;ls.set('gwj.syncedUser',null);synced.clear();render()}
 
 /* ================= Darstellung (Hell/Dunkel) ================= */
 const themePref=()=>ls.get('gwj.theme')||'light';
@@ -3262,6 +3307,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
 
 /* ================= Start ================= */
 (async()=>{await initStore();migrate();render();initSync();
+ document.addEventListener('visibilitychange',refreshClock);addEventListener('pageshow',refreshClock);setInterval(refreshClock,20e3);
  if('serviceWorker'in navigator&&location.protocol==='https:'){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const chk=()=>reg.update().catch(()=>{});
    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,30*60e3);chk()}).catch(()=>{});

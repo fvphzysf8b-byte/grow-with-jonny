@@ -321,3 +321,13 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Fällige Zusatzpläne (z. B. Enzyme) sind beim Düngen **nicht vorgewählt**. Ist beim Sichern nichts ausgewählt, fragt die App nach; erst die Antwort bucht den Zusatz. „Nein“ lässt ihn fällig, „Zurück zum Eintrag“ speichert nichts. Zusätze „bei jeder Gabe“ (`interval:1`) bleiben vorgewählt.
 - Trockenzelt-Kopf: Beschriftung „Startdatum“. Bei langen Pflanzennamen in der Pflanzenleiste bleibt die Nummer immer sichtbar (`miniName`).
 - Zeltnamen und Phasen-Pillen brauchen in beiden Farbmodi mindestens 4,5:1 Kontrast. `color-scheme` folgt dem gewählten Farbmodus.
+
+## Sync und Datensicherheit (22.12.2026)
+- Zelte und Pflanzen werden bei gleichzeitigen Änderungen **feldweise** zusammengeführt (`mergeRecord`, gemeinsamer Ausgangsstand `base` in der Warteschlange): Hat nur ein Gerät ein Feld geändert, bleibt dessen Wert; haben es beide geändert, gilt der neuere. Phasen zählen einzeln. Alle anderen Datensätze bleiben als Ganzes beim neueren Stand, weil ihre Felder zusammengehören.
+- `put`/`del` schreiben Datensatz und Warteschlange in einer Transaktion (`commitLocal`). Cloud-Daten erst nach erfolgreichem lokalen Speichern anzeigen und als abgeholt merken (`storeRemote`, `pullMark` je Fenster).
+- Cloud-Abruf nach `id` sortiert blättern. Anfragen haben eine Zeitgrenze (`cloudFetch`). Ein abgelehntes Foto hält die übrigen nicht auf.
+- Dialoge schreiben nie einen beim Öffnen gemerkten Datensatz zurück: aktuellen Stand holen oder mit `invCurrent` ablehnen.
+- Folgetermine wiederkehrender Erinnerungen haben feste IDs `<seriesId>~<Datum>`, damit zwei Geräte keinen doppelten Termin anlegen.
+- Bleibt die App offen, aktualisiert sie sich bei Tageswechsel und Lichtwechsel selbst (`refreshClock`), nie während einer Eingabe.
+- Unbrauchbare Datensätze (Eintrag ohne Datum, Sorte ohne Namen) werden beim Start, Import und Sync übersprungen (`usableRecord`), nicht gelöscht.
+- Zwei-Geräte-Tests nutzen die nachgebaute Cloud in `checks/cloud-sim.cjs`.
