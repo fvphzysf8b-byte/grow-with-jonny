@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','ai-report.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -3213,6 +3213,40 @@ test('Start 1.0.61: the open app moves on to the next day and damaged records ne
   await page.evaluate(bad=>req('items','readwrite',s=>s.put(bad)),bad);await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(errors,[]);
  }finally{await ctx.close()}
 });
+
+test('AI report 1.0.62: package holds the data, labelled photos and nothing private',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg'));
+  const d=n=>addDays(ymd(),-n)+'T10:00',log=(id,envId,n,x)=>({id,type:'log',envId,plantIds:[],date:d(n),acts:[],photos:[],...x});
+  await putFormItems([log('f','a',1,{plantIds:['plant'],acts:['water','feed'],water:{ec:1200,ph:5.8,rec:4400,ecin:500},nutrients:[{name:'Grow Mix',dose:40,unit:'%'}],note:'Blattränder gelb <b>'}),
+   log('k','b',2,{acts:['env'],env:{temp:24.4,rh:48}}),log('alt','a',40,{note:'Uralter Eintrag'}),
+   ...[1,2,3,4,5,6,7,8].map(i=>log('pa'+i,'a',3,{photos:['fa'+i]})),log('pb','b',9,{photos:['fb1']}),
+   {id:'preis',type:'productPrice',name:'Geheimpreis',cents:4711,quantity:1,unit:'Stück',date:ymd()}],[1,2,3,4,5,6,7,8].map(i=>['fa'+i,blob]).concat([['fb1',blob]]));
+ });
+ const r=await page.evaluate(async()=>{const p=aiPackage({days:30,photoCount:6}),f=await aiPhotoFile(p.photos[0],0),im=await createImageBitmap(f);return{text:p.text,ids:p.photos.map(x=>x.id),all:aiPackage({days:0}).text,one:aiPackage({days:30,envId:'b'}).text,type:f.type,w:im.width,h:im.height}});
+ assert.match(r.text,/EC 1\.200 µS/);assert.match(r.text,/Runoff EC 4\.400 µS/);assert.match(r.text,/Grow Mix 40 %/);assert.match(r.text,/Notiz: Blattränder gelb <b>/);assert.match(r.text,/24,4 °C/);
+ assert.doesNotMatch(r.text,/Uralter Eintrag|Geheimpreis|undefined|NaN|\[object/);assert.match(r.all,/Uralter Eintrag/);assert.doesNotMatch(r.one,/Blattränder/);
+ assert.equal(r.ids.length,6);assert.ok(r.ids.includes('fb1'),'Jedes Zelt mit Fotos ist vertreten');
+ assert.equal(r.type,'image/jpeg');assert.equal(r.w,400);assert.ok(r.h>300,'Beschriftung steht unter dem Bild, nicht darauf');
+}));
+test('AI report 1.0.62: share, paste, safe display, edit and delete',()=>isolated(async page=>{
+ await page.evaluate(()=>{window.shared=null;navigator.canShare=()=>true;navigator.share=async x=>{window.shared=x};go({v:'more'})});
+ await page.locator('[data-ai-link]').click();await page.locator('[data-ai-start]').click();
+ await page.locator('[data-ai-share]:not([disabled])').click();
+ assert.deepEqual(await page.evaluate(()=>shared.files.map(f=>f.name)),['grow-auswertung.txt']);
+ await page.locator('[data-ai-paste]').click();await page.locator('.overlay [data-s]').click();assert.equal(await page.locator('.overlay').count(),1,'Leere Antwort wird nicht gespeichert');
+ await page.locator('.overlay [name=text]').fill('## Kurzfazit\nAlles **gut**.\n\n- Punkt <img src=x onerror="window.hacked=1">\n\n- Zweiter\n\n1. Schritt');await saveSheet(page);
+ const text=page.locator('.ai-text');assert.equal(await text.locator('h3').innerText(),'Kurzfazit');assert.equal(await text.locator('b').innerText(),'gut');assert.equal(await text.locator('ul').count(),1);assert.equal(await text.locator('li').count(),3);assert.equal(await text.locator('img').count(),0);assert.equal(await page.evaluate(()=>window.hacked),undefined);
+ for(const width of [360,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(t=>setTheme(t),theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'aiReports'}));
+ assert.equal(await page.evaluate(()=>aiReports()[0].days),30);
+ await page.locator('.ai-report .btn.danger').click();await answerDialog(page,'ok');await page.getByText('Noch keine Auswertung gespeichert.').waitFor();
+}));
+test('AI report 1.0.62: without file sharing the files can still be saved',()=>isolated(async page=>{
+ await page.evaluate(()=>{navigator.canShare=undefined;go({v:'aiReports'});openAiExport()});
+ await page.locator('[data-ai-save]:not([disabled])').waitFor();assert.ok(await page.locator('[data-ai-share]').isDisabled());
+ const [file]=await Promise.all([page.waitForEvent('download'),page.locator('[data-ai-save]').click()]);assert.equal(file.suggestedFilename(),'grow-auswertung.txt');
+}));
 
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);

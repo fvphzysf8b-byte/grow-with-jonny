@@ -331,3 +331,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Bleibt die App offen, aktualisiert sie sich bei Tageswechsel und Lichtwechsel selbst (`refreshClock`), nie während einer Eingabe.
 - Unbrauchbare Datensätze (Eintrag ohne Datum, Sorte ohne Namen) werden beim Start, Import und Sync übersprungen (`usableRecord`), nicht gelöscht.
 - Zwei-Geräte-Tests nutzen die nachgebaute Cloud in `checks/cloud-sim.cjs`.
+
+## KI-Auswertung (22.12.2026)
+- Nutzerwunsch: Auswertung mit Claude, **nur per Knopfdruck** und **ohne API-Anbindung**. Keine API-Schlüssel, keine Server-Funktion und kein Zeitplan, ohne ihn vorher zu fragen.
+- Mehr → KI-Auswertung (`ai-report.js`, `ai-report.css`, beide im Offline-Shell). „Auswertung starten“ erstellt `grow-auswertung.txt` (Auftrag und Daten) und bis zu 12 Fotos und öffnet das Teilen-Menü. Der Nutzer sendet selbst ab und fügt die Antwort ein. Höchstens 20 Dateien je Claude-Chat beachten.
+- Fotos werden reihum aus allen Zelten gewählt. Kopien tragen einen Streifen mit Nummer, Zelt und Datum; Originale bleiben unverändert. Preise, Bestellliste und Lager gehören nicht ins Datenpaket.
+- Antworten als `type:'aiReport'` speichern (`date`, `text`, `envId`, `envName`, `days`), mit Kontosync und Backup. Anzeige nur über `aiMarkdown`, das alles maskiert. Aus einer Auswertung entstehen keine automatischen Einträge oder Erinnerungen.
