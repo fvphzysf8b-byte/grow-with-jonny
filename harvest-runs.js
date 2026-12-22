@@ -12,9 +12,12 @@ function runHarvestLogs(run,finalLog=get(run.logId)){
  const logs=all('log').filter(l=>{
   if(!isHarvestLog(l)||!l.fromEnvs?.[run.envId]?.length)return false;
   if(l.id===run.logId)return true;
-  if(l.harvestRunIds?.[run.envId])return l.harvestRunIds[run.envId]===run.id;
+  const inCycle=l.date<=run.date&&(!previous?.date||l.date>previous.date)&&(!start||l.date.slice(0,10)>=start);
+  // A partial harvest whose run never ended regularly (remaining plants moved or archived) keeps its tag;
+  // it only belongs to this run if it lies within the current cycle.
+  if(l.harvestRunIds?.[run.envId])return l.harvestRunIds[run.envId]===run.id&&inCycle;
   // Older partial harvests can only be included if there is a known time boundary.
-  return l.date<run.date&&!!(previous?.date||start)&&(previous?.date?l.date>previous.date:l.date.slice(0,10)>=start);
+  return l.date<run.date&&!!(previous?.date||start)&&inCycle;
  });
  if(isHarvestLog(finalLog)&&finalLog.fromEnvs?.[run.envId]?.length&&!logs.some(l=>l.id===finalLog.id))logs.push(finalLog);
  return logs.sort(byDate);
@@ -178,6 +181,9 @@ function harvestBookingRecords(l,date,weight,ps=(l.plantIds||[]).map(get).filter
    }
    for(const run of allHarvestRuns().filter(r=>r.logId===id||(r.harvestLogIds||[]).includes(id))){
     const days=runHarvestLogs(run).map(h=>h.id===id?updated.date:h.date).sort();
+    // The final transfer closes the run: partial harvests stay on or before it, the final one on or after them.
+    const finalDate=run.logId===id?updated.date:(get(run.logId)?.date||run.date);
+    if(days.some(d=>d.slice(0,10)>finalDate.slice(0,10))){toast(run.logId===id?'Die Schluss-Ernte darf nicht vor einer Teil-Ernte desselben Runs liegen':'Eine Teil-Ernte darf nicht nach der Schluss-Ernte ihres Runs liegen');return null}
     records.push({...run,date:run.logId===id?updated.date:run.date,firstHarvestDate:days[0]||run.firstHarvestDate});
    }
   }
