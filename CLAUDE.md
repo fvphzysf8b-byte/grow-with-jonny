@@ -322,6 +322,20 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Trockenzelt-Kopf: Beschriftung „Startdatum“. Bei langen Pflanzennamen in der Pflanzenleiste bleibt die Nummer immer sichtbar (`miniName`).
 - Zeltnamen und Phasen-Pillen brauchen in beiden Farbmodi mindestens 4,5:1 Kontrast. `color-scheme` folgt dem gewählten Farbmodus.
 
+## Domes (22.12.2026)
+- Zwei Arten: eigenständiger Anzuchtdome für Samen und Stecklingsdome (`domeMode:'cutting'`), der an einem Anzuchtzelt hängt (`parentEnvId`). Farbe und Lichtzustand des Stecklingsdomes kommen vom Anzuchtzelt; Lichtänderungen dort erfassen auch seine Stecklinge.
+- Klimaziele und Lichthinweise stehen in `DOME_CARE` (`dome.js`), Quellen in `docs/dome-klimaziele.md`. Stecklinge nach Tagen im Dome (1–4, 5–8, ab 9), der jüngste zählt; Samen bis zum ersten Keimling, danach Keimlinge. Vergangene Messungen mit dem damaligen Ziel bewerten.
+- Lichtbeginn: Stecklinge ab Tag 1 schwach, 18–24 Stunden; Samen ab Durchbruch, 18 Stunden. Nur in Worten und Stunden, kein PPFD/DLI.
+- In Domes kein VPD, kein Düngen, Ernten, Beschneiden, Licht einstellen und keine Phase-Aktion. Klima, Befeuchten und Lüften liegen als Knöpfe auf Karte und Seite; Befeuchten/Lüften bucht mit einem Tipp.
+- Umzug aus dem Dome ist in jeder Phase und mit eigenem Datum möglich und ändert keine Phasendaten. „Bewurzelt am“ steht nur im Eintrag (`domeRooted`), nicht zusätzlich an der Pflanze.
+
+## Bestellliste und Lager, Ergänzung (22.12.2026)
+- „Ins Lager übernehmen“ schlägt die Menge in der Lagereinheit vor: kg/g und L/ml umgerechnet, sonst leeres Feld. Selbst eingetippte Mengen nie überschreiben.
+- Steht ein Lagerartikel offen auf der Bestellliste, öffnet die Lagerkarte diesen Einkauf („Einkauf ansehen“), statt einen zweiten anzulegen.
+- „Gekauft“ und „Archiv“ bleiben nach Buchungen aufgeklappt; die Suche zeigt Treffer beider Gruppen mit passender Anzahl.
+- Unlesbare Zahleneingaben stoppen das Speichern mit Hinweis (`unreadableNumber` in `saveAction`), statt den alten Wert still zu löschen.
+- Ertrag nach Sorte zählt gleiche Sorten unabhängig von Groß-/Kleinschreibung zusammen.
+
 ## Sync und Datensicherheit (22.12.2026)
 - Zelte und Pflanzen werden bei gleichzeitigen Änderungen **feldweise** zusammengeführt (`mergeRecord`, gemeinsamer Ausgangsstand `base` in der Warteschlange): Hat nur ein Gerät ein Feld geändert, bleibt dessen Wert; haben es beide geändert, gilt der neuere. Phasen zählen einzeln. Alle anderen Datensätze bleiben als Ganzes beim neueren Stand, weil ihre Felder zusammengehören.
 - `put`/`del` schreiben Datensatz und Warteschlange in einer Transaktion (`commitLocal`). Cloud-Daten erst nach erfolgreichem lokalen Speichern anzeigen und als abgeholt merken (`storeRemote`, `pullMark` je Fenster).
