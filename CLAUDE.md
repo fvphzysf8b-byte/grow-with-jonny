@@ -304,3 +304,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Teil-Ernten dürfen nicht hinter die Schluss-Ernte ihres Runs datiert werden, die Schluss-Ernte nicht vor eine Teil-Ernte.
 - Blühende Pflanzen kommen nur über „Ernten“ ins Trockenzelt: „In anderes Zelt“ öffnet den Ernte-Dialog mit dem gewählten Trockenzelt, „Pflanze bearbeiten“ verweist auf Ernten. Bereits ohne Ernte verschobene blühende Pflanzen zeigen im Trockenzelt einen Ernten-Knopf.
 - „Ernten“ ohne Zelt- oder Pflanzenkontext (Heute, Garten, Plus-Menü) wählt keine Pflanzen vor.
+
+## Einheitliche Symbole (22.12.2026)
+- Nutzerwunsch: Konsistenz in allen Icons und Anzeigen, keine fehlenden Kennzeichen. Keine System-Emojis neben den Picsart-Motiven stehen lassen; in Elementen mit Nutzertext (`.pname`, `.header-title`, `data-user-text`) das Symbol ausdrücklich mit `picsartIcon()` setzen, weil die automatische Ersetzung dort nicht greift.
+- Jede Unterseite trägt im Seitentitel dasselbe Symbol wie ihr Eintrag unter „Mehr“ bzw. in der Navigation; Zelte Grow-/Trockenzelt, Pflanzen ihre Phase.
+- Jede Erinnerung zeigt genau ein Symbol (`taskTitleHTML`): Aktion, sonst das Symbol im Titel, sonst Glocke. Gilt für Heute, Kalender, Zelt und Pflanze. Gespeicherte Titel nicht umschreiben.
+- Jede Tagebuchzeile hat Symbol und Text, auch Aktionen ohne weitere Angaben („Netz gespannt“) und Notizen. Einzelprodukte ohne Mix nicht mit doppeltem Düngersymbol zeigen.
+- Run-Zusammenfassungen verwenden `harvest`, 📋/`plan` bleibt Düngeplänen vorbehalten. „Ins Glas“ zeigt das Glas, nicht die Erntewaage. Ertrag pro Watt zeigt die Lampe. Abschließen zeigt die Archivbox.

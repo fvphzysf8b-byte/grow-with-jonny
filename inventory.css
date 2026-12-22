@@ -10,7 +10,6 @@
 .inventory-title b>.ui-symbol,.room-todo-title b>.ui-symbol{width:28px;height:28px;margin-right:4px}
 .inventory-title span>.ui-symbol,.inventory-places .ui-symbol{width:24px;height:24px;margin-right:4px}
 .room-cats .ui-symbol,.room-suggestions .ui-symbol{width:24px;height:24px;margin-right:3px}
-.page-header:is([data-page=inventory],[data-page=roomTodos]) .header-title>.ui-symbol{width:36px;height:36px;margin-right:8px}
 .page-header:is([data-page=inventory],[data-page=roomTodos]) .header-fact>span>.ui-symbol{width:22px;height:22px;margin-right:4px}
 .product-symbol-field{margin:16px 0}.product-symbol-preview{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 0}.product-symbol-preview>.ui-symbol{width:40px;height:40px}.product-symbol-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-symbol-options .btn{min-height:60px;white-space:normal;text-align:left}.product-symbol-options .ui-symbol{width:30px;height:30px}
 .nrow[data-product-symbol]{position:relative}.nrow[data-product-symbol]>[name=nname]{padding-left:48px}.nrow>.nutrient-symbol{position:absolute;left:2px;top:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;z-index:1}.nutrient-symbol>.ui-symbol{width:28px;height:28px}
@@ -20,3 +19,4 @@
 .room-log-entry{margin:14px 0;overflow-wrap:anywhere}.room-log-entry>.row>.ui-symbol{width:32px;height:32px}.room-log-entry>.row{flex-wrap:wrap;gap:8px}.room-log-entry .pill{white-space:normal}.room-log>.block{width:100%}
 
 .stock-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.stock-overview>div{display:flex;flex-direction:column;gap:5px;min-width:0}.stock-overview span{font-size:13px;color:var(--muted)}.general-stock-card [data-stock-edit]{white-space:normal}.room-log>.block{width:100%}
+.inventory-search+.btn.block{margin-top:12px}.inventory-actions .btn:nth-child(3){flex-basis:100%}

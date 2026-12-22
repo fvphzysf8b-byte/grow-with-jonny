@@ -968,7 +968,7 @@ test('Today places due and upcoming tasks in its header without duplicates',()=>
  });
  const header=page.locator('.page-header');
  assert.equal(await header.locator('.task').count(),5);assert.equal(await page.locator('.wrap .task').count(),0);
- const titles=await header.locator('.task .tt').allTextContents();assert.deepEqual(titles.slice(0,2),['Überfällige Kontrolle','Heute prüfen']);
+ const titles=(await header.locator('.task .tt').allTextContents()).map(t=>t.trim());assert.deepEqual(titles.slice(0,2),['Überfällige Kontrolle','Heute prüfen']);
  assert.equal(await header.locator('.header-task-soon').innerText(),'Demnächst');assert.equal(await header.locator('.header-fact strong').first().innerText(),'2');
  assert.equal(await header.getByRole('heading',{name:'Heute',exact:true}).count(),1);
  assert.equal(await header.locator('.header-title').evaluate(n=>n.getBoundingClientRect().height),1);
@@ -2976,6 +2976,59 @@ test('Ernte 22.12: alte Teil-Ernte bleibt aus dem nächsten Run, Umzug ins Trock
  await page.locator('.overlay [data-s]').click();await page.getByText('Keine Pflanze ausgewählt',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>curPhase(get('n1')).k),'flower');
  await page.locator('.overlay [data-x]').click();await page.evaluate(()=>{go({v:'env',id:'a'});stageFlow('drying',ctx())});await page.locator('.overlay .hrow').first().waitFor();
  assert.deepEqual(await page.evaluate(()=>$$('.overlay .hrow .chk.on').map(b=>b.closest('.hrow').dataset.pid)),['n1']);
+}));
+
+test('Icons 1.0.57: every list, reminder and diary line carries one matching bundled symbol',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'ic-plan',type:'plan',name:'Plan X',stages:[]},{id:'ic-addon',type:'addon',name:'Zusatz X',options:[]},{id:'ic-mix',type:'mix',name:'Mix X',items:[]},{id:'ic-strain',type:'strain',name:'Sorte X'},
+   ...[['inspect','Kontrollieren'],['prune','✂️ Beschneiden'],['env','Messen'],['transplant','Topf'],['feed','Füttern'],['light','Lampe'],['clean','Putzen'],['','Ohne Aktion'],['','🕸️ Netz spannen']].map(([act,title],i)=>({id:'ic-t'+i,type:'task',title,act:act||null,envId:'a',due:ymd(),done:false})),
+   {id:'ic-net',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:['net'],note:'',photos:[]},
+   {id:'ic-feed',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:['water','feed'],water:{ph:5.8},nutrients:[{name:'Core',dose:2,unit:'ml/L'}],note:'Nur Text',photos:[]}]);
+ });
+ for(const [route,key,name] of [['mixes','feed','Mix X'],['plans','plan','Plan X'],['plans','enzyme','Zusatz X'],['strains','strains','Sorte X']]){
+  await page.evaluate(v=>go({v}),route);
+  assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
+ }
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+  await page.evaluate(r=>go(r),route);
+  assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
+ }
+ await page.evaluate(()=>go({v:'env',id:'a'}));
+ const symbols=await page.evaluate(()=>$$('.da .dl:not(.done)').map(x=>x.querySelector('.ui-symbol')?.dataset.symbol+':'+x.querySelectorAll('.ui-symbol:not(.climate-humidity)').length));
+ assert.deepEqual(symbols.sort(),['inspect','prune','climate','transplant','feed','growLight','clean','reminder','net'].map(k=>k+':1').sort());
+ assert.equal(await page.evaluate(()=>get('ic-t1').title),'✂️ Beschneiden','Gespeicherte Titel bleiben unverändert');
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'log'}));
+ await page.locator('.eline-content').filter({hasText:'Netz gespannt'}).waitFor();
+ const feed=page.locator('.log-entry').filter({hasText:'Core'});
+ assert.equal(await feed.locator('.eline').filter({hasText:'Core'}).locator('.ui-symbol').count(),1);
+ assert.equal(await feed.locator('.note-line .ui-symbol').getAttribute('data-symbol'),'note');
+ await page.evaluate(()=>go({v:'more'}));
+ assert.doesNotMatch(await page.locator('#app').innerText(),/\p{Emoji_Presentation}/u,'Keine System-Emojis neben den Bildsymbolen');
+}));
+test('Icons 1.0.57: jar action on the dark drying tent stays readable and harvest choices are named',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'dr',type:'plant',name:'Trocknend',envId:'dry',phases:{flower:addDays(ymd(),-60),drying:addDays(ymd(),-5)}}]);
+  setTheme('dark');go({v:'today'});
+ });
+ const jar=page.locator('.ecard .eqa [data-color=harvest]');
+ const ratio=await jar.evaluate(b=>{
+  const rgb=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].slice(0,3)};
+  const lum=c=>{const [r,g,bl]=rgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*bl};
+  const s=getComputedStyle(b),a=lum(s.color),z=lum(s.backgroundColor);return (Math.max(a,z)+.05)/(Math.min(a,z)+.05);
+ });
+ assert.ok(ratio>=4.5,'Kontrast '+ratio);
+ await jar.click();
+ const choice=page.locator('.overlay .hrow .chk');
+ assert.equal(await choice.getAttribute('aria-label'),'Trocknend auswählen');
+ const before=await choice.getAttribute('aria-pressed');await choice.click();
+ assert.notEqual(await choice.getAttribute('aria-pressed'),before);
+}));
+test('Icons 1.0.57: archived plants show their archive place and German dates',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'old',type:'plant',name:'Fertig',envId:null,archived:true,phases:{flower:'2025-01-10',drying:'2025-03-10',curing:'2025-03-20',done:'2025-04-02'}}]);go({v:'plant',id:'old',tab:'log'})});
+ assert.equal(await page.locator('.header-subtitle').innerText(),'Archiv');
+ await page.evaluate(()=>go({v:'archive'}));
+ const card=await page.locator('.micro-archive-card').innerText();
+ assert.match(card,/2\. Apr\.? 2025/);assert.doesNotMatch(card,/2025-04-02/);
 }));
 
 (async () => {
