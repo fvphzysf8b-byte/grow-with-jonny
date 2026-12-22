@@ -333,7 +333,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Zwei-Geräte-Tests nutzen die nachgebaute Cloud in `checks/cloud-sim.cjs`.
 
 ## KI-Auswertung (22.12.2026)
-- Nutzerwunsch: Auswertung mit Claude, **nur per Knopfdruck** und **ohne API-Anbindung**. Keine API-Schlüssel, keine Server-Funktion und kein Zeitplan, ohne ihn vorher zu fragen.
-- Mehr → KI-Auswertung (`ai-report.js`, `ai-report.css`, beide im Offline-Shell). „Auswertung starten“ erstellt `grow-auswertung.txt` (Auftrag und Daten) und bis zu 12 Fotos und öffnet das Teilen-Menü. Der Nutzer sendet selbst ab und fügt die Antwort ein. Höchstens 20 Dateien je Claude-Chat beachten.
-- Fotos werden reihum aus allen Zelten gewählt. Kopien tragen einen Streifen mit Nummer, Zelt und Datum; Originale bleiben unverändert. Preise, Bestellliste und Lager gehören nicht ins Datenpaket.
-- Antworten als `type:'aiReport'` speichern (`date`, `text`, `envId`, `envName`, `days`), mit Kontosync und Backup. Anzeige nur über `aiMarkdown`, das alles maskiert. Aus einer Auswertung entstehen keine automatischen Einträge oder Erinnerungen.
+- Nutzerwunsch: Auswertung mit Claude, **nur per Knopfdruck**, ein Tipp ohne Kopieren und Einfügen. Kein Claude-API-Schlüssel und keine API-Kosten: Der Lauf geht über sein Claude-Abo. Kein Zeitplan, ohne ihn vorher zu fragen.
+- Ablauf (`ai-report.js`, `ai-report.css`, beide im Offline-Shell): Die App speichert `aiReport` mit `status:'waiting'` und `request:{text,photos}` (signierte Foto-Links, 6 Stunden gültig). Die Server-Funktion `supabase/functions/start-analysis` prüft Anmeldung und Datensatz und startet den Claude-Auftrag „Grow-Auswertung auf Knopfdruck“. Claude setzt `running`, danach `done` mit `text` oder `error`, und entfernt `request`.
+- Startadresse und Startschlüssel liegen nur als Supabase-Secrets `AUSWERTUNG_START_URL` und `AUSWERTUNG_START_TOKEN`. Nie in App, Repository oder Chat.
+- Selbst übergeben (Teilen, Dateien sichern, Text kopieren, Antwort einfügen) bleibt als Ausweichweg im Startfenster. Höchstens 20 Dateien je Claude-Chat; Fotokopien tragen dort Nummer, Zelt und Datum.
+- Fotos reihum aus allen Zelten. Preise, Bestellliste und Lager gehören nicht ins Datenpaket. Anzeige nur über `aiMarkdown`, das alles maskiert. Aus einer Auswertung entstehen keine automatischen Einträge oder Erinnerungen.
+- Schritt-für-Schritt-Erklärung „So geht’s“ auf der Seite aktuell halten.

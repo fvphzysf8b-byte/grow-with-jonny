@@ -3232,7 +3232,7 @@ test('AI report 1.0.62: package holds the data, labelled photos and nothing priv
 test('AI report 1.0.62: share, paste, safe display, edit and delete',()=>isolated(async page=>{
  await page.evaluate(()=>{window.shared=null;navigator.canShare=()=>true;navigator.share=async x=>{window.shared=x};go({v:'more'})});
  await page.locator('[data-ai-link]').click();await page.locator('[data-ai-start]').click();
- await page.locator('[data-ai-share]:not([disabled])').click();
+ await page.locator('.ai-more summary').click();await page.locator('[data-ai-share]:not([disabled])').click();
  assert.deepEqual(await page.evaluate(()=>shared.files.map(f=>f.name)),['grow-auswertung.txt']);
  await page.locator('[data-ai-paste]').click();await page.locator('.overlay [data-s]').click();assert.equal(await page.locator('.overlay').count(),1,'Leere Antwort wird nicht gespeichert');
  await page.locator('.overlay [name=text]').fill('## Kurzfazit\nAlles **gut**.\n\n- Punkt <img src=x onerror="window.hacked=1">\n\n- Zweiter\n\n1. Schritt');await saveSheet(page);
@@ -3242,8 +3242,24 @@ test('AI report 1.0.62: share, paste, safe display, edit and delete',()=>isolate
  assert.equal(await page.evaluate(()=>aiReports()[0].days),30);
  await page.locator('.ai-report .btn.danger').click();await answerDialog(page,'ok');await page.getByText('Noch keine Auswertung gespeichert.').waitFor();
 }));
+test('AI report 1.0.62: one tap starts Claude, the result appears by itself and errors stay visible',()=>twoDevices(async(A,B,cloud)=>{
+ const calls=[];let reply={status:200,body:'{"ok":true}'};
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};
+ await A.route('**/functions/v1/start-analysis',r=>{if(r.request().method()==='OPTIONS')return r.fulfill({status:200,headers:cors});calls.push(r.request().postDataJSON());return r.fulfill({...reply,headers:cors,contentType:'application/json'})});
+ await A.evaluate(()=>{const from=sb.storage.from;sb.storage.from=b=>({...from(b),createSignedUrls:async paths=>({data:paths.map((p,i)=>i?{error:'fehlt',signedUrl:null}:{signedUrl:'https://x.test/'+p})})})});
+ await A.evaluate(()=>putFormItems([{id:'pf',type:'log',envId:'e1',plantIds:[],date:nowLocal(),acts:[],photos:['x1','x2'],note:'Fotos'}]));
+ const start=async()=>{await A.evaluate(()=>{go({v:'aiReports'});openAiExport()});await A.locator('[data-ai-run]').click();await A.locator('.overlay').waitFor({state:'hidden'})};
+ await start();const id=calls[0].id;assert.match(id,/^aiReport-[a-z0-9]{8,40}$/);const row=cloud.rows.get(id);
+ assert.equal(row.data.status,'waiting');assert.equal(row.data.request.photos.length,1);assert.match(row.data.request.text,/## Jetzt tun/);assert.match(row.data.request.text,/1 der aufgeführten Fotos konnte nicht/);
+ await A.getByText('Die Anfrage ist unterwegs').waitFor();
+ await A.evaluate(()=>openAiExport());await A.locator('[data-ai-run]').click();await A.getByText('Es läuft schon eine Auswertung').waitFor();assert.equal(calls.length,1);await A.locator('.overlay [data-x]').click();
+ const{request,...rest}=row.data;cloud.rows.set(id,{...row,data:{...rest,status:'done',text:'## Kurzfazit\nFertig.',updated:row.data.updated+5},updated_at:cloud.tick()});
+ await A.sync();assert.equal(await A.locator('.ai-report .ai-text h3').innerText(),'Kurzfazit');
+ reply={status:503,body:'{"error":"setup"}'};await start();await A.getByText('Die Einrichtung ist noch nicht vollständig.').waitFor();
+ assert.equal(await A.evaluate(()=>aiReports().find(r=>r.status==='error').request),undefined);
+}));
 test('AI report 1.0.62: without file sharing the files can still be saved',()=>isolated(async page=>{
- await page.evaluate(()=>{navigator.canShare=undefined;go({v:'aiReports'});openAiExport()});
+ await page.evaluate(()=>{navigator.canShare=undefined;go({v:'aiReports'});openAiExport()});await page.locator('.ai-more summary').click();
  await page.locator('[data-ai-save]:not([disabled])').waitFor();assert.ok(await page.locator('[data-ai-share]').isDisabled());
  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('[data-ai-save]').click()]);assert.equal(file.suggestedFilename(),'grow-auswertung.txt');
 }));

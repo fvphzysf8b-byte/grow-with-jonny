@@ -1,5 +1,6 @@
-/* KI-Auswertung auf Knopfdruck, ohne API: Die App stellt Daten, Fotos und Auftrag zusammen, der Nutzer übergibt sie an
-   seine Claude-App und fügt die Antwort hier ein. Es wird nichts automatisch verschickt. Gespeichert wird nur `aiReport`. */
+/* KI-Auswertung auf Knopfdruck über das Claude-Abo, ohne Claude-API-Schlüssel. Die App legt die Anfrage als `aiReport` mit
+   Status `waiting` in die Cloud, die Server-Funktion `start-analysis` startet Claude, und Claude schreibt das Ergebnis in denselben
+   Datensatz. Ohne Anmeldung oder Einrichtung lässt sich alles auch von Hand an Claude übergeben. */
 const AI_PERIODS=[[14,'14 Tage'],[30,'30 Tage'],[0,'Alles']],AI_PHOTO_COUNTS=[[12,'12'],[6,'6'],[0,'Keine']];
 /* Claude nimmt höchstens 20 Dateien je Chat an; mit der Datendatei bleiben wir deutlich darunter. */
 const AI_PHOTO_EDGE=1568;
@@ -103,42 +104,81 @@ async function aiPhotoFile(photo,index){
   return new File([jpeg],`foto-${z2(index+1)}.jpg`,{type:'image/jpeg'});
  }finally{URL.revokeObjectURL(url)}
 }
+const AI_WAIT_MINUTES=60,AI_LINK_SECONDS=6*3600;
+const aiPending=r=>r.status==='waiting'||r.status==='running';
+const aiStale=r=>aiPending(r)&&Date.now()-Date.parse(r.created)>AI_WAIT_MINUTES*60e3;
+const AI_ERRORS={setup:'Die Einrichtung ist noch nicht vollständig.',login:'Bitte melde dich unter „Mehr“ neu an.',limit:'Dein Claude-Limit ist gerade erreicht. Versuche es später noch einmal.'};
+let aiStarting=false;
+async function startAiReport(opts){
+ if(aiStarting)return false;
+ if(!sb||!session){toast('Melde dich zuerst unter „Mehr“ beim Cloud-Sync an');return false}
+ if(!navigator.onLine){toast('Dafür brauchst du Internet');return false}
+ if(aiReports().some(r=>aiPending(r)&&!aiStale(r))){toast('Es läuft schon eine Auswertung');return false}
+ aiStarting=true;let id=null;
+ try{
+  /* Erst alles abgleichen, damit auch gerade aufgenommene Fotos in der Cloud liegen */
+  await syncNow();
+  const pack=aiPackage(opts),photos=[];
+  if(pack.photos.length){
+   const{data,error}=await sb.storage.from('photos').createSignedUrls(pack.photos.map(p=>session.user.id+'/'+p.id+'.jpg'),AI_LINK_SECONDS);if(error)throw error;
+   data.forEach((x,i)=>{if(x.signedUrl&&!x.error)photos.push({n:i+1,label:pack.photos[i].name+', '+aiDate(pack.photos[i].date),url:x.signedUrl})});
+  }
+  const missing=pack.photos.length-photos.length;id='aiReport-'+uid();
+  await putFormItems([{id,type:'aiReport',status:'waiting',created:new Date().toISOString(),date:nowLocal(),envId:opts.envId||null,envName:get(opts.envId)?.name||'',days:opts.days,text:'',request:{text:pack.text+(missing?aiMissingNote(missing):''),photos}}]);
+  const end=Date.now()+30e3;while(outbox.has('i:'+id)&&Date.now()<end){await syncNow();if(outbox.has('i:'+id))await new Promise(r=>setTimeout(r,300))}
+  if(outbox.has('i:'+id))throw new Error('Cloud-Abgleich hängt');
+  const token=(await sb.auth.getSession()).data.session?.access_token;
+  const res=await cloudFetch(SB_URL+'/functions/v1/start-analysis',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+token},body:JSON.stringify({id})});
+  if(!res.ok){const code=(await res.json().catch(()=>({}))).error;throw Object.assign(new Error(code||'Start fehlgeschlagen'),{code})}
+  return true;
+ }catch(e){
+  console.warn('KI-Auswertung',e);const current=id&&get(id),message=AI_ERRORS[e.code]||'Die Auswertung konnte nicht gestartet werden. Prüfe das Internet und versuche es noch einmal.';
+  if(current?.status==='waiting'){const{request,...rest}=current;await putFormItems([{...rest,status:'error',error:message}]).catch(()=>{});return true}
+  if(!current)toast(message);return !!current;
+ }finally{aiStarting=false}
+}
+const aiMissingNote=n=>`\nHinweis: ${n} der aufgeführten Fotos ${n===1?'konnte':'konnten'} nicht geladen werden und ${n===1?'fehlt':'fehlen'}.\n`;
 const AI_SHARE_TEXT='Bitte werte meinen Grow aus. Der vollständige Auftrag und alle Daten stehen in der Datei grow-auswertung.txt, die Fotos gehören dazu.';
 function openAiExport(){
+ const chips=(name,label,list)=>`<div class="lbl">${label}</div><div class="chips" data-ai-${name} role="group" aria-label="${label}">${list.map(([v,l])=>`<button type="button" class="chip" data-v="${v}">${l}</button>`).join('')}</div>`;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Auswertung starten</b><span style="width:70px"></span></div><div class="sbody"><div class="in ai-export">
  <label class="field"><span>Zelt</span><select data-ai-env><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></label>
- <div class="lbl">Zeitraum</div><div class="chips" data-ai-days role="group" aria-label="Zeitraum">${AI_PERIODS.map(([v,l])=>`<button type="button" class="chip" data-v="${v}">${l}</button>`).join('')}</div>
- <div class="lbl">Neueste Fotos</div><div class="chips" data-ai-photos role="group" aria-label="Anzahl Fotos">${AI_PHOTO_COUNTS.map(([v,l])=>`<button type="button" class="chip" data-v="${v}">${l}</button>`).join('')}</div>
- <p class="small" data-ai-status role="status"></p>
- <button type="button" class="btn primary block" data-ai-share disabled>1. An Claude übergeben</button>
- <button type="button" class="btn block" data-ai-paste>2. Antwort einfügen</button>
- <p class="muted small">Im Teilen-Menü Claude wählen und absenden. Danach die Antwort dort kopieren und hier einfügen.</p>
- <details class="ai-more"><summary>Claude steht nicht im Teilen-Menü?</summary><p class="small">Sichere die Dateien und hänge sie in Claude an einen neuen Chat an. Ohne Fotos reicht der kopierte Text.</p><div class="row"><button type="button" class="btn grow1" data-ai-save disabled>Dateien sichern</button><button type="button" class="btn grow1" data-ai-copy disabled>Text kopieren</button></div></details>
- <p class="muted tiny">Übergeben werden Zelte, Pflanzen, Tagebuch und die gewählten Fotos. Das passiert erst, wenn du selbst absendest. Preise und Lagerbestand sind nicht dabei.</p></div></div>`);
- const opts={envId:'',days:30,photoCount:12},share=$('[data-ai-share]',o),save=$('[data-ai-save]',o),copy=$('[data-ai-copy]',o),status=$('[data-ai-status]',o);let run=0,ready=null;
+ ${chips('days','Zeitraum',AI_PERIODS)}${chips('photos','Neueste Fotos',AI_PHOTO_COUNTS)}
+ <p class="small" data-ai-count></p>
+ <button type="button" class="btn primary block" data-ai-run ${sb&&session?'':'disabled'}>Jetzt auswerten</button>
+ <p class="muted small">${sb&&session?'Das Ergebnis erscheint nach einigen Minuten von selbst. Du kannst die App solange schließen.':'Melde dich zuerst unter „Mehr“ beim Cloud-Sync an.'}</p>
+ <p class="muted tiny">Claude erhält Zelte, Pflanzen, Tagebuch und die gewählten Fotos. Preise und Lagerbestand sind nicht dabei.</p>
+ <details class="ai-more"><summary>Lieber selbst an Claude übergeben</summary><ol class="ai-list"><li>Tippe auf „Teilen“ und wähle Claude. Oder sichere die Dateien und hänge sie dort an einen neuen Chat an.</li><li>Sende in Claude ab und kopiere die fertige Antwort.</li><li>Tippe hier auf „Antwort einfügen“.</li></ol>
+ <p class="small" data-ai-status role="status"></p><div class="row"><button type="button" class="btn grow1" data-ai-share disabled>Teilen</button><button type="button" class="btn grow1" data-ai-save disabled>Dateien sichern</button><button type="button" class="btn grow1" data-ai-copy disabled>Text kopieren</button></div><button type="button" class="btn block" style="margin-top:8px" data-ai-paste>Antwort einfügen</button></details></div></div>`);
+ const opts={envId:'',days:30,photoCount:12},more=$('.ai-more',o),share=$('[data-ai-share]',o),save=$('[data-ai-save]',o),copy=$('[data-ai-copy]',o),status=$('[data-ai-status]',o);let run=0,ready=null;
  const canShare=files=>{try{return !!navigator.share&&!!navigator.canShare&&navigator.canShare({files})}catch(e){return false}};
  /* Vorab fertigstellen: Safari erlaubt das Teilen-Menü nur unmittelbar nach dem Antippen */
  const prepare=async()=>{
-  const mine=++run,current=()=>mine===run&&o.isConnected;ready=null;[share,save,copy].forEach(b=>b.disabled=true);
-  for(const [sel,key]of [['[data-ai-days]','days'],['[data-ai-photos]','photoCount']])$$('.chip',$(sel,o)).forEach(b=>{const on=+b.dataset.v===opts[key];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  const mine=++run,current=()=>mine===run&&o.isConnected;ready=null;[share,save,copy].forEach(b=>b.disabled=true);if(!more.open)return;
   try{
    const pack=aiPackage(opts),images=[];let missing=0;
    for(const [i,p]of pack.photos.entries()){status.textContent=`Fotos werden vorbereitet … ${i+1} von ${pack.photos.length}`;try{images.push(await aiPhotoFile(p,i))}catch(e){missing++}if(!current())return}
-   const text=missing?pack.text+`\nHinweis: ${missing} der aufgeführten Fotos ${missing===1?'konnte':'konnten'} nicht geladen werden und ${missing===1?'fehlt':'fehlen'}.\n`:pack.text;
+   const text=pack.text+(missing?aiMissingNote(missing):'');
    ready={text,files:[new File([text],'grow-auswertung.txt',{type:'text/plain'}),...images]};
-   status.textContent=`Bereit: ${pack.logCount} ${pack.logCount===1?'Eintrag':'Einträge'}, ${images.length} ${images.length===1?'Foto':'Fotos'}.`+(missing?` ${missing} ${missing===1?'Foto war':'Fotos waren'} nicht verfügbar. Prüfe das Internet.`:'');
    save.disabled=copy.disabled=false;share.disabled=!canShare(ready.files);
-   if(share.disabled){$('.ai-more',o).open=true;status.textContent+=' Dieser Browser kann keine Dateien teilen. Nutze „Dateien sichern“.'}
+   status.textContent=(missing?`${missing} ${missing===1?'Foto war':'Fotos waren'} nicht verfügbar. `:'')+(share.disabled?'Dieser Browser kann keine Dateien teilen. Nutze „Dateien sichern“.':'Bereit zum Teilen.');
   }catch(e){if(!current())return;console.warn('KI-Auswertung',e);status.textContent='Die Daten konnten nicht zusammengestellt werden. Bitte erneut öffnen.'}
  };
- $('[data-ai-env]',o).onchange=e=>{opts.envId=e.target.value;prepare()};
- $$('[data-ai-days] .chip',o).forEach(b=>b.onclick=()=>{opts.days=+b.dataset.v;prepare()});
- $$('[data-ai-photos] .chip',o).forEach(b=>b.onclick=()=>{opts.photoCount=+b.dataset.v;prepare()});
- share.onclick=async()=>{if(!ready)return;try{await navigator.share({files:ready.files,text:AI_SHARE_TEXT})}catch(e){if(e?.name!=='AbortError'){$('.ai-more',o).open=true;toast('Teilen hat nicht geklappt. Nutze „Dateien sichern“.')}}};
+ const update=()=>{
+  for(const [name,key] of [['days','days'],['photos','photoCount']])$$('[data-ai-'+name+'] .chip',o).forEach(b=>{const on=+b.dataset.v===opts[key];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  const pack=aiPackage(opts);$('[data-ai-count]',o).textContent=`${pack.logCount} ${pack.logCount===1?'Eintrag':'Einträge'} und ${pack.photos.length} ${pack.photos.length===1?'Foto':'Fotos'} werden ausgewertet.`;prepare();
+ };
+ $('[data-ai-env]',o).onchange=e=>{opts.envId=e.target.value;update()};
+ $$('[data-ai-days] .chip',o).forEach(b=>b.onclick=()=>{opts.days=+b.dataset.v;update()});
+ $$('[data-ai-photos] .chip',o).forEach(b=>b.onclick=()=>{opts.photoCount=+b.dataset.v;update()});
+ more.ontoggle=prepare;
+ const runButton=$('[data-ai-run]',o);
+ runButton.onclick=async()=>{runButton.disabled=true;runButton.textContent='Wird gestartet …';if(await startAiReport(opts)){if(o.isConnected)closeOverlay(o);R.aiOpen=null;render()}else{runButton.disabled=false;runButton.textContent='Jetzt auswerten'}};
+ share.onclick=async()=>{if(!ready)return;try{await navigator.share({files:ready.files,text:AI_SHARE_TEXT})}catch(e){if(e?.name!=='AbortError')toast('Teilen hat nicht geklappt. Nutze „Dateien sichern“.')}};
  save.onclick=()=>{if(!ready)return;for(const [i,file]of ready.files.entries())setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)},i*250)};
  copy.onclick=async()=>{if(!ready)return;try{await navigator.clipboard.writeText(ready.text);toast('Text kopiert')}catch(e){toast('Kopieren nicht möglich. Nutze „Dateien sichern“.')}};
  $('[data-ai-paste]',o).onclick=()=>{const tent=get(opts.envId);closeOverlay(o);editAiReport(null,{envId:opts.envId,envName:tent?.name||'',days:opts.days})};
- prepare();return o;
+ update();return o;
 }
 function editAiReport(id,scope={}){
  const old=id?get(id):null,revision=old?.updated;if(id&&!old)return;
@@ -169,14 +209,15 @@ function aiMarkdown(text){
  }
  endPara();endList();return html;
 }
+const aiStateText=r=>r.status==='error'?'⚠︎ '+esc(r.error||'Die Auswertung ist fehlgeschlagen.')+' Du kannst sie neu starten.':aiStale(r)?'⚠︎ Seit über einer Stunde keine Antwort. Lösche diese Anfrage und starte neu.':r.status==='running'?'Claude wertet gerade aus. Das Ergebnis erscheint hier von selbst.':'Die Anfrage ist unterwegs. Claude beginnt in Kürze.';
 function aiReportCard(r,open){
  const scope=[r.envId?get(r.envId)?.name||r.envName:'Alle Zelte',r.days==null?'':r.days?'letzte '+r.days+' Tage':'alle Einträge'].filter(Boolean).join(' · ');
- return `<details class="card ai-report" data-ai-report="${esc(r.id)}" ${open?'open':''}><summary>${picsartIcon('inspect','🔍')}<span class="grow1"><b>${esc(fmtDay(r.date.slice(0,10)))} · ${esc(r.date.slice(11,16))}</b><span class="muted small" data-user-text>${esc(scope)}</span></span></summary><div class="ai-text" data-user-text>${aiMarkdown(r.text)}</div><div class="row"><button class="btn" onclick="${invCall('editAiReport',r.id)}">Bearbeiten</button><button class="btn danger" onclick="${invCall('deleteAiReport',r.id)}">Löschen</button></div></details>`;
+ return `<details class="card ai-report" data-ai-report="${esc(r.id)}" ${open?'open':''}><summary>${picsartIcon('inspect','🔍')}<span class="grow1"><b>${esc(fmtDay(r.date.slice(0,10)))} · ${esc(r.date.slice(11,16))}</b><span class="muted small" data-user-text>${esc(scope)}</span></span></summary>${aiPending(r)||r.status==='error'?`<p class="ai-state" role="status">${aiStateText(r)}</p>`:`<div class="ai-text" data-user-text>${aiMarkdown(r.text)}</div>`}<div class="row">${aiPending(r)||r.status==='error'?'':`<button class="btn" onclick="${invCall('editAiReport',r.id)}">Bearbeiten</button>`}<button class="btn danger" onclick="${invCall('deleteAiReport',r.id)}">Löschen</button></div></details>`;
 }
 function vAiReports(){
  const list=aiReports().filter(r=>typeof r.date==='string'),limit=R.aiLimit||10,open=R.aiOpen||list[0]?.id;
- return head('KI-Auswertung')+`<div class="wrap ai-reports"><button class="btn primary block" data-ai-start onclick="openAiExport()">Auswertung starten</button><button class="btn block" style="margin-top:8px" onclick="editAiReport()">Antwort einfügen</button>
- <p class="muted small">Claude bekommt deine Daten und Fotos und schreibt Fazit, Probleme und nächste Schritte. Die Einschätzung kann falsch sein. Prüfe sie an der Pflanze, bevor du etwas änderst.</p>
+ return head('KI-Auswertung')+`<div class="wrap ai-reports"><button class="btn primary block" data-ai-start onclick="openAiExport()">Auswertung starten</button>
+ <details class="card ai-help" ${list.length?'':'open'}><summary><b>So geht’s</b></summary><ol class="ai-list"><li><b>Tippe auf „Auswertung starten“.</b> Wähle Zelt, Zeitraum und Anzahl der Fotos. Die Vorgaben passen meistens.</li><li><b>Tippe auf „Jetzt auswerten“.</b> Mehr musst du nicht tun.</li><li><b>Warte ein paar Minuten.</b> Das Ergebnis erscheint auf dieser Seite. Du kannst die App solange schließen.</li><li><b>Lies zuerst „Jetzt tun“.</b> Dort stehen die dringendsten Schritte.</li></ol><p class="muted small">Die Einschätzung kann falsch sein. Prüfe sie an der Pflanze, bevor du etwas änderst.</p></details>
  ${list.length?'<h2 class="h2">Gespeicherte Auswertungen</h2>'+list.slice(0,limit).map(r=>aiReportCard(r,r.id===open)).join(''):`<div class="empty">Noch keine Auswertung gespeichert.</div>`}
  ${list.length>limit?`<button class="btn block" onclick="showMore('aiLimit',${limit+10})">Weitere Auswertungen anzeigen</button>`:''}</div>`;
 }
