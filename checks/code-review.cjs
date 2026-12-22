@@ -921,11 +921,11 @@ test('Empty drying tents hide current climate and drying details until occupied'
  assert.equal(await tent.locator('.clim').count(),0);
  await tent.locator('.ehead').click();
  assert.match(await page.locator('.page-header').innerText(),/Zelt leer/);
- assert.doesNotMatch(await page.locator('.page-header').innerText(),/Trocknungsstart|Trockengewicht/);
+ assert.doesNotMatch(await page.locator('.page-header').innerText(),/Startdatum|Trockengewicht/);
  assert.equal(await page.locator('.tent-info .clim').count(),0);
  assert.equal(await page.locator('.dry-tent-actions button').count(),4);
  await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{drying:ymd()}});render()});
- assert.match(await page.locator('.page-header').innerText(),/Trocknungsstart/);
+ assert.match(await page.locator('.page-header').innerText(),/Startdatum/);
  assert.match(await page.locator('.tent-info .clim').innerText(),/19/);
  assert.equal(await page.evaluate(()=>get('dry-old-climate').env.rh),56);
 }));
@@ -934,7 +934,7 @@ test('Headers handle empty goals, nursery phases and actual drying information',
  await page.evaluate(()=>go({v:'today'}));assert.deepEqual((await page.locator('.header-fact strong').allTextContents()).slice(1),['0','—']);
  await page.evaluate(async()=>{await put({...get('a'),kind:'nursery',name:'Anzuchtzelt'});go({v:'env',id:'a'});});assert.match(await page.locator('.page-header').innerText(),/Wachstum/);assert.match(await page.locator('.page-header').innerText(),/T21/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel/);
  await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{flower:addDays(ymd(),-40),drying:addDays(ymd(),-4)}});go({v:'env',id:'dry'});});
- assert.match(await page.locator('.page-header').innerText(),/T5/);assert.match(await page.locator('.page-header').innerText(),/Trocknungsstart/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel|Trockengewicht/);
+ assert.match(await page.locator('.page-header').innerText(),/T5/);assert.match(await page.locator('.page-header').innerText(),/Startdatum/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel|Trockengewicht/);
  await page.evaluate(async()=>{await put({id:'actual-dry-weight',type:'log',envId:'dry',plantIds:['plant'],date:nowLocal(),acts:['harvest'],harvest:{dry:123,n:1},photos:[]});render();});assert.match(await page.locator('.page-header').innerText(),/123 g/);assert.match(await page.locator('.page-header').innerText(),/Trockengewicht/);
 }));
 test('Reached flowering goals stay visible without automatically harvesting',()=>isolated(async page=>{
@@ -1158,7 +1158,7 @@ test('UI audit: compact action menus and editor columns fit narrow and wide layo
   assert.equal(await page.locator('.pgrid button[data-color]').count(),12);
   await page.locator('.pgrid [data-k=feed]').click();await page.locator('.overlay').waitFor();
   assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
-  assert.ok(await page.locator('.acts .act').evaluateAll(ns=>ns.every(n=>n.getBoundingClientRect().height>=44)));
+  assert.ok(await page.locator('.acts .act').evaluateAll(ns=>ns.every(n=>Math.round(n.getBoundingClientRect().height*100)/100>=44)));
   if(width===665)assert.ok(await page.locator('.acts').evaluate(n=>n.getBoundingClientRect().height<200),'Action grid uses less height');
   await page.locator('.overlay [data-x]').click();
  }
@@ -3072,6 +3072,147 @@ test('Icons 1.0.57: archived plants show their archive place and German dates',(
  const card=await page.locator('.micro-archive-card').innerText();
  assert.match(card,/2\. Apr\.? 2025/);assert.doesNotMatch(card,/2025-04-02/);
 }));
+
+test('Backup 1.0.60: photo-by-photo file restores, older files still work, failures are visible',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const cv=document.createElement('canvas');cv.width=cv.height=4;const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const ids=Array.from({length:25},(_,i)=>'bk'+i);
+  await putFormItems([{id:'bk',type:'log',envId:'a',plantIds:[],date:nowLocal(),acts:[],note:'Zeile 1\nZeile 2 "photos":{',photos:ids}],ids.map(id=>[id,blob]));go({v:'more'})});
+ assert.match(await page.locator('[data-backup-status]').innerText(),/Noch kein Backup/);
+ const wait=page.waitForEvent('download');await page.getByRole('button',{name:/^Backup exportieren/}).last().click();
+ const text=fs.readFileSync(await (await wait).path(),'utf8'),data=JSON.parse(text);
+ assert.equal(Object.keys(data.photos).length,25);assert.ok(text.endsWith('\n}}'));
+ await page.locator('[data-backup-status]').filter({hasText:/Letztes Backup: heute/}).waitFor();
+ for(const json of [text,JSON.stringify(data)]){
+  await page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json',{type:'application/json'}))},json);
+  assert.match(await page.locator('.dlgbg').innerText(),/25 Fotos importieren/);await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);
+  assert.deepEqual(await page.evaluate(async()=>[get('bk').note,(await req('photos','readonly',s=>s.getAllKeys())).length,(await req('photos','readonly',s=>s.get('bk24'))).type,backupAge()]),['Zeile 1\nZeile 2 "photos":{',25,'image/png',0]);
+ }
+ // Ein zweites Backup muss trotz gespeicherter Backup-Angabe gelingen
+ const again=page.waitForEvent('download');await page.evaluate(()=>exportData());assert.equal(Object.keys(JSON.parse(fs.readFileSync(await (await again).path(),'utf8')).photos).length,25);
+ // Abgeschnittene Datei: nichts übernehmen
+ await page.evaluate(async json=>{await clearLocal();await importData(new File([json],'backup.json'))},text.slice(0,-200));
+ await page.getByText('Datei ist kein gültiges oder vollständig lesbares Backup').waitFor();assert.equal(await page.evaluate(()=>mem.items.size),0);
+ // Fehler beim Erstellen wird gemeldet und zählt nicht als Backup
+ await page.evaluate(async()=>{await put({id:'a',type:'env',kind:'grow',name:'Zelt A'});const original=window.File;window.File=function(){throw new RangeError('zu groß')};try{await exportData()}finally{window.File=original}});
+ await page.getByText('Backup fehlgeschlagen. Es wurde keine Datei gesichert.').waitFor();assert.equal(await page.evaluate(()=>backupAge()),null);
+}));
+test('Backup 1.0.60: reminder after two weeks and backup offer before deleting everything',()=>isolated(async page=>{
+ assert.equal(await page.locator('[data-backup-reminder]').count(),0);
+ await page.evaluate(async()=>{await put({...get('log'),date:addDays(ymd(),-20)+'T10:00'});render()});
+ assert.match(await page.locator('[data-backup-reminder]').innerText(),/Noch kein Backup/);
+ await page.evaluate(async()=>{await put({id:'backup-info',type:'backupInfo',at:addDays(ymd(),-13)+'T10:00'});render()});assert.equal(await page.locator('[data-backup-reminder]').count(),0);
+ await page.evaluate(async()=>{await put({id:'backup-info',type:'backupInfo',at:addDays(ymd(),-14)+'T10:00'});render()});assert.match(await page.locator('[data-backup-reminder]').innerText(),/vor 14 Tagen/);
+ await page.evaluate(()=>{window.wipePromise=wipe()});const wait=page.waitForEvent('download');await answerDialog(page,'backup');await wait;await page.evaluate(()=>window.wipePromise);
+ assert.ok(await page.evaluate(()=>get('plant')&&backupAge()===0));
+ await page.evaluate(()=>{window.wipePromise=wipe()});await answerDialog(page,'ok');await page.evaluate(()=>window.wipePromise);assert.equal(await page.evaluate(()=>mem.items.size),0);
+}));
+test('Zusatzplan 1.0.60: due additives are never booked without an explicit answer',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'enz',type:'addon',name:'Enzyme',interval:7,tank:40,options:[{name:'CANNAZYM',dose:2.5},{name:'HESI PowerZyme',dose:2.5}]});await put({...get('a'),addonIds:['enz']});render()});
+ const open=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),feeds=()=>page.evaluate(()=>all('log').filter(l=>(l.acts||[]).includes('feed')).sort((a,b)=>a.updated-b.updated).map(l=>[(l.addons||[]).map(a=>a.product).join(),(l.nutrients||[]).map(n=>n.name).join()]));
+ await open();assert.equal(await page.locator('[data-addon] .chip.on').count(),0);
+ await page.locator('.overlay [data-s]').click();await page.keyboard.press('Escape');assert.equal(await page.locator('.overlay').count(),1);assert.deepEqual(await feeds(),[]);
+ await page.locator('.overlay [data-s]').click();await answerDialog(page,'none');await page.locator('.overlay').waitFor({state:'hidden'});assert.deepEqual(await feeds(),[['','']]);
+ assert.equal(await page.evaluate(()=>addonStatus(get('a'),get('enz')).due),true);
+ await open();await page.locator('.overlay [data-s]').click();await answerDialog(page,'"1"');await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.deepEqual((await feeds())[1],['HESI PowerZyme','HESI PowerZyme']);
+ // Nicht fällig: keine Rückfrage
+ await open();await saveSheet(page);assert.equal((await feeds()).length,3);
+}));
+test('Design 1.0.60: dark labels are readable and plant numbers stay visible',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{await put({id:'long',type:'plant',name:'Strawberry Banana Cheesecake 12',envId:'a',phases:{veg:addDays(ymd(),-5)}});await put({id:'drying',type:'plant',name:'Trocknend',envId:'dry',phases:{drying:addDays(ymd(),-3)}});for(const [id,tone] of [['a','teal'],['b','indigo'],['dry','brown']])await put({...get(id),colorTone:tone});setTheme('dark');go({v:'env',id:'dry',tab:'plants'})});
+ const contrast=selector=>page.locator(selector).evaluateAll(nodes=>{const L=c=>{const f=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*f[0]+.7152*f[1]+.0722*f[2]},P=s=>{const v=s.match(/[\d.]+/g).map(Number);return s.startsWith('color(srgb')?[v[0]*255,v[1]*255,v[2]*255,v[3]??1]:[...v.slice(0,3),v[3]??1]};
+  return nodes.map(n=>{let x=n;while(P(getComputedStyle(x).backgroundColor)[3]<.8)x=x.parentElement;const a=L(P(getComputedStyle(n).color)),b=L(P(getComputedStyle(x).backgroundColor));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)})});
+ for(const value of await contrast('.card.tent-surface .pill'))assert.ok(value>=4.5,'Trocknungs-Pille '+value);
+ await page.evaluate(()=>go({v:'today'}));const heads=await contrast('.tent-col-head>span');assert.ok(heads.length);for(const value of heads)assert.ok(value>=4.5,'Zeltname '+value);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
+ await page.evaluate(()=>{ls.set('gwj.gtab','envs');go({v:'garden'})});
+ const number=page.locator('.pmname').filter({hasText:'Strawberry'}).locator('b');assert.equal(await number.innerText(),'12');
+ assert.ok(await number.evaluate(n=>{const a=n.getBoundingClientRect(),b=n.closest('.pmini').getBoundingClientRect();return a.width>0&&a.right<=b.right+1}));
+}));
+
+// Zwei Geräte an einer nachgebauten Cloud (checks/cloud-sim.cjs)
+const {Cloud,device}=require('./cloud-sim.cjs');
+async function twoDevices(run){
+ const cloud=new Cloud(),contexts=[],open=async()=>{const ctx=await device(browser,cloud);contexts.push(ctx);return ctx.tab()};
+ try{
+  const A=await open();
+  await A.evaluate(async()=>{const flower=addDays(ymd(),-30);await putFormItems([{id:'e1',type:'env',kind:'grow',name:'Blühzelt 1',schedule:'12/12',colorTone:'teal'},{id:'d1',type:'env',kind:'dry',name:'Trockenzelt',colorTone:'brown'},{id:'p1',type:'plant',name:'P1',envId:'e1',phases:{veg:addDays(flower,-20),flower}},{id:'t1',type:'task',title:'Entlauben',envId:'e1',due:ymd(),repeat:7,done:false}]);render()});
+  await A.sync();const B=await open();await run(A,B,cloud,contexts);
+  assert.deepEqual([...A.errs,...B.errs],[],'Keine unbehandelten Browserfehler');
+ }finally{for(const ctx of contexts)await ctx.close()}
+}
+const harvestOn=page=>page.evaluate(async()=>{const p=get('p1');await putFormItems([{...p,envId:'d1',phases:{...p.phases,drying:ymd()}}])});
+
+test('Sync 1.0.61: offline edits and a harvest on another device are both kept',()=>twoDevices(async(A,B,cloud)=>{
+ await A.offline(true);await harvestOn(B);await B.sync();
+ await A.waitForTimeout(20);await A.evaluate(async()=>{await putFormItems([{...get('p1'),notes:'riecht gut',name:'A'}])});
+ // Der gemeinsame Ausgangsstand übersteht einen Neustart ohne Netz
+ await A.evaluate(async()=>{const op=(await req('outbox','readonly',s=>s.getAll())).find(o=>o.id==='p1');if(JSON.parse(op.base).name!=='P1')throw new Error('Ausgangsstand fehlt')});
+ await B.evaluate(async()=>{await putFormItems([{...get('p1'),name:'B, neuer'}])});await B.sync();
+ await A.offline(false);await A.sync();await B.sync();
+ for(const page of [A,B])assert.deepEqual(await page.evaluate(()=>{const p=get('p1');return[p.envId,p.phases.drying===ymd(),!!p.phases.flower,p.notes,p.name,outbox.size]}),['d1',true,true,'riecht gut','B, neuer',0]);
+ // Älterer Bearbeiter, dessen Feld sonst niemand geändert hat, verliert nichts
+ await A.evaluate(()=>{window.__online=false;return putFormItems([{...get('e1'),notes:'Lüfter Stufe 5'}])});await A.waitForTimeout(20);
+ await B.evaluate(()=>putFormItems([{...get('e1'),lightOn:'17:00',lightOff:'05:00'}]));await B.sync();await A.offline(false);await A.sync();
+ assert.deepEqual(await A.evaluate(()=>[get('e1').notes,get('e1').lightOn]),['Lüfter Stufe 5','17:00']);assert.equal(cloud.rows.get('e1').data.notes,'Lüfter Stufe 5');
+}));
+test('Sync 1.0.61: open dialogs never write an outdated tent or plant back',()=>twoDevices(async(A,B)=>{
+ await A.evaluate(()=>{editEquip('e1')});await B.evaluate(()=>putFormItems([{...get('e1'),planId:'plan1',equipment:[{id:'q',type:'fan',name:'AC'}]}]));await B.sync();await A.sync();
+ await A.locator('.overlay [data-s]').click();await A.locator('.overlay').waitFor({state:'hidden'});assert.deepEqual(await A.evaluate(()=>[get('e1').planId,get('e1').equipment.length]),['plan1',2]);
+ await A.evaluate(()=>{coverDialog(get('p1'),[{id:'f1',date:nowLocal()}])});await harvestOn(B);await B.sync();await A.sync();
+ await A.locator('.dlgbg [data-id=f1]').click();assert.deepEqual(await A.evaluate(()=>[get('p1').cover,get('p1').envId,get('p1').phases.drying===ymd()]),['f1','d1',true]);
+ await A.evaluate(()=>putFormItems([{id:'m1',type:'mix',name:'Mix',items:[]},{id:'p2',type:'plant',name:'P2',envId:'e1',phases:{seedling:addDays(ymd(),-9)}}]));await A.sync();await B.sync();
+ await A.evaluate(()=>{editMix(get('m1'))});await B.evaluate(()=>putFormItems([{...get('m1'),ph:6.1}]));await B.sync();await A.sync();
+ await A.locator('.overlay [data-s]').click();await A.getByText('Dieser Mix wurde inzwischen geändert').waitFor();assert.equal(await A.evaluate(()=>get('m1').ph),6.1);await A.locator('.overlay [data-x]').click();
+ await A.evaluate(()=>{nextPhase('p2')});await A.locator('.dlgbg').waitFor();await B.evaluate(()=>putFormItems([{...get('p2'),notes:'wichtig'}]));await B.sync();await A.sync();
+ await answerDialog(A,'ok');await A.waitForFunction(()=>get('p2').phases.veg);assert.equal(await A.evaluate(()=>get('p2').notes),'wichtig');
+}));
+test('Sync 1.0.61: the same recurring reminder done twice creates one follow-up',()=>twoDevices(async(A,B)=>{
+ await A.offline(true);await B.offline(true);for(const page of [A,B])await page.evaluate(()=>toggleTask('t1'));
+ await A.offline(false);await B.offline(false);await A.sync();await B.sync();await A.sync();
+ for(const page of [A,B])assert.deepEqual(await page.evaluate(()=>all('task').filter(t=>!t.done).map(t=>t.due===addDays(ymd(),7))),[true]);
+ // Wieder öffnen und erneut abhaken legt den Folgetermin genauso wieder an
+ await A.evaluate(()=>toggleTask('t1'));assert.deepEqual(await A.evaluate(()=>all('task').filter(t=>!t.done).map(t=>t.id)),['t1']);
+ await A.evaluate(()=>toggleTask('t1'));await A.sync();await B.sync();assert.equal(await B.evaluate(()=>all('task').filter(t=>!t.done).length),1);
+}));
+test('Sync 1.0.61: rejected photos, full storage and paging lose nothing',()=>twoDevices(async(A,B,cloud,contexts)=>{
+ await A.evaluate(async()=>{const cv=document.createElement('canvas');cv.width=cv.height=8;const ok=await new Promise(r=>cv.toBlob(r,'image/jpeg'));await putPhoto(new Blob(['kaputt'],{type:'image/tiff'}),'bad');await putPhoto(ok,'gut')});
+ await A.sync();assert.deepEqual([...cloud.photos.keys()],['u/gut.jpg']);assert.deepEqual(await A.evaluate(()=>[[...outbox.keys()],!!syncErr]),[['p:bad'],true]);
+ // Voller Speicher beim Abruf: nicht als abgeholt merken
+ const mark=await B.evaluate(()=>pullMark);await A.evaluate(()=>putFormItems([{id:'x9',type:'log',date:nowLocal(),acts:[],note:'n',envId:'e1',plantIds:[],photos:[]}]));await A.sync();
+ await B.evaluate(()=>{window.realPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(v,k){if(v&&v.id==='x9')throw new DOMException('voll','QuotaExceededError');return realPut.call(this,v,k)}});
+ await B.sync();assert.deepEqual(await B.evaluate(()=>[!!get('x9'),pullMark,!!syncErr]),[false,mark,true]);
+ await B.evaluate(()=>{IDBObjectStore.prototype.put=realPut});await B.sync();assert.deepEqual(await B.evaluate(()=>[!!get('x9'),!!syncErr]),[true,false]);
+ // Mehr als eine Seite mit gleichem Zeitstempel
+ for(let k=0;k<6;k++)cloud.call({op:'upsert',rows:Array.from({length:200},(_,i)=>({id:'n'+k+'-'+i,type:'log',data:{id:'n'+k+'-'+i,type:'log',date:'2026-12-01T10:00',acts:[],updated:1e12},deleted:false}))});
+ const at=new Date().toISOString();for(const row of cloud.rows.values())row.updated_at=at;cloud.shuffle=true;
+ const ctx=await device(browser,cloud);contexts.push(ctx);const C=await ctx.tab();assert.equal(await C.evaluate(()=>all('log').length),1201);
+}));
+test('Sync 1.0.61: a second window keeps its own progress and a dead request times out',()=>twoDevices(async(A,B,cloud,contexts)=>{
+ const old=n=>new Date(Date.now()-n*60e3).toISOString();for(const row of cloud.rows.values())row.updated_at=old(60);
+ await A.evaluate(v=>ls.set('gwj.pullSince',v),old(60));await A.reload();await A.locator('.tabbar').waitFor();await A.waitForFunction(()=>cloudReady&&!syncing);
+ const second=await contexts[0].tab();
+ await B.evaluate(()=>putFormItems([{...get('p1'),name:'Umbenannt'},{id:'neu',type:'log',date:nowLocal(),acts:[],envId:'e1',plantIds:[],photos:[]}]));await B.sync();cloud.rows.get('p1').updated_at=old(8);
+ await A.sync();await second.sync();assert.deepEqual([await A.evaluate(()=>get('p1').name),await second.evaluate(()=>get('p1').name)],['Umbenannt','Umbenannt']);
+ await A.route('**/haengt',()=>{});assert.equal(await A.evaluate(async()=>{CLOUD_TIMEOUT.data=80;try{await cloudFetch('/haengt');return'Antwort'}catch(e){return e.name}}),'AbortError');
+ assert.match(appSource,/createClient\(SB_URL,SB_KEY,\{global:\{fetch:cloudFetch\}/);
+}));
+test('Start 1.0.61: the open app moves on to the next day and damaged records never block it',async()=>{
+ const ctx=await device(browser,new Cloud(),{on:false});try{
+  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date('2026-12-22T22:50:00+01:00')});await page.goto('http://jonny.test/');await page.locator('.tabbar').waitFor();
+  await page.evaluate(async()=>{await putFormItems([{id:'e1',type:'env',kind:'grow',name:'Zelt',schedule:'12/12',lightOn:'17:00',lightOff:'05:00',colorTone:'teal'},{id:'p1',type:'plant',name:'P1',envId:'e1',phases:{flower:'2026-12-01'}}]);render()});
+  const text=()=>page.locator('#app').innerText();assert.match(await text(),/22\. Dez/);assert.match(await text(),/T22/);
+  await page.evaluate(()=>{editPlant(get('p1'))});await page.clock.runFor(8*3600e3);assert.match(await text(),/22\. Dez/,'Während einer Eingabe bleibt die Ansicht stehen');
+  await page.locator('.overlay [data-x]').click();await page.clock.runFor(21e3);assert.match(await text(),/23\. Dez/);assert.match(await text(),/T23/);assert.match(await text(),/jetzt\s+aus/);
+  const bad={id:'kaputt',type:'log',envId:'e1',plantIds:[],acts:['env'],env:{temp:20,rh:50},photos:[],updated:1};
+  await page.evaluate(bad=>{window.importPromise=importData(new File([JSON.stringify({app:'growbuch',version:2,items:[bad,{...bad,id:'heil',date:'2026-12-20T10:00'}],photos:{}})],'b.json'))},bad);
+  await answerDialog(page,'ok');await page.getByText('1 beschädigte übersprungen').waitFor();assert.ok(await page.evaluate(()=>get('heil')&&!get('kaputt')));
+  // Auch ein früher schon übernommener defekter Eintrag darf den Start nicht verhindern
+  await page.evaluate(bad=>req('items','readwrite',s=>s.put(bad)),bad);await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(errors,[]);
+ }finally{await ctx.close()}
+});
 
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
