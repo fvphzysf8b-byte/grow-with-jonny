@@ -76,7 +76,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .pmini{width:84px;flex:none;text-align:center}
 .pmini .pthumb{width:84px;height:84px;margin-bottom:4px}
 .pmini.add .pthumb{border:1.5px dashed var(--faint);background:none;color:var(--muted)}
-.pmname{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmname{font-size:13px;font-weight:600;line-height:1.3;display:flex;justify-content:center;align-items:flex-end;gap:3px}
+.pmname>span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word}.pmname>b{flex:none;font-weight:700}.pmname:has(>b){flex-direction:column;align-items:center;gap:0}.pmname:has(>b)>span{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
 .pmsub{font-size:11px;color:var(--muted)}
 /* hero */
 .hero{margin:-14px -14px 0;height:210px;position:relative;background:var(--heroBg);display:grid;place-items:center;font-size:56px;overflow:hidden}
@@ -127,7 +128,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=light] .tent-col[data-tone]{background:var(--tent-bg);border-color:var(--tent-edge);border-top-color:var(--tent-ink)}
 :root[data-theme=light] .tent-col[data-tone] .tent-col-head{color:var(--tent-ink)}
 :root[data-theme=dark] .tent-col[data-tone]{border-top-color:var(--tc)}
-:root[data-theme=dark] .tent-col[data-tone] .tent-col-head{color:var(--tc)}
+:root[data-theme=dark] .tent-col[data-tone] .tent-col-head{color:color-mix(in srgb,var(--tc) 45%,white)}
 @media (max-width:599px){.tent-cols{grid-auto-columns:86%}.tent-cols[data-n="1"]{grid-auto-columns:100%}}
 .climate-day-row{align-items:baseline}
 .phaselabels>span{flex:1;display:flex;justify-content:center}
@@ -280,7 +281,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .week{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 6px 8px;margin-top:12px}
 .wkhead{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;letter-spacing:.04em;padding:0 10px 6px;gap:8px}
 .wkdays{display:grid;grid-template-columns:22px repeat(7,1fr) 22px;align-items:center}
-.wkarr{color:var(--faint);font-size:20px;height:44px}
+.wkarr{color:var(--faint);font-size:20px;height:44px;position:relative}
+.wkarr::before{content:"";position:absolute;inset:0 0 0 -14px}.wkarr:last-child::before{inset:0 -14px 0 0}
 .wkd{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--muted);padding:2px 0}
 .wkd b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:500;color:var(--text)}
 .wkd.today b{box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -345,6 +347,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 }
 
 /* Existing dark appearance retained. */
+:root[data-theme=dark]{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{--violet:#c3a6ef;--aqua:#77d8ca;--apricot:#f2b68b;--art-opacity:.58;--card:#17251f;--card2:#22342b;--line:#354b40;--faint:#a0b5a8}
 :root[data-theme=dark] body{isolation:isolate}
 :root[data-theme=dark] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url('assets/botanical-fractal.webp');background-size:cover;background-position:center;opacity:var(--art-opacity)}
@@ -492,7 +495,9 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .header-kicker{font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--header-accent);margin-bottom:4px}
 .header-crumb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;line-height:1.35}
 .header-crumb>.ui-symbol{width:18px;height:18px}
-.header-crumb button{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.header-crumb button::after{content:"";position:absolute;inset:-12px -8px}
+.hrow .chk,.calwrap .task .chk{position:relative}.hrow .chk::after,.calwrap .task .chk::after{content:"";position:absolute;inset:-11px}
+.header-crumb button{position:relative;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
 .header-actions .btn{min-height:42px;padding:10px 14px;font-size:13px;border-radius:12px;gap:7px}
 .header-actions .btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -572,7 +577,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
  --text:#202c33;--muted:#3b4b55;--faint:#475962;--warn:#7e4c00;--accent:#2f683d;--danger:#a42e44;color:var(--text)
 }
 :root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone][data-tent-kind=dry] .ename{color:var(--tc)!important}
-:root[data-theme=dark] .ecard.tent-surface[data-tone][data-tent-kind=dry] .pill{background:#edf1f3e8;color:#35434c}
+:root[data-theme=dark] :is(.ecard,.card).tent-surface[data-tone][data-tent-kind=dry] .pill{background:#edf1f3e8;color:#35434c}
 /* Harvest action on the silver drying tent keeps its role color instead of the dark tent text. */
 :root[data-theme=dark] .eqa button[data-color=harvest]{color:var(--menu-ink);border-color:var(--menu-edge)}
 .header-title>.ui-symbol{width:36px;height:36px;margin-right:8px}
@@ -1060,8 +1065,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.59';
-const APP_BUILD=144;
+const APP_VERSION='1.0.60';
+const APP_BUILD=145;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1409,8 +1414,10 @@ function envCard(e,full){const ps=plantsIn(e.id),dry=e.kind==='dry',empty=emptyF
  ${dry&&!ps.length?'':`<div class="tent-info">${empty?emptyTentLight:climLine(e)+addonLine(e)+lampSummary(e)}</div>`}${dry?dryTotals(e):''}${planBox(e,false)}${envQuick(e)}`;
  if(full&&(ps.length||!dry))h+=`<div class="pstrip">${ps.map(plantMini).join('')}${dry?'':`<button data-new-item class="pmini add" onclick="editPlant(null,'${e.id}')"><div class="pthumb">＋</div><div class="pmname">Pflanze</div></button>`}</div>`;
  return h+`</div>`}
+/* Kurze Namen passen in zwei Zeilen. Bei längeren steht die Nummer in einer eigenen Zeile, damit sie nie abgeschnitten wird. */
+function miniName(name){const m=(name||'').length>22&&/^(.*\S)\s+(#?\d+)$/.exec(name||'');return m?`<span>${esc(m[1])}</span><b>${esc(m[2])}</b>`:`<span>${esc(name)}</span>`}
 function plantMini(p){const a=ageAt(p),cov=plantCover(p.id);
- return `<button class="pmini" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="pmname">${esc(p.name)}</div><div class="pmsub">${a.ph.i} ${a.ph.l} T${a.pday}</div></button>`}
+ return `<button class="pmini" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="pmname">${miniName(p.name)}</div><div class="pmsub">${a.ph.i} ${a.ph.l} T${a.pday}</div></button>`}
 function plantCard(p){const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water'),k=a.ph.k;
  const extra=k==='drying'||k==='curing'?'':`<span class="pill">Alter ${a.age} T</span>${lw?`<span class="pill">💧 ${ago(lw.date)}</span>`:''}`;
  return `<button class="pcard" data-tone="${get(p.envId)?envTone(get(p.envId)):'steel'}" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="grow1"><div class="pname">${esc(p.name)}</div><div class="muted small">${esc(p.strain||'Sorte unbekannt')}${p.breeder?' · '+esc(p.breeder):''}</div><div class="pills"><span class="pill"><i style="background:${a.ph.c}"></i>${a.ph.l} · Tag ${a.pday}</span>${extra}</div></div><span class="muted">›</span></button>`}
@@ -1502,7 +1509,7 @@ function vEnv(){
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
  h+=dayActionsEnv(e);
  if(t!=='equip'&&filterState(e.id).due&&!dry&&!isNurseryEnv(e))h+=`<button class="btn block" data-color="reminder" onclick="tabTo('equip')">${picsartIcon('filter','🔧')} Aktivkohle-Granulat wechseln · ${filterState(e.id).count}/3 Runs</button>`;
- if(!dry&&!isNurseryEnv(e))h+=`<button class="btn block" onclick="go({v:'runs',runEnv:'${e.id}'})">🌾 Run-Zusammenfassungen</button>`;
+ if(!dry&&!isNurseryEnv(e))h+=`<button class="btn block" style="margin-top:10px" onclick="go({v:'runs',runEnv:'${e.id}'})">🌾 Run-Zusammenfassungen</button>`;
  if(hasMicroscopy)h+=`<button class="btn block micro-entry" onclick="tabTo('${t==='micro'?'plants':'micro'}')">${t==='micro'?'Zurück zu den Pflanzen':picsartIcon('microscope','🔬')+' Mikroskopie nach Sorte'}</button>`;
  if(t==='micro')return h+tentMicroscopy(e,ps)+'</div>';
  h+=navigation;
@@ -2070,8 +2077,8 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <button class="lrow" data-room-link onclick="go({v:'roomTodos'})"><span class="ico">${picsartIcon('roomTodo','📝')}</span><span class="grow1">Growraum</span><span class="muted">${roomTodos().filter(t=>!t.done&&!t.archived).length} offen ›</span></button>
  <button class="lrow" data-inventory-link onclick="go({v:'inventory'})"><span class="ico">${picsartIcon('shopping','🛒')}</span><span class="grow1">Inventar & Bestellliste</span><span class="muted">${buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length} offen ›</span></button>
  <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
- <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren</span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
- <div class="card small muted" style="margin-top:10px">${session?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Ein gelegentliches Backup schadet trotzdem nicht.</div>
+ <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
+ <div class="card small muted" style="margin-top:10px">${session?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>
  <div class="h2">Installieren</div><div class="card small"><b>iPhone:</b> In Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br><b>Mac:</b> In Safari öffnen → Menü <b>Ablage → Zum Dock hinzufügen</b> (macOS 14 Sonoma oder neuer). In Chrome: Symbol „Installieren“ rechts in der Adressleiste.</div>
  <div class="h2">Cloud-Sync</div>${session?`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>${esc(session.user.email)}</b><div class="muted small" data-sync>${syncText()}</div></div></div><div class="row" style="margin-top:12px"><button class="btn grow1" onclick="syncNow()">Jetzt abgleichen</button><button class="btn" onclick="signOut()">Abmelden</button></div></div>`
   :`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>iPhone & Mac abgleichen</b><div class="muted small">${sb?'Mit demselben Konto auf beiden Geräten anmelden – Einträge und Fotos erscheinen dann überall.':'Cloud gerade nicht erreichbar (offline?). Die App funktioniert trotzdem.'}</div></div></div>${sb?`<button class="btn primary block" style="margin-top:12px" onclick="authSheet()">Anmelden / Konto erstellen</button>`:''}</div>`}
@@ -2514,7 +2521,7 @@ function editEnv(e){
 function editPlant(p,envId){const isNew=!p,revision=p?.updated;const eid=p?p.envId:envId||(envs().find(e=>e.kind!=='dry')||{}).id;
  const n0=plantsIn(eid).length+1,en=(get(eid)||{}).name||'';const short=en.replace(/^Zelt\s*/i,'Z').replace(/\s+/g,'');
  const fo=formSheet(p?'Pflanze bearbeiten':'Neue Pflanze',[
-  [{n:'name',l:'Name',d:isNew?(short?short+'-':'P')+n0:''},...(isNew?[{n:'count',l:'Anzahl',t:'select',noEmpty:true,o:[1,2,3,4,5,6,8,9,10,12,16],d:1}]:[])],
+  isNew?[{n:'name',l:'Name',d:(short?short+'-':'P')+n0},{n:'count',l:'Anzahl',t:'select',noEmpty:true,o:[1,2,3,4,5,6,8,9,10,12,16],d:1}]:{n:'name',l:'Name'},
   [{n:'strain',l:'Sorte',ph:'z. B. Northern Lights',list:'strainlist'},{n:'breeder',l:'Breeder / Samenbank'}],
   [{n:'ptype',l:'Typ',t:'select',o:PTYPES},{n:'pot',l:'Topf',ph:'z. B. 11 L Stofftopf'}],
   {n:'flowerDays',l:'Abweichendes Blüteziel (Tage, optional)',t:'number',ph:'Leer = Sortenangabe oder 60 Tage'},
@@ -2715,12 +2722,20 @@ function editLog(seed={}){
    $$('.nrow',box).forEach(r=>{if(names.includes($('[name=nname]',r).value.trim().toLowerCase()))r.remove()});
    const i=addSel[a.id];if(i!=null&&a.options[i]){const T=tankOf(e,a);const empty=$$('.nrow',box).find(r=>!$('[name=nname]',r).value.trim());if(empty)empty.remove();
     box.insertAdjacentHTML('beforeend',nrow({name:a.options[i].name,dose:Math.round(a.options[i].dose*T*10)/10,unit:'ml/Tank'}));bindRows(box)}})};
+ /* Fällige Zusätze sind nicht vorgewählt; vor dem Sichern wird gefragt, statt still mitzubuchen */
+ const confirmAddons=async()=>{const e=get(eid);
+  for(const a of addonsOf(e)){if(addSel[a.id]!==undefined)continue;
+   const T=tankOf(e,a),opts=a.options||[],names=opts.map(x=>x.name.toLowerCase());
+   if(!opts.length||readRows(o).some(n=>names.includes((n.name||'').toLowerCase())))continue;
+   const k=await dialog(`<p>Der Zusatz <b>${esc(a.name)}</b> ist fällig. Hast du ihn bei dieser Düngung mitgegeben?</p>${opts.map((x,i)=>`<button class="btn" data-k="${i}">${esc(x.name)} · ${fmtN(x.dose*T,0)} ml</button>`).join('')}<button class="btn" data-k="none">Nein, nicht mitgegeben</button><button class="btn" data-k="">Zurück zum Eintrag</button>`);
+   if(!k)return false;addSel[a.id]=k==='none'?null:+k;drawAddons();applyAddons()}
+  return true};
  const drawAddons=init=>{const e=get(eid),as=addonsOf(e);if(!as.length){abox.innerHTML='';addSel={};return}
   if(init){addSel={};as.forEach(a=>{const st=addonStatus(e,a);
    if(ex){const i=(a.options||[]).findIndex(x=>(e0.nutrients||[]).some(n=>(n.name||'').toLowerCase()===x.name.toLowerCase()));addSel[a.id]=i>=0?i:null}
-   else addSel[a.id]=st.due?Math.max(0,st.lastOpt):null})}
+   else addSel[a.id]=(a.interval||7)===1?(st.due?Math.max(0,st.lastOpt):null):st.due?undefined:null})}
   abox.innerHTML=as.map(a=>{const st=addonStatus(e,a),T=tankOf(e,a);return `<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small">🧫 <b>${esc(a.name)}</b> · ${intText(a.interval||7)} · ${!st.active?'<span class="muted">pausiert</span>':st.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ vor ${st.days} T gegeben</span>`}</div>${histHTML(addonHist(e,a,ex&&ex.id))}
-   <div class="chips" style="margin-top:8px" data-addon="${a.id}"><button type="button" class="chip ${addSel[a.id]==null?'on':''}" data-opt="">Heute nicht</button>${(a.options||[]).map((x,i)=>`<button type="button" class="chip ${addSel[a.id]===i?'on':''}" data-opt="${i}">${esc(x.name)} · ${fmtN(x.dose*T,0)} ml</button>`).join('')}</div></div>`}).join('');
+   <div class="chips" style="margin-top:8px" data-addon="${a.id}"><button type="button" class="chip ${addSel[a.id]===null?'on':''}" data-opt="">Heute nicht</button>${(a.options||[]).map((x,i)=>`<button type="button" class="chip ${addSel[a.id]===i?'on':''}" data-opt="${i}">${esc(x.name)} · ${fmtN(x.dose*T,0)} ml</button>`).join('')}</div></div>`}).join('');
   $$('[data-addon]',abox).forEach(g=>$$('[data-opt]',g).forEach(b=>b.onclick=()=>{addSel[g.dataset.addon]=b.dataset.opt===''?null:+b.dataset.opt;$$('[data-opt]',g).forEach(x=>x.classList.toggle('on',x===b));applyAddons()}));
   if(init&&!ex&&acts.has('feed'))applyAddons()};
 drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
@@ -2758,6 +2773,7 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
    }
   }
   const writes=[];const val=n=>num($(`[name=${n}]`,o).value),pack=x=>{Object.keys(x).forEach(k=>x[k]==null&&delete x[k]);return Object.keys(x).length?x:null};
+  if(acts.has('feed')&&!ex&&!await confirmAddons())return;
   if(acts.has('feed'))acts.add('water');
   const out={id:ex?ex.id:uid(),type:'log',envId:eid,date:$('[name=date]',o).value||nowLocal(),plantIds:[...sel],acts:[...acts],photos,note:$('[name=note]',o).value.trim()};
   if(acts.has('move')){
@@ -2807,26 +2823,56 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
 /* ================= Backup ================= */
 function blobToB64(b){return new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=()=>reject(fr.error);fr.onabort=()=>reject(new Error('Bild konnte nicht gelesen werden'));fr.readAsDataURL(b)})}
 function backupPhotoIds(items){const ids=new Set();for(const o of items){for(const id of o.photos||[])if(id)ids.add(id);if(o.cover)ids.add(o.cover)}return ids}
+const BACKUP_ID='backup-info',BACKUP_DAYS=14;
+const backupAge=()=>{const i=get(BACKUP_ID);return i&&i.at?Math.max(0,dayDiff(i.at.slice(0,10),ymd())):null};
+function backupText(){const d=backupAge();return d==null?'Noch kein Backup gesichert':`Letztes Backup: ${d===0?'heute':d===1?'gestern':'vor '+d+' Tagen'} · ${fmtDay(get(BACKUP_ID).at.slice(0,10))}`}
+/* Ohne Backup erst erinnern, wenn schon länger Einträge vorhanden sind */
+function backupDue(){const d=backupAge();return d==null?all('log').some(l=>(l.date||'').slice(0,10)<=addDays(ymd(),-BACKUP_DAYS)):d>=BACKUP_DAYS}
+function backupReminderRow(){return backupDue()?`<div class="task backup-reminder" data-backup-reminder><button class="chk" aria-label="Backup exportieren" onclick="exportData()">${picsartIcon('export','💾')}</button><button class="grow1" style="text-align:left" onclick="exportData()"><div class="tt">Backup sichern</div><div class="due">${backupText()}</div></button></div>`:''}
+let exportingBackup=false;
+/* Jedes Foto steht als eigener Teil in einer eigenen Zeile. So entsteht nie ein einzelner riesiger Text, an dem der Browser scheitert. */
 async function exportData(){
- toast('Backup wird erstellt …');const items=structuredClone([...mem.items.values()]),ids=backupPhotoIds(items),photos={},missingPhotos=[];
- for(const id of ids){try{const b=await getPhoto(id);if(!b)throw new Error('Foto fehlt');photos[id]=await blobToB64(b)}catch(e){missingPhotos.push(id)}}
- if(missingPhotos.length&&!await confirmDlg(`${missingPhotos.length} Foto${missingPhotos.length===1?' fehlt':'s fehlen'}. Prüfe Internet und Cloud-Synchronisierung und versuche es erneut. Unvollständiges Backup trotzdem exportieren?`,'Unvollständig exportieren')){toast('Backup abgebrochen');return}
- const blob=new Blob([JSON.stringify({app:'growbuch',version:2,exported:new Date().toISOString(),items,photos,...(missingPhotos.length?{missingPhotos}:{})})],{type:'application/json'});
- const name='grow-with-jonny-backup-'+ymd()+(missingPhotos.length?'-unvollstaendig':'')+'.json';
- try{const file=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Grow with Jonny Backup'});return}}catch(e){if(e&&e.name==='AbortError')return}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
- toast(missingPhotos.length?'Unvollständiges Backup exportiert':'Backup exportiert')
+ if(exportingBackup)return false;exportingBackup=true;
+ try{
+  toast('Backup wird erstellt …');const items=structuredClone([...mem.items.values()]),ids=[...backupPhotoIds(items)],parts=[],missingPhotos=[];
+  for(const [i,id] of ids.entries()){
+   try{const b=await getPhoto(id);if(!b)throw new Error('Foto fehlt');const b64=await blobToB64(b);parts.push(new Blob([(parts.length?',\n':'')+JSON.stringify(id)+':'+JSON.stringify(b64)]))}catch(e){missingPhotos.push(id)}
+   if(i%20===19)toast(`Backup wird erstellt … ${i+1} von ${ids.length} Fotos`)}
+  if(missingPhotos.length&&!await confirmDlg(`${missingPhotos.length} Foto${missingPhotos.length===1?' fehlt':'s fehlen'}. Prüfe Internet und Cloud-Synchronisierung und versuche es erneut. Unvollständiges Backup trotzdem exportieren?`,'Unvollständig exportieren')){toast('Backup abgebrochen');return false}
+  const info={id:BACKUP_ID,type:'backupInfo',at:nowLocal(),photoCount:parts.length,updated:stamp(get(BACKUP_ID)?.updated)};
+  const saved=missingPhotos.length?items:[...items.filter(o=>o.id!==BACKUP_ID),info];
+  const head=JSON.stringify({app:'growbuch',version:2,exported:new Date().toISOString(),items:saved,...(missingPhotos.length?{missingPhotos}:{}),photos:{}}).slice(0,-2);
+  const name='grow-with-jonny-backup-'+ymd()+(missingPhotos.length?'-unvollstaendig':'')+'.json',file=new File([head+'\n',...parts,'\n}}'],name,{type:'application/json'});
+  let shared=false;
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Grow with Jonny Backup'});shared=true}}catch(e){if(e&&e.name==='AbortError'){toast('Backup abgebrochen');return false}}
+  if(!shared){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}
+  if(!missingPhotos.length)await putFormItems([info]).then(()=>{if(!$('.overlay'))render()}).catch(()=>{});
+  toast(missingPhotos.length?'Unvollständiges Backup exportiert':'Backup exportiert');return !missingPhotos.length
+ }catch(e){console.warn('Backup',e);toast('Backup fehlgeschlagen. Es wurde keine Datei gesichert.',[['Erneut versuchen',()=>exportData()]]);return false}
+ finally{exportingBackup=false}
 }
+function checkBackup(d){
+ if(!d||d.app!=='growbuch'||!Array.isArray(d.items)||d.items.some(o=>!o||typeof o.id!=='string'||!o.id||typeof o.type!=='string'||!o.type||o.photos!=null&&(!Array.isArray(o.photos)||o.photos.some(id=>typeof id!=='string'))||o.cover!=null&&typeof o.cover!=='string')||new Set(d.items.map(o=>o.id)).size!==d.items.length||d.photos!=null&&(typeof d.photos!=='object'||Array.isArray(d.photos)))throw new Error('Ungültiges Backup');
+ return d}
+/* Liest neue Backups zeilenweise (Foto für Foto), ältere einzeilige Dateien wie bisher am Stück. */
+async function readBackup(file,onPhoto){
+ if(await file.slice(-3).text()!=='\n}}'){const d=checkBackup(JSON.parse(await file.text()));for(const [id,b64] of Object.entries(d.photos||{}))await onPhoto(id,b64);return d}
+ const reader=file.stream().getReader(),decoder=new TextDecoder();let d=null,rest=[];
+ const line=async text=>{if(!d){if(!text.endsWith('"photos":{'))throw new Error('Ungültiges Backup');d=checkBackup(JSON.parse(text+'}}'));return}
+  if(!text||text==='}}')return;for(const [id,b64] of Object.entries(JSON.parse('{'+text.replace(/,$/,'')+'}')))await onPhoto(id,b64)};
+ for(;;){const{done,value}=await reader.read(),text=done?decoder.decode():decoder.decode(value,{stream:true}),lines=text.split('\n');
+  for(let i=0;i<lines.length-1;i++){rest.push(lines[i]);const full=rest.join('');rest=[];await line(full)}
+  rest.push(lines[lines.length-1]);if(done)break}
+ await line(rest.join(''));if(!d)throw new Error('Ungültiges Backup');return d}
 let importingBackup=false;
 async function importData(file){if(!file||importingBackup)return;importingBackup=true;try{
- const d=JSON.parse(await file.text());if(d.app!=='growbuch'||!Array.isArray(d.items)||d.items.some(o=>!o||typeof o.id!=='string'||!o.id||typeof o.type!=='string'||!o.type||o.photos!=null&&(!Array.isArray(o.photos)||o.photos.some(id=>typeof id!=='string'))||o.cover!=null&&typeof o.cover!=='string')||new Set(d.items.map(o=>o.id)).size!==d.items.length||d.photos!=null&&(typeof d.photos!=='object'||Array.isArray(d.photos)))throw new Error('Ungültiges Backup');
- const photos=d.photos||{},photoWrites=[],missing=[];
- const referenced=backupPhotoIds(d.items);
+ const photoIds=new Set(),photoWrites=[],missing=[];
  // Prepare all image files before opening the transaction; no partial restore when reading fails.
- for(const [id,b64] of Object.entries(photos)){if(typeof b64!=='string'||!b64.startsWith('data:image/'))throw new Error('Ungültige Bilddatei');if(mem.photos.has(id)||await req('photos','readonly',s=>s.get(id)))continue;const response=await fetch(b64);if(!response.ok)throw new Error('Bild konnte nicht gelesen werden');const blob=await response.blob();if(!blob.size)throw new Error('Leere Bilddatei');photoWrites.push([id,blob])}
- for(const id of referenced)if(!Object.hasOwn(photos,id)&&!mem.photos.has(id)&&!await req('photos','readonly',s=>s.get(id)))missing.push(id);
+ const d=await readBackup(file,async(id,b64)=>{photoIds.add(id);if(typeof b64!=='string'||!b64.startsWith('data:image/'))throw new Error('Ungültige Bilddatei');if(mem.photos.has(id)||await req('photos','readonly',s=>s.get(id)))return;const response=await fetch(b64);if(!response.ok)throw new Error('Bild konnte nicht gelesen werden');const blob=await response.blob();if(!blob.size)throw new Error('Leere Bilddatei');photoWrites.push([id,blob])});
+ const referenced=backupPhotoIds(d.items);
+ for(const id of referenced)if(!photoIds.has(id)&&!mem.photos.has(id)&&!await req('photos','readonly',s=>s.get(id)))missing.push(id);
  const warning=missing.length?` Achtung: ${missing.length} referenzierte Fotos fehlen im Backup und im lokalen Speicher.`:'';
- if(!await confirmDlg(`Backup mit ${d.items.filter(o=>o.type==='plant').length} Pflanzen und ${Object.keys(photos).length} Fotos importieren? Was hier neuer ist, bleibt erhalten.${warning}`,'Importieren'))return;
+ if(!await confirmDlg(`Backup mit ${d.items.filter(o=>o.type==='plant').length} Pflanzen und ${photoIds.size} Fotos importieren? Was hier neuer ist, bleibt erhalten.${warning}`,'Importieren'))return;
  const records=[];let alt=0;
  for(const o of d.items){const cur=get(o.id);if(cur&&(+cur.updated||0)>=(+o.updated||0)){alt++;continue}records.push(migratedRecord(o))}
  try{await putFormItems(records,photoWrites,[],{restore:true})}catch(e){toast('Backup konnte nicht gespeichert werden. Es wurde nichts übernommen.');return}
@@ -2834,7 +2880,9 @@ async function importData(file){if(!file||importingBackup)return;importingBackup
  }catch(e){toast('Datei ist kein gültiges oder vollständig lesbares Backup')}finally{importingBackup=false}}
 async function clearLocal(){mem.items.clear();mem.photos.clear();outbox.clear();for(const st of['items','photos','outbox'])await req(st,'readwrite',s=>s.clear()).catch(()=>{})}
 async function wipe(){const cloud=!!(sb&&session);
- if(!await confirmDlg(`Wirklich ALLE Zelte, Pflanzen, Einträge und Fotos löschen${cloud?' – auf diesem Gerät UND in der Cloud, also auch auf deinen anderen Geräten':''}?`,'Alles löschen',true))return;
+ const k=await dialog(`<p>Wirklich ALLE Zelte, Pflanzen, Einträge und Fotos löschen${cloud?' – auf diesem Gerät UND in der Cloud, also auch auf deinen anderen Geräten':''}? Das lässt sich nur mit einem Backup rückgängig machen.</p><p class="small muted">${backupText()}</p><button class="btn primary" data-k="backup">Zuerst Backup exportieren</button><button class="btn danger" data-k="ok">Alles löschen</button><button class="btn" data-k="no">Abbrechen</button>`);
+ if(k==='backup'){await exportData();return}
+ if(k!=='ok')return;
  if(cloud){try{toast('Lösche Cloud-Daten …');const u=session.user.id;const{error}=await sb.from('items').update({deleted:true,data:{}}).eq('user_id',u);if(error)throw error;
    for(;;){const{data}=await sb.storage.from('photos').list(u,{limit:1000});if(!data||!data.length)break;await sb.storage.from('photos').remove(data.map(f=>u+'/'+f.name));if(data.length<1000)break}}
   catch(e){toast('Cloud-Daten konnten nicht gelöscht werden – bitte online versuchen');return}}
@@ -3153,7 +3201,7 @@ function todayHeaderTasks(){
  const today=ymd(),open=all('task').filter(t=>!t.done);
  const due=open.filter(t=>!t.due||t.due<=today).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
  const soon=open.filter(t=>t.due&&t.due>today&&t.due<=addDays(today,3)).sort((a,b)=>a.due.localeCompare(b.due));
- const addons=addonDueRows(envs()),filters=filterReminderRows(),stock=stockReminderRows(),roomDue=roomReminderRows(),roomSoon=roomReminderRows(true)+filterSoonRows(),hasDue=due.length||addons||filters||stock||roomDue;
+ const addons=addonDueRows(envs()),filters=filterReminderRows(),stock=stockReminderRows(),roomDue=roomReminderRows(),roomSoon=roomReminderRows(true)+filterSoonRows()+backupReminderRow(),hasDue=due.length||addons||filters||stock||roomDue;
  return `<section class="header-task-panel" aria-labelledby="header-tasks-title"><div class="header-task-heading"><h2 id="header-tasks-title">${hasDue?'Aufgaben':soon.length||roomSoon?'Demnächst':'Aufgaben'}</h2><button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>${hasDue||soon.length||roomSoon?`<div class="header-task-list" tabindex="0" role="region" aria-label="Aufgaben und nächste Erinnerungen">${due.map(taskRow).join('')}${addons}${filters}${stock}${roomDue}${hasDue&&(soon.length||roomSoon)?'<h3 class="header-task-soon">Demnächst</h3>':''}${soon.map(taskRow).join('')}${roomSoon}</div>`:'<p class="header-tasks-clear" role="status">✓ Heute ist nichts fällig.</p>'}</section>`;
 }
 
@@ -3190,7 +3238,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
    subtitle='Trockenzelt · Zelt leer'+(env.size?' · '+env.size:'');
   }else if(env.kind==='dry'){
    const drying=ps.filter(p=>curPhase(p).k==='drying'),starts=drying.map(p=>p.phases.drying).filter(Boolean).sort(),dryWeight=batchWeight(ps,'dry');
-   subtitle='Trockenzelt'+(env.size?' · '+env.size:'');facts=[fact(ps.length,ps.length===1?'Pflanze':'Pflanzen'),fact(headerPhaseDay(drying,'drying'),'Trocknung',true),dryWeight!=null?fact(fmtN(dryWeight,0)+' g','Trockengewicht',true):fact(starts.length?fmtFlowerTarget(starts[0]):'—','Trocknungsstart',true,false,'',starts.length?'':'Noch nicht erfasst')];
+   subtitle='Trockenzelt'+(env.size?' · '+env.size:'');facts=[fact(ps.length,ps.length===1?'Pflanze':'Pflanzen'),fact(headerPhaseDay(drying,'drying'),'Trocknung',true),dryWeight!=null?fact(fmtN(dryWeight,0)+' g','Trockengewicht',true):fact(starts.length?fmtFlowerTarget(starts[0]):'—','Startdatum',true,false,'',starts.length?'':'Noch nicht erfasst')];
   }else if(next){
    const count=goals.reduce((n,g)=>n+g.count,0),day=goals.length===1?'T'+next.target.day+'/'+next.target.days:headerPhaseDay(ps,'flower');
    subtitle='Blüte'+(goals.every(g=>g.target.day===next.target.day)?' · Woche '+Math.ceil(next.target.day/7):'');

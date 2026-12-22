@@ -313,3 +313,11 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Run-Zusammenfassungen verwenden `harvest`, 📋/`plan` bleibt Düngeplänen vorbehalten. „Ins Glas“ zeigt das Glas, nicht die Erntewaage. Ertrag pro Watt zeigt die Lampe. Abschließen zeigt die Archivbox.
 - Eigene Motive seit 1.0.58: `prices` (Reiter/Seitentitel Preise, Knopf „Preisliste“ am Lagerartikel), `stockOut` („− Verbrauch“), `today` (Heute in Navigation und Kopf), `device` („Wie iPhone/Mac“). 📅 und der Kalender behalten `calendar`.
 - Der gewählte Reiter wird nach jedem Seitenaufbau in den sichtbaren Bereich gerückt (`showActiveTab`).
+
+## Backup, Zusatz-Abfrage und Lesbarkeit (22.12.2026)
+- Backup-Datei: Kopfzeile mit allen Datensätzen, danach **eine Zeile pro Foto**, Ende `\n}}`. Sie bleibt gültiges JSON. Export und Import arbeiten Foto für Foto; nie wieder alle Fotos in einen einzigen Text packen (ab etwa 600 Fotos brach das ohne Meldung ab). Ältere einzeilige Backups bleiben importierbar.
+- Fehler beim Export immer sichtbar melden. Das letzte vollständige Backup steht im synchronisierten Datensatz `backup-info` (`type:'backupInfo'`, `at`, `photoCount`). Abgebrochene, fehlgeschlagene und unvollständige Backups zählen nicht.
+- „Mehr“ zeigt das letzte Backup. Nach 14 Tagen steht „Backup sichern“ unter „Demnächst“ in Heute, ohne bei „heute fällig“ mitzuzählen. „Alle Daten löschen“ bietet zuerst ein Backup an.
+- Fällige Zusatzpläne (z. B. Enzyme) sind beim Düngen **nicht vorgewählt**. Ist beim Sichern nichts ausgewählt, fragt die App nach; erst die Antwort bucht den Zusatz. „Nein“ lässt ihn fällig, „Zurück zum Eintrag“ speichert nichts. Zusätze „bei jeder Gabe“ (`interval:1`) bleiben vorgewählt.
+- Trockenzelt-Kopf: Beschriftung „Startdatum“. Bei langen Pflanzennamen in der Pflanzenleiste bleibt die Nummer immer sichtbar (`miniName`).
+- Zeltnamen und Phasen-Pillen brauchen in beiden Farbmodi mindestens 4,5:1 Kontrast. `color-scheme` folgt dem gewählten Farbmodus.

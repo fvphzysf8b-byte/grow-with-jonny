@@ -921,11 +921,11 @@ test('Empty drying tents hide current climate and drying details until occupied'
  assert.equal(await tent.locator('.clim').count(),0);
  await tent.locator('.ehead').click();
  assert.match(await page.locator('.page-header').innerText(),/Zelt leer/);
- assert.doesNotMatch(await page.locator('.page-header').innerText(),/Trocknungsstart|Trockengewicht/);
+ assert.doesNotMatch(await page.locator('.page-header').innerText(),/Startdatum|Trockengewicht/);
  assert.equal(await page.locator('.tent-info .clim').count(),0);
  assert.equal(await page.locator('.dry-tent-actions button').count(),4);
  await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{drying:ymd()}});render()});
- assert.match(await page.locator('.page-header').innerText(),/Trocknungsstart/);
+ assert.match(await page.locator('.page-header').innerText(),/Startdatum/);
  assert.match(await page.locator('.tent-info .clim').innerText(),/19/);
  assert.equal(await page.evaluate(()=>get('dry-old-climate').env.rh),56);
 }));
@@ -934,7 +934,7 @@ test('Headers handle empty goals, nursery phases and actual drying information',
  await page.evaluate(()=>go({v:'today'}));assert.deepEqual((await page.locator('.header-fact strong').allTextContents()).slice(1),['0','—']);
  await page.evaluate(async()=>{await put({...get('a'),kind:'nursery',name:'Anzuchtzelt'});go({v:'env',id:'a'});});assert.match(await page.locator('.page-header').innerText(),/Wachstum/);assert.match(await page.locator('.page-header').innerText(),/T21/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel/);
  await page.evaluate(async()=>{await put({...get('plant'),envId:'dry',phases:{flower:addDays(ymd(),-40),drying:addDays(ymd(),-4)}});go({v:'env',id:'dry'});});
- assert.match(await page.locator('.page-header').innerText(),/T5/);assert.match(await page.locator('.page-header').innerText(),/Trocknungsstart/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel|Trockengewicht/);
+ assert.match(await page.locator('.page-header').innerText(),/T5/);assert.match(await page.locator('.page-header').innerText(),/Startdatum/);assert.doesNotMatch(await page.locator('.page-header').innerText(),/Blüteziel|Trockengewicht/);
  await page.evaluate(async()=>{await put({id:'actual-dry-weight',type:'log',envId:'dry',plantIds:['plant'],date:nowLocal(),acts:['harvest'],harvest:{dry:123,n:1},photos:[]});render();});assert.match(await page.locator('.page-header').innerText(),/123 g/);assert.match(await page.locator('.page-header').innerText(),/Trockengewicht/);
 }));
 test('Reached flowering goals stay visible without automatically harvesting',()=>isolated(async page=>{
@@ -3071,6 +3071,65 @@ test('Icons 1.0.57: archived plants show their archive place and German dates',(
  await page.evaluate(()=>go({v:'archive'}));
  const card=await page.locator('.micro-archive-card').innerText();
  assert.match(card,/2\. Apr\.? 2025/);assert.doesNotMatch(card,/2025-04-02/);
+}));
+
+test('Backup 1.0.60: photo-by-photo file restores, older files still work, failures are visible',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const cv=document.createElement('canvas');cv.width=cv.height=4;const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const ids=Array.from({length:25},(_,i)=>'bk'+i);
+  await putFormItems([{id:'bk',type:'log',envId:'a',plantIds:[],date:nowLocal(),acts:[],note:'Zeile 1\nZeile 2 "photos":{',photos:ids}],ids.map(id=>[id,blob]));go({v:'more'})});
+ assert.match(await page.locator('[data-backup-status]').innerText(),/Noch kein Backup/);
+ const wait=page.waitForEvent('download');await page.getByRole('button',{name:/^Backup exportieren/}).last().click();
+ const text=fs.readFileSync(await (await wait).path(),'utf8'),data=JSON.parse(text);
+ assert.equal(Object.keys(data.photos).length,25);assert.ok(text.endsWith('\n}}'));
+ await page.locator('[data-backup-status]').filter({hasText:/Letztes Backup: heute/}).waitFor();
+ for(const json of [text,JSON.stringify(data)]){
+  await page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json',{type:'application/json'}))},json);
+  assert.match(await page.locator('.dlgbg').innerText(),/25 Fotos importieren/);await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);
+  assert.deepEqual(await page.evaluate(async()=>[get('bk').note,(await req('photos','readonly',s=>s.getAllKeys())).length,(await req('photos','readonly',s=>s.get('bk24'))).type,backupAge()]),['Zeile 1\nZeile 2 "photos":{',25,'image/png',0]);
+ }
+ // Ein zweites Backup muss trotz gespeicherter Backup-Angabe gelingen
+ const again=page.waitForEvent('download');await page.evaluate(()=>exportData());assert.equal(Object.keys(JSON.parse(fs.readFileSync(await (await again).path(),'utf8')).photos).length,25);
+ // Abgeschnittene Datei: nichts übernehmen
+ await page.evaluate(async json=>{await clearLocal();await importData(new File([json],'backup.json'))},text.slice(0,-200));
+ await page.getByText('Datei ist kein gültiges oder vollständig lesbares Backup').waitFor();assert.equal(await page.evaluate(()=>mem.items.size),0);
+ // Fehler beim Erstellen wird gemeldet und zählt nicht als Backup
+ await page.evaluate(async()=>{await put({id:'a',type:'env',kind:'grow',name:'Zelt A'});const original=window.File;window.File=function(){throw new RangeError('zu groß')};try{await exportData()}finally{window.File=original}});
+ await page.getByText('Backup fehlgeschlagen. Es wurde keine Datei gesichert.').waitFor();assert.equal(await page.evaluate(()=>backupAge()),null);
+}));
+test('Backup 1.0.60: reminder after two weeks and backup offer before deleting everything',()=>isolated(async page=>{
+ assert.equal(await page.locator('[data-backup-reminder]').count(),0);
+ await page.evaluate(async()=>{await put({...get('log'),date:addDays(ymd(),-20)+'T10:00'});render()});
+ assert.match(await page.locator('[data-backup-reminder]').innerText(),/Noch kein Backup/);
+ await page.evaluate(async()=>{await put({id:'backup-info',type:'backupInfo',at:addDays(ymd(),-13)+'T10:00'});render()});assert.equal(await page.locator('[data-backup-reminder]').count(),0);
+ await page.evaluate(async()=>{await put({id:'backup-info',type:'backupInfo',at:addDays(ymd(),-14)+'T10:00'});render()});assert.match(await page.locator('[data-backup-reminder]').innerText(),/vor 14 Tagen/);
+ await page.evaluate(()=>{window.wipePromise=wipe()});const wait=page.waitForEvent('download');await answerDialog(page,'backup');await wait;await page.evaluate(()=>window.wipePromise);
+ assert.ok(await page.evaluate(()=>get('plant')&&backupAge()===0));
+ await page.evaluate(()=>{window.wipePromise=wipe()});await answerDialog(page,'ok');await page.evaluate(()=>window.wipePromise);assert.equal(await page.evaluate(()=>mem.items.size),0);
+}));
+test('Zusatzplan 1.0.60: due additives are never booked without an explicit answer',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'enz',type:'addon',name:'Enzyme',interval:7,tank:40,options:[{name:'CANNAZYM',dose:2.5},{name:'HESI PowerZyme',dose:2.5}]});await put({...get('a'),addonIds:['enz']});render()});
+ const open=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),feeds=()=>page.evaluate(()=>all('log').filter(l=>(l.acts||[]).includes('feed')).sort((a,b)=>a.updated-b.updated).map(l=>[(l.addons||[]).map(a=>a.product).join(),(l.nutrients||[]).map(n=>n.name).join()]));
+ await open();assert.equal(await page.locator('[data-addon] .chip.on').count(),0);
+ await page.locator('.overlay [data-s]').click();await page.keyboard.press('Escape');assert.equal(await page.locator('.overlay').count(),1);assert.deepEqual(await feeds(),[]);
+ await page.locator('.overlay [data-s]').click();await answerDialog(page,'none');await page.locator('.overlay').waitFor({state:'hidden'});assert.deepEqual(await feeds(),[['','']]);
+ assert.equal(await page.evaluate(()=>addonStatus(get('a'),get('enz')).due),true);
+ await open();await page.locator('.overlay [data-s]').click();await answerDialog(page,'"1"');await page.locator('.overlay').waitFor({state:'hidden'});
+ assert.deepEqual((await feeds())[1],['HESI PowerZyme','HESI PowerZyme']);
+ // Nicht fällig: keine Rückfrage
+ await open();await saveSheet(page);assert.equal((await feeds()).length,3);
+}));
+test('Design 1.0.60: dark labels are readable and plant numbers stay visible',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{await put({id:'long',type:'plant',name:'Strawberry Banana Cheesecake 12',envId:'a',phases:{veg:addDays(ymd(),-5)}});await put({id:'drying',type:'plant',name:'Trocknend',envId:'dry',phases:{drying:addDays(ymd(),-3)}});for(const [id,tone] of [['a','teal'],['b','indigo'],['dry','brown']])await put({...get(id),colorTone:tone});setTheme('dark');go({v:'env',id:'dry',tab:'plants'})});
+ const contrast=selector=>page.locator(selector).evaluateAll(nodes=>{const L=c=>{const f=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*f[0]+.7152*f[1]+.0722*f[2]},P=s=>{const v=s.match(/[\d.]+/g).map(Number);return s.startsWith('color(srgb')?[v[0]*255,v[1]*255,v[2]*255,v[3]??1]:[...v.slice(0,3),v[3]??1]};
+  return nodes.map(n=>{let x=n;while(P(getComputedStyle(x).backgroundColor)[3]<.8)x=x.parentElement;const a=L(P(getComputedStyle(n).color)),b=L(P(getComputedStyle(x).backgroundColor));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)})});
+ for(const value of await contrast('.card.tent-surface .pill'))assert.ok(value>=4.5,'Trocknungs-Pille '+value);
+ await page.evaluate(()=>go({v:'today'}));const heads=await contrast('.tent-col-head>span');assert.ok(heads.length);for(const value of heads)assert.ok(value>=4.5,'Zeltname '+value);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
+ await page.evaluate(()=>{ls.set('gwj.gtab','envs');go({v:'garden'})});
+ const number=page.locator('.pmname').filter({hasText:'Strawberry'}).locator('b');assert.equal(await number.innerText(),'12');
+ assert.ok(await number.evaluate(n=>{const a=n.getBoundingClientRect(),b=n.closest('.pmini').getBoundingClientRect();return a.width>0&&a.right<=b.right+1}));
 }));
 
 (async () => {
