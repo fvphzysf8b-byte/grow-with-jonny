@@ -1,0 +1,5 @@
+project_id = "grow-with-jonny"
+
+[functions.gwj-reader]
+# OAuth discovery must be reachable before login. The function validates every MCP request.
+verify_jwt = false

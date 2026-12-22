@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://metezpitwrudpzgroqzm.supabase.co; base-uri 'none'; form-action 'none'">
+  <title>Grow with Jonny · ChatGPT verbinden</title>
+  <link rel="stylesheet" href="consent.css">
+  <script type="module" src="consent.js"></script>
+</head>
+<body>
+  <main>
+    <p>Grow with Jonny</p>
+    <h1>ChatGPT verbinden</h1>
+    <p>Gib ChatGPT Lesezugriff auf synchronisierte Klima- und Logbucheinträge, Bilder und das Erntearchiv. Hier kannst du die Freigabe auch widerrufen.</p>
+    <form id="login">
+      <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
+      <label>Passwort <input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit">Mit Grow with Jonny anmelden</button>
+    </form>
+    <section id="decision" hidden>
+      <p>ChatGPT möchte diese Daten für deine Auswertungen lesen.</p>
+      <button id="approve" type="button">Lesezugriff erlauben</button>
+      <button id="deny" class="secondary" type="button">Ablehnen</button>
+    </section>
+    <section id="manage" hidden>
+      <button id="revoke" type="button">ChatGPT-Zugriff widerrufen</button>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>
