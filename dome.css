@@ -1,0 +1,23 @@
+.dome-card {
+  background: color-mix(in srgb,var(--card) 90%,#58a67b);
+  border-color: color-mix(in srgb,var(--line) 75%,#58a67b);
+  border-top: 4px solid #559777;
+}
+.dome-card .ehead > .ui-symbol {width:30px;height:30px}
+.dome-card .ehead {margin-bottom:10px}
+.dome-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.dome-metrics > div {background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.dome-metrics b {display:block;font-size:19px}
+.dome-climate {margin:12px 0}
+.dome-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.dome-actions .btn {min-height:44px;margin:0;white-space:normal}
+.dome-actions .dome-wide {grid-column:1 / -1}
+.dome-list {padding-block:0}
+.dome-row {display:flex;align-items:center;text-align:left;width:100%;min-height:46px;gap:8px;padding:8px 0}
+.dome-row + .dome-row {border-top:1px solid var(--line)}
+.dome-row .grow1 {min-width:0;overflow-wrap:anywhere}
+.dome-row .pill {flex:none;font-size:11px}
+.dome-row > .ui-symbol {flex:none;width:24px;height:24px}
+.dome-row > input[type=checkbox] {appearance:auto;width:17px;height:17px;flex:none;margin:0;accent-color:#448366}
+.dome-destination {background:color-mix(in srgb,var(--card) 87%,#58a67b)}
+.dome-selection [data-dome-count] {margin-top:8px}

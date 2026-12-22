@@ -1,5 +1,5 @@
 /* Tent runs are recorded only at the final flowering-to-drying transfer. */
-const filterTents=()=>envs().filter(e=>e.kind!=='dry'&&!isNurseryEnv(e));
+const filterTents=()=>envs().filter(e=>e.kind!=='dry'&&!isDomeEnv(e)&&!isNurseryEnv(e));
 const filterRuns=eid=>all('tentRun').filter(r=>r.envId===eid&&r.date&&r.date.slice(0,10)<=ymd());
 function filterState(eid){
  const runs=filterRuns(eid),events=all('filterService').filter(s=>s.envId===eid&&s.date<=ymd()).sort((a,b)=>b.date.localeCompare(a.date)||(b.updated||0)-(a.updated||0)||b.id.localeCompare(a.id));

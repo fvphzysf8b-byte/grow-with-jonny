@@ -27,7 +27,7 @@ function harvestRunsForTransfer(log,selected,to){
  log.harvestRunIds={};
  for(const envId of Object.keys(log.fromEnvs)){
   const env=get(envId);
-  if(!env||env.kind==='dry'||isNurseryEnv(env))continue;
+  if(!env||env.kind==='dry'||isDomeEnv(env)||isNurseryEnv(env))continue;
   const sequence=1+Math.max(0,...tentRuns(envId).map(r=>Number(r.sequence)||0));
   const id='run:'+envId+':'+sequence;
   log.harvestRunIds[envId]=id;

@@ -1590,6 +1590,78 @@ test('Ertrag pro Watt mit Dimmung und Sortenbewertung', () => isolated(async pag
  const st=await page.evaluate(()=>get('gs'));assert.equal(st.rating,4);assert.equal(st.rSmell,null);assert.equal(st.again,'ja');
  const card=await page.locator('.entry',{hasText:'Gelato'}).innerText();assert.match(card,/★★★★☆/);assert.match(card,/1,11 g\/W/);assert.match(card,/Wieder anbauen: Ja/);
 }));
+test('Anzuchtdome: create, sow, record germination and move with photos and history',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{await putFormItems([{id:'nursery',type:'env',kind:'nursery',name:'Anzuchtzelt'}]);go({v:'garden',gt:'envs'})});
+ await page.getByRole('button',{name:'+ Anzuchtdome hinzufügen',exact:true}).click();
+ await saveSheet(page);
+ const dome=await page.evaluate(()=>R.id);
+ await page.getByRole('button',{name:'Samen einsetzen',exact:true}).click();
+ await page.locator('.overlay [name=strain]').fill('Test-Sorte');
+ await page.locator('.overlay [name=count]').fill('3');
+ await saveSheet(page);
+ const ids=await page.evaluate(dome=>plantsIn(dome).map(p=>p.id),dome);
+ assert.equal(ids.length,3);
+ assert.deepEqual(await page.evaluate(ids=>ids.map(id=>curPhase(get(id)).k),ids),['germination','germination','germination']);
+ await page.getByRole('button',{name:'Keimung erfassen',exact:true}).click();
+ await page.locator('.overlay [name=plant]').nth(0).check();
+ await page.locator('.overlay [name=plant]').nth(1).check();
+ await saveSheet(page);
+ const snapshot=await page.evaluate(async({dome,ids})=>{
+  const p=get(ids[0]);await putFormItems([{...p,cover:'dome-photo'},{id:'dome-photo-entry',type:'log',envId:dome,plantIds:[p.id],date:nowLocal(),acts:[],photos:['dome-photo'],note:'Testfoto'}],[['dome-photo',new Blob(['test'],{type:'image/png'})]]);
+  return ids.map(id=>get(id).phases);
+ },{dome,ids});
+ await page.getByRole('button',{name:'Klima',exact:true}).click();
+ await page.locator('.overlay [name=t]').fill('23.4');
+ await page.locator('.overlay [name=h]').fill('76');
+ await saveSheet(page);
+ assert.match(await page.locator('.dome-climate').innerText(),/76 %/);
+ await page.getByRole('button',{name:'Ins Anzuchtzelt umziehen',exact:true}).click();
+ assert.match(await page.locator('.dome-destination').innerText(),/Anzuchtzelt/);
+ await page.locator('.overlay [name=plant]').nth(0).check();
+ await page.locator('.overlay [name=plant]').nth(1).check();
+ await saveSheet(page);
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ const state=await page.evaluate(async({dome,ids})=>({
+   locations:ids.map(id=>get(id).envId),phases:ids.map(id=>get(id).phases),cover:get(ids[0]).cover,
+   photo:!!await getPhoto('dome-photo'),history:logsOfPlant(ids[0]).map(l=>l.id),
+   nursery:logsOfEnv('nursery',true).map(l=>l.id),move:all('log').find(l=>l.move?.from===dome),
+   eligible:moveTargets('nursery').map(e=>e.id),filter:filterTents().map(e=>e.id)
+ }),{dome,ids});
+ assert.deepEqual(state.locations,['nursery','nursery',dome]);
+ assert.deepEqual(state.phases,snapshot);
+ assert.equal(state.cover,'dome-photo');assert.equal(state.photo,true);
+ assert.ok(state.history.includes('dome-photo-entry'));assert.ok(state.nursery.includes('dome-photo-entry'));
+ assert.deepEqual(state.move.plantIds,ids.slice(0,2));assert.equal(state.move.move.to,'nursery');
+ assert.ok(!state.eligible.includes(dome));assert.ok(!state.filter.includes(dome));
+}));
+test('Anzuchtdome: controls, multiple destinations and changed selection',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'dome',type:'env',name:'Dome',kind:'dome'},{id:'nursery-a',type:'env',name:'Anzuchtzelt A',kind:'nursery'},
+   {id:'nursery-b',type:'env',name:'Anzuchtzelt B',kind:'nursery'},
+   {id:'dome-seed',type:'plant',name:'Langer Keimlingsname im Anzuchtdome',envId:'dome',phases:{germination:ymd()}}]);
+  go({v:'env',id:'dome'});
+ });
+ for(const [button,act] of [['Befeuchten','domeMoisten'],['Lüften','domeAir']]){
+  await page.getByRole('button',{name:'Weitere Aktionen'}).click();
+  await page.getByRole('button',{name:new RegExp(button)}).click();
+  assert.ok(await page.locator('.overlay [data-act='+act+']').evaluate(el=>el.classList.contains('on')));
+  await saveSheet(page);
+  assert.equal(await page.evaluate(act=>all('log').filter(l=>l.envId==='dome'&&l.acts.includes(act)).length,act),1);
+ }
+ await page.getByRole('button',{name:'Ins Anzuchtzelt umziehen'}).click();
+ await page.locator('.overlay [name=plant]').check();
+ await page.locator('.overlay [name=to]').selectOption('nursery-b');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.evaluate(async()=>await putFormItems([{...get('dome-seed'),envId:'nursery-a'}]));
+ await page.locator('.overlay [data-s]').click();
+ await page.getByText('Die Pflanzenauswahl hat sich geändert. Bitte neu öffnen',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>get('dome-seed').envId),'nursery-a');
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.move).length),0);
+}));
+
 test('Code-Prüfung 09.12: Bearbeiten erhält alte Plan-/Phasendaten, Löschen fragt nach, Licht-Erinnerung und Pflanzenreste',()=>isolated(async page=>{
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{const d=n=>addDays(ymd(),n);
