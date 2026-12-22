@@ -1060,8 +1060,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.58';
-const APP_BUILD=143;
+const APP_VERSION='1.0.59';
+const APP_BUILD=144;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1297,8 +1297,10 @@ function render(){
  stopLazyPhotos(app);
  app.innerHTML=html;hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
- if(window._cd)drawCharts();applyColorRoles();if(R.v==='today')restoreTentCols();
+ if(window._cd)drawCharts();applyColorRoles();showActiveTab();if(R.v==='today')restoreTentCols();
 }
+// Reiterleisten beginnen nach jedem Aufbau links; den gewählten Reiter auf schmalen Displays sichtbar machen
+function showActiveTab(){document.querySelectorAll('#app .tabs').forEach(bar=>{const on=bar.querySelector('.tab.on');if(!on||bar.scrollWidth<=bar.clientWidth)return;const b=bar.getBoundingClientRect(),t=on.getBoundingClientRect();bar.scrollLeft+=t.left-b.left-(b.width-t.width)/2})}
 function tabbar(){const r=rootOf(),T=(k,l,svg)=>`<button class="tb ${r===k?'on':''}" onclick="tab('${k}')">${svg}<span>${l}</span></button>`;
  return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',picsartIcon('today','🏠'))}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
 const head=(title,menu)=>makeHeader(title,'','',menu,true);
@@ -3203,7 +3205,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
  if(view==='inventory')facts=facts.map((f,i)=>({...f,icon:['shopping','stock','reorder'][i]}));
  if(view==='roomTodos')facts=facts.map(f=>({...f,icon:R.todoFilter==='equipment'?'tools':'roomTodo'}));
- const pageIcon=view==='inventory'?({stock:'stock',places:'stock'}[R.tab]||'shopping'):view==='roomTodos'?({equipment:'tools',log:'note'}[R.todoFilter]||'roomTodo'):view==='env'&&env?(env.kind==='dry'?'dryingTent':'tent'):view==='plant'&&p?ageAt(p).ph.k:
+ const pageIcon=view==='inventory'?({stock:'stock',places:'stock',prices:'prices'}[R.tab]||'shopping'):view==='roomTodos'?({equipment:'tools',log:'note'}[R.todoFilter]||'roomTodo'):view==='env'&&env?(env.kind==='dry'?'dryingTent':'tent'):view==='plant'&&p?ageAt(p).ph.k:
   ({today:'today',garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:'enzyme',mixes:'feed',pests:'defense',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
  const cover=view==='env'?envCover(R.id):view==='plant'?plantCover(R.id):null;
  const taskHeader=view==='today'&&(envs().length>0||roomTodos().some(t=>!t.done&&!t.archived&&t.due));
