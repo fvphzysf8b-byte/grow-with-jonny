@@ -1134,6 +1134,22 @@ test('UI audit: new symbols appear in Today, inventory and theme controls',()=>i
  await page.evaluate(async()=>{for(const env of envs())await del(env.id);tab('today')});
  assert.equal(await page.locator('.page-header h1 [data-symbol=today]').count(),1);
 }));
+test('Tabs 1.0.59: selected tab stays visible on phones and stock buttons keep one line',()=>isolated(async page=>{
+ await page.evaluate(()=>put({id:'test-stock',type:'stockProduct',name:'Testartikel',unit:'Stück'}));
+ const visible=()=>page.evaluate(()=>{const bar=document.querySelector('#app .tabs'),a=bar.getBoundingClientRect(),b=bar.querySelector('.tab.on').getBoundingClientRect();return b.left>=a.left-1&&b.right<=a.right+1});
+ for(const width of [320,375,390]){
+  await page.setViewportSize({width,height:844});
+  await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+  await page.locator('#app .tabs .tab').last().click();assert.ok(await visible(),'Zelt '+width);
+  await page.locator('#app .tabs .tab').first().click();assert.ok(await visible(),'Zelt erster Reiter '+width);
+  await page.evaluate(()=>go({v:'inventory',tab:'shopping'}));
+  await page.getByRole('button',{name:'Preise',exact:true}).click();assert.ok(await visible(),'Preise '+width);
+  assert.equal(await page.locator('.page-header h1 [data-symbol=prices]').count(),1);
+  await page.evaluate(()=>go({v:'inventory',tab:'stock'}));
+  const use=page.getByRole('button',{name:'− Verbrauch',exact:true}).locator('span');
+  assert.ok(await use.evaluate(n=>n.getClientRects().length===1&&n.getBoundingClientRect().height<30&&n.getBoundingClientRect().right<=n.parentElement.getBoundingClientRect().right),'Verbrauch '+width);
+ }
+}));
 test('UI audit: compact action menus and editor columns fit narrow and wide layouts',()=>isolated(async page=>{
  for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:610});await page.evaluate(t=>{setTheme(t);go({v:'env',id:'a'});plusMenu()},theme);

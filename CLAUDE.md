@@ -311,3 +311,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Jede Erinnerung zeigt genau ein Symbol (`taskTitleHTML`): Aktion, sonst das Symbol im Titel, sonst Glocke. Gilt für Heute, Kalender, Zelt und Pflanze. Gespeicherte Titel nicht umschreiben.
 - Jede Tagebuchzeile hat Symbol und Text, auch Aktionen ohne weitere Angaben („Netz gespannt“) und Notizen. Einzelprodukte ohne Mix nicht mit doppeltem Düngersymbol zeigen.
 - Run-Zusammenfassungen verwenden `harvest`, 📋/`plan` bleibt Düngeplänen vorbehalten. „Ins Glas“ zeigt das Glas, nicht die Erntewaage. Ertrag pro Watt zeigt die Lampe. Abschließen zeigt die Archivbox.
+- Eigene Motive seit 1.0.58: `prices` (Reiter/Seitentitel Preise, Knopf „Preisliste“ am Lagerartikel), `stockOut` („− Verbrauch“), `today` (Heute in Navigation und Kopf), `device` („Wie iPhone/Mac“). 📅 und der Kalender behalten `calendar`.
+- Der gewählte Reiter wird nach jedem Seitenaufbau in den sichtbaren Bereich gerückt (`showActiveTab`).
