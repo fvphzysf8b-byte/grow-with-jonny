@@ -2732,6 +2732,76 @@ test('Room log: manual entry, editing and reversible archive do not create tasks
  await page.evaluate(id=>editRoomLog(id),id);await page.getByRole('button',{name:'Eintrag archivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.locator('[data-room-log]').count(),0);
  await page.locator('[data-room-log-archive]').click();assert.equal(await page.locator('[data-room-log]').count(),1);await page.evaluate(id=>editRoomLog(id),id);await page.getByRole('button',{name:'Eintrag wiederherstellen',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});await page.locator('[data-room-log-archive]').click();assert.equal(await page.locator('[data-room-log]').count(),1);
 }));
+test('Room calibration: links meters, preserves history, and works without equipment',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'meter',type:'roomEquipment',name:'Handmessgerät',category:'meter'}]);
+  go({v:'roomTodos',todoFilter:'equipment'});
+ });
+ const add=page.getByRole('button',{name:'Kalibrierung eintragen',exact:true});
+ const form=page.locator('.overlay');
+ await add.click();
+ assert.equal(await form.locator('[name=method]').inputValue(),'ph');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await form.locator('[name=method]').selectOption('both');
+ await form.locator('[name=deviceId]').selectOption('meter');
+ await form.locator('[name=date]').fill('2026-12-01T10:15');
+ await form.locator('[name=reference]').fill('Zwei Referenzlösungen');
+ await form.locator('[name=note]').fill('Kontrollmessung abgeschlossen');
+ await saveSheet(page);
+ const card=page.locator('[data-room-log]');
+ assert.match(await card.innerText(),/pH und EC-Kalibrierung/);
+ assert.match(await card.innerText(),/Handmessgerät/);
+ assert.match(await card.innerText(),/Zwei Referenzlösungen/);
+ assert.match(await card.innerText(),/10:15/);
+ await page.getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ const device=page.locator('[data-room-equipment="meter"]');
+ assert.match(await device.innerText(),/pH und EC-Kalibrierung/);
+ await device.click();
+ await form.getByRole('button',{name:'Gerät archivieren',exact:true}).click();
+ await form.waitFor({state:'hidden'});
+
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ await page.evaluate(()=>go({v:'roomTodos',todoFilter:'log'}));
+ assert.match(await card.innerText(),/Handmessgerät/);
+ await card.getByRole('button',{name:'Eintrag bearbeiten',exact:true}).click();
+ assert.equal(await form.locator('[name=deviceId]').inputValue(),'meter');
+ await form.locator('[name=note]').fill('Nachtrag zur Kontrollmessung');
+ await saveSheet(page);
+ assert.match(await card.innerText(),/Nachtrag zur Kontrollmessung/);
+ await add.click();
+ await form.locator('[name=method]').selectOption('ec');
+ await saveSheet(page);
+ const records=await page.evaluate(()=>all('roomLog').map(log=>({
+  title:log.title,deviceId:log.equipmentService.deviceId,pendingSync:outbox.has('i:'+log.id)
+ })));
+ assert.deepEqual(records.sort((a,b)=>a.title.localeCompare(b.title)),[
+  {title:'EC-Kalibrierung',deviceId:null,pendingSync:true},
+  {title:'pH und EC-Kalibrierung',deviceId:'meter',pendingSync:true}
+ ]);
+}));
+test('Room pump cleaning: records Purolyt, lists only pumps and stays in the room log',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'pump',type:'roomEquipment',name:'Wasserpumpe',category:'electricPump'},
+                      {id:'meter',type:'roomEquipment',name:'Messgerät',category:'meter'}]);
+  go({v:'roomTodos',todoFilter:'equipment'});
+ });
+ await page.getByRole('button',{name:'Pumpenreinigung mit Purolyt eintragen',exact:true}).click();
+ const form=page.locator('.overlay');
+ assert.deepEqual(await form.locator('[name=deviceId] option').allTextContents(),['Ohne Gerätezuordnung','Wasserpumpe']);
+ assert.equal(await form.locator('[name=method]').count(),0);
+ await form.locator('[name=deviceId]').selectOption('pump');
+ await form.locator('[name=note]').fill('Pumpe überprüft');
+ await saveSheet(page);
+ const card=page.locator('[data-room-log]');
+ assert.match(await card.innerText(),/Pumpenreinigung mit Purolyt/);
+ assert.match(await card.innerText(),/Wasserpumpe/);
+ assert.match(await card.innerText(),/Pumpe überprüft/);
+ assert.equal(await page.evaluate(()=>all('log').some(log=>log.note==='Pumpe überprüft')),false);
+ await page.getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ assert.match(await page.locator('[data-room-equipment="pump"]').innerText(),/Pumpenreinigung mit Purolyt/);
+}));
 test('Room log: failed completion is atomic and duplicate clicks create one history record',()=>isolated(async page=>{
  await page.evaluate(async()=>{await putFormItems([{id:'atomic-room',type:'roomTodo',title:'Reinigen',category:'Reinigung',done:false,archived:false}]);go({v:'roomTodos'});window.roomOriginalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=roomOriginalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;}});
  await page.locator('[data-room-id=atomic-room] .chk').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>get('atomic-room').done),false);assert.equal(await page.evaluate(()=>all('roomLog').length),0);
