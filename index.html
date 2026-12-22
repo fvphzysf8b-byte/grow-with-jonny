@@ -491,6 +491,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .header-logo{width:38px;height:38px;flex:none;border-radius:11px;box-shadow:0 0 0 1px #ffffff18}
 .header-kicker{font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--header-accent);margin-bottom:4px}
 .header-crumb{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;line-height:1.35}
+.header-crumb>.ui-symbol{width:18px;height:18px}
 .header-crumb button{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
 .header-actions .btn{min-height:42px;padding:10px 14px;font-size:13px;border-radius:12px;gap:7px}
@@ -1059,8 +1060,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.57';
-const APP_BUILD=142;
+const APP_VERSION='1.0.58';
+const APP_BUILD=143;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1094,7 +1095,6 @@ const REPEATS=[[0,'Nie'],[1,'Täglich'],[2,'Alle 2 Tage'],[3,'Alle 3 Tage'],[7,'
 /* Zielwerte je Phase: Temperatur °C, rel. Luftfeuchte %, VPD kPa */
 const TARGET={germination:{t:[22,26],h:[65,80],v:[.4,.8]},seedling:{t:[22,26],h:[65,75],v:[.4,.8]},veg:{t:[22,28],h:[55,70],v:[.8,1.2]},flower:{t:[20,26],h:[40,55],v:[1.2,1.6]},drying:{t:[15,21],h:[55,65]}};
 const IC={
- home:'<svg viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
  leaf:'<svg viewBox="0 0 24 24"><path d="M5 20c0-9 6-15 15-15 0 9-6 15-15 15z"/><path d="M5 20l7.5-7.5"/></svg>',
  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
  more:'<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></svg>',
@@ -1300,7 +1300,7 @@ function render(){
  if(window._cd)drawCharts();applyColorRoles();if(R.v==='today')restoreTentCols();
 }
 function tabbar(){const r=rootOf(),T=(k,l,svg)=>`<button class="tb ${r===k?'on':''}" onclick="tab('${k}')">${svg}<span>${l}</span></button>`;
- return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',IC.home)}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
+ return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',picsartIcon('today','🏠'))}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
 const head=(title,menu)=>makeHeader(title,'','',menu,true);
 const bighead=(title,sub,right='')=>makeHeader(title,sub,right);
 const tabs=(list,on)=>`<div class="tabs">${list.map(([k,l])=>`<button data-tab="${k}" class="tab ${k==on?'on':''}" onclick="tabTo('${k}')">${l}</button>`).join('')}</div>`;
@@ -2073,7 +2073,7 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <div class="h2">Installieren</div><div class="card small"><b>iPhone:</b> In Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br><b>Mac:</b> In Safari öffnen → Menü <b>Ablage → Zum Dock hinzufügen</b> (macOS 14 Sonoma oder neuer). In Chrome: Symbol „Installieren“ rechts in der Adressleiste.</div>
  <div class="h2">Cloud-Sync</div>${session?`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>${esc(session.user.email)}</b><div class="muted small" data-sync>${syncText()}</div></div></div><div class="row" style="margin-top:12px"><button class="btn grow1" onclick="syncNow()">Jetzt abgleichen</button><button class="btn" onclick="signOut()">Abmelden</button></div></div>`
   :`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>iPhone & Mac abgleichen</b><div class="muted small">${sb?'Mit demselben Konto auf beiden Geräten anmelden – Einträge und Fotos erscheinen dann überall.':'Cloud gerade nicht erreichbar (offline?). Die App funktioniert trotzdem.'}</div></div></div>${sb?`<button class="btn primary block" style="margin-top:12px" onclick="authSheet()">Anmelden / Konto erstellen</button>`:''}</div>`}
- <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','🎛️ Wie iPhone/Mac']].map(([k,l])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div></div>
+ <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','Hell','lightOn'],['dark','Dunkel','lightOff'],['auto','Wie iPhone/Mac','device']].map(([k,l,icon])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${picsartIcon(icon)} ${l}</button>`).join('')}</div></div>
  <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${envs().length} Zelte · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
 function pestSymbolKey(product){
  const explicit=validProductSymbol(product?.iconKey);if(explicit)return explicit;
@@ -3032,6 +3032,7 @@ Object.assign(PICSART_ICONS,Object.fromEntries(ROOM_EQUIPMENT_TYPES));
 Object.assign(PICSART_ICONS,{microscope:'Mikroskopie',imageCompare:'Bildvergleich',roomClimate:'Growraum-Klima'});
 Object.assign(PICSART_ICONS,{yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',cocoBag:'Coco-Sack',distilledWater:'Destilliertes Wasser',phDown:'pH Down'});
 Object.assign(PICSART_ICONS,{shopping:'Bestellliste',roomTodo:'Growraum-To-dos',stockIn:'Wareneingang',stock:'Lagerbestand',stockPlace:'Lagerplatz',clean:'Reinigung',substrate:'Substrat',reorder:'Nachkaufen',stockTransfer:'Umbuchen',tidy:'Ordnung'});
+Object.assign(PICSART_ICONS,{prices:'Preise',stockOut:'Verbrauch',today:'Heute',device:'Wie iPhone/Mac'});
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);
  const image='<img class="ui-symbol" data-symbol="'+key+'" src="assets/icons/'+({climate:'climate-thermometer',lightOn:'light-on-sun',growLight:'lightOn'}[key]||key)+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="const s=document.createElement(&quot;span&quot;);s.dataset.iconFallback=String();s.textContent=this.dataset.fallback;this.replaceWith(s)" data-fallback="'+esc(fallback)+'">';
@@ -3203,10 +3204,10 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  if(view==='inventory')facts=facts.map((f,i)=>({...f,icon:['shopping','stock','reorder'][i]}));
  if(view==='roomTodos')facts=facts.map(f=>({...f,icon:R.todoFilter==='equipment'?'tools':'roomTodo'}));
  const pageIcon=view==='inventory'?({stock:'stock',places:'stock'}[R.tab]||'shopping'):view==='roomTodos'?({equipment:'tools',log:'note'}[R.todoFilter]||'roomTodo'):view==='env'&&env?(env.kind==='dry'?'dryingTent':'tent'):view==='plant'&&p?ageAt(p).ph.k:
-  ({garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:'enzyme',mixes:'feed',pests:'defense',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
+  ({today:'today',garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:'enzyme',mixes:'feed',pests:'defense',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
  const cover=view==='env'?envCover(R.id):view==='plant'?plantCover(R.id):null;
  const taskHeader=view==='today'&&(envs().length>0||roomTodos().some(t=>!t.done&&!t.archived&&t.due));
- return `<header class="page-header" data-page="${view}" ${taskHeader?'data-task-header="true"':''} data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title ${taskHeader?'sr-only':''}">${pageIcon?picsartIcon(pageIcon):''}${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}${taskHeader?todayHeaderTasks():''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(renderHeaderFact).join('')}</div>`:''}</div></div></header>`;
+ return `<header class="page-header" data-page="${view}" ${taskHeader?'data-task-header="true"':''} data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${taskHeader?picsartIcon('today'):''}${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title ${taskHeader?'sr-only':''}">${pageIcon&&!taskHeader?picsartIcon(pageIcon):''}${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}${taskHeader?todayHeaderTasks():''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(renderHeaderFact).join('')}</div>`:''}</div></div></header>`;
 }
 
 /* ================= Start ================= */

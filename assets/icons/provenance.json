@@ -482,6 +482,50 @@
       "sourceUrl": "https://gcdn.picsart.com/pipeline-output/22a16804-866d-42e6-8978-d6208cea11bf.png",
       "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/adc75795-3467-4f98-8942-e8c9dd92a09d.png",
       "processing": "Alpha trimmed and centered on a 128x128 WebP, quality 92, preserving transparency."
+    },
+    {
+      "file": "prices.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-22",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/36b31be9-6535-46d3-b8ad-dd5c0de64f1c.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceQuadrant": "top left",
+      "processing": "Separated the transparent 2×2 sheet, cleared low-alpha specks, trimmed and centered on a 128×128 WebP, quality 92."
+    },
+    {
+      "file": "stockOut.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-22",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/36b31be9-6535-46d3-b8ad-dd5c0de64f1c.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceQuadrant": "top right",
+      "processing": "Separated the transparent 2×2 sheet, cleared low-alpha specks, trimmed and centered on a 128×128 WebP, quality 92."
+    },
+    {
+      "file": "today.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-22",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/36b31be9-6535-46d3-b8ad-dd5c0de64f1c.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceQuadrant": "bottom left",
+      "processing": "Separated the transparent 2×2 sheet, cleared low-alpha specks, trimmed and centered on a 128×128 WebP, quality 92."
+    },
+    {
+      "file": "device.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-22",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/36b31be9-6535-46d3-b8ad-dd5c0de64f1c.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceQuadrant": "bottom right",
+      "processing": "Separated the transparent 2×2 sheet, cleared low-alpha specks, trimmed and centered on a 128×128 WebP, quality 92."
     }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",
