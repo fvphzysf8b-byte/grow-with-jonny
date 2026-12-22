@@ -1536,9 +1536,9 @@ test('Ertrag pro Watt mit Dimmung und Sortenbewertung', () => isolated(async pag
   await put({id:'ll',type:'log',envId:'bz',plantIds:[],date:'2026-09-30T20:00',acts:['light'],lighting:{before:lamp(null),after:lamp(50)},photos:[]});
   for(const i of [1,2,3,4])await put({id:'gp'+i,type:'plant',name:'GP'+i,strain:'Gelato',envId:'bz',phases:{veg:'2026-08-01',flower:'2026-09-01'},created:'2026-08-01T10:00'});
   await put({id:'gs',type:'strain',name:'Gelato'});render()});
- await page.evaluate(()=>stageFlow('drying'));await page.locator('.overlay [name=date]').fill('2026-10-31');await saveSheet(page);
+ await page.evaluate(()=>stageFlow('drying',{envId:'bz'}));await page.locator('.overlay [name=date]').fill('2026-10-31');await saveSheet(page);
  assert.deepEqual((await page.evaluate(()=>all('log').find(l=>l.phase==='drying'))).fromEnvs,{bz:['gp1','gp2','gp3','gp4']},'Ernte merkt sich das Blütezelt');
- await page.evaluate(()=>stageFlow('curing'));await page.locator('.overlay [name=date]').fill('2026-11-14');await page.locator('.overlay [name=total]').fill('600');await saveSheet(page);
+ await page.evaluate(()=>stageFlow('curing',{envId:'dry'}));await page.locator('.overlay [name=date]').fill('2026-11-14');await page.locator('.overlay [name=total]').fill('600');await saveSheet(page);
  await page.evaluate(async()=>{for(const i of [1,2,3,4])await put({...get('gp'+i),archived:true});render()});
  const x=await page.evaluate(()=>yieldPerWatt(['gp1','gp2','gp3','gp4'].map(get)));
  assert.equal(x.days,240);assert.equal(x.assumed,120,'Tage ohne erfasste Dimmung mit voller Leistung angenommen');assert.ok(Math.abs(x.gpw-600/540)<1e-9,'600 g bei Ø 540 W');
@@ -2927,6 +2927,55 @@ test('1.0.52 room climate measurement can be removed after confirmation',()=>iso
 test('1.0.52 strain rename keeps microscope group and individual history',()=>isolated(async page=>{
  await page.evaluate(async()=>{const p={...get('plant'),strain:'Altname'},st={id:'strain1',type:'strain',name:'Altname'};await putFormItems([p,st,{id:'micro-old',type:'microscopy',envId:'a',strainKey:'altname',plantIds:['plant'],captured:nowLocal(),created:new Date().toISOString(),photos:[],original:'photo-1',thumb:'photo-1'}]);editStrain(get('strain1'))});
  await page.locator('.overlay [name=name]').fill('Neuname');await saveSheet(page);await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(await page.evaluate(()=>[get('plant').strain,strainMicroscopy('a',microStrainKey(get('plant'))).length,microscopyOf('plant').length,get('micro-old').strainKey]),['Neuname',1,1,'neuname']);
+}));
+
+
+async function harvestVia(page,c,pick,date){
+ await page.evaluate(c=>{stageFlow('drying',c)},c);await page.locator('.overlay .hrow').first().waitFor();
+ for(const row of await page.locator('.overlay .hrow').all()){const on=await row.locator('.chk').evaluate(b=>b.classList.contains('on'));if(on!==pick.includes(await row.getAttribute('data-pid')))await row.locator('.chk').click()}
+ if(date)await page.locator('.overlay [name=date]').fill(date);await saveSheet(page);
+}
+test('Ernte 22.12: alte Teil-Ernte bleibt aus dem nächsten Run, Umzug ins Trockenzelt bucht die Ernte, keine Vorauswahl ohne Zelt',()=>isolated(async page=>{
+ const day=n=>page.evaluate(n=>addDays(ymd(),n),n);
+ await page.evaluate(async()=>{await putFormItems(['p1','p2'].map(id=>({id,type:'plant',name:id,envId:'a',strain:'Alt',phases:{flower:addDays(ymd(),-120)}})))});
+ await harvestVia(page,{envId:'a'},['p1'],await day(-60));
+ // Restpflanze zieht ohne Ernte um: der erste Zyklus in Zelt A endet nie regulär
+ await page.evaluate(async()=>{const p=get('p2');await putFormItems([{...p,envId:'b'},plantMoveLog(p,'b',addDays(ymd(),-59)+'T10:00')])});
+ await page.evaluate(async()=>{await putFormItems([{id:'p3',type:'plant',name:'p3',envId:'a',strain:'Neu',phases:{flower:addDays(ymd(),-50)}}])});
+ await harvestVia(page,{envId:'a'},['p3']);
+ const runA=await page.evaluate(()=>all('tentRun').find(r=>r.envId==='a'));
+ assert.deepEqual([runA.plantIds,runA.firstHarvestDate.slice(0,10)],[['p3'],await page.evaluate(()=>ymd())]);
+ // Eine echte Teil-Ernte desselben Zyklus zählt weiterhin zum Run
+ await page.evaluate(async()=>{await putFormItems(['q1','q2'].map(id=>({id,type:'plant',name:id,envId:'b',phases:{flower:addDays(ymd(),-30)}})))});
+ await harvestVia(page,{envId:'b'},['q1'],await day(-6));
+ await harvestVia(page,{envId:'b'},['p2','q2'],await day(-2));
+ assert.deepEqual(await page.evaluate(()=>{const r=all('tentRun').find(r=>r.envId==='b');return [r.plantIds.sort(),r.firstHarvestDate.slice(0,10)]}),[['p2','q1','q2'],await day(-6)]);
+ // Teil-Ernte nicht hinter die Schluss-Ernte, Schluss-Ernte nicht vor die Teil-Ernte
+ const [finalB,partB]=await page.evaluate(()=>all('log').filter(l=>isHarvestLog(l)&&l.fromEnvs.b).sort(byDate).map(l=>l.id));
+ await page.evaluate(id=>editHarvestBooking(id),partB);await page.locator('.overlay [name=date]').fill(await day(-1));await page.locator('.overlay [data-s]').click();
+ await page.getByText('Eine Teil-Ernte darf nicht nach der Schluss-Ernte ihres Runs liegen',{exact:true}).waitFor();await page.locator('.overlay [data-x]').click();
+ await page.evaluate(id=>editHarvestBooking(id),finalB);await page.locator('.overlay [name=date]').fill(await day(-7));await page.locator('.overlay [data-s]').click();
+ await page.getByText('Die Schluss-Ernte darf nicht vor einer Teil-Ernte desselben Runs liegen',{exact:true}).waitFor();await page.locator('.overlay [data-x]').click();
+ await page.evaluate(id=>editHarvestBooking(id),partB);await page.locator('.overlay [name=date]').fill(await day(-3));await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('tentRun').find(r=>r.envId==='b').firstHarvestDate.slice(0,10)),await day(-3));
+ // Blühende Pflanze per Menü ins Trockenzelt: Ernte-Dialog mit diesem Trockenzelt
+ await page.evaluate(async()=>{await putFormItems([{id:'dry2',type:'env',kind:'dry',name:'Trocken 2'},{id:'m1',type:'plant',name:'m1',envId:'a',phases:{flower:addDays(ymd(),-40)}},{id:'m2',type:'plant',name:'m2',envId:'a',phases:{flower:addDays(ymd(),-40)}}]);go({v:'plant',id:'m1'});plantMenu()});
+ await page.locator('.dlgbg [data-k=move]').click();await page.locator('.dlgbg [data-k=dry2]').click();await page.locator('.overlay .hrow').first().waitFor();
+ assert.equal(await page.locator('.overlay [name=to]').inputValue(),'dry2');assert.equal(await page.evaluate(()=>get('m1').envId),'a');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('m1').envId,curPhase(get('m1')).k,all('log').filter(l=>isHarvestLog(l)&&l.plantIds.includes('m1')).length]),['dry2','drying',1]);
+ // Pflanze bearbeiten verweigert den Umzug ohne Ernte
+ await page.evaluate(()=>editPlant(get('m2')));await page.locator('.overlay [name=envId]').selectOption('dry');await page.locator('.overlay [data-s]').click();
+ await page.getByText('Bitte Ernten verwenden, um die Pflanze ins Trockenzelt zu bringen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>get('m2').envId),'a');await page.locator('.overlay [data-x]').click();
+ // Früher ohne Ernte verschobene Pflanze lässt sich im Trockenzelt ernten
+ await page.evaluate(async()=>{await putFormItems([{...get('m2'),envId:'dry'}]);go({v:'plant',id:'m2',tab:'info'})});
+ await page.locator(`button[onclick*="stageFlow('drying'"]`).click();assert.equal(await page.locator('.overlay [name=to]').inputValue(),'dry');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>curPhase(get('m2')).k),'drying');
+ // Ohne Zelt- oder Pflanzenkontext ist nichts vorausgewählt
+ await page.evaluate(async()=>{await putFormItems([{id:'n1',type:'plant',name:'n1',envId:'a',phases:{flower:addDays(ymd(),-10)}},{id:'n2',type:'plant',name:'n2',envId:'b',phases:{flower:addDays(ymd(),-10)}}]);go({v:'today'});stageFlow('drying',ctx())});
+ await page.locator('.overlay .hrow').first().waitFor();assert.equal(await page.locator('.overlay .hrow .chk.on').count(),0);
+ await page.locator('.overlay [data-s]').click();await page.getByText('Keine Pflanze ausgewählt',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>curPhase(get('n1')).k),'flower');
+ await page.locator('.overlay [data-x]').click();await page.evaluate(()=>{go({v:'env',id:'a'});stageFlow('drying',ctx())});await page.locator('.overlay .hrow').first().waitFor();
+ assert.deepEqual(await page.evaluate(()=>$$('.overlay .hrow .chk.on').map(b=>b.closest('.hrow').dataset.pid)),['n1']);
 }));
 
 (async () => {

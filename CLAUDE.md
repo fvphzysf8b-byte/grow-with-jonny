@@ -298,3 +298,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Cloud-Bucket `photos` nimmt nur JPEG/PNG/WebP bis 10 MB. Passende Mikroskopie-Originale bleiben unverändert; andere Formate (z. B. BMP) oder zu große Dateien werden in voller Auflösung (max. 16 MP, iOS-Canvas-Grenze) als JPEG unter dem Limit gespeichert (`cloudSafeBlob`). Bereits wartende Fotos werden vor dem Hochladen genauso umgewandelt.
 - Ein Foto-Upload-Fehler darf den Abruf neuer Cloud-Daten nicht blockieren: `syncNow` ruft `pull()` auch nach fehlgeschlagenem `flush()` auf und meldet den Fehler danach.
 - Pflanze löschen entfernt ihre eigenen `microscopy`-Einträge und `harvest-archive:<id>` samt nicht mehr genutzter Fotos; Sorten-Aufnahmen im Zelt verlieren nur die Pflanzen-ID. Einzelne Mikroskopie-Aufnahmen lassen sich mit Rückfrage löschen; in einer Abschlussdokumentation verwendete Bilder bleiben erhalten.
+
+## Ernte-Prüfung (22.12.2026)
+- Eine Teil-Ernte zählt nur dann zum nächsten Run eines Zelts, wenn sie im selben Zyklus liegt (nach dem vorherigen Run und nicht vor dem Blütestart der Pflanzen der Schluss-Ernte). Bereits gespeicherte Runs werden nicht umgeschrieben.
+- Teil-Ernten dürfen nicht hinter die Schluss-Ernte ihres Runs datiert werden, die Schluss-Ernte nicht vor eine Teil-Ernte.
+- Blühende Pflanzen kommen nur über „Ernten“ ins Trockenzelt: „In anderes Zelt“ öffnet den Ernte-Dialog mit dem gewählten Trockenzelt, „Pflanze bearbeiten“ verweist auf Ernten. Bereits ohne Ernte verschobene blühende Pflanzen zeigen im Trockenzelt einen Ernten-Knopf.
+- „Ernten“ ohne Zelt- oder Pflanzenkontext (Heute, Garten, Plus-Menü) wählt keine Pflanzen vor.

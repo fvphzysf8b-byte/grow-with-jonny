@@ -1050,8 +1050,8 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-climate.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.55';
-const APP_BUILD=140;
+const APP_VERSION='1.0.56';
+const APP_BUILD=141;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1538,6 +1538,8 @@ function vPlant(){
   else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
   else next=curingReminderControl(p)+`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
  }
+ /* Früher ohne Ernte ins Trockenzelt verschobene blühende Pflanzen lassen sich dort nachträglich ernten */
+ else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}'],to:'${e.id}'})">🌾 Ernten</button>`;
  else if(a.ph.k==='curing')next=curingReminderControl(p)+`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">✅ Abschließen</button>`;
  if(t==='archiveDetails'&&p.archived)return head(p.name,'plantMenu()')+'<div class="wrap">'+archivePlantDetails(p)+'</div>';
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">⏱ ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
@@ -1662,6 +1664,8 @@ async function plantMenu(){const p=get(R.id);const k=await sheetMenu([['edit','P
   if(t){const current=get(p.id),to=t==='jar'?null:t;
    if(!current||current.updated!==p.updated||to&&!get(to)){toast('Pflanze oder Ziel wurde geändert. Bitte neu öffnen');return}
    if(t==='jar'&&!current.archived&&curPhase(current).k==='drying')return stageFlow('curing',{plantIds:[current.id]});
+   /* Ins Trockenzelt kommt eine blühende Pflanze nur über die Ernte, sonst fehlen Erntebuchung, Run und Filterzählung */
+   if(to&&get(to).kind==='dry'&&!current.archived&&curPhase(current).k==='flower')return stageFlow('drying',{plantIds:[current.id],to});
    const next={...current,envId:to,archived:false,phases:{...current.phases}};if(current.archived)delete next.phases.done;
    try{await putFormItems([next,plantMoveLog(current,to)]);toast('Verschoben');render()}catch(e){saveErr(e)}}}
  if(k==='arch')editHarvestArchive(p.id,'archive');
@@ -2503,7 +2507,7 @@ function editPlant(p,envId){const isNew=!p,revision=p?.updated;const eid=p?p.env
    const writes=[];if(rest.strain&&!strainByName(rest.strain))writes.push({id:uid(),type:'strain',name:rest.strain,breeder:rest.breeder||'',ptype:rest.ptype||'',created:new Date().toISOString()});
    const phv={};Object.keys(rest).forEach(k=>{if(k.startsWith('ph_')){phv[k.slice(3)]=rest[k];delete rest[k]}});
    if(!isNew){const before=get(p.id);if(!before||before.updated!==revision){toast('Pflanze wurde geändert. Bitte neu öffnen');return false}p=structuredClone(p);Object.assign(p,rest);p.phases=p.phases||{};Object.entries(phv).forEach(([k,v])=>{if(v)p.phases[k]=v;else delete p.phases[k]});
-    if(p.envId!==before.envId){if(p.envId&&!get(p.envId)){toast('Zielzelt ist nicht mehr verfügbar');return false}if(!p.envId&&curPhase(before).k==='drying'){toast('Bitte Ins Glas verwenden, um die Curing-Charge zu buchen');return false}writes.push(plantMoveLog(before,p.envId))}
+    if(p.envId!==before.envId){if(p.envId&&!get(p.envId)){toast('Zielzelt ist nicht mehr verfügbar');return false}if(!p.envId&&curPhase(before).k==='drying'){toast('Bitte Ins Glas verwenden, um die Curing-Charge zu buchen');return false}if(get(p.envId)?.kind==='dry'&&curPhase(before).k==='flower'){toast('Bitte Ernten verwenden, um die Pflanze ins Trockenzelt zu bringen');return false}writes.push(plantMoveLog(before,p.envId))}
     const corrected=phaseCorrectionRecords(before,p);if(!corrected)return false;
     await putFormItems([...writes,...corrected]);render();return}
    const c=Number(count)||1,m=rest.name.match(/^(.*?)(\d+)$/);const base=m?m[1]:rest.name+' ',start=m?Number(m[2]):1;
@@ -2522,10 +2526,10 @@ function stageFlow(phase,c={}){
  const sourceByPlant=new Map(cands.map(p=>[p.id,p.envId]));
  if(!cands.length){toast(phase==='drying'?'Keine Pflanze in der Blüte':'Keine Pflanze in der Trocknung');return}
  cands.sort((a,b)=>((get(a.envId)||{}).name||'').localeCompare((get(b.envId)||{}).name||'')||byName(a,b));
- const pre=new Set(c.plantIds&&c.plantIds.length?c.plantIds:cands.filter(p=>!c.envId||p.envId===c.envId).map(p=>p.id));
+ const pre=new Set(c.plantIds&&c.plantIds.length?c.plantIds:cands.filter(p=>c.envId&&p.envId===c.envId).map(p=>p.id));
  const D=dryEnvs(),harvest=phase==='drying';
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${harvest?'🌾 Ernten':'🫙 Ins Glas'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div class="grid2"><label class="field"><span>Datum</span><input type="date" name="date" value="${esc(c.date?.slice(0,10)||ymd())}"></label>${harvest?`<label class="field"><span>Trocknen in</span><select name="to">${D.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}<option value="">Im Zelt lassen</option></select></label>`:''}</div>
+ <div class="grid2"><label class="field"><span>Datum</span><input type="date" name="date" value="${esc(c.date?.slice(0,10)||ymd())}"></label>${harvest?`<label class="field"><span>Trocknen in</span><select name="to">${D.map(e=>`<option value="${e.id}" ${c.to===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}<option value="">Im Zelt lassen</option></select></label>`:''}</div>
  <div class="muted small" style="margin:10px 2px">${harvest?'Wähle die Pflanzen. Sie wandern ins Trockenzelt.':'Wähle die Pflanzen. Sie wandern vom Trockenzelt in die Gläser.'}</div>
  <div class="card" style="margin:0 0 10px;padding:10px 12px">${harvest?'':`<label class="field" style="margin:0 0 6px"><span>Trockengewicht gesamt (g) · optional</span><input type="number" inputmode="decimal" step="any" min="0" name="total" placeholder="z. B. 480"></label><label class="field" style="margin:8px 0 6px"><span>Curing-Erinnerung nach Tagen · optional</span><input type="number" inputmode="numeric" step="1" min="1" name="curingDays" placeholder="Tage selbst wählen"></label><div class="muted small">Erinnert dich an die Kontrolle der Gläser.</div>`}<div class="muted small" data-cnt></div></div>
  ${cands.map(p=>{const e=get(p.envId),a=ageAt(p);return `<div class="hrow" data-pid="${p.id}"><button class="chk ${pre.has(p.id)?'on':''}">${pre.has(p.id)?'✓':''}</button><div class="grow1"><b>${esc(p.name)}</b><div class="muted tiny">${e?esc(e.name)+' · ':''}${a.ph.l} Tag ${a.pday}${p.strain?' · '+esc(p.strain):''}</div></div></div>`}).join('')}
