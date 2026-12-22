@@ -21,3 +21,9 @@
 .dome-row > input[type=checkbox] {appearance:auto;width:17px;height:17px;flex:none;margin:0;accent-color:#448366}
 .dome-destination {background:color-mix(in srgb,var(--card) 87%,#58a67b)}
 .dome-selection [data-dome-count] {margin-top:8px}
+.dome-attachments {display:grid;gap:6px;margin:8px 0}
+.dome-attachment {display:flex;align-items:center;gap:7px;width:100%;min-height:44px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);text-align:left;font-size:13px;color:var(--text)}
+.dome-attachment b {min-width:0;overflow-wrap:anywhere}
+.dome-attachment .small {flex:none}
+.dome-attachment .ui-symbol {flex:none;width:21px;height:21px}
+.dome-attachment.muted {color:var(--muted)}

@@ -1636,6 +1636,57 @@ test('Anzuchtdome: create, sow, record germination and move with photos and hist
  assert.deepEqual(state.move.plantIds,ids.slice(0,2));assert.equal(state.move.move.to,'nursery');
  assert.ok(!state.eligible.includes(dome));assert.ok(!state.filter.includes(dome));
 }));
+test('Anzuchtdome: compact cutting dome stays attached until selected cuttings root',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'nursery-a',type:'env',kind:'nursery',name:'Anzuchtzelt A'},
+    {id:'nursery-b',type:'env',kind:'nursery',name:'Anzuchtzelt B'},
+    {id:'seed-dome',type:'env',kind:'dome',name:'Dome für Samen'}]);
+  go({v:'env',id:'nursery-a',tab:'plants'});
+ });
+ await page.getByRole('button',{name:'Stecklingsdome anhängen'}).click();
+ assert.equal(await page.locator('.overlay [name=parentEnvId]').inputValue(),'nursery-a');
+ await saveSheet(page);
+ const attachment=page.locator('[data-attached-dome]');
+ const dome=await attachment.getAttribute('data-attached-dome');
+ assert.match(await attachment.innerText(),/0 Stecklinge/);
+ await page.evaluate(()=>go({v:'garden',gt:'envs'}));
+ assert.equal(await page.locator('[data-dome-card]').count(),1);
+ assert.equal(await page.locator('[data-dome-card]').getAttribute('data-dome-card'),'seed-dome');
+ assert.equal(await page.locator('.ecard [data-attached-dome]').count(),1);
+ await attachment.click();
+ assert.equal(await page.getByRole('button',{name:'Samen einsetzen',exact:true}).count(),0);
+ await page.getByRole('button',{name:'Stecklinge einsetzen',exact:true}).click();
+ await page.locator('.overlay [name=strain]').fill('Klon-Test');
+ await page.locator('.overlay [name=count]').fill('3');
+ await saveSheet(page);
+ const snapshots=await page.evaluate(dome=>plantsIn(dome).map(p=>({id:p.id,phase:p.phases})),dome);
+ assert.equal(snapshots.length,3);
+ await page.getByRole('button',{name:'Bewurzelt · aus dem Dome',exact:true}).click();
+ assert.match(await page.locator('.dome-destination').innerText(),/Anzuchtzelt A/);
+ assert.equal(await page.locator('.overlay [name=to]').count(),0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.locator('.overlay [name=plant]').nth(1).check();
+ await saveSheet(page);
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ const state=await page.evaluate(({dome,snapshots})=>{
+   const plants=snapshots.map(p=>get(p.id));
+   return {where:plants.map(p=>p.envId),phases:plants.map(p=>p.phases),type:plants.map(p=>p.ptype),
+     rooted:plants.map(p=>p.rootedAt??null),today:ymd(),
+     moves:logsOfEnv(dome).filter(l=>l.acts.includes('domeRooted')),
+     origin:logsOfPlant(plants[1].id).some(l=>l.acts.includes('domeCutting'))};
+ },{dome,snapshots});
+ assert.deepEqual(state.where,[dome,'nursery-a',dome]);
+ assert.deepEqual(state.phases,snapshots.map(p=>p.phase));
+ assert.deepEqual(state.type,Array(3).fill('Steckling / Klon'));
+ assert.deepEqual(state.rooted,[null,state.today,null]);
+ assert.equal(state.moves.length,1);
+ assert.deepEqual(state.moves[0].plantIds,[snapshots[1].id]);
+ assert.equal(state.moves[0].move.to,'nursery-a');
+ assert.equal(state.origin,true);
+}));
+
 test('Anzuchtdome: controls, multiple destinations and changed selection',()=>isolated(async page=>{
  await page.setViewportSize({width:320,height:760});
  await page.evaluate(async()=>{

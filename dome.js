@@ -1,6 +1,12 @@
 const isDomeEnv = (env) => env?.kind === 'dome';
+const isCuttingDome = env => isDomeEnv(env) && env.domeMode==='cutting';
+const cuttingDomesIn = id => envs().filter(e=>isCuttingDome(e)&&e.parentEnvId===id);
+const domeParent = e => isCuttingDome(e)&&isNurseryEnv(get(e.parentEnvId))?get(e.parentEnvId):null;
+const standaloneEnvironments = es => es.filter(e=>!domeParent(e));
 const DOME_ACTIONS = {
   domeSow: {k:'domeSow', l:'Samen eingesetzt', i:'🫘', icon:'germination'},
+  domeCutting: {k:'domeCutting', l:'Stecklinge eingesetzt', i:'🌱', icon:'seedling'},
+  domeRooted: {k:'domeRooted', l:'Bewurzelung erfasst', i:'🌱', icon:'seedling'},
   domeMoisten: {k:'domeMoisten', l:'Befeuchtet', i:'💧', icon:'water'},
   domeAir: {k:'domeAir', l:'Gelüftet', i:'🌬️', icon:'circ'}
 };
@@ -13,10 +19,12 @@ function environmentCount(es = envs()) {
 }
 
 function domeStatus(p) {
+  if (isCuttingDome(get(p.envId))) return 'Im Dome';
   return ({germination:'Samen gesetzt',seedling:'Gekeimt'})[curPhase(p).k] || curPhase(p).l;
 }
 
-function domeCounts(ps) {
+function domeCounts(e, ps = plantsIn(e.id)) {
+  if (isCuttingDome(e)) return ps.length+' Steckling'+(ps.length===1?'':'e');
   return ps.length+' Samen gesetzt'+' · '+ps.filter(domeKeimling).length+' gekeimt';
 }
 
@@ -28,7 +36,18 @@ function domeClimate(e) {
 }
 
 function domeCard(e) {
-  return `<div class="ecard dome-card" data-dome-card="${esc(e.id)}"><button class="ehead" onclick="${invCall('go',{v:'env',id:e.id,tab:'plants'})}">${picsartIcon('germination','🫘')}<div class="grow1"><div class="ename" data-user-text>${esc(e.name)}</div><div class="muted small">${domeCounts(plantsIn(e.id))}</div></div><span class="muted">›</span></button>${domeClimate(e)}</div>`;
+  return `<div class="ecard dome-card" data-dome-card="${esc(e.id)}"><button class="ehead" onclick="${invCall('go',{v:'env',id:e.id,tab:'plants'})}">${picsartIcon('germination','🫘')}<div class="grow1"><div class="ename" data-user-text>${esc(e.name)}</div><div class="muted small">${domeCounts(e)}</div></div><span class="muted">›</span></button>${domeClimate(e)}</div>`;
+}
+
+function nurseryDomeLinks(e, add=false) {
+  const links = cuttingDomesIn(e.id).map(dome=>`<button class="dome-attachment" data-attached-dome="${esc(dome.id)}" onclick="${invCall('go',{v:'env',id:dome.id,tab:'plants'})}">${picsartIcon('seedling','🌱')}<b class="grow1" data-user-text>${esc(dome.name)}</b><span class="muted small">${domeCounts(dome)}</span><span aria-hidden="true">›</span></button>`);
+  if (add&&!links.length) links.push(`<button class="dome-attachment muted" data-add-cutting-dome onclick="${invCall('editDome',null,e.id)}">＋ Stecklingsdome anhängen</button>`);
+  return links.length?`<div class="dome-attachments">${links.join('')}</div>`:'';
+}
+
+function domeMoveAction(e, plantId) {
+  return domeAction(isCuttingDome(e)?'Bewurzelt · aus dem Dome':'Ins Anzuchtzelt umziehen','tent','phase',
+    invCall('editDomeSelection',e.id,'move',plantId),'primary dome-wide');
 }
 
 function domeAction(label, icon, color, call, extra='') {
@@ -40,20 +59,21 @@ function vDome(e) {
   const navigation = tabs([['plants','Pflanzen'],['log','Tagebuch'],['charts','Verlauf'],['gallery','Galerie']],tab);
   const title = head(e.name,'envMenu()');
   if (tab==='charts') return title+`<div class="wrap chart-view">${navigation}${chartDashboard(e)}</div>`;
-  const logs = logsOfEnv(e.id,true), ps = plantsIn(e.id);
+  const logs = logsOfEnv(e.id,true), ps = plantsIn(e.id), cutting = isCuttingDome(e), parent = domeParent(e);
   if (tab==='log') return title+`<div class="wrap">${navigation}${logFilterBar(logs)}${timeline(filterLogs(logs),'env')}</div>`;
   if (tab==='gallery') return title+`<div class="wrap">${navigation}${gallery(photosOf(logs))}</div>`;
   return title+`<div class="wrap dome-view">${navigation}
+    ${parent?`<button class="dome-attachment" onclick="${invCall('go',{v:'env',id:parent.id,tab:'plants'})}">${picsartIcon('tent','⛺')} <span class="muted">Im Anzuchtzelt</span><b data-user-text>${esc(parent.name)}</b></button>`:''}
     <section class="card dome-climate">${domeClimate(e)}</section>
     <div class="dome-actions">
-     ${domeAction('Keimung erfassen','seedling','phase',invCall('editDomeSelection',e.id,'germinate'))}
+     ${cutting?domeAction('Stecklinge einsetzen','seedling','action',invCall('sowDome',e.id)):domeAction('Keimung erfassen','seedling','phase',invCall('editDomeSelection',e.id,'germinate'))}
      ${domeAction('Klima','climate','climate',invCall('quickClimate',e.id))}
-     ${domeAction('Ins Anzuchtzelt umziehen','tent','phase',invCall('editDomeSelection',e.id,'move'),'primary dome-wide')}
-     ${domeAction('Samen einsetzen','germination','action',invCall('sowDome',e.id))}
+     ${domeMoveAction(e)}
+     ${cutting?'':domeAction('Samen einsetzen','germination','action',invCall('sowDome',e.id))}
      ${domeAction('Weitere Aktionen','note','note',invCall('domeMenu',e.id))}
     </div>
-    <h2 class="h2">Pflanzen im Dome</h2>
-    ${ps.length?`<div class="card dome-list">${ps.map(p=>domePlantRow(p)).join('')}</div>`:'<div class="empty">Noch keine Samen eingesetzt.</div>'}
+    <h2 class="h2">${cutting?'Stecklinge im Dome':'Pflanzen im Dome'}</h2>
+    ${ps.length?`<div class="card dome-list">${ps.map(p=>domePlantRow(p)).join('')}</div>`:`<div class="empty">${cutting?'Noch keine Stecklinge im Dome.':'Noch keine Samen eingesetzt.'}</div>`}
   </div>`;
 }
 
@@ -64,31 +84,43 @@ function domePlantRow(p, selecting=false, selected=false) {
     : `<button class="dome-row" onclick="${invCall('go',{v:'plant',id:p.id,tab:'log'})}">${inner}</button>`;
 }
 
-function editDome(e) {
-  const revision = e?.updated;
-  return formSheet(e?'Anzuchtdome bearbeiten':'Anzuchtdome hinzufügen',[
-    {n:'name',l:'Name',d:'Anzuchtdome'},{n:'notes',l:'Notizen · optional',t:'textarea'}
+function editDome(e, nurseryId) {
+  const revision = e?.updated, cutting = !!nurseryId||isCuttingDome(e);
+  const label = cutting?'Stecklingsdome':'Anzuchtdome';
+  return formSheet(label+(e?' bearbeiten':cutting?' anhängen':' hinzufügen'),[
+    {n:'name',l:'Name',d:label},
+    ...(cutting?[{n:'parentEnvId',l:'Anzuchtzelt',t:'select',noEmpty:true,
+      o:domeMoveTargets().map(t=>[t.id,t.name]),d:nurseryId}]:[]),
+    {n:'notes',l:'Notizen · optional',t:'textarea'}
   ],e,async v=>{
     if (!v.name) {toast('Bitte einen Namen eingeben');return false}
-    if (e&&!invCurrent(e.id,revision,'Dieser Anzuchtdome')) return false;
+    if (e&&!invCurrent(e.id,revision,'Dieser Dome')) return false;
+    if (cutting&&!isNurseryEnv(get(v.parentEnvId))) {
+      toast('Bitte ein verfügbares Anzuchtzelt auswählen');return false;
+    }
+    if (cutting&&e&&e.parentEnvId!==v.parentEnvId&&domeParent(e)&&plantsIn(e.id).length) {
+      toast('Bitte die Stecklinge zuerst aus dem Dome nehmen');return false;
+    }
     const record = e?{...get(e.id),...v}:{...v,id:uid(),kind:'dome',type:'env',created:new Date().toISOString()};
+    if (cutting) record.domeMode='cutting';
     await putFormItems([record]);
     if (e) render();
-    else go({v:'env',id:record.id,tab:'plants'});
+    else go({v:'env',id:cutting?record.parentEnvId:record.id,tab:'plants'});
   });
 }
 
 function sowDome(id) {
   if (!isDomeEnv(get(id))) return;
-  const sheet = formSheet('Samen einsetzen',[
+  const cutting = isCuttingDome(get(id)), label = cutting?'Stecklinge':'Samen';
+  const sheet = formSheet(label+' einsetzen',[
     {n:'strain',l:'Sorte',list:'dome-strains'},
     [{n:'count',l:'Anzahl',t:'number',d:1},{n:'date',l:'Datum',t:'date',d:ymd()}],
     {n:'note',l:'Notiz · optional',t:'textarea'}
   ],null,async v=>{
     const env = get(id), count = Number(v.count);
-    if (!isDomeEnv(env)) {toast('Der Anzuchtdome ist nicht mehr verfügbar');return false}
+    if (!isDomeEnv(env)||cutting!==isCuttingDome(env)||cutting&&!domeParent(env)) {toast('Der Dome ist nicht mehr verfügbar oder keinem Anzuchtzelt zugeordnet');return false}
     if (!v.strain || !Number.isInteger(count) || count<1 || count>50 || !validHarvestDate(v.date) || v.date>ymd()) {
-      toast('Bitte Sorte, 1 bis 50 Samen und ein gültiges Datum bis heute eingeben');return false;
+      toast('Bitte Sorte, 1 bis 50 '+label+' und ein gültiges Datum bis heute eingeben');return false;
     }
     const names = new Set(all('plant').map(p=>p.name.toLocaleLowerCase('de')));
     const created = new Date().toISOString(), cultivar = strainByName(v.strain);
@@ -98,10 +130,10 @@ function sowDome(id) {
       let name;
       do {name=strain+' · '+number++} while(names.has(name.toLocaleLowerCase('de')));
       names.add(name.toLocaleLowerCase('de'));
-      return {id:uid(),type:'plant',envId:id,name,strain,breeder:cultivar?.breeder||'',ptype:cultivar?.ptype||'',
-        archived:false,created,phases:{germination:v.date}};
+      return {id:uid(),type:'plant',envId:id,name,strain,breeder:cultivar?.breeder||'',ptype:cutting?'Steckling / Klon':cultivar?.ptype||'',
+        archived:false,created,phases:{[cutting?'seedling':'germination']:v.date}};
     });
-    const log = {id:uid(),type:'log',envId:id,envName:env.name,plantIds:plants.map(p=>p.id),acts:['domeSow'],
+    const log = {id:uid(),type:'log',envId:id,envName:env.name,plantIds:plants.map(p=>p.id),acts:[cutting?'domeCutting':'domeSow'],
       date:domeEntryTime(v.date),note:v.note,photos:[]};
     const newStrain = cultivar?[]:[{id:uid(),type:'strain',name:strain,created}];
     await putFormItems([...newStrain,...plants,log]);
@@ -121,22 +153,24 @@ function domeMoveTargets() {
 function editDomeSelection(id, action, plantId) {
   const e = get(id);
   if (!isDomeEnv(e)) return;
-  const move = action==='move';
+  const move = action==='move', cutting = isCuttingDome(e);
+  if (cutting&&!move) return;
   const candidates = plantsIn(id).filter(p=>move?compatibleWithDome(p):curPhase(p).k==='germination');
   if (!candidates.length) {toast(move?'Keine Pflanzen für den Umzug vorhanden':'Alle Samen sind bereits als gekeimt erfasst');return}
-  const targets = move?domeMoveTargets():[];
+  const parent = domeParent(e);
+  const targets = move?(cutting?(parent?[parent]:[]):domeMoveTargets()):[];
   if (move&&!targets.length) {toast('Bitte zuerst ein Anzuchtzelt anlegen');return}
-  const title = move?'Ins Anzuchtzelt umziehen':'Keimung erfassen';
+  const title = cutting?'Bewurzelte Stecklinge':move?'Ins Anzuchtzelt umziehen':'Keimung erfassen';
   const destination = targets.length===1
     ? `<div class="card row dome-destination">${picsartIcon('tent','⛺')}<div><div class="muted small">Ziel</div><b data-user-text>${esc(targets[0].name)}</b></div></div>`
     : `<label class="field"><span>Anzuchtzelt</span><select name="to"><option value="">Ziel wählen …</option>${targets.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>`;
-  const overlay = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${title}</b><button class="btn primary" data-s>${move?'Umziehen':'Sichern'}</button></div>
+  const overlay = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${title}</b><button class="btn primary" data-s>${cutting?'Bestätigen':move?'Umziehen':'Sichern'}</button></div>
     <div class="sbody"><div class="in dome-selection">
     ${move?destination:`<label class="field"><span>Keimdatum</span><input type="date" name="date" value="${ymd()}" max="${ymd()}"></label>`}
-    <div class="lbl">Pflanzen auswählen</div>
+    <div class="lbl">${cutting?'Bewurzelte Stecklinge auswählen':'Pflanzen auswählen'}</div>
     <div class="card dome-list">${candidates.map(p=>domePlantRow(p,true,p.id===plantId)).join('')}</div>
     <div class="muted small" data-dome-count aria-live="polite"></div>
-    ${move?'<p class="muted small">Fotos, Tagebuch und Phase bleiben bei der Pflanze.</p>':''}</div></div>`);
+    ${cutting?'<p class="muted small">Beim Bestätigen werden die ausgewählten Stecklinge als bewurzelt erfasst und aus dem Dome genommen.</p>':move?'<p class="muted small">Fotos, Tagebuch und Phase bleiben bei der Pflanze.</p>':''}</div></div>`);
   const chosen = () => $$('[name=plant]:checked',overlay).map(input=>input.value);
   const count = () => {
     const n = chosen().length;
@@ -147,7 +181,7 @@ function editDomeSelection(id, action, plantId) {
   $('[data-s]',overlay).onclick=saveAction(overlay,async()=>{
     const source = get(id), selected = chosen().map(get);
     if (!selected.length) {toast('Bitte mindestens eine Pflanze auswählen');return}
-    if (!isDomeEnv(source) || selected.some(p=>!p||p.archived||p.envId!==id||
+    if (!isDomeEnv(source) || cutting!==isCuttingDome(source) || selected.some(p=>!p||p.archived||p.envId!==id||
         !(move?compatibleWithDome(p):curPhase(p).k==='germination'&&!p.phases?.seedling))) {
       toast('Die Pflanzenauswahl hat sich geändert. Bitte neu öffnen');return;
     }
@@ -155,9 +189,10 @@ function editDomeSelection(id, action, plantId) {
     let records, log;
     if (move) {
       const to = targets.length===1?targets[0].id:$('[name=to]',overlay).value;
-      if (!isNurseryEnv(get(to))) {toast('Bitte ein verfügbares Anzuchtzelt als Ziel auswählen');return}
+      if (!isNurseryEnv(get(to))||cutting&&domeParent(source)?.id!==to) {toast('Das Anzuchtzelt hat sich geändert. Bitte neu öffnen');return}
       log = {...plantMoveLog(selected[0],to),plantIds};
-      records = selected.map(p=>({...p,envId:to}));
+      if (cutting) log.acts.push('domeRooted');
+      records = selected.map(p=>({...p,envId:to,...(cutting?{rootedAt:log.date.slice(0,10)}:{})}));
     } else {
       const date = $('[name=date]',overlay).value;
       if (!validHarvestDate(date)||date>ymd()||selected.some(p=>date<plantStart(p))) {
@@ -169,7 +204,7 @@ function editDomeSelection(id, action, plantId) {
     await putFormItems([...records,log]);
     closeOverlay(overlay);
     render();
-    toast(move?'Ins Anzuchtzelt umgezogen':'Keimung erfasst');
+    toast(cutting?'Bewurzelt und aus dem Dome genommen':move?'Ins Anzuchtzelt umgezogen':'Keimung erfasst');
   });
 }
 
