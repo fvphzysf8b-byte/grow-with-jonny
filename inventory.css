@@ -9,7 +9,7 @@
 /* Explicit icon bindings keep inventory and room work distinct from plans/backups. */
 .inventory .tab>.ui-symbol{width:24px;height:24px;margin-right:3px}
 .inventory-title b>.ui-symbol,.room-todo-title b>.ui-symbol{width:28px;height:28px;margin-right:4px}
-.inventory-title span>.ui-symbol,.inventory-places .ui-symbol{width:24px;height:24px;margin-right:4px}
+.inventory-title span>.ui-symbol{width:24px;height:24px;margin-right:4px}
 .room-cats .ui-symbol,.room-suggestions .ui-symbol{width:24px;height:24px;margin-right:3px}
 .page-header:is([data-page=inventory],[data-page=roomTodos]) .header-fact>span>.ui-symbol{width:22px;height:22px;margin-right:4px}
 .product-symbol-field{margin:16px 0}.product-symbol-preview{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 0}.product-symbol-preview>.ui-symbol{width:40px;height:40px}.product-symbol-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-symbol-options .btn{min-height:60px;white-space:normal;text-align:left}.product-symbol-options .ui-symbol{width:30px;height:30px}

@@ -8,7 +8,7 @@ const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tests = [];
 const test = (name, run) => { if (!process.env.TEST_FILTER || name.includes(process.env.TEST_FILTER)) tests.push({ name, run }); };
 let browser;
-async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId } = {}) {
+async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId, startErrors = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, hasTouch, ...(timezoneId ? { timezoneId } : {}) });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -39,7 +39,7 @@ async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId } 
       render();
     });
     await run(page, context);
-    assert.deepEqual(errors, [], 'Keine unbehandelten Browserfehler');
+    if (!startErrors) assert.deepEqual(errors, [], 'Keine unbehandelten Browserfehler');
   } finally { await context.close(); }
 }
 
@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -210,7 +210,7 @@ test('Service worker keeps a valid offline page after an HTTP error', async () =
   const listeners = {}; const writes = [];
   const fallback = new Response('offline app', { status: 200 });
   const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
-  const context = { self: worker, URL, Promise, caches: { open: async () => ({ put: async (...args) => writes.push(args) }), match: async () => fallback }, fetch: async () => new Response('Service unavailable', { status: 503 }) };
+  const context = { self: worker, URL, Promise, caches: { open: async () => ({ put: async (...args) => writes.push(args), match: async () => undefined }), match: async () => fallback }, fetch: async () => new Response('Service unavailable', { status: 503 }) };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), context);
   let response;
   listeners.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://jonny.test/' }, respondWith: p => response = p });
@@ -222,6 +222,93 @@ test('Service worker keeps a valid offline page after an HTTP error', async () =
   assert.equal(await response, fallback);
 });
 
+test('Update 1.0.73: page and modules always belong to the same build', async () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), build = html.match(/const APP_BUILD=(\d+)/)[1];
+  const files = [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"/]+\.(?:js|css))(\?v=\d+)?"/g)];
+  assert.ok(files.length > 20);
+  for (const [, file, version] of files) { assert.equal(version, '?v=' + build, file + ' braucht die Build-Nummer'); assert.ok(sw.includes(`"./${file}"`), file + ' fehlt offline'); }
+  const listeners = {}, writes = [], stored = { './mixing.js': 'altes Modul', './index.html': 'alte Seite' };
+  let online = true;
+  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
+  const page = v => new Response(`<script src="mixing.js?v=${v}"></script>`), next = Number(build) + 1;
+  let served = page(build);
+  vm.runInNewContext(sw, { self: worker, URL, Response, caches: { open: async () => ({ match: async key => stored[key], put: async key => writes.push(key) }), match: async () => undefined }, fetch: async r => { if (!online) throw new Error('offline'); return r.mode === 'navigate' ? served : new Response('vom Server'); } });
+  const load = async (url, mode) => { let result; listeners.fetch({ request: { method: 'GET', mode, url: 'https://jonny.test/app/' + url }, respondWith: p => result = p }); const r = await result; await new Promise(done => setTimeout(done, 20)); return r; };
+  assert.equal(await load('mixing.js?v=' + build), 'altes Modul', 'Gleicher Stand: ohne Netz aus dem Cache');
+  assert.equal(await (await load('mixing.js?v=' + next)).text(), 'vom Server', 'Neuere Seite bekommt nie ein altes Modul');
+  await load('', 'navigate'); assert.deepEqual(writes, ['./index.html']);
+  served = page(next); await load('', 'navigate'); assert.equal(writes.length, 1, 'Eine neuere Seite nicht neben die alten Module legen');
+  online = false;
+  assert.equal(await load('mixing.js?v=' + next), 'altes Modul'); assert.equal(await load('', 'navigate'), 'alte Seite');
+});
+test('Update 1.0.73: a failed start reloads once and then explains itself', () => isolated(async (page, context) => {
+  await context.route('**/maintenance.js*', route => route.abort());
+  await page.goto('http://jonny.test/').catch(() => {});
+  await page.locator('.start-problem').waitFor({ timeout: 12000 });
+  assert.match(await page.locator('.start-problem').innerText(), /Deine Daten sind noch da/);
+  await context.unroute('**/maintenance.js*');
+  await page.locator('.start-problem button').click(); await page.locator('.tabbar').waitFor();
+  assert.equal(await page.evaluate(() => get('a').name), 'Zelt A');
+}, { startErrors: true }));
+test('Tiefenprüfung 1.0.73: saving waits for photos that are still being processed', () => isolated(async page => {
+  const files = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 20; const real = shrink; window.shrink = async (...a) => { await new Promise(r => setTimeout(r, 120)); return real(...a); }; return c.toDataURL('image/png').split(',')[1]; });
+  const pick = n => page.locator('.overlay #phs input[type=file]').setInputFiles(Array.from({ length: n }, (_, i) => ({ name: i + '.png', mimeType: 'image/png', buffer: Buffer.from(files, 'base64') })));
+  const stored = () => page.evaluate(async () => (await req('photos', 'readonly', s => s.getAllKeys())).length);
+  await page.evaluate(() => editLog({ envId: 'a', acts: [] })); await pick(4); await page.locator('.overlay [name=note]').fill('Vier Fotos'); await saveSheet(page);
+  assert.deepEqual(await page.evaluate(async () => { const l = all('log').find(l => l.note === 'Vier Fotos'); return [l.photos.length, (await req('items', 'readonly', s => s.get(l.id))).photos.length]; }), [4, 4], 'Alle gewählten Fotos gehören zum Eintrag');
+  assert.equal(await stored(), 4);
+  await page.evaluate(() => editLog({ envId: 'a', acts: [] })); await pick(3); await page.waitForTimeout(150); await page.locator('.overlay [data-x]').click(); await page.waitForTimeout(500);
+  assert.equal(await stored(), 4, 'Nach dem Abbrechen bleibt kein Foto zurück');
+}));
+test('Tiefenprüfung 1.0.73: cloud data does not interrupt typing', () => isolated(async page => {
+  await page.evaluate(() => go({ v: 'inventory', tab: 'stock' }));
+  const field = page.locator('[data-inventory-search]'); await field.click(); await page.keyboard.type('Co');
+  await page.evaluate(async () => { await localPut({ id: 'neu', type: 'stockProduct', name: 'Coco neu', unit: 'Stück', updated: 5 }); renderCloud(); });
+  await page.keyboard.type('co'); assert.equal(await field.inputValue(), 'Coco'); assert.ok(await field.evaluate(n => n === document.activeElement));
+  await page.evaluate(() => { go({ v: 'addon', id: 'x' }); });
+  await page.evaluate(async () => { await put({ id: 'z', type: 'addon', name: 'Zusatz', interval: 7, tank: 40, phases: [], options: [{ name: 'A', dose: 2 }] }); go({ v: 'addon', id: 'z' }); });
+  const calc = page.locator('.calcrow input'); await calc.click(); await calc.fill('2');
+  await page.evaluate(async () => { await localPut({ ...get('z'), name: 'Vom anderen Gerät' }); renderCloud(); });
+  await page.keyboard.type('5'); assert.equal(await calc.inputValue(), '25'); await page.keyboard.press('Tab');
+  await page.locator('.header-title:has-text("Vom anderen Gerät")').waitFor(); assert.equal(await page.evaluate(() => calcL()), 25);
+}));
+test('Tiefenprüfung 1.0.73: a changed light date shows the setting of that day', () => isolated(async page => {
+  await page.evaluate(async () => { const lamp = { id: 'l', name: 'LED', maxWatt: 720, dimmable: true, percent: 100, enabled: true, started: '', measuredWatt: null }; await put({ ...get('a'), lamps: [lamp], lightingBase: [lamp] }); await putFormItems(lightingRecords(get('a'), [{ ...lamp, percent: 60 }], addDays(ymd(), -3) + 'T10:00', [], '')); editLighting('a'); });
+  const percent = page.locator('.overlay [data-lamp-percent]'), date = page.locator('.overlay [data-light-date]'), day = n => page.evaluate(n => addDays(ymd(), n) + 'T10:00', n);
+  assert.equal(await percent.inputValue(), '60'); await date.fill(await day(-10)); await date.dispatchEvent('change'); assert.equal(await percent.inputValue(), '100', 'Damals galten 100 %');
+  await percent.fill('80'); await date.fill(await day(-1)); await date.dispatchEvent('change'); assert.equal(await percent.inputValue(), '80', 'Eigene Eingaben bleiben stehen');
+}));
+test('Tiefenprüfung 1.0.73: deleting a plant or tent is all or nothing', () => isolated(async page => {
+  await page.evaluate(async () => { const photo = await putPhoto(new Blob(['x'], { type: 'image/jpeg' })); await put({ id: 'only', type: 'log', envId: 'a', plantIds: ['plant'], date: nowLocal(), acts: [], note: 'Nur diese', photos: [photo] }); await put({ id: 'climate', type: 'log', envId: 'b', plantIds: [], date: nowLocal(), acts: ['env'], env: { temp: 22, rh: 50 }, photos: [] }); await put({ id: 'tb', type: 'task', title: 'Prüfen', envId: 'b', due: ymd(), done: false }); window.kept = photo; window.realSave = putFormItems; });
+  const remove = async route => { await page.evaluate(route => { go(route); (route.v === 'env' ? envMenu : plantMenu)(); }, route); await page.locator('.dlgbg [data-k=del]').click(); await answerDialog(page, 'ok'); };
+  await page.evaluate(() => { window.putFormItems = async () => { throw new Error('voll'); }; });
+  await remove({ v: 'plant', id: 'plant', tab: 'log' }); await page.locator('.toast:has-text("Speichern fehlgeschlagen")').waitFor();
+  assert.deepEqual(await page.evaluate(async () => [!!get('plant'), get('only').plantIds, !!(await getPhoto(kept))]), [true, ['plant'], true]);
+  await remove({ v: 'env', id: 'b', tab: 'plants' }); await page.waitForTimeout(50); assert.deepEqual(await page.evaluate(() => [!!get('b'), !!get('climate'), get('tb').envId]), [true, true, 'b']);
+  await page.evaluate(() => { window.putFormItems = realSave; });
+  await remove({ v: 'plant', id: 'plant', tab: 'log' }); await page.waitForFunction(() => !get('plant')); await page.waitForTimeout(50);
+  assert.deepEqual(await page.evaluate(async () => [!!get('only'), !!get('log'), !!(await req('photos', 'readonly', s => s.get(kept)))]), [false, false, false]);
+  await remove({ v: 'env', id: 'b', tab: 'plants' }); await page.waitForFunction(() => !get('b')); assert.deepEqual(await page.evaluate(() => [!!get('climate'), get('tb').envId]), [false, null]);
+}));
+test('Tiefenprüfung 1.0.73: add-on plans from creation to deletion', () => isolated(async page => {
+  await page.evaluate(() => { go({ v: 'plans' }); editAddon(); });
+  await page.locator('.overlay [name=aname]').fill('Wurzelbooster'); await page.locator('.overlay [data-s]').click(); await page.locator('.toast:has-text("mindestens ein Produkt")').waitFor();
+  await page.locator('.overlay [name=oname]').fill('A'); await page.locator('.overlay [name=odose]').fill('2.5'); await page.locator('.overlay [data-addo]').click(); await page.locator('.overlay [data-rmo]').nth(1).click(); await page.locator('.overlay [data-ph=flower]').click(); await saveSheet(page);
+  const id = await page.evaluate(() => R.id); assert.deepEqual(await page.evaluate(id => [get(id).options, get(id).phases], id), [[{ name: 'A', dose: 2.5 }], ['seedling', 'veg']]);
+  await page.locator('.chips .chip:has-text("Zelt A")').click(); assert.equal(await page.evaluate(id => get('a').addonIds.includes(id) && addonStatus(get('a'), get(id)).due, id), true);
+  await page.evaluate(() => { addonMenu(); }); await page.locator('.dlgbg [data-k=del]').click(); await answerDialog(page, 'ok');
+  assert.deepEqual(await page.evaluate(id => [!!get(id), get('a').addonIds, R.v], id), [false, [], 'plans']);
+}));
+test('Tiefenprüfung 1.0.73: calendar years, colour mode and strain library', () => isolated(async page => {
+  await page.evaluate(() => { go({ v: 'cal' }); R.month = '2026-12'; render(); });
+  await page.getByLabel('Nächster Monat').click(); assert.match(await page.locator('.calhead').innerText(), /Januar 2027/); await page.getByLabel('Vorheriger Monat').click(); assert.match(await page.locator('.calhead').innerText(), /Dezember 2026/);
+  await page.emulateMedia({ colorScheme: 'light' }); await page.evaluate(() => setTheme('auto')); const mode = () => page.evaluate(() => document.documentElement.dataset.theme);
+  assert.equal(await mode(), 'light'); await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await page.evaluate(async () => { await put({ ...get('plant'), strain: ' Northern Lights ' }); await put({ ...get('jar'), strain: 'northern lights' }); go({ v: 'strains' }); importStrains(); });
+  assert.deepEqual(await page.evaluate(() => strains().map(s => s.name)), ['Northern Lights'], 'Groß- und Kleinschreibung ergibt eine Sorte');
+  await page.evaluate(() => editStrain(strains()[0])); await page.locator('.overlay [name=name]').fill('NL 5'); await saveSheet(page); assert.deepEqual(await page.evaluate(() => [get('plant').strain, get('jar').strain]), ['NL 5', 'NL 5']);
+  await page.evaluate(() => editStrain(strains()[0])); await page.locator('.overlay [data-delst]').click(); await answerDialog(page, 'ok'); assert.deepEqual(await page.evaluate(() => [strains().length, get('plant').strain]), [0, 'NL 5']);
+}));
 test('Tagebuch und Galerie laden seitenweise nach', () => isolated(async page => {
   await page.evaluate(async () => {
     for (let i = 0; i < 150; i++) await put({ id: 'big' + i, type: 'log', envId: 'a', plantIds: ['plant'], date: addDays(ymd(), -i) + 'T08:00', acts: [], note: 'E' + i, photos: [] });
@@ -1811,7 +1898,7 @@ test('Code-Prüfung 09.12: Bearbeiten erhält alte Plan-/Phasendaten, Löschen f
  await page.locator('.overlay [data-light-note]').fill('Zweite Lampe');await saveSheet(page);
  assert.equal(await page.evaluate(()=>get('lt').done),true);assert.ok(await page.evaluate(()=>all('log').some(l=>l.lighting&&l.note==='Zweite Lampe')));
  await page.evaluate(async()=>{await put({id:'tp',type:'plant',name:'Kurz',envId:'a',phases:{veg:ymd()}});await put({id:'tk',type:'task',title:'Kontrolle',act:'inspect',envId:'a',plantIds:['tp'],due:ymd(),done:false});go({v:'plant',id:'tp',tab:'log'})});
- await page.evaluate(()=>{plantMenu()});await page.locator('.dlgbg [data-k=del]').click();await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
+ await page.evaluate(()=>{plantMenu()});await page.locator('.dlgbg [data-k=del]').click();await page.locator('.dlgbg [data-k=ok]').click();await page.waitForFunction(()=>!get('tp'));
  assert.equal(await page.evaluate(()=>get('tk').plantIds),null,'Erinnerung verweist nicht mehr auf gelöschte Pflanze');
  await page.evaluate(()=>{const e=get('a');e.lamps=[{id:'l1',name:'LED 720',maxWatt:720,dimmable:true,percent:null,enabled:true,started:'',measuredWatt:null}];put(e);editLighting('a')});
  const range=page.locator('.overlay [data-lamp-range]').first();assert.equal(await range.getAttribute('data-unset'),'','Offene Dimmung erkennbar');await page.locator('.overlay [data-lamp-unset]').waitFor();

@@ -242,7 +242,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Je Grow-/Blütezelt (ohne Anzucht und Trockenzelte) nach drei beendeten Runs an den Wechsel des Aktivkohle-Granulats erinnern (Nutzer tauscht nur das Granulat, nicht den Filter). Ein Run endet erst beim Umzug der letzten blühenden Pflanze ins Trockenzelt; vegetative Pflanzen dürfen im Herkunftszelt bleiben. Teil-Ernten und „Im Zelt lassen“ zählen nicht.
 - Run-Ende als `tentRun` mit stabiler fortlaufender Nummer/ID pro Herkunftszelt atomar mit der Ernte speichern. Gleichzeitige Abschlüsse desselben Runs auf zwei Geräten erhalten dieselbe Nummer. Tagebuchlöschungen löschen keine physische Wartungshistorie. Keine alten Runs aus unvollständiger Historie erfinden. Bisherige Anzahl manuell einstellen; bestätigten Filterwechsel datiert als `filterService` speichern und neue Zählung ab diesem Stand beginnen.
 - Fälligkeit in Heute-Aufgaben und im Zelt anzeigen, Zähler/Wechselhistorie unter Ausrüstung. Bestellliste vom Filterbereich aus erreichbar. Eine Erinnerung öffnet die Wechselbestätigung; erst Speichern setzt den Zähler zurück.
-- `maintenance.js` und `storage.js` im Offline-Shell mitliefern.
+- `maintenance.js` im Offline-Shell mitliefern.
 
 ## Growraum-To-dos (13.12.2026)
 - Growraum-Logbuch unter den Growraum-To-dos: `roomLog`, unabhängig von Pflanzen-/Zelttagebüchern. Abhaken schreibt Aufgabe und datierten Logbuch-Snapshot atomar; stabile ID `room-log:<todoId>:<roomLogCycle>` verhindert doppelte Abschlüsse derselben Runde. Wiederöffnen kennzeichnet den zugehörigen Eintrag als „Zurückgenommen“, erneutes Erledigen beginnt eine neue Runde. Titel/Notizen späterer Aufgabenänderungen schreiben die Historie nicht um.
@@ -265,7 +265,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - In `stock-editor.js` Artikelname, freie Einheit/Kategorie, aktueller Gesamtbestand, Mindestbestand, Notiz und Symbol zusammen bearbeiten. Auch Anfangsbestand beim Anlegen. Preise bleiben über die stabile Produkt-ID zugeordnet. Reversible Artikel-Archivierung, Kategorie- und Suchfilter. Keine echten Lagerartikel löschen.
 - Mengen-/Stammänderungen atomar über `putFormItems` speichern, veraltete Stamm- und Bestandsstände ablehnen. Bei Einheitenwechsel neue eindeutige `stockRevision` am Produkt und eine bestätigte Anfangsbuchung mit derselben Revision; nur Bewegungen der aktiven Revision zählen. Alte Buchungen behalten Einheit und Revision, `stockUnitHistory` dokumentiert ältere Einheiten. Keine Zahlen verschiedener Einheiten addieren.
 - ml/L und g/kg im Formular als Vorschlag umrechnen; bei inkompatiblen Einheiten müssen Bestand und gegebenenfalls Mindestbestand neu eingegeben werden. Einheitenwechsel nicht auf alte Preise oder Kauf-Snapshots übertragen. Jede neue Buchung speichert ihre Einheit und `stockRevision`. Offene Verbrauchs-/Wareneingangs-/Granulatformulare bei zwischenzeitlichem Einheitenwechsel ablehnen.
-- `storage.js` ist nur noch eine lesende Kompatibilitätsschicht für alte Metadaten/Links; keine festen Regale oder Platzformulare mehr. `stock-editor.js` offline mitliefern.
+- Keine festen Regale oder Platzformulare mehr (die leere Übergangsdatei `storage.js` ist seit 1.0.73 entfernt, alte `stockPlace`-Datensätze bleiben erhalten). `stock-editor.js` offline mitliefern.
 
 ## Growraum-To-dos: Übersicht und Material (13.12.2026)
 - Nutzer wählte Gruppen/Filter, Material auf die Bestellliste und kompakte Zeilen; **keine Teilschritte** und keine Wiederholung bauen.
