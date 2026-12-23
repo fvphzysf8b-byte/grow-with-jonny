@@ -1,6 +1,7 @@
 /* Wissen: fest mitgelieferte Artikel, ohne gespeicherte Datensätze. Annahmen und Rechenweg stehen in docs/duengervergleich.md.
    Neuer Artikel: Eintrag in KNOWLEDGE ergänzen. Vorhandene Seiten der App werden über KNOWLEDGE_PAGES verlinkt, nicht kopiert. */
 const KNOWLEDGE = [
+  {id: 'mischen', group: 'Düngen', icon: 'feed', title: 'Nährlösung mischen', teaser: 'Reihenfolge, Drain-EC messen und Töpfe spülen.', body: mixingArticle},
   {id: 'duengervergleich', group: 'Düngen', icon: 'feed', title: 'Düngervergleich', teaser: 'Peters, Athena und Hakaphos: Kosten, Nährstoffe und Empfehlung.', body: fertilizerArticle},
 ];
 const KNOWLEDGE_PAGES = [

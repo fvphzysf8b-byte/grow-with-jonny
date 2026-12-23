@@ -21,7 +21,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser). Neue Dünge-Einträge sind vorbelegt mit **Ausgangs-EC 500** und **pH 5,8** (`DEF_ECIN`, `DEF_PH`), auch bei Erinnerungen/Sofortmaßnahmen.
 - Reiter im Zelt bleiben farbig gefüllt (Nutzer wollte sie **nicht** neutral).
 - Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
-- Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt).
+- Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt, bleibt Standard). Auf Wunsch des Nutzers (23.12.2026) lässt sich die Stufe am Zelt und in „Plan wählen“ selbst wählen und jederzeit ändern (`env.stageChoice`). Die Auswahl gilt für diesen Plan und diese Pflanzen bis zur nächsten Phase, danach wieder nach Datum. Phasendaten der Pflanzen ändert sie nicht.
+- Im Dünge-Eintrag folgen unveränderte Mengen der gewählten Stufe. Von Hand geänderte und bereits gespeicherte Mengen bleiben stehen, bis „Mengen laut Plan übernehmen“ gedrückt wird.
 - Mengen werden für den Tank und in einer umrechenbaren zweiten Spalte (Standard 10 L) angezeigt.
 - **Zusatzpläne** (`type:'addon'`, `env.addonIds`): eigenständig, mit Grundplan kombinierbar; Rhythmus (z. B. 1× pro Woche), Produkte entweder–oder, Dosis ml/L, Fälligkeit aus letzter Gabe. Enzyme (CANNAZYM **oder** HESI PowerZyme, 1× pro Woche) gehören hierhin, **nicht** in den Athena-Plan.
 - Feste Zusätze im Grundplan (`plan.additives`) nur für Produkte, die bei **jeder** Gabe dazukommen; vom Stärke-Regler nicht skaliert.
@@ -377,3 +378,13 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter **plus Eisenchelat** ersetzen. Core enthält Eisen und Spurenelemente, Kalksalpeter nicht; diesen Hinweis nie weglassen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
 - Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
 - Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.
+
+## Mischanleitung und Drain-EC (23.12.2026)
+- Nutzerwunsch: „Anleitung zum mischen in die App einfügen“ und die Kurskorrektur (hoher Drain-EC, Umstellung auf den Plan) in die App einarbeiten. Alles in `mixing.js`/`mixing.css`, Quellen und Rechenweg in `docs/mischanleitung.md`.
+- Schritte, Gramm und Ziel-EC kommen aus dem Düngeplan samt Stärke des Zelts, nie eigene Mengen in der Anleitung pflegen. Reihenfolge: Wasser, pH-Minus bis etwa pH 6, Grunddünger, Bittersalz, Calcium (Core/Kalksalpeter) zuletzt, auffüllen, EC, Zusätze, pH. Häkchen liegen nur auf dem Gerät und gelten 12 Stunden.
+- Drain-EC gegen den EC der letzten normalen Gabe: 500–1500 darüber „etwas hoch“, mehr als 1500 „spülen“ (Richtwerte aus den Plänen, `DRAIN_RAISED`, `DRAIN_FLUSH`). Fehlt der gemessene EC einer Gabe, zählt ihr Ziel laut Plan (`feedEc`). Nur Einträge der letzten 14 Tage, Umtopfen setzt zurück, bei Umzug folgt der Wert der Pflanze.
+- Am Zelt steht nur der nächste Schritt mit höchstens **einem** Knopf (`drainBox`). Ist Spülen nötig, rücken die Planmengen als „Nach dem Spülen laut Plan“ in den Hintergrund und der Knopf „Mischanleitung“ entfällt. Auf der Übersichtskarte nur „Spülen nötig“.
+- Spülen ist ein Dünge-Eintrag mit `mixName` „Spülmischung“ (4 g Bittersalz, 12 g Core auf 40 L), ohne Planstufe und unabhängig vom Prozentregler. „Wie zuletzt“ wiederholt nie eine Spülung. Solange gespült werden muss, öffnet eine Dünge-Erinnerung das Formular mit dem Hinweis, statt die normale Gabe still zu buchen.
+- Die Spülmenge ist geschätzt und steht als Spanne da. Entscheidend ist der gemessene Drain-EC.
+- Sanfter Einstieg (`planPace`): nach einer Umstellung höchstens 85 % und nur etwa 100 µS/cm über der letzten Gabe, größere Sprünge findet der Nutzer zu hoch. Nach zwei Gaben mit dieser Stärke schlägt das Zelt den nächsten Schritt vor (höchstens 150 mehr), ab 85 % entscheidet der Nutzer. Kein Vorschlag zum Erhöhen bei hohem Drain-EC, nach eigenem Absenken oder wo der Plan selbst schwächer wird.
+- Plan, Stufe und Stärke stellt nur der Nutzer ein, die App schlägt höchstens vor.
