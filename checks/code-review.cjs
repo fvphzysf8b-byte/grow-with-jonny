@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -2421,6 +2421,44 @@ test('Growroom: backup, cloud rows and completed status retain independent room 
  const download=page.waitForEvent('download');await page.evaluate(()=>exportData());const data=JSON.parse(fs.readFileSync(await(await download).path(),'utf8'));assert.ok(data.items.some(x=>x.type==='roomTodo'&&x.done));
  await page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json',{type:'application/json'}));},JSON.stringify(data));await page.locator('.dlgbg [data-k=ok]').click();await page.evaluate(()=>window.importPromise);assert.equal(await page.evaluate(()=>get('room').done),true);
  await page.evaluate(()=>applyRow({id:'another-room',type:'roomTodo',data:{id:'another-room',type:'roomTodo',title:'Abluft montieren',done:false,updated:Date.now()},deleted:false}));assert.equal(await page.evaluate(()=>roomTodos().length),2);
+}));
+test('Growroom 1.0.65: suggestions follow flower target, equipment, room climate and own rhythm',()=>isolated(async page=>{
+ const keys=()=>page.evaluate(()=>roomHints().map(h=>h.key));
+ await page.evaluate(()=>go({v:'roomTodos'}));assert.deepEqual(await keys(),[]);assert.equal(await page.locator('.room-hints').count(),0);
+ await page.evaluate(async()=>{const T=ymd(),done=(id,title,back,extra={})=>({id,type:'roomLog',title,category:'Ordnung',date:addDays(T,-back)+'T10:00',...extra});
+  await putFormItems([{id:'bloom',type:'plant',name:'Blüte',envId:'b',flowerDays:60,phases:{flower:addDays(T,-52)}},{id:'hang',type:'plant',name:'Hängt',envId:'dry',phases:{drying:addDays(T,-3)}},
+   {id:'pen',type:'roomEquipment',category:'meter',name:'pH-Stift'},{id:'old-cal',...done('old-cal','pH-Stift kalibriert',31)},
+   {id:'rc1',type:'roomClimate',date:addDays(T,-1)+'T10:00',temp:24,rh:63},{id:'rc2',type:'roomClimate',date:addDays(T,-2)+'T10:00',temp:24,rh:61},
+   done('t1','Aufräumen',40),done('t2','aufräumen ',30),done('t3','Aufräumen',20),done('x1','Sortieren',30),done('x2','Sortieren',20),done('y','Aufräumen',1,{cancelled:true})]);render()});
+ assert.deepEqual(await keys(),['harvest:b:'+await page.evaluate(()=>addDays(ymd(),-52)),'climate','equipment:meter','rhythm:aufräumen']);
+ assert.equal(await page.locator('.room-hint:visible').count(),2);await page.locator('.room-hints summary').click();const text=await page.locator('.room-hints').innerText();assert.match(text,/Zelt B: Blüteziel ca\..*Im Trockenzelt hängt noch 1 Pflanze/);assert.match(text,/zuletzt 63 % Luftfeuchte/);assert.match(text,/Zuletzt vor 31 Tagen, Richtwert etwa alle 30 Tage/);
+ assert.match(await page.locator('[data-room-hint="rhythm:aufräumen"]').innerText(),/Zuletzt vor 20 Tagen, bei dir sonst etwa alle 10 Tage/);
+ assert.equal(await page.evaluate(()=>roomTodos().length),0,'Vorschläge legen nichts an');
+ await page.evaluate(()=>putFormItems([{id:'clean',type:'task',title:CLEAN_TITLE,act:'clean',envId:'dry',done:false}]));assert.ok(!(await keys())[0].startsWith('harvest'),'offene Zeltreinigung nicht doppelt vorschlagen');
+}));
+test('Growroom 1.0.65: suggestions become a todo, a log entry or stay hidden',()=>isolated(async page=>{
+ const keys=()=>page.evaluate(()=>roomHints().map(h=>h.key)),hint=key=>page.locator(`[data-room-hint="${key}"]`);
+ await page.evaluate(async()=>{await putFormItems([...['meter','airPurifier','dehum'].map(c=>({id:'eq-'+c,type:'roomEquipment',category:c,name:c}))]);go({v:'roomTodos'})});
+ assert.deepEqual(await keys(),['equipment:meter','equipment:airPurifier','equipment:dehum']);
+ await hint('equipment:meter').locator('[data-hint-plan]').click();assert.equal(await page.locator('.overlay [name=due]').inputValue(),await page.evaluate(()=>ymd()));await page.locator('.overlay [data-x]').click();assert.equal((await keys()).length,3);
+ await hint('equipment:meter').locator('[data-hint-plan]').click();await page.locator('.overlay [name=title]').fill('Stifte prüfen');await saveSheet(page);assert.deepEqual(await keys(),['equipment:airPurifier','equipment:dehum']);
+ await page.locator('[data-room-id] .chk').click();await page.waitForFunction(()=>roomTodos()[0].done);assert.deepEqual(await keys(),['equipment:airPurifier','equipment:dehum'],'erledigt zählt trotz geändertem Titel');
+ await hint('equipment:airPurifier').locator('[data-hint-done]').click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Raumluftfilter reinigen');assert.equal(await page.locator('.room-log-actions').count(),0);
+ await page.getByRole('button',{name:'Vor 3 Tagen',exact:true}).click();await saveSheet(page);assert.deepEqual(await keys(),['equipment:dehum']);
+ assert.equal(await page.evaluate(()=>all('roomLog').find(l=>l.source==='manual').date.slice(0,10)===addDays(ymd(),-3)),true);
+ await hint('equipment:dehum').locator('[data-hint-hide]').click();await page.locator('[data-hints-restore]').waitFor();assert.deepEqual(await keys(),[]);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(await keys(),[]);await page.evaluate(()=>go({v:'roomTodos'}));
+ await page.locator('[data-hints-restore]').click();await hint('equipment:dehum').waitFor();
+}));
+test('Growroom 1.0.65: past and frequent actions can be logged with a few taps',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([1,2].map(n=>({id:'w'+n,type:'roomLog',title:'Boden <b>wischen</b>',category:'Reinigung',date:addDays(ymd(),-n)+'T09:00'})));go({v:'roomTodos'})});
+ await page.locator('[data-room-log-add]').click();await page.locator('.room-log-actions .chip',{hasText:'Messgeräte kalibrieren'}).click();assert.equal(await page.locator('.overlay [name=category]').inputValue(),'Messgeräte');const first=page.locator('.room-log-actions .chip').first();assert.match(await first.innerText(),/Boden <b>wischen<\/b>/);await first.click();
+ assert.equal(await page.locator('.overlay [name=category]').inputValue(),'Reinigung');await page.getByRole('button',{name:'Vor 1 Woche',exact:true}).click();await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('roomLog').filter(l=>l.title==='Boden <b>wischen</b>'&&l.date.slice(0,10)===addDays(ymd(),-7)).length),1);assert.equal(await page.evaluate(()=>roomTodos().length),0);
+ await page.evaluate(()=>editRoomLog('w1'));assert.equal(await page.locator('.room-log-days,.room-log-actions').count(),0);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems(['meter','airPurifier','dehum'].map(c=>({id:'eq-'+c,type:'roomEquipment',category:c,name:c}))));
+ for(const width of [320,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'roomTodos'})},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.room-hint-actions .btn')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.offsetHeight>=44)),`${width} ${theme}`)}
 }));
 test('Growroom 13.12: Gruppen, Bereichsfilter, kompakte Heute-Zeile und Material auf die Bestellliste',()=>isolated(async page=>{
  await page.evaluate(async()=>{const T=[['r-late','Abluft montieren','Montage',addDays(ymd(),-2),'Lange Notiz','Schlauch 125 mm\nSchellen'],['r-today','Aufräumen','Ordnung',ymd(),'',''],['r-week','Wanne putzen','Reinigung',addDays(ymd(),5),'',''],['r-later','Regal montieren','Montage',addDays(ymd(),20),'',''],['r-none','Kabel sortieren','Ordnung',null,'','']];

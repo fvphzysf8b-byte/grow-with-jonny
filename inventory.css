@@ -23,3 +23,15 @@
 .inventory-search+.btn.block{margin-top:12px}.inventory-actions .btn:nth-child(3){flex-basis:100%}
 .general-stock-card .inventory-actions .btn{padding-inline:8px}
 @media(max-width:360px){.general-stock-card .inventory-actions .btn{flex-direction:column;gap:2px}}
+
+/* Context suggestions and one-tap log entries for room work. */
+.room-hints{margin:14px 0 18px}.room-hints>.h2{margin:0 4px 8px}.room-hints>.card{padding:4px 14px}
+.room-hint{padding:12px 0}.room-hint+.room-hint,.room-hints details{border-top:1px solid var(--line)}
+.room-hint>.row{align-items:flex-start;gap:10px}.room-hint>.row>.ui-symbol{width:28px;height:28px;flex:none}
+.room-hint .grow1{min-width:0;overflow-wrap:anywhere}.room-hint .grow1 b,.room-hint .grow1 span{display:block}.room-hint .grow1 b{font-size:16px}.room-hint .grow1 span{margin-top:3px;line-height:1.45}
+.room-hint-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.room-hint-actions .btn{min-height:44px;padding:8px 4px;font-size:13px}
+.room-hints summary{min-height:44px;padding:12px 0;cursor:pointer;font-weight:650}
+.room-hints-restore{min-height:44px;padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
+.room-log-actions,.room-log-days{flex-wrap:wrap;margin:0 0 14px}.room-log-actions .chip,.room-log-days .chip{min-height:44px}.room-log-actions .ui-symbol{width:24px;height:24px;margin-right:3px}
+.room-log-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.room-log-links .btn{min-height:48px;padding:8px 6px;font-size:14px}
+@media(min-width:700px){.room-hint-actions{max-width:480px;margin-left:38px}}

@@ -346,3 +346,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Bleibt die App offen, aktualisiert sie sich bei Tageswechsel und Lichtwechsel selbst (`refreshClock`), nie während einer Eingabe.
 - Unbrauchbare Datensätze (Eintrag ohne Datum, Sorte ohne Namen) werden beim Start, Import und Sync übersprungen (`usableRecord`), nicht gelöscht.
 - Zwei-Geräte-Tests nutzen die nachgebaute Cloud in `checks/cloud-sim.cjs`.
+
+## Growraum: passende Vorschläge und Aktionen eintragen (23.12.2026)
+- Nutzer hat bestätigt: Die App schlägt Growraum-Aufgaben aus vorhandenen Daten vor („Passt gerade“ im Reiter „Offen“, `room-hints.js`). Vorschläge werden bei jeder Anzeige berechnet; gespeichert wird erst nach „Sichern“ im Aufgaben- oder Logbuch-Formular. Nicht in Heute, Kalender oder den Kennzahlen zeigen, solange sie nur Vorschläge sind.
+- Quellen: Blüteziel in höchstens 10 Tagen oder erreicht (Trockenzelt vorbereiten, mit Hinweis auf noch hängende Pflanzen), zwei Raumklima-Messungen der letzten 3 Tage über dem Blüte-Zielbereich (`TARGET.flower`), Growraum-Ausrüstung (Messgeräte, Raumluftfilter, Entfeuchter; Richtwert 30 Tage) und der eigene Rhythmus aus dem Logbuch (ab drei verschiedenen Tagen, mittlerer Abstand). Der eigene Rhythmus geht dem Richtwert vor.
+- Reinigung nach der Ernte **nicht** vorschlagen: Dafür legt das Ernten bereits die Zelt-Erinnerung „Gründliche Reinigung“ an. Granulat und Nachkaufen stehen ebenfalls schon in Heute.
+- Aufgaben und Logbuch-Einträge aus Vorschlägen tragen `hintKey`; so gilt ein Vorschlag auch nach Umbenennen als geplant oder erledigt. „Ausblenden“ speichert `roomHint` (`room-hint:<key>`, `until`) für 14 Tage und lässt sich zurücknehmen.
+- „Aktion eintragen“ öffnet das Logbuch-Formular mit häufigen Aktionen (eigene zuerst) und den Knöpfen Heute, Gestern, Vor 3 Tagen, Vor 1 Woche. Auf Nutzerwunsch ergänzt: Messgeräte kalibrieren (eigener Bereich „Messgeräte“), pH-Elektrode, Wassertank, Raumluftfilter und Entfeuchter reinigen, Müll entsorgen. Auswahl klein halten.
