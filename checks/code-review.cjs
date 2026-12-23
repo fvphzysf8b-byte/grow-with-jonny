@@ -4148,7 +4148,7 @@ const aiSeed=page=>page.evaluate(async()=>{
 test('AI share 1.0.76: package holds diary, checks of the app and newest photos, but no prices',()=>isolated(async page=>{
  await aiSeed(page);const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:6,...choice});return{...p,text:p.lines.join('\n')}},choice);
  const all=await pack();
- for(const part of [/EC 1\.200 µS/,/Runoff EC 4\.400 µS/,/Grow Mix 40 g/,/24,4 °C/,/Drain-EC 4\.400 µS am .* Bewertung der App: Nächste Gabe: spülen/,/Offener Befund: Bestätigt: Thripse/,/### Dome \(Anzuchtdome\)/,/Im Glas/,/Empfiehl kein reines Wasser/])assert.match(all.text,part);
+ for(const part of [/EC 1\.200 µS/,/Runoff EC 4\.400 µS/,/Grow Mix 40 g/,/24,4 °C/,/Drain-EC 4\.400 µS am .* Bewertung der App: Nächste Gabe: spülen/,/Offener Befund: Bestätigt: Thripse/,/### Dome \(Anzuchtdome\)/,/Im Glas/,/Empfiehl dort kein reines Wasser/])assert.match(all.text,part);
  assert.doesNotMatch(all.text,/Uralter Eintrag|Geheim|undefined|null|NaN|\[object/);assert.equal(all.photos.length,6);assert.ok(all.photos.some(photo=>photo.id==='fb1'),'Jedes Zelt mit Fotos ist vertreten');
  assert.match((await pack({days:0})).text,/Uralter Eintrag/);const one=await pack({envId:'b',photos:12});assert.doesNotMatch(one.text,/Grow Mix|Im Glas/);assert.equal(one.photos.length,1);assert.equal((await pack({photos:0})).photos.length,0);
 }));
@@ -4170,6 +4170,30 @@ test('AI share 1.0.76: without a share menu the PDF can be saved, missing photos
  await page.getByText('1 Foto war nicht verfügbar.').waitFor();assert.ok(await page.locator('[data-ai-share]').isDisabled());
  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-ai-save]').click()]),pdf=readPdf(fs.readFileSync(await download.path()));
  assert.equal(pdf.images,0);assert.match(pdf.rows.map(row=>row.text).join(' '),/Hinweis: Foto 1 fehlt im PDF/);
+}));
+test('AI share 1.0.77: trends, plan rules, harvests and gaps are named, a dome gets no feeding rules',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),-n),at=(n,time='18:00')=>day(n)+'T'+time,log=(id,envId,date,x)=>({id,type:'log',envId,date,acts:[],plantIds:[],photos:[],...x}),climate=(id,envId,n,temp,rh)=>log(id,envId,at(n),{acts:['env'],env:{temp,rh,lightState:envId==='dome'?undefined:'on'}});
+  const plan={id:'plan',type:'plan',name:'Testplan',tank:40,baseEc:500,products:['Core'],rules:['Kein PK-Booster'],notes:'Wasser mit 42 mg/L Calcium',stages:[{key:'s',name:'Blüte',phases:['flower'],from:1,ec:[1500,1700],ph:[5.8,6],amounts:{Core:[20,20]}}]};
+  const plant=(id,envId,strain,phases,x)=>({id,type:'plant',name:id,envId,strain,phases,...x});
+  await putFormItems([plan,{...get('a'),lightOn:'17:00',lightOff:'05:00',schedule:'12/12',planId:'plan',planPct:50},{...get('plant'),envId:'b'},{id:'dome',type:'env',kind:'dome',name:'Dome'},{id:'dry',type:'env',kind:'dry',name:'Trocken'},
+   plant('blume','a','Kush',{veg:day(50),flower:day(20)}),plant('alt','dry','Kush',{veg:day(200),flower:day(170),drying:day(110),curing:day(100),done:day(80)},{archived:true}),plant('samen','dome','Kush',{germination:day(1)}),
+   {id:'kush',type:'strain',name:'Kush',mildew:'prone',again:'ja'},{id:'mix',type:'mix',name:'Testmix',items:[{name:'Grow',dose:1}]},{id:'neem',type:'pestp',name:'Neemöl',method:'Sprühen'},
+   log('ernte','dry',at(110),{acts:['harvest','phase'],phase:'drying',plantIds:['alt'],harvest:{n:1},fromEnvs:{a:['alt']}}),log('glas','dry',at(100),{acts:['harvest','phase'],phase:'curing',plantIds:['alt'],harvest:{n:1,dry:80}}),
+   {id:'run:a:1',type:'tentRun',sequence:1,envId:'a',envName:'Zelt A',logId:'ernte',date:at(110),plantIds:['alt'],harvestLogIds:['ernte']},
+   climate('k1','a',1,24,65),climate('k2','a',5,25,48),climate('k3','dome',0,25,86),climate('k4','dome',1,24,75),
+   ...[2,5,8].map((n,i)=>log('gabe'+n,'a',at(n,'20:00'),{acts:['water','feed'],plantIds:['blume'],water:{ec:1200+100*i,ph:5.8}})),log('mittel','a',at(45),{acts:['pest'],plantIds:['blume'],pest:{name:'Neemöl',method:'Sprühen'}}),
+   ...[1,2,3,4,5].map(i=>log('neu'+i,'a',at(1,'21:0'+i),{photos:['neu'+i]})),log('frueher','a',at(8,'21:00'),{photos:['frueher']}),
+   {id:'mikro',type:'microscopy',envId:'a',plantIds:['blume'],strain:'Kush',captured:at(3),note:'Milchig',original:'trichome',thumb:'klein'},{id:'mikroalt',type:'microscopy',envId:'a',plantIds:['alt'],strain:'Kush',captured:at(4),note:'',original:'trichome-alt'},
+   {id:'spritzen',type:'task',title:'Neem sprühen',envId:'a',due:day(-9),act:'pest',pestId:'neem',repeat:7,done:false},{id:'raum',type:'roomTodo',title:'Belüftung montieren',material:'Geheimschrauben'}]);
+ });
+ const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:4,...choice});return{...p,text:p.lines.join('\n')}},choice),tent=await pack({envId:'a'}),dome=await pack({envId:'dome'}),all=await pack({});
+ for(const part of [/Klima bei Licht an, Mittel aus 2 Messungen: 24,5 °C \(24 bis 25\)/,/1 von 2 Messungen außerhalb/,/65 % Licht an \(RLF zu hoch\)/,/3 Gaben, im Mittel alle 3 Tage, zuletzt vor 2 Tagen/,/EC 1\.200, pH 5,8; .*EC 1\.400/,/heute Blüte: Core 10 g auf 40 L · EC 1\.\d+–1\.\d+ µS/,
+  /Kein PK-Booster/,/42 mg\/L Calcium/,/Spülmischung: /,/letzten 60 Tage: .*Neemöl \(Sprühen\)/,/Fehlt: .*Klima bei Licht aus/,/Ertrag bisher Ø 80 g je Pflanze/,/anfällig für Mehltau/,/Run 1, geerntet .*Blüte Ø 60 Tage.*trocken 80 g/,/Kush: Milchig/,/Neem sprühen · Zelt A · alle 7 Tage · Hinweis der App: Nicht in die Blüten/])assert.match(tent.text,part);
+ assert.doesNotMatch(tent.text,/Belüftung montieren|In Domes|: 24 °C · 65 % RLF/);assert.match(all.text,/Belüftung montieren/);assert.match(all.text,/Den EC nur in kleinen Schritten[\s\S]*In Domes wird nur befeuchtet/);
+ assert.deepEqual(tent.photos.map(photo=>photo.id).sort(),['frueher','neu4','neu5','trichome'].sort());assert.match(tent.text,/Zelt A, .* 21:05, Blüte Tag 20/);assert.match(tent.text,/Mikroskop, Kush · Milchig/);
+ assert.match(dome.text,/1 von 2 Messungen außerhalb/);assert.match(dome.text,/86 % \(RLF zu hoch\)/);assert.match(dome.text,/Richtwerte der App: Licht: .* Luft: /);assert.match(dome.text,/Substrat und Lampe \(in der App nicht erfasst\)/);assert.match(dome.text,/In Domes wird nur befeuchtet/);
+ assert.doesNotMatch(dome.text,/kleinen Schritten|Testmix|Testplan|Neemöl|Licht aus/);for(const {text} of [tent,dome,all])assert.doesNotMatch(text,/Geheim|undefined|null|NaN|Infinity|\[object/);
 }));
 
 (async () => {
