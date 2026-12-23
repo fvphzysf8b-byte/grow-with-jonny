@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','beneficials.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','beneficials.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -3264,7 +3264,7 @@ test('Icons 1.0.57: every list, reminder and diary line carries one matching bun
   await page.evaluate(v=>go({v}),route);
   assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
  }
- for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'knowledge'},'note'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
   await page.evaluate(r=>go(r),route);
   assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
  }
@@ -3527,6 +3527,26 @@ test('Beneficials: mildew has its own path and prevention follows the phase',()=
  assert.deepEqual([await stage(null),await stage(0),await stage(13),await stage(14),await stage(34),await stage(35)],['young','early','early','middle','middle','late']);assert.equal(await page.evaluate(()=>preventionStage(get('b'))),'empty');
  await page.evaluate(async()=>{await putFormItems([{id:'so',type:'strain',name:'Zarte <b>',mildew:'prone'},{...get('b1'),strain:'Zarte <b>'}]);go({v:'env',id:'bz',tab:'plants'})});await page.locator('[data-prevention] summary').click();assert.match(await page.locator('[data-prevention]').innerText(),/Zarte <b>: anfällig für Mehltau/);
  await page.evaluate(()=>go({v:'env',id:'dry'}));assert.equal(await page.locator('[data-pest-card]').count(),0);
+}));
+
+test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
+ const before=await page.evaluate(()=>all('log').length+plans().length);
+ await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
+ for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Düngervergleich','Düngervergleich']]){
+  await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
+  if(name!=='Düngervergleich')await page.evaluate(()=>back());
+ }
+ assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter[\s\S]*Empfehlung[\s\S]*2,30 €/);
+ assert.equal(await page.locator('.know-badge').count(),1,'Ohne Düngeplan kein „Plan vorhanden“');
+ const core=page.locator('[data-variant=petersCalcium]');await core.locator('summary').click();assert.match(await core.innerText(),/Blüte W3–6\s+18 g\s+16 g/);
+ assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>8&&links.every(a=>a.href.startsWith('https://')&&a.target==='_blank'&&a.rel.includes('noopener'))));
+ assert.doesNotMatch(await page.locator('.know-page').evaluate(el=>el.textContent),/PPFD|DLI|CO₂/);
+ await page.evaluate(async()=>{await putFormItems([{id:'kp',type:'plan',name:'Peters <b>',stages:[]}]);render()});
+ const peters=page.locator('[data-variant=petersCore]');assert.match(await peters.innerText(),/Plan vorhanden/);await peters.locator('summary').click();await peters.getByRole('button',{name:'Düngeplan öffnen'}).click();assert.equal(await page.evaluate(()=>R.v+R.id),'plankp');
+ await page.evaluate(()=>go({v:'plans'}));await page.locator('.lrow').filter({hasText:'Düngervergleich'}).click();assert.equal(await page.locator('[data-article]').getAttribute('data-article'),'duengervergleich');
+ await page.evaluate(()=>go({v:'knowledge',id:'gibt-es-nicht'}));assert.equal(await page.locator('h1').innerText(),'Wissen');
+ assert.equal(await page.evaluate(()=>all('log').length+plans().length),before+1);
 }));
 
 (async () => {

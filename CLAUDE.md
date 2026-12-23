@@ -363,3 +363,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Fehlende Daten (Knoblauchsud, Purolyte) als fehlend benennen.
 - Mehltau ist ein Pilz und führt nie zu Nützlingen: eigene Seite und Schritte je Phase. Ab Blütewoche 4 nicht mehr in die Blüten sprühen. An der Sorte lässt sich „Robust/Anfällig“ vermerken (`strain.mildew`).
 - Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
+
+## Wissen (23.12.2026)
+- Nutzerwunsch: Der Düngervergleich steht als Wissensdatenbank in der App (Mehr → Wissen, `knowledge.js`, `knowledge.css`). Artikel sind fest mitgeliefert, offline lesbar und legen keine Datensätze an. Neue Artikel kommen in `KNOWLEDGE`.
+- Nur eine Wissensrubrik: Vorhandene Seiten (Nützlinge & Vorbeugen, Mehltau) werden über `KNOWLEDGE_PAGES` verlinkt, ihre Inhalte nicht kopiert.
+- Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter ersetzen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
+- Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
+- Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.
