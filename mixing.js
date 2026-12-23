@@ -24,12 +24,23 @@ const EC_JUMP = 150;
 const isFlush = log => (log?.mixName || '').startsWith(FLUSH_NAME);
 const isFeed = log => (log.acts || []).includes('feed');
 const ecText = value => `${fmtN(value, 0)} µS`;
+const middle = range => (range[0] + range[1]) / 2;
+/* EC of a feed: measured, otherwise the target it was mixed for. */
+const feedEc = log => log.water?.ec ?? (log.planStage?.ec ? middle(log.planStage.ec) : null);
 
 /* Entries of the plants growing in this tent, newest first. They follow the plants to another tent. */
 function recentLogs(env) {
   const plants = new Set(growingPlants(env.id).map(plant => plant.id)), today = ymd(), since = addDays(today, -DRAIN_DAYS);
   return plants.size ? all('log').filter(log => log.date.slice(0, 10) >= since && log.date.slice(0, 10) <= today && (log.plantIds || []).some(id => plants.has(id))).sort(byDate) : [];
 }
+
+/* Strength in steps of 5 % that stays below this EC at the current stage, without an upper limit. NaN without a plan target. */
+function pctFor(env, ec) {
+  const current = envStage(env), base = current?.plan.baseEc || 0, full = current?.raw?.ec ? middle(current.raw.ec) - base : 0;
+  return full > 0 ? Math.max(10, Math.floor((ec - base) / full * 20) * 5) : NaN;
+}
+/* After a changeover or a flush never above the changeover strength. */
+const pctBelow = (env, ec) => Math.min(CHANGEOVER_PCT, pctFor(env, ec));
 
 /* ---------- Drain check ---------- */
 
@@ -41,8 +52,8 @@ function drainState(env) {
   const reading = feeds.find(log => log.water?.rec != null), flush = feeds.find(isFlush);
   const latest = flush && (!reading || flush.date > reading.date) ? flush : reading;
   if (!latest) return null;
-  const base = feeds.find(log => !isFlush(log) && log.water?.ec != null && log.date <= latest.date)?.water.ec ?? latest.water?.ec;
-  const drain = {log: latest, ec: latest.water?.rec, base, limit: base == null ? null : base + DRAIN_FLUSH, flushed: isFlush(latest)};
+  const given = feeds.find(log => !isFlush(log) && feedEc(log) != null && log.date <= latest.date) || latest, base = feedEc(given);
+  const drain = {log: latest, ec: latest.water?.rec, base, planned: given.water?.ec == null, limit: base == null ? null : base + DRAIN_FLUSH, flushed: isFlush(latest)};
   if (latest !== reading) return {...drain, state: feeds[0] === latest ? 'missing' : 'unmeasured'};
   if (base == null) return null;
   const over = drain.ec - base;
@@ -58,7 +69,7 @@ function drainLine(env) {
   return drain?.state === 'flush' ? `<div class="drain-line small" data-drain-line>${picsartIcon('water', '💧')}<span><b>Spülen nötig:</b> <span class="nowrap">Drain-EC ${ecText(drain.ec)}</span></span></div>` : '';
 }
 
-const drainReading = drain => `Drain-EC ${ecText(drain.ec)} am ${fmtShort(drain.log.date)}, die Gabe hatte ${fmtN(drain.base, 0)}.`;
+const drainReading = drain => `Drain-EC ${ecText(drain.ec)} am ${fmtShort(drain.log.date)}, die Gabe hatte${drain.planned ? ' laut Plan' : ''} ${fmtN(drain.base, 0)}.`;
 const drainButton = (label, action) => `<button class="btn block" data-color="feed" data-drain-action onclick="${action}">${label}</button>`;
 const DRAIN_BOXES = {
   flush: (env, drain) => [drain.flushed ? 'Noch einmal spülen' : 'Nächste Gabe: spülen',
@@ -67,7 +78,8 @@ const DRAIN_BOXES = {
   missing: (env, drain) => ['Drain-EC nachtragen', `Am ${fmtShort(drain.log.date)} gespült, der Drain-EC danach fehlt noch.`,
     drainButton('Eintrag öffnen', `editLog(get(${esc(JSON.stringify(drain.log.id))}))`)],
   unmeasured: (env, drain) => ['Drain-EC messen', `Seit dem Spülen am ${fmtShort(drain.log.date)} fehlt ein Messwert. Beim nächsten Düngen auffangen, messen und eintragen.`, ''],
-  flushed: (env, drain) => ['Gespült, jetzt wieder düngen', `Der Drain-EC liegt jetzt bei ${ecText(drain.ec)}. Die nächsten Gaben höchstens mit EC ${fmtN(drain.base, 0)} mischen und 15–20 % unten ablaufen lassen.`, ''],
+  flushed: (env, drain) => ['Gespült, jetzt wieder düngen', `Der Drain-EC liegt jetzt bei ${ecText(drain.ec)}. Die nächsten Gaben höchstens mit EC ${fmtN(drain.base, 0)} mischen und 15–20 % unten ablaufen lassen.`,
+    planPct(env) > pctBelow(env, drain.base) ? drainButton(`Stärke auf ${pctBelow(env, drain.base)} % stellen`, invCall('setPlanPct', env.id, pctBelow(env, drain.base) - planPct(env))) : ''],
   raised: (env, drain) => ['Drain-EC etwas hoch', `${drainReading(drain)} Beim nächsten Düngen 15–20 % unten ablaufen lassen und 10 % schwächer mischen.`, ''],
 };
 
@@ -89,21 +101,16 @@ function drainHint(env, flushing) {
 
 /* ---------- Gentle steps towards the plan ---------- */
 
-const middle = range => (range[0] + range[1]) / 2;
-/* EC of a feed: measured, otherwise the target it was mixed for. */
-const feedEc = log => log.water?.ec ?? (log.planStage?.ec ? middle(log.planStage.ec) : null);
-
 /* Compares the plan at its current stage and strength with the last normal feeds and suggests a strength in steps of 5 %.
    start: first feeds with this plan. jump: too much at once. up: two feeds at this strength went well.
    The plan's own steps at the same strength are fine, and where the plan itself gets weaker nothing is raised. */
 function planPace(env) {
-  const current = envStage(env), raw = current?.raw, base = current?.plan.baseEc || 0, full = raw?.ec ? middle(raw.ec) - base : 0;
-  if (full <= 0 || DRAIN_BOXES[drainState(env)?.state]) return null;
+  if (Number.isNaN(pctFor(env, 0)) || DRAIN_BOXES[drainState(env)?.state]) return null;
   const feeds = recentLogs(env).filter(log => isFeed(log) && !isFlush(log) && feedEc(log) != null), last = feeds[0];
   if (!last) return null;
-  const onPlan = log => log.planStage?.planId === current.plan.id, follows = onPlan(last), ec = feedEc(last), lastPct = follows ? last.planStage.pct || 100 : 0;
-  const pct = planPct(env), now = base + full * pct / 100, stages = current.plan.stages, before = stages[stages.indexOf(raw) - 1];
-  const room = Math.max(10, Math.floor((ec + (follows ? EC_JUMP : EC_STEP) - base) / full * 20) * 5), capped = Math.min(CHANGEOVER_PCT, room);
+  const {plan, raw} = envStage(env), base = plan.baseEc || 0, pct = planPct(env), now = base + (middle(raw.ec) - base) * pct / 100, before = plan.stages[plan.stages.indexOf(raw) - 1];
+  const onPlan = log => log.planStage?.planId === plan.id, follows = onPlan(last), ec = feedEc(last), lastPct = follows ? last.planStage.pct || 100 : 0;
+  const room = pctFor(env, ec + (follows ? EC_JUMP : EC_STEP)), capped = Math.min(CHANGEOVER_PCT, room);
   const settled = feeds.length > 1 && feeds.slice(0, 2).every(log => onPlan(log) && Math.abs(feedEc(log) - now) <= EC_STEP / 2);
   const jump = now - ec > EC_JUMP && pct > lastPct, easing = before?.ec && middle(before.ec) > middle(raw.ec);
   const kind = jump ? 'jump' : !easing && capped > pct && (follows ? settled : now < ec) ? follows ? 'up' : 'start' : null;

@@ -25,6 +25,8 @@ Unterschied zwischen Drain-EC und EC der letzten normalen Gabe, dieselben Werte 
 
 Das sind Richtwerte, keine festen Grenzen aus einer Studie. Gemessen wird nach dem PourThru-Verfahren der NC State University: etwa 50 ml je Topf, mehrere Töpfe.
 
+Fehlt der gemessene EC einer Gabe, nimmt die App das Ziel der Planstufe, nach der gemischt wurde, und schreibt „laut Plan“ dazu.
+
 Die App vergleicht nur Einträge der letzten 14 Tage. Umtopfen setzt den Vergleich zurück, bei einem Umzug folgt der Wert der Pflanze.
 
 ## Spülmischung
