@@ -2784,7 +2784,7 @@ test('Room equipment: navigation, editing, reload and archive keep devices in th
  await form.waitFor({state:'hidden'});
  await page.locator('[data-room-equipment-archive]').click();
  assert.match(await row.innerText(),/An der Rückwand/);
- assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/"\.\/room-equipment\.js"/);
+ assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/"\.\/room-equipment\.js\?v=\d+"/);
 }));
 
 test('Room equipment: climate shortcut opens the room list with the three new equipment icons',()=>isolated(async page=>{
