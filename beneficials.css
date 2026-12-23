@@ -1,8 +1,8 @@
 /* Findings, identification, beneficial insects, prevention and powdery mildew. */
-[data-actions][hidden] {display:none}
+:is([data-actions],[data-finding-pest])[hidden] {display:none}
 .sec[data-sec=inspect] .chips,.pest-identify .chips {flex-wrap:wrap;gap:8px}
 .sec[data-sec=inspect] .chip,.pest-identify .chip {min-height:44px}
-.pest-identify .chip {padding-inline:11px}
+.sec[data-sec=inspect] .chip,.pest-identify .chip {padding-inline:11px}
 .sec[data-sec=inspect] h4 {display:flex;align-items:center;gap:6px}
 [data-finding-signs] p {margin:10px 0 0;line-height:1.5}
 [data-level-text] {margin:8px 2px 0;line-height:1.5}
@@ -12,7 +12,11 @@
 /* Shared parts */
 .pest-card p,.pest-page p,.pest-help p {line-height:1.5}
 .pest-card summary,.pest-page summary,.pest-help summary {min-height:44px;padding:12px 0;font-weight:650;cursor:pointer}
-.pest-help {margin:4px 0 10px}
+.pest-help {margin:0}
+.sec[data-sec=inspect] .pest-help {border-top:1px solid var(--line)}
+.sec[data-sec=inspect] > .pest-help,.sec[data-sec=inspect] .chips + .pest-help {margin-top:14px}
+[data-finding-pests] > .lbl:first-child {margin-top:14px}
+.sec[data-sec=inspect] .pest-help[open] {padding-bottom:12px}
 .pest-tips {margin:6px 0 10px;padding-left:20px;font-size:15px;line-height:1.5}
 .pest-tips li + li {margin-top:6px}
 .pest-picture {flex:none;display:block;border-radius:19%}
@@ -20,6 +24,7 @@
 .pest-actions .btn {min-width:0;min-height:44px;padding:8px 6px;font-size:14px;line-height:1.3}
 .pest-actions .ui-symbol {width:22px;height:22px}
 .pest-actions .st {text-align:center}
+.pest-inline {display:inline-block;margin:-13px 0;padding:13px 0;text-decoration:underline;text-underline-offset:3px}
 .pest-link {display:block;min-height:44px;padding:8px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 .pest-checks {list-style:none;margin:8px 0;padding:0;line-height:1.55}
 .pest-checks .warn {color:var(--warn);font-weight:600}
@@ -28,38 +33,42 @@
 .pest-guide-list dt {font-weight:700}
 .pest-guide-list dd {margin:0}
 
+/* Folds with a picture show a chevron on the right */
+:is(.pest-panel,.pest-choice) > summary::-webkit-details-marker {display:none}
+:is(.pest-panel,.pest-choice) > summary::after {content:"";flex:none;width:9px;height:9px;margin:-4px 4px 0 0;border:solid currentColor;border-width:0 2px 2px 0;opacity:.6;transform:rotate(45deg)}
+:is(.pest-panel,.pest-choice)[open] > summary::after {margin-top:4px;transform:rotate(-135deg)}
+
 /* Identification */
 .pest-identify > .lbl:first-child {margin-top:0}
 [data-candidates] {margin-top:12px}
 .pest-candidate {display:flex;align-items:flex-start;gap:12px}
-[data-candidates] .pest-candidate {padding:12px 0;border-top:1px solid var(--line)}
 .pest-candidate .grow1 {min-width:0;overflow-wrap:anywhere}
-.pest-candidate .grow1 > span {display:block}
-.pest-candidate p {margin:4px 0 0;font-size:14px}
-.pest-candidate .btn {min-height:44px;margin-top:10px;padding:8px 14px;font-size:14px}
+.pest-candidate p,.pest-choice p {margin:4px 0 0;font-size:14px}
+.pest-choice {padding-bottom:10px;border-top:1px solid var(--line)}
+.pest-choice + .pest-choice {margin-top:0}
+.pest-choice > summary {display:flex;align-items:center;gap:12px;padding:10px 0 0;list-style:none}
+.pest-choice > summary .small {display:block;font-weight:500}
+.pest-choice.taken > summary b::after {content:" ✓"}
+.pest-choice .btn {min-height:44px;margin-top:10px;padding:8px 14px;font-size:14px}
 
 /* Block in the tent */
 .pest-card {margin-top:10px}
 .pest-card h5 {display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:15px}
 .pest-card > p {margin:4px 0 0}
+.pest-card > .btn {margin-top:12px}
 .pest-card details {margin-top:8px;border-top:1px solid var(--line)}
 .pest-panel > summary {display:flex;align-items:center;gap:10px;padding:10px 0;list-style:none}
-.pest-panel > summary::-webkit-details-marker {display:none}
-.pest-panel > summary::after {content:"";flex:none;width:9px;height:9px;margin:-4px 4px 0 0;border:solid currentColor;border-width:0 2px 2px 0;opacity:.6;transform:rotate(45deg)}
-.pest-panel[open] > summary::after {margin-top:4px;transform:rotate(-135deg)}
 .pest-panel > summary > .ui-symbol {flex:none;width:30px;height:30px}
 .pest-panel > summary .small {font-weight:600}
 .pest-panel p {margin:8px 0}
 .pest-panel .btn.block {margin-top:8px}
 .pest-card .grow1 {min-width:0;overflow-wrap:anywhere}
 .pest-card .grow1 > *,.pest-species > *,.pest-guide > * {display:block}
-.pest-suggestion {margin-top:10px;padding-top:4px;border-top:1px solid var(--line)}
 .pest-species {margin-top:6px;font-size:16px}
 .pest-other,.pest-row {display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 0;text-align:left}
 .pest-other .btn {flex:none;min-height:44px}
 .pest-active {margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .pest-alert {margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;line-height:1.5}
-.pest-main .btn {font-size:15px}
 .pest-line {display:flex;align-items:center;gap:6px;margin-top:6px}
 .pest-line > span {min-width:0;overflow-wrap:anywhere}
 .pest-line .ui-symbol {flex:none;width:20px;height:20px}

@@ -17,16 +17,16 @@ const PEST_INFO = {
     signs: 'Helle Sprenkel auf dem Blatt, Tiere und runde Eier auf der Unterseite, später Gespinst.',
     look: 'Etwa 0,4 mm groß, oval, acht Beine und zwei dunkle Flecken auf dem Körper.',
     test: 'Blatt über weißem Papier abklopfen und die krabbelnden Punkte mit 10- bis 15-facher Lupe ansehen.',
-    now: ['Stark befallene Blätter in eine Tüte schneiden und entsorgen.', 'Blattunterseiten kräftig mit Wasser abbrausen.', 'Befallene Pflanzen auf Abstand stellen und immer zuletzt anfassen.'],
-    flower: ['Stark befallene Blätter in eine Tüte schneiden, Gespinst absaugen.', 'Nichts in die Blüten sprühen.', 'Nachbarpflanzen prüfen, befallene Pflanzen immer zuletzt anfassen.'],
-    harvest: 'Befallene Blätter vor dem Trocknen entfernen, sonst wandern die Milben in die Blüten.'
+    now: ['Befallene Blätter in eine Tüte schneiden.', 'Blattunterseiten kräftig mit Wasser abbrausen.', 'Befallene Pflanzen abseits stellen und zuletzt anfassen.'],
+    flower: ['Befallene Blätter in eine Tüte schneiden, Gespinst absaugen.', 'Nichts in die Blüten sprühen.', 'Nachbarpflanzen prüfen, befallene zuletzt anfassen.'],
+    harvest: 'Befallene Blätter nicht mittrocknen, sonst wandern die Milben in die Blüten.'
   },
   thrips: {
     l: 'Thripse',
     signs: 'Silbrige Flecken mit schwarzen Kotpunkten, schmale Larven auf der Blattunterseite, Fänge auf Blautafeln.',
     look: 'Erwachsene 1 bis 1,5 mm lang, schmal, gelb bis braun. Larven blassgelb und ohne Flügel.',
     test: 'Triebspitzen und Blätter über weißem Papier abklopfen. Schmale, flinke Tiere sind Thripse.',
-    now: ['Stark befallene untere Blätter entfernen.', {hang: 'Blautafeln knapp über den Pflanzen aufhängen. Sie zeigen, ob es mehr werden.', check: 'Jetzt vergleichen, ob es mehr Thripse werden.'}, 'Substrat später nicht wiederverwenden, darin verpuppen sich die Tiere.'],
+    now: ['Stark befallene untere Blätter entfernen.', {hang: 'Blautafeln knapp über den Pflanzen aufhängen.', check: 'Werden es mehr Thripse?'}, 'Substrat nicht wiederverwenden, darin verpuppen sie sich.'],
     extra: 'Raubmilben auf den Blättern fressen nur junge Larven. Die Bodenraubmilbe erwischt zusätzlich die Puppen im Substrat.'
   },
   aphids: {
@@ -34,29 +34,29 @@ const PEST_INFO = {
     signs: 'Weiche Tiere in Gruppen an Trieben und Blattunterseiten, weiße Häutungsreste, klebriger Honigtau.',
     look: 'Etwa 2 bis 3 mm groß, birnenförmig, mit zwei Röhrchen am Hinterleib.',
     test: 'Triebspitzen und Blattunterseiten absuchen. Weiße leere Häute und klebrige Blätter verraten die Kolonie.',
-    now: ['Kolonien zerdrücken oder mit Wasser abspülen, stark befallene Triebe abschneiden.', 'Nicht überdüngen, weiche Triebe ziehen Blattläuse an.', 'Befallene Pflanzen immer zuletzt anfassen.'],
-    flower: ['Kolonien auf den Blättern zerdrücken, stark befallene Blätter abschneiden.', 'Nichts in die Blüten sprühen.', 'Befallene Pflanzen immer zuletzt anfassen.']
+    now: ['Kolonien zerdrücken oder abspülen, befallene Triebe abschneiden.', 'Nicht überdüngen, weiche Triebe ziehen Blattläuse an.', 'Befallene Pflanzen immer zuletzt anfassen.'],
+    flower: ['Kolonien zerdrücken, befallene Blätter abschneiden.', 'Nichts in die Blüten sprühen.', 'Befallene Pflanzen immer zuletzt anfassen.']
   },
   fungusGnats: {
     l: 'Trauermücken',
     signs: 'Kleine schwarze Mücken am Topfrand und auf Gelbtafeln, glasige Larven mit schwarzem Kopf oben im Substrat.',
     look: 'Mücke dunkel, langbeinig, wenige Millimeter groß. Larve glasig, bis 7 mm lang, mit schwarzem Kopf.',
     test: 'Eine rohe Kartoffelscheibe einen Tag auf das Substrat legen. Larven sammeln sich darunter.',
-    now: ['Substrat oben abtrocknen lassen, kein Wasser im Untersetzer stehen lassen.', {hang: 'Gelbtafeln knapp über dem Substrat anbringen.', check: 'Jetzt vergleichen, ob es mehr Mücken werden.'}, 'Abgefallene Blätter vom Substrat sammeln.']
+    now: ['Substrat oben abtrocknen lassen, Untersetzer leeren.', {hang: 'Gelbtafeln knapp über dem Substrat anbringen.', check: 'Werden es mehr Mücken?'}, 'Abgefallene Blätter vom Substrat sammeln.']
   },
   whitefly: {
     l: 'Weiße Fliege',
     signs: 'Weiße Falter fliegen beim Berühren der Blätter auf.',
     look: 'Etwa 1,5 mm groß, weiß bepudert. Larven flach und blass, fest an der Blattunterseite.',
     test: 'Pflanze leicht schütteln. Weiße Falter fliegen auf und setzen sich gleich wieder.',
-    now: ['Blätter mit vielen Larven auf der Unterseite entfernen.', {hang: 'Gelbtafeln in Höhe der Triebspitzen aufhängen.', check: 'Jetzt vergleichen, ob es mehr Falter werden.'}, 'Befallene Pflanzen immer zuletzt anfassen.']
+    now: ['Blätter mit vielen Larven auf der Unterseite entfernen.', {hang: 'Gelbtafeln in Höhe der Triebspitzen aufhängen.', check: 'Werden es mehr Falter?'}, 'Befallene Pflanzen immer zuletzt anfassen.']
   },
   broadMites: {
     l: 'Weichhaut-/Rostmilben',
     signs: 'Neue Blätter verdreht oder bronzefarben, Ränder eingerollt. Nur mit starker Vergrößerung sichtbar, leicht mit Nährstoffmangel zu verwechseln.',
     look: 'Unter 0,3 mm. Rostmilben sind wurmförmig mit vier Beinen, Eier der Weichhautmilbe tragen weiße Punkte.',
     test: 'Die jüngsten Blätter mit mindestens 20-facher Lupe oder dem Mikroskop absuchen.',
-    now: ['Verdrehte Triebspitzen in eine Tüte schneiden und entsorgen.', 'Stark befallene Pflanzen aussortieren.', 'Danach Hände, Kleidung und Werkzeug reinigen.'],
+    now: ['Verdrehte Triebspitzen in eine Tüte schneiden.', 'Stark befallene Pflanzen aussortieren.', 'Danach Hände, Kleidung und Werkzeug reinigen.'],
     extra: 'Gegen Rostmilben an Hanf sind Raubmilben bisher nur im Labor getestet.'
   },
   rootAphids: {
@@ -64,7 +64,7 @@ const PEST_INFO = {
     signs: 'Wirkt wie Nährstoffmangel, olivrote Läuse sitzen an den Wurzeln.',
     look: 'Etwa 2 mm groß, blass bis olivrot, an den Wurzeln und am Topfrand.',
     test: 'Den Wurzelballen vorsichtig aus dem Topf heben und außen ansehen.',
-    now: ['Befallene Pflanze getrennt stellen.', 'Ablaufendes Wasser nicht zu anderen Töpfen laufen lassen.', 'Substrat nach dem Durchgang entsorgen und das Zelt eine Woche leer lassen.'],
+    now: ['Befallene Pflanze getrennt stellen.', 'Ablaufendes Wasser nicht zu anderen Töpfen laufen lassen.', 'Substrat danach entsorgen, das Zelt eine Woche leer lassen.'],
     extra: 'Bodenraubmilben allein reichen nicht.'
   },
   mildew: {
@@ -196,11 +196,11 @@ const AGENT_RULES = [
 /* ---------- Prevention and powdery mildew ---------- */
 
 const PREVENTION = {
-  young: {l: 'Anzucht und Vegetation', tips: ['Neue Pflanzen mit der Lupe prüfen, fremde Stecklinge zwei Wochen getrennt halten.', 'Tütchen schattig an ein Blatt hängen und nach 4 Wochen erneuern.', 'Etwa 60 % Luftfeuchte halten, das hilft Raubmilben.', 'Vor dem Umzug ins Blütezelt gründlich kontrollieren und nur befallsfreie Pflanzen umstellen.'], species: ['scimitus', 'californicus', 'cucumeris']},
-  early: {l: 'Blütewoche 1 und 2', tips: ['Jetzt ist der letzte gute Zeitpunkt für Tütchen, bevor die Pflanzen klebrig werden.', 'Bodenraubmilben im Substrat erneuern.', 'Gelb- und Blautafeln einmal pro Woche vergleichen.'], species: ['californicus', 'swirskii', 'scimitus']},
-  middle: {l: 'Blütewoche 3 bis 5', tips: ['Alle 3 Tage kontrollieren, vor allem die Blattunterseiten im unteren Drittel.', 'Ab Blütewoche 4 nicht mehr in die Blüten sprühen.', 'Nützlinge nur noch bei einem Befund einsetzen, auf Blättern bis 4 Wochen vor der Ernte.'], species: []},
+  young: {l: 'Anzucht und Vegetation', tips: ['Neue Pflanzen mit der Lupe prüfen, fremde Stecklinge zwei Wochen getrennt halten.', 'Tütchen schattig an ein Blatt hängen und nach 4 Wochen erneuern.', 'Etwa 60 % Luftfeuchte halten, das hilft Raubmilben.', 'Vor dem Umzug ins Blütezelt kontrollieren, nur befallsfreie Pflanzen umstellen.'], species: ['scimitus', 'californicus', 'cucumeris']},
+  early: {l: 'Blütewoche 1 und 2', tips: ['Tütchen jetzt aufhängen, später werden die Pflanzen klebrig.', 'Bodenraubmilben im Substrat erneuern.', 'Klebetafeln einmal pro Woche vergleichen.'], species: ['californicus', 'swirskii', 'scimitus']},
+  middle: {l: 'Blütewoche 3 bis 5', tips: ['Alle 3 Tage kontrollieren, vor allem unten an den Blattunterseiten.', 'Ab Blütewoche 4 nicht mehr in die Blüten sprühen.', 'Nützlinge nur noch bei einem Befund einsetzen, auf Blättern bis 4 Wochen vor der Ernte.'], species: []},
   late: {l: 'Ab Blütewoche 6', tips: ['Nichts mehr auf die Blüten sprühen oder streuen.', 'Befallene Blätter entfernen und in einer Tüte entsorgen.', 'Stark befallene Pflanzen später getrennt trocknen.'], species: []},
-  empty: {l: 'Leeres Zelt', tips: ['Alte Tütchen, Klebetafeln und Pflanzenreste entsorgen.', 'Gründlich reinigen und möglichst eine Woche leer lassen, bevor neue Pflanzen einziehen.', 'Substrat nach Thripsen, Trauermücken oder Wurzelläusen nicht wiederverwenden.'], species: []}
+  empty: {l: 'Leeres Zelt', tips: ['Alte Tütchen, Klebetafeln und Pflanzenreste entsorgen.', 'Gründlich reinigen und möglichst eine Woche leer lassen.', 'Substrat nach Thripsen, Trauermücken oder Wurzelläusen nicht wiederverwenden.'], species: []}
 };
 
 const MILDEW_STEPS = {
