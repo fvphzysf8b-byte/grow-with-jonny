@@ -3610,6 +3610,7 @@ test('Knowledge: articles are reachable, link to existing pages and stay read-on
  }
  assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter \+ Eisen[\s\S]*Empfehlung[\s\S]*2,80 €/);
  assert.equal(await page.locator('.know-badge').count(),1,'Ohne Düngeplan kein „Plan vorhanden“');
+ assert.match(await page.locator('[data-article]').innerText(),/Höchstens 85 % und nur so stark, dass der EC etwa 100 über der letzten Gabe liegt/,'Gleicher Einstieg wie am Zelt und in den Plänen');
  const core=page.locator('[data-variant=petersCalcium]');await core.locator('summary').click();assert.match(await core.innerText(),/Blüte W3–6\s+18 g\s+16 g[\s\S]*Eisenchelat: 0,1 g je 40 L/,'Ohne Core braucht es Eisen');
  assert.deepEqual(await page.evaluate(()=>FERTILIZERS.map(item=>item.nutrients.length)),[6,6,6,6]);
  assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>8&&links.every(a=>a.href.startsWith('https://')&&a.target==='_blank'&&a.rel.includes('noopener'))));
