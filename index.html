@@ -1068,11 +1068,12 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 <script src="room-equipment.js"></script>
 <script src="room-climate.js"></script>
 <script src="dome.js"></script>
+<script src="pest-data.js"></script>
 <script src="beneficials.js"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.66';
-const APP_BUILD=151;
+const APP_VERSION='1.0.67';
+const APP_BUILD=152;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2745,7 +2746,7 @@ function editLog(seed={}){
  }
  const pwrap=$('#pwrap',o);
  const drawPlants=()=>{const ps=plantsIn(eid);(ex?ex.plantIds||[]:seed.plantIds||[]).forEach(id=>{const p=get(id);if(p&&!ps.includes(p))ps.push(p)});
-  pwrap.innerHTML=ps.length?`<div class="lbl">Pflanzen</div><div class="chips"><button class="chip" data-all>Alle</button>${ps.map(p=>`<button class="chip ${sel.has(p.id)?'on':''}" data-pid="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'';
+  pwrap.innerHTML=ps.length?`<div class="lbl" data-plants-label>${plantsLabel(o)}</div><div class="chips"><button class="chip" data-all>Alle</button>${ps.map(p=>`<button class="chip ${sel.has(p.id)?'on':''}" data-pid="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'';
   $$('[data-pid]',pwrap).forEach(b=>b.onclick=()=>{const id=b.dataset.pid;sel.has(id)?sel.delete(id):sel.add(id);b.classList.toggle('on');drawPhaseSel()});
   const a=$('[data-all]',pwrap);if(a)a.onclick=()=>{const on=sel.size!==ps.length;sel=new Set(on?ps.map(p=>p.id):[]);$$('[data-pid]',pwrap).forEach(b=>b.classList.toggle('on',on));drawPhaseSel()}};
  const drawPhaseSel=()=>{const p=[...sel].map(get).find(Boolean);const def=e0.phase||(p?PHASES[Math.min(PHASES.length-1,PHASES.indexOf(curPhase(p))+1)].k:'veg');$('[name=phase]',o).innerHTML=PHASES.filter(x=>!isDomeEnv(get(eid))||x.k==='seedling'||x.k===e0.phase).map(x=>`<option value="${x.k}" ${x.k===def?'selected':''}>${x.i} ${x.l}</option>`).join('')};
@@ -2757,7 +2758,7 @@ function editLog(seed={}){
   const dome=isDomeEnv(get(eid)),available=dome?ACTS.filter(a=>['env','problem'].includes(a.k)||acts.has(a.k)):ACTS;
   const domeActions=Object.values(DOME_ACTIONS).filter(a=>acts.has(a.k)||dome&&['domeMoisten','domeAir'].includes(a.k));
   $('[data-actions]',o).innerHTML=[...available,...domeActions,...(acts.has('inspect')?[ACTI.inspect]:[])].filter(a=>a.k!=='water'||acts.has('water')&&!acts.has('feed')).map(a=>a.k==='phase'&&nursery?MOVE_ACT:a).map(a=>`<button class="act ${acts.has(a.k)?'on':''}" data-act="${a.k}" ${a.k==='move'&&ex?.move||ex&&['domeRooted','domeCutting'].includes(a.k)?'disabled':''}><span>${a.i}</span>${a.l}</button>`).join('');
-  $$('[data-act]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.act;acts.has(k)?acts.delete(k):acts.add(k);b.classList.toggle('on');secs();if(k==='pest')drawPestCompat();if(k==='feed'&&acts.has('feed')&&!ex&&!readRows(o).length&&curStage())applyPlan();else if(k==='feed'&&acts.has('feed')&&!ex)applyAddons()});secs()};
+  $$('[data-act]',o).forEach(b=>b.onclick=()=>{const k=b.dataset.act;acts.has(k)?acts.delete(k):acts.add(k);b.classList.toggle('on');secs();if(k==='pest')drawPestCompat();if(k==='inspect')drawPlants();if(k==='feed'&&acts.has('feed')&&!ex&&!readRows(o).length&&curStage())applyPlan();else if(k==='feed'&&acts.has('feed')&&!ex)applyAddons()});secs()};
  drawPlants();drawPhaseSel();if(e0.lighting)$$('[data-env],[data-pid],[data-all],[name=date]',o).forEach(b=>b.disabled=true);drawMoveTargets();drawActions();
  if(ex?.move)$$('[data-env],[data-pid],[data-all]',o).forEach(b=>b.disabled=true);
  if(booked)$$('[data-env],[data-pid],[data-all],[data-act],[name=phase],[name=date],[data-del],[data-del-top]',o).forEach(b=>b.disabled=true);
