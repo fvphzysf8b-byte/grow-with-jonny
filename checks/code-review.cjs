@@ -3710,7 +3710,7 @@ test('Knowledge: articles are reachable, link to existing pages and stay read-on
  assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
  for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
-  if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4 g Bittersalz und 12 g Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
+  if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
   if(name!=='Düngervergleich')await page.evaluate(()=>back());
  }
  assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter \+ Eisen[\s\S]*Empfehlung[\s\S]*2,80 €/);
@@ -3873,6 +3873,73 @@ test('Plan 1.0.70: the strength rises in small steps from the last feed',()=>iso
  await saveFeeds(page,planFeed('eins',2,'s',70,1060),planFeed('zwei',1,'s',70,1060));await set('s',70);assert.equal(await kind(),null,'Wo der Plan selbst schwächer wird, nicht erhöhen');
  await set('e',85);await saveFeeds(page,planFeed('eins',2,'e',55,870),planFeed('zwei',1,'e',55,870));await set('e',55);assert.equal(await kind(),'up');
  await saveFeeds(page,{...planFeed('zwei',1,'e',55),water:{ec:870,rec:1500}});assert.equal(await kind(),null,'Bei hohem Drain-EC nicht erhöhen');assert.equal(await page.locator('[data-drain=raised]').count(),1);
+}));
+
+test('Flush 1.0.72: the mix follows products, tank and stage of the plan',()=>isolated(async page=>{
+ const mix=(extra,stage)=>page.evaluate(([plan,stage])=>{const {items,...rest}=flushMix(plan,stage);return {...rest,items:items.map(item=>`${item.name} ${item.dose}`)}},[mixPlan(extra),stage]);
+ const both={tank:40,ec:900,open:false,items:['Bittersalz 4','Athena Core 12']};
+ assert.deepEqual(await mix(),both);assert.deepEqual(await page.evaluate(()=>flushMix(null).items.map(item=>item.dose)),[4,12],'Ohne Plan die Standardmischung');
+ assert.deepEqual(await mix({products:['Core','Grow','Bloom','Bittersalz'],tank:20}),{tank:20,ec:900,open:false,items:['Bittersalz 2','Core 6']},'Athena mit eigenem Namen und halbem Tank');
+ assert.deepEqual(await mix({products:['Grow Mix','Kalksalpeter (Calcinit)','Bittersalz']}),{...both,items:['Bittersalz 4','Kalksalpeter (Calcinit) 11']});
+ assert.deepEqual(await mix({products:['Core','Grow'],baseEc:0}),{...both,ec:350,items:['Core 12']},'Osmosewasser, kein Bittersalz im Plan');
+ const parts={products:['Coco A','Coco B'],stages:[{key:'v',ec:[1400,1600],amounts:{'Coco A':[20,20],'Coco B':[10,30]}},{key:'k',ec:[900,1000],amounts:{'Coco A':[9,9],'Coco B':[1.6,1.6]}}]};
+ assert.deepEqual(await mix(parts),{...both,items:['Coco A 8','Coco B 1.4']},'Ohne Calciumprodukt die schwächste Stufe, verdünnt');assert.deepEqual((await mix(parts,parts.stages[0])).items,['Coco A 8','Coco B 8'],'Am Zelt die Stufe des Zelts');
+ assert.deepEqual(await mix({...parts,stages:[{key:'s',ec:[600,700],amounts:{'Coco A':[3,3]}}]}),{...both,ec:650,items:['Coco A 3']},'Nie stärker als die Stufe selbst');
+ assert.deepEqual(await mix({products:['Coco A'],stages:[]}),{...both,open:true,items:[]});
+ const own=(amounts,extra)=>mix({flush:{amounts,...extra}});
+ assert.deepEqual(await own({'Athena Core':15}),{...both,ec:1000,items:['Bittersalz 4','Athena Core 15']},'Leere Felder behalten den Vorschlag');assert.deepEqual(await own({Bittersalz:0,'Grow Mix':3}),{...both,ec:null,items:['Grow Mix 3','Athena Core 12']},'Unbekannter EC wird nicht erfunden');
+ assert.equal((await own({'Grow Mix':3},{ec:820})).ec,820);assert.deepEqual(await own({Bittersalz:0,'Athena Core':0}),{...both,ec:500,items:[]},'Nur Wasser');
+ assert.deepEqual(await page.evaluate(plans=>plans.map(flushText),[mixPlan(),mixPlan({flush:{amounts:{'Grow Mix':1.5}}}),mixPlan({products:['X'],stages:[]}),mixPlan({flush:{amounts:{Bittersalz:0,'Athena Core':0}}})]).then(list=>list.map(text=>text.replace(/\u00a0/g,' '))),['4 g Bittersalz und 12 g Athena Core auf 40 L','1,5 g Grow Mix, 4 g Bittersalz und 12 g Athena Core auf 40 L','Stark verdünnter Dünger auf 40 L','Nur Wasser auf 40 L']);
+}));
+
+test('Flush 1.0.72: the plan page shows limit, mix and the guide for its tents',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:700});await page.evaluate(plans=>putFormItems([...plans,{...get('plant'),pot:'11 L'}]),[mixPlan(),mixPlan({id:'ap',name:'Athena',products:['Core','Bloom'],tank:20,flush:{over:2500}})]);
+ const section=page.locator('[data-flush-plan]'),guide=page.locator('.overlay').last(),open=id=>page.evaluate(id=>go({v:'plan',id}),id),plain=async locator=>(await locator.innerText()).replace(/\s+/g,' ').trim(),fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await open('mp');assert.match(await plain(section),/mehr als 1\.500 µS über der Gabe, spülen statt düngen\. Ab 500 darüber .*40 L 10 L Bittersalz 4 g 1 g Athena Core 12 g 3 g Ziel-EC 900 µS pH 5,8 Spülanleitung$/);await fits();
+ assert.deepEqual((await page.locator('[data-flush-from]').allInnerTexts()).map(text=>text.replace(/\s+/g,' ').trim()),['Spülen ab Drain-EC 2.900 µS','Spülen ab Drain-EC 3.100 µS'],'Grenze je Stufe');
+ await section.locator('button').click();assert.equal(await guide.locator('[data-mix-step]').count(),6);assert.equal(await guide.locator('[data-mix-action]').count(),0,'Ohne Zelt nichts einzutragen');
+ assert.match(await plain(guide),/Mischung aus dem Plan „Peters <Test>“\. Das Spülen ersetzt eine normale Gabe\..*4 g Bittersalz.*12 g Athena Core Zuletzt.*EC etwa 900 µS · pH 5,8.*Etwa 0,7–1 L je Liter Topf.*Drain-EC höchstens 1\.500 µS über der letzten Gabe/);
+ await guide.locator('[name=mixliters]').fill('10');assert.match(await plain(guide),/1 g Bittersalz.*3 g Athena Core.*Auf 10 L auffüllen/);await fits();await guide.locator('[data-x]').click();
+ await open('ap');assert.match(await plain(section),/mehr als 2\.500 µS über der Gabe.*20 L 10 L Core 6 g 3 g Ziel-EC 850 µS/);assert.match(await page.locator('[data-flush-from]').first().innerText(),/3\.900 µS/);
+ await page.evaluate(()=>putFormItems([{...get('a'),planId:'mp'}]));await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:4400}));await open('mp');
+ assert.match(await plain(section.locator('[data-flush-now]')),/Zelt A muss gespült werden, Drain-EC zuletzt 4\.400 µS/);await fits();assert.equal(await section.locator('button').count(),1);await section.getByRole('button',{name:'Spülanleitung für dieses Zelt'}).click();
+ assert.match(await plain(guide),/Zelt A · Drain-EC zuletzt 4\.400 µS.*Etwa 7–11 L je Topf.*Drain-EC unter 2\.700 µS/);await guide.locator('summary').first().click();assert.match(await guide.innerText(),/laut Plan mit „Normale Vegetation“ mischen, aber nicht stärker als EC 1\.200/);
+ await guide.locator('[data-mix-action]').click();assert.deepEqual(await page.locator('.nrow [name=nname]').evaluateAll(fields=>fields.map(field=>field.value)),['Bittersalz','Athena Core']);assert.deepEqual(await doses(page),['4','12']);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems([{...get('a'),planId:'ap'}]));assert.equal(await drainOf(page),'flush');await page.evaluate(()=>openFlush('a'));assert.match(await plain(guide),/6 g Core.*Drain-EC unter 3\.700 µS/,'Mischung und Grenze gehören zum Plan des Zelts');await guide.locator('[data-x]').click();
+ await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:3600}));assert.equal(await drainOf(page),'raised','Der Plan erlaubt 2500 über der Gabe');await page.evaluate(()=>putFormItems([{...get('a'),planId:'mp'}]));assert.equal(await drainOf(page),'flush');
+ await page.evaluate(()=>go({v:'knowledge',id:'mischen'}));const rows=page.locator('.know-page .lrow').filter({hasText:'auf'});assert.deepEqual((await rows.locator('.know-teaser').allInnerTexts()).map(text=>text.replace(/\u00a0/g,' ')),['6 g Core auf 20 L','4 g Bittersalz und 12 g Athena Core auf 40 L']);
+ await rows.last().click();assert.match(await plain(guide),/Peters <Test>/);
+}));
+
+test('Flush 1.0.72: own values in the plan form replace the suggestion',()=>isolated(async page=>{
+ await page.evaluate(plan=>putFormItems([plan]),mixPlan());
+ const edit=async()=>{await page.evaluate(()=>editPlan(get('mp')));const fold=page.locator('.plan-flush');if(!await fold.evaluate(node=>node.open))await fold.locator('summary').click()},stored=()=>page.evaluate(()=>get('mp').flush),state=page.locator('[data-flush-state]');
+ const dose=name=>page.locator(`[data-flush-dose="${name}"]`),ec=page.locator('[data-flush-ec]'),over=page.locator('[data-flush-over]'),hints=()=>page.locator('[data-flush-fields] input').evaluateAll(fields=>fields.map(field=>field.placeholder)),toasts=text=>page.locator('.toast').filter({hasText:text}).waitFor();
+ await edit();assert.deepEqual(await hints(),['0','0','12','4','900','1500']);assert.equal(await state.innerText(),'Vorschlag');await page.locator('[name=ptank]').fill('20');await page.locator('[name=ptank]').blur();assert.deepEqual(await hints(),['0','0','6','2','900','1500'],'Der Vorschlag folgt dem Tank');
+ await saveSheet(page);assert.equal(await page.evaluate(()=>'flush' in get('mp')),false,'Ohne eigene Werte wird nichts gespeichert');
+ await edit();await page.locator('[name=ptank]').fill('40');await dose('Athena Core').fill('15');assert.equal(await ec.getAttribute('placeholder'),'1000');assert.equal(await state.innerText(),'eigene Werte');await over.fill('2000');await saveSheet(page);
+ assert.deepEqual(await stored(),{amounts:{'Athena Core':15},over:2000});await page.evaluate(()=>go({v:'plan',id:'mp'}));assert.match((await page.locator('[data-flush-plan]').innerText()).replace(/\s+/g,' '),/mehr als 2\.000 µS.*Bittersalz 4 g 1 g Athena Core 15 g 3,8 g Ziel-EC 1\.000 µS/);
+ await page.evaluate(()=>editPlan(get('mp')));assert.equal(await page.locator('.plan-flush').evaluate(node=>node.open),true,'Eigene Werte sind gleich sichtbar');assert.equal(await dose('Athena Core').inputValue(),'15');
+ await over.fill('0');await page.locator('.overlay [data-s]').click();await toasts('die Grenze muss über 0 liegen');await over.fill('2000');await dose('Bittersalz').fill('-1');await page.locator('.overlay [data-s]').click();await toasts('dürfen nicht negativ sein');assert.deepEqual(await stored(),{amounts:{'Athena Core':15},over:2000});await dose('Bittersalz').fill('0');
+ await page.locator('[name=pprod]').fill('Blossom Booster, Grow Mix, Kalksalpeter, Bittersalz');await page.locator('[name=pprod]').blur();assert.equal(await dose('Athena Core').count(),0);assert.deepEqual([await dose('Bittersalz').inputValue(),await dose('Kalksalpeter').getAttribute('placeholder'),await over.inputValue()],['0','11','2000'],'Eigene Werte bleiben beim Produktwechsel stehen');
+ await dose('Bittersalz').fill('');await over.fill('');assert.equal(await state.innerText(),'Vorschlag');await saveSheet(page);assert.equal(await page.evaluate(()=>'flush' in get('mp')),false);assert.deepEqual(await page.evaluate(()=>flushMix(get('mp')).items.map(item=>item.name)),['Bittersalz','Kalksalpeter']);
+ await page.evaluate(()=>editPlan());await page.locator('.plan-flush summary').click();assert.deepEqual(await hints(),['0','0','900','1500']);const stage=page.locator('.stg').first();await stage.locator('[data-prod="Dünger A"]').first().fill('20');await stage.locator('[data-f=ecmin]').fill('1500');await stage.locator('[data-f=ecmin]').blur();assert.deepEqual(await hints(),['8','0','900','1500'],'Auch ein neuer Plan bekommt einen Vorschlag');
+}));
+
+test('Flush 1.0.72: a typed drain EC is judged at once',()=>isolated(async page=>{
+ const form=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),check=async()=>(await page.locator('[data-drain-check]').innerText()).replace(/\s+/g,' ').trim(),type=async(name,value)=>page.locator(`[name=${name}]`).fill(value),close=()=>page.locator('.overlay [data-x]').last().click();
+ await form();assert.equal(await check(),'');await type('w_rec','4400');assert.match(await check(),/^Trag oben den EC der Gabe ein/);await type('w_ec','1200');assert.equal(await check(),'Zu hoch: 3.200 über der Gabe. Nächstes Mal spülen statt düngen. Spülanleitung');
+ for(const digits of ['4','44','440'])assert.equal((await type('w_rec',digits),await check()),'','Beim Tippen blitzt nichts auf');
+ await type('w_rec','2000');assert.match(await check(),/^Etwas hoch: 800 über der Gabe\. Nächstes Mal 15–20 % unten ablaufen lassen/);assert.equal(await page.locator('[data-flush-next]').count(),0);await type('w_rec','1699');assert.equal(await check(),'✓ Drain-EC passt');
+ await type('w_rec','2701');await page.locator('[data-flush-next]').click();const guide=page.locator('.overlay').last();assert.match((await guide.innerText()).replace(/\s+/g,' '),/Drain-EC zuletzt 2\.701 µS.*Ohne Düngeplan am Zelt gilt die Standardmischung.*Drain-EC unter 2\.700 µS/);
+ await guide.getByRole('button',{name:'Zurück zum Eintrag'}).click();assert.deepEqual([await page.locator('.overlay').count(),await page.locator('[name=w_rec]').inputValue()],[1,'2701']);await saveSheet(page);assert.equal(await drainOf(page),'flush','Gleiches Ergebnis wie nach dem Sichern');
+ await form();await page.locator('[data-flush]').click();await page.locator('.overlay').last().locator('[data-mix-action]').click();await type('w_rec','3000');assert.equal(await check(),'Noch zu hoch. Weiterspülen, bis der Wert unter 2.700 µS liegt.');await type('w_rec','2500');assert.equal(await check(),'✓ Ziel erreicht');await close();
+ await page.evaluate(()=>{const id=logsOfEnv('a').find(isFeed).id;editLog(get(id))});assert.equal(await check(),'','Alte Einträge öffnen ohne neuen Rat');await type('w_rec','1300');assert.equal(await check(),'✓ Drain-EC passt');await close();
+ await page.evaluate(()=>del(logsOfEnv('a').find(isFeed).id));await saveFeeds(page,feedLog('vor',3,{ec:1000}));await form();await type('w_rec','2600');assert.match(await check(),/^Zu hoch: 1\.600 über der letzten Gabe\./);await close();
+ await page.evaluate(plan=>putFormItems([plan,{...get('a'),planId:'mp',planPct:70}]),mixPlan({flush:{over:1000}}));await form();await type('w_rec','2200');assert.match(await check(),/^Zu hoch: 1\.085 über der Gabe\./,'Ohne Messwert zählt das Ziel der Stufe, mit der Grenze des Plans');await page.locator('[data-stage]').selectOption('');assert.match(await check(),/1\.200 über der letzten Gabe/);
+ await page.locator('.overlay [data-env=dry]').click();assert.equal(await check(),'');await close();
+ await page.evaluate(()=>putFormItems([{id:'tr',type:'log',envId:'a',plantIds:['plant'],date:ymd()+'T00:05',acts:['train'],training:['LST','Spülen'],photos:[]}]));const chips=()=>page.locator('[data-multi=training] .chip').allInnerTexts();
+ await page.evaluate(()=>editLog({envId:'a',acts:['train']}));assert.ok(!(await chips()).includes('Spülen'),'Spülen wird als Düngen eingetragen');await close();await page.evaluate(()=>editLog(get('tr')));assert.ok((await chips()).includes('Spülen'));await saveSheet(page);assert.deepEqual(await page.evaluate(()=>get('tr').training.sort()),['LST','Spülen'],'Alte Einträge bleiben erhalten');
 }));
 
 (async () => {

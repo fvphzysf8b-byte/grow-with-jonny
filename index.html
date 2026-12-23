@@ -1101,7 +1101,7 @@ Object.assign(ACOL,{domeSow:ACOL.phase,domeCutting:ACOL.phase,domeRooted:ACOL.ph
 ACOL.move=ACOL.phase;
 ACOL.clean=ACOL.reminder;
 const ACTI={...Object.fromEntries(ACTS.map(a=>[a.k,a])),inspect:{k:'inspect',l:'Schädlingskontrolle',i:'🔍'},move:MOVE_ACT,light:{k:'light',l:'Licht einstellen',i:'💡'},harvest:{k:'harvest',l:'Ernte',i:'⚖️'}};
-const TRAININGS=['Beschneiden','Topping','FIM','LST','HST','Supercropping','Entlauben','Lollipopping','SCROG','Mainlining','Stecklinge genommen','Spülen'];
+const TRAININGS=['Beschneiden','Topping','FIM','LST','HST','Supercropping','Entlauben','Lollipopping','SCROG','Mainlining','Stecklinge genommen'];
 const PROBLEMS=['Stickstoffmangel','Kaliummangel','Magnesiummangel','Calciummangel','Überdüngung','Überwässerung','Unterwässerung','Lichtstress','Hitzestress','Spinnmilben','Thripse','Trauermücken','Blattläuse','Mehltau','Schimmel / Botrytis','Wurzelfäule','pH-Problem'];
 const MEDIA=['Erde','Living Soil','Coco','Hydro (DWC)','Steinwolle','Sonstiges'];
 const SCHEDULES=['18/6','20/4','24/0','12/12','11/13'];
@@ -2224,10 +2224,10 @@ function setCalcL(v){const n=num(v);R.calcL=n&&n>0?n:10;ls.set('gwj.calcL',Strin
 function addRows(pl,st,L,two){const a=(pl.additives||[]).filter(n=>st.adds&&st.adds[n]&&st.adds[n][0]!=null);if(!a.length)return'';const T=pl.tank||1;
  return `<tr><td colspan="${two?3:2}" style="text-align:left;color:var(--muted);font-size:12px;font-weight:700;padding-top:12px">Zusätze · feste Dosis</td></tr>`+a.map(n=>{const r=st.adds[n];
   return `<tr><td>${esc(n)}<div class="muted tiny" style="font-weight:500">${rng(r,' ml/L',1)}</div></td><td>${rng([r[0]*T,r[1]*T],' ml',0)}</td>${two?`<td class="calc">${rng([r[0]*L,r[1]*L],' ml',1)}</td>`:''}</tr>`}).join('')}
-function amountTable(pl,st,L){const f=pl.tank?L/pl.tank:null,two=f&&L!==pl.tank;
+function amountTable(pl,st,L,drain){const f=pl.tank?L/pl.tank:null,two=f&&L!==pl.tank;
  const rows=(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>{const r=st.amounts[n];
   return `<tr><td>${esc(n)}</td><td>${rng(r,' g')}</td>${two?`<td class="calc">${rng([r[0]*f,r[1]*f],' g')}</td>`:''}</tr>`}).join('');
- return `<table class="atab"><tr><th></th><th>${pl.tank?fmtN(pl.tank,0)+' L':'Tank'}</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${rows}${addRows(pl,st,L,two)}<tr><td>Ziel-EC</td><td colspan="${two?2:1}">${rng(st.ec,' µS',0)}</td></tr><tr><td>pH</td><td colspan="${two?2:1}">${rng(st.ph,'',1)}</td></tr></table>`}
+ return `<table class="atab"><tr><th></th><th>${pl.tank?fmtN(pl.tank,0)+' L':'Tank'}</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${rows}${addRows(pl,st,L,two)}<tr><td>Ziel-EC</td><td colspan="${two?2:1}">${rng(st.ec,' µS',0)}</td></tr><tr><td>pH</td><td colspan="${two?2:1}">${rng(st.ph,'',1)}</td></tr>${drain&&st.ec?`<tr data-flush-from><td>Spülen ab Drain-EC</td><td colspan="${two?2:1}">${fmtN(Math.round((middle(st.ec)+flushLimit(pl))/50)*50,0)} µS</td></tr>`:''}</table>`}
 const calcInput=()=>`<div class="calcrow"><span class="small muted grow1">Zweite Spalte umrechnen auf</span><input type="number" inputmode="decimal" step="any" value="${calcL()}" onchange="setCalcL(this.value)"><span class="small">Liter</span></div>`;
 const stageAmounts=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>`${n} ${rng(st.amounts[n],' g')}${pl.tank&&calcL()!==pl.tank?` (${rng([st.amounts[n][0]*calcL()/pl.tank,st.amounts[n][1]*calcL()/pl.tank],' g')}/${fmtN(calcL(),1)} L)`:''}`).join(' · ');
 const stageLine=(pl,st,long)=>`${esc(st.name)}${long&&stageAmounts(pl,st)?' · '+esc(stageAmounts(pl,st)):''} · EC ${rng(st.ec,'',0)} µS · pH ${rng(st.ph,'',1)}`;
@@ -2320,9 +2320,9 @@ function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'&&!isDo
  tents.filter(e=>e.planId===pl.id).forEach(e=>{const r=envStage(e);if(r&&r.stage)(active[r.stage.key]=active[r.stage.key]||[]).push(e.name)});
  let h=head(pl.name,'planMenu()')+`<div class="wrap"><div class="card"><div class="kv">${pl.tank?`<span class="k">Tank</span><span>${fmtN(pl.tank,0)} L</span>`:''}${pl.substrate?`<span class="k">Substrat</span><span>${esc(pl.substrate)}</span>`:''}${pl.baseEc?`<span class="k">Ausgangs-EC</span><span>ca. ${fmtN(pl.baseEc,0)} µS</span>`:''}<span class="k">Produkte</span><span>${(pl.products||[]).map(esc).join(', ')}</span>${(pl.additives||[]).length?`<span class="k">Zusätze</span><span>${pl.additives.map(esc).join(', ')}</span>`:''}</div>${pl.notes?`<div class="enote" style="margin-top:10px">${esc(pl.notes)}</div>`:''}</div>
  <div class="h2">Zelte mit diesem Plan</div><div class="chips">${tents.map(e=>`<button class="chip ${e.planId===pl.id?'on':''}" onclick="togglePlanEnv('${pl.id}','${e.id}')">⛺ ${esc(e.name)}</button>`).join('')}</div>
- <div class="h2">Stufen</div>${calcInput()}`+(pl.stages||[]).map(st=>`<div class="card" style="margin-bottom:8px;${active[st.key]?'border:2px solid var(--accent)':''}"><div class="row"><b class="grow1">${esc(st.name)}</b>${active[st.key]?`<span class="pill">jetzt: ${active[st.key].map(esc).join(', ')}</span>`:''}</div><div class="muted tiny">${phaseRangeText(st)}</div>${amountTable(pl,st,calcL())}</div>`).join('');
+ <div class="h2">Stufen</div>${calcInput()}`+(pl.stages||[]).map(st=>`<div class="card" style="margin-bottom:8px;${active[st.key]?'border:2px solid var(--accent)':''}"><div class="row"><b class="grow1">${esc(st.name)}</b>${active[st.key]?`<span class="pill">jetzt: ${active[st.key].map(esc).join(', ')}</span>`:''}</div><div class="muted tiny">${phaseRangeText(st)}</div>${amountTable(pl,st,calcL(),true)}</div>`).join('');
  if((pl.steps||[]).length)h+=`<div class="h2">Anmischen</div><div class="card">${pl.steps.map((t,i)=>`<div class="row" style="align-items:flex-start;margin-bottom:8px"><b style="width:22px;flex:none">${i+1}</b><span class="grow1 small">${esc(t)}</span></div>`).join('')}</div>`;
- h+=`<button class="btn block" data-color="feed" data-mixing style="margin-top:8px" onclick="${invCall('openMixing',null,{planId:pl.id})}">🧪 Mischanleitung mit Mengen</button>`;
+ h+=`<button class="btn block" data-color="feed" data-mixing style="margin-top:8px" onclick="${invCall('openMixing',null,{planId:pl.id})}">🧪 Mischanleitung mit Mengen</button>`+flushSection(pl);
  if((pl.rules||[]).length)h+=`<div class="h2">Regeln</div><div class="card small">${pl.rules.map(t=>`<div style="margin-bottom:6px">• ${esc(t)}</div>`).join('')}</div>`;
  return h+`</div>`}
 function planPicker(eid){const o=openOverlay(`<div class="shead"><span style="width:96px"></span><b>📋 Pläne für ${esc(get(eid).name)}</b><button class="btn primary" data-x>Fertig</button></div><div class="sbody"><div class="in" data-body></div></div>`);
@@ -2350,6 +2350,7 @@ function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{
  <div class="lbl">Produkte (mit Komma getrennt)</div><input name="pprod" value="${esc(products.join(', '))}">
  <div class="lbl">Feste Zusätze bei <u>jeder</u> Gabe (optional, ml pro Liter) – für Wöchentliches lieber einen Zusatzplan anlegen</div><input name="padds" value="${esc(adds.join(', '))}" placeholder="z. B. CANNAZYM, Rhizotonic">
  <div class="lbl">Stufen</div><div id="stgs"></div><button type="button" class="btn" data-addst>+ Stufe</button>
+ <details class="card plan-flush" ${pl?.flush?'open':''}><summary><span class="grow1">Spülen bei hohem Drain-EC</span><span class="muted small" data-flush-state></span></summary><p class="muted small">Leere Felder nutzen den grauen Vorschlag. 0 lässt ein Produkt weg. Mengen für einen vollen Tank.</p><div data-flush-fields></div></details>
  <div class="lbl">Anmisch-Schritte (eine Zeile pro Schritt)</div><textarea name="psteps">${esc((pl&&pl.steps||[]).join('\n'))}</textarea>
  <div class="lbl">Regeln (eine Zeile pro Regel)</div><textarea name="prules">${esc((pl&&pl.rules||[]).join('\n'))}</textarea>
  <div class="lbl">Notizen</div><textarea name="pnotes">${esc(pl?pl.notes||'':'')}</textarea></div></div>`);
@@ -2371,13 +2372,15 @@ function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{
  draw();
  $('[name=padds]',o).onchange=ev=>{collect();adds=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
  $('[name=pprod]',o).onchange=ev=>{collect();products=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
+ const readFlush=mountFlushFields(o,pl?.flush,()=>{collect();return{tank:num($('[name=ptank]',o).value),baseEc:num($('[name=pbase]',o).value),products,stages}});
  $('[data-addst]',o).onclick=()=>{collect();stages.push({key:'s'+uid(),name:'Neue Stufe',phases:['flower'],from:null,to:null,amounts:{},ec:null,ph:[5.8,6]});draw()};
  const revision=pl?.updated;$('[data-s]',o).onclick=saveAction(o,async()=>{const name=$('[name=pname]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}collect();
   const baseEc=num($('[name=pbase]',o).value);if(!validFeedValue(baseEc)||$('[name=pbase]',o).validity.badInput){toast('Ausgangs-EC muss bei 0 oder höher liegen');return}
   for(const stage of stages){if(stage.ec?.some(v=>!validFeedValue(v))){toast('Ziel-EC muss bei 0 oder höher liegen');return}if(stage.ph?.some(v=>!validFeedValue(v,14))){toast('pH muss zwischen 0 und 14 liegen');return}if(stage.ec&&stage.ec[0]>stage.ec[1]||stage.ph&&stage.ph[0]>stage.ph[1]){toast('Untergrenze darf nicht über der Obergrenze liegen');return}}
+  const flush=readFlush();if(flush&&(![flush.ec,...Object.values(flush.amounts||{})].every(v=>validFeedValue(v))||flush.over!=null&&!(flush.over>0))){toast('Werte zum Spülen dürfen nicht negativ sein, die Grenze muss über 0 liegen');return}
   if(pl&&!invCurrent(pl.id,revision,'Dieser Plan'))return;
   const x={...(pl||{id:uid(),type:'plan',created:new Date().toISOString()})};const lines=n=>$(`[name=${n}]`,o).value.split('\n').map(t=>t.trim()).filter(Boolean);
-  Object.assign(x,{name,tank:num($('[name=ptank]',o).value),substrate:$('[name=psub]',o).value.trim(),baseEc,products,additives:adds,stages,steps:lines('psteps'),rules:lines('prules'),notes:$('[name=pnotes]',o).value.trim()});
+  Object.assign(x,{name,tank:num($('[name=ptank]',o).value),substrate:$('[name=psub]',o).value.trim(),baseEc,products,additives:adds,stages,steps:lines('psteps'),rules:lines('prules'),notes:$('[name=pnotes]',o).value.trim()});if(flush)x.flush=flush;else delete x.flush;
   await putFormItems([x]);closeOverlay(o);if(!pl)go({v:'plan',id:x.id});else render();toast('Plan gespeichert')})}
 function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
@@ -2756,9 +2759,9 @@ function editLog(seed={}){
   <div class="lbl" ${seed.inspection?'hidden':''}>Was hast du gemacht?</div><div class="acts" data-actions ${seed.inspection?'hidden':''}></div>
   <div class="sec" data-sec="inspect">${findingSection(e0.finding)}</div>${seed.inspection?'<div id="pwrap"></div>':''}
   ${e0.lighting?`<div class="sec" data-sec="light"><h4>💡 Gespeicherte Lichteinstellung</h4><div class="small">${lightingLogLines(e0)}</div><p class="muted small">Für eine neue Einstellung „Licht einstellen“ am Zelt verwenden. Dieser Eintrag bewahrt die damaligen Werte.</p></div>`:''}<div class="sec" data-sec="water"><h4>💧 Wasser</h4><div class="grid2">${nf('w_amount','L je Pflanze',W.amount)}</div></div>
-  <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><div id="drainhint"></div><div id="planbox"></div><div id="addonbox"></div><select data-mix style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ecin','Ausgangs-EC µS/cm',W.ecin,'Leitungswasser')}</div><div class="grid2" style="margin-top:8px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC µS/cm',W.ec,'z. B. 1400')}</div><div class="vpd" id="ecchk"></div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC µS/cm',W.rec)}</div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><div id="drainhint"></div><div id="planbox"></div><div id="addonbox"></div><select data-mix style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ecin','Ausgangs-EC µS/cm',W.ecin,'Leitungswasser')}</div><div class="grid2" style="margin-top:8px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC µS/cm',W.ec,'z. B. 1400')}</div><div class="vpd" id="ecchk"></div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC µS/cm',W.rec)}</div><div data-drain-check aria-live="polite"></div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><div class="vpd" id="vpdout"></div></div>
-  <div class="sec" data-sec="train"><h4>✂️ Training</h4><div class="chips" data-multi="training">${TRAININGS.map(t=>`<button class="chip ${(e0.training||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+  <div class="sec" data-sec="train"><h4>✂️ Training</h4><div class="chips" data-multi="training">${[...new Set([...TRAININGS,...(e0.training||[])])].map(t=>`<button class="chip ${(e0.training||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
   <div class="sec" data-sec="problem"><h4>🐛 Problem</h4><div class="chips" data-multi="problems">${PROBLEMS.map(t=>`<button class="chip ${(e0.problems||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
@@ -2814,7 +2817,11 @@ function editLog(seed={}){
  /* Bestehende Einträge behalten ihre damalige Planstufe und Stärke, solange der Plan im Formular nicht angefasst wird */
  const keptStage=()=>ex&&!planTouched?e0.planStage||null:null;
  const curPlan=()=>planOf(get(eid)),curStage=()=>{const pl=curPlan();const raw=pl&&planSel?(pl.stages||[]).find(x=>x.key===planSel)||null:null;return raw?scaleStage(pl,raw,planPct(get(eid))):null};
- const upEC=()=>{const st=keptStage()||curStage(),el=$('#ecchk',o);if(!st){el.innerHTML='';return}
+ /* Ein getippter Runoff EC wird sofort mit der Gabe verglichen, gespeicherte Werte beurteilt das Zelt */
+ let drainTyped=false,drainShown='';const upDrain=()=>{if(!drainTyped)return;const val=n=>num($(`[name=${n}]`,o).value),pl=curPlan(),st=curStage(),el=$('[data-drain-check]',o);
+  const check=drainCheck(get(eid),{id:ex?.id,date:$('[name=date]',o).value||nowLocal(),acts:[...acts,'feed'],mixName,planStage:keptStage()||(st?stageRef(pl,st):null),water:{ec:val('w_ec'),rec:val('w_rec')}});
+  if(check.html===drainShown)return;drainShown=el.innerHTML=check.html;const b=$('[data-flush-next]',el);if(b)b.onclick=()=>openFlush(eid,{drain:check.drain,fromForm:true})};
+ const upEC=()=>{upDrain();const st=keptStage()||curStage(),el=$('#ecchk',o);if(!st){el.innerHTML='';return}
   el.innerHTML=`<span class="muted small">Ziel: EC ${rng(st.ec,' µS',0)} · pH ${rng(st.ph,'',1)}</span>`+chkTxt('EC',rangeCheck(num($('[name=w_ec]',o).value),st.ec))+chkTxt('pH',rangeCheck(num($('[name=w_ph]',o).value),st.ph))};
  /* Unveränderte Mengen folgen der Planstufe. Von Hand geänderte und bereits gespeicherte bleiben stehen. */
  let ownRows=!!ex;box.addEventListener('input',()=>{ownRows=true});box.addEventListener('click',ev=>{if(ev.target.closest('[data-rm]'))ownRows=true});
@@ -2822,7 +2829,7 @@ function editLog(seed={}){
  /* Eine Spülung behält ihre eigene Mischung: keine Planstufe, keine Planmengen */
  const flushing=()=>!ex&&isFlush({mixName});
  const useFlush=()=>{const f=flushEntry(eid);box.innerHTML=f.nutrients.map(nrow).join('');bindRows(box);mixName=f.mixName;planSel=null;planTouched=false;ownRows=false;applyAddons();drawPlan(false)};
- const drawDrain=()=>{const el=$('#drainhint',o);el.innerHTML=ex?'':drainHint(get(eid),flushing());const b=$('[data-flush]',el);if(b)b.onclick=()=>openFlush(eid,useFlush)};
+ const drawDrain=()=>{const el=$('#drainhint',o);el.innerHTML=ex?'':drainHint(get(eid),flushing());const b=$('[data-flush]',el);if(b)b.onclick=()=>openFlush(eid,{onUse:useFlush})};
  const mixButton=()=>ex||needsFlush(get(eid))?'':'<button type="button" class="btn" data-mixing>🧪 Mischanleitung</button>',bindMix=()=>{const b=$('[data-mixing]',pbox);if(b)b.onclick=()=>openMixing(eid,{stageKey:planSel,fromForm:true})};
  let stageText=()=>{};
  const drawPlan=auto=>{stageText=()=>{};drawDrain();const pl=curPlan();if(!pl){pbox.innerHTML=mixButton()&&`<div style="margin-bottom:10px">${mixButton()}</div>`;bindMix();planSel=null;upEC();return}
@@ -2837,7 +2844,8 @@ function editLog(seed={}){
   else if(v){const m=get(v);items=m.items||[];mixName=m.name;if(m.ph!=null)$('[name=w_ph]',o).value=m.ph}
   if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;planTouched=true;ownRows=false;const sl=$('[data-stage]',o);if(sl)sl.value='';stageText();upEC();drawDrain()}ev.target.value=''};
  const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid);vo.innerHTML=(v!=null&&showsVpd(e)?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,climateTarget(e)):'')};
- $('[name=w_ec]',o).addEventListener('input',upEC);$('[name=w_ph]',o).addEventListener('input',upEC); const abox=$('#addonbox',o);let addSel={};
+ $('[name=w_ec]',o).addEventListener('input',upEC);$('[name=w_ph]',o).addEventListener('input',upEC);$('[name=w_rec]',o).addEventListener('input',()=>{drainTyped=true;upDrain()});$('[name=date]',o).addEventListener('change',upDrain);
+ const abox=$('#addonbox',o);let addSel={};
  const applyAddons=()=>{const e=get(eid);addonsOf(e).forEach(a=>{const names=(a.options||[]).map(x=>x.name.toLowerCase());
    $$('.nrow',box).forEach(r=>{if(names.includes($('[name=nname]',r).value.trim().toLowerCase()))r.remove()});
    const i=addSel[a.id];if(i!=null&&a.options[i]){const T=tankOf(e,a);const empty=$$('.nrow',box).find(r=>!$('[name=nname]',r).value.trim());if(empty)empty.remove();

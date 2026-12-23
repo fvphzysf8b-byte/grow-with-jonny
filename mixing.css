@@ -15,6 +15,7 @@
 .mix-body > span {display:block}
 .mix-dose {margin-bottom:2px;font-size:18px;line-height:1.45}
 .mix-dose b {font-variant-numeric:tabular-nums;white-space:nowrap}
+.mix-target b {white-space:normal}
 .mix-dose small {font-size:14px;color:var(--muted)}
 .mix-text {padding-top:4px;font-size:16px;line-height:1.5}
 .mix-hint {margin-top:4px;font-size:14px;line-height:1.45;color:var(--warn)}
@@ -26,6 +27,22 @@
 .mix-more summary {min-height:48px;padding:13px 0;font-weight:650;cursor:pointer}
 .mix-more ul {margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.5}
 .mix-more li + li {margin-top:8px}
+
+/* Flushing on the plan page, in the plan form and in the article */
+.drain-plan p {margin:0;line-height:1.5}
+.drain-plan .btn {margin-top:12px;min-height:44px}
+.drain-plan [data-flush-now] {display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.drain-plan [data-flush-now] .ui-symbol {flex:none;width:22px;height:22px}
+.drain-plan [data-flush-now] + .btn {margin-top:8px}
+.plan-flush {margin-top:16px;padding-block:2px}
+.plan-flush summary {display:flex;align-items:center;gap:10px;min-height:48px;font-weight:650;cursor:pointer;list-style:none}
+.plan-flush summary::-webkit-details-marker {display:none}
+.plan-flush summary::after {content:'›';flex:none;font-size:20px;color:var(--muted)}
+.plan-flush[open] > summary::after {transform:rotate(90deg)}
+.plan-flush > p {margin:0 0 10px;line-height:1.5}
+.plan-flush .grid2 {align-items:end;margin-bottom:12px}
+.mix-plans {margin-top:10px}
+.h2 + .mix-plans {margin-top:0}
 
 /* Drain check on the tent, on the overview card and in the entry form */
 .drain-box {margin-top:10px;padding:12px;border-left:4px solid var(--warn)}
@@ -39,6 +56,7 @@
 .drain-hint {margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;line-height:1.5}
 .drain-hint p {margin:0}
 .drain-hint .btn {margin-top:8px;min-height:44px}
+[data-drain-check] > * {margin:8px 0 0}
 .plan-step {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:8px 0;padding:8px 10px;border-left:4px solid var(--warn);border-radius:10px;background:var(--card2)}
 .plan-step[data-plan-step=up] {border-left-color:var(--accent)}
 .plan-step span {flex:1 1 200px;min-width:0;line-height:1.45}
