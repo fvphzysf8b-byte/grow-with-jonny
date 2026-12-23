@@ -64,7 +64,7 @@ function vInventory(){
   h+=shown.length?(named?groups.map(g=>`<section class="inventory-shop" data-shop-group="${esc(g.key)}"><div class="row inventory-shop-head"><b class="grow1" data-user-text>${esc(g.label)} · ${g.items.length}</b>${groups.length>1?`<button class="btn" data-share-shop aria-label="${esc(g.label)}: Liste teilen" onclick="${invCall('shareShopping',g.key)}">Teilen</button>`:''}</div>${groups.length>1?priceSummaryHTML(g.items,'Shop-Zwischensumme'):''}${g.items.map(buyCard).join('')}</section>`).join(''):shown.map(buyCard).join('')):`<div class="card muted">${q?'Keine passenden Artikel.':'Alles auf der Liste ist erledigt. Mit „+ Artikel“ trägst du den nächsten Einkauf ein.'}</div>`;
   h+=buyGroup('bought','Gekauft',bought.filter(match),q)+buyGroup('archived','Archiv',archived.filter(match),q);
  }
- return h+`<p class="muted tiny">${session?'Mit demselben Cloud-Konto auf euren Geräten synchronisiert.':'Aktuell auf diesem Gerät gespeichert. Cloud-Sync unter „Mehr“ aktivieren, um die Liste auf weiteren Geräten zu nutzen.'}</p></div>`;
+ return h+`<p class="muted tiny">${signedIn()?'Mit demselben Cloud-Konto auf euren Geräten synchronisiert.':'Aktuell auf diesem Gerät gespeichert. Cloud-Sync unter „Mehr“ aktivieren, um die Liste auf weiteren Geräten zu nutzen.'}</p></div>`;
 }
 const invQuery=()=>(R.search||'').trim().toLocaleLowerCase('de');
 const invMatch=(x,q)=>[x.name,x.shop,x.note,x.category,x.unit].join(' ').toLocaleLowerCase('de').includes(q);
