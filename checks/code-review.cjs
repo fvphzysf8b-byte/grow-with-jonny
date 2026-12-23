@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js','ai-share.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -4127,6 +4127,49 @@ test('Coco 1.0.74: the rhythm is calculated from tent, pots and feeds',()=>isola
  for(let i=0;i<12;i++)await change('k'+i,{pot:''});await open();assert.match(await text(),/Trag die Zeltgröße und bei den Pflanzen die Topfgröße ein/);assert.equal(await tent.locator('table').count(),0);
  await change('bz',{medium:'Erde'});await open();assert.equal(await tent.count(),0,'Die Rechnung gilt nur für Coco');await change('bz',{medium:''});await open();assert.equal(await tent.count(),1);
  for(let i=0;i<12;i++)await change('k'+i,{phases:{flower:await page.evaluate(()=>addDays(ymd(),-13))}});await open();assert.equal(await tent.count(),0,'Erst ab Blütewoche 3');
+}));
+
+/* Liest das PDF ohne Hilfsprogramm: jede Adresse der Tabelle muss auf ihr Objekt zeigen, der Text steht als Hexfolge darin */
+function readPdf(buffer){
+ const raw=buffer.toString('latin1'),start=Number(raw.match(/startxref\n(\d+)/)[1]),table=raw.slice(start).match(/\d{10} 00000 n/g);assert.ok(raw.startsWith('%PDF-1.4'));
+ table.forEach((entry,i)=>assert.ok(raw.slice(Number(entry.slice(0,10))).startsWith(`${i+1} 0 obj`),'Adresse von Objekt '+(i+1)));
+ for(const [,length,,stream]of raw.matchAll(/\/Length (\d+)>>\nstream\n()((?:BT|q )[\s\S]*?)\nendstream/g))assert.equal(stream.length,Number(length));
+ const decode=hex=>new TextDecoder('windows-1252').decode(Buffer.from(hex,'hex'));
+ return{pages:Number(raw.match(/\/Count (\d+)/)[1]),images:raw.match(/\/DCTDecode/g)?.length||0,rows:[...raw.matchAll(/BT \/[FB] [\d.]+ Tf ([\d.]+) ([\d.]+) Td <([0-9a-f]*)>/g)].map(m=>({x:+m[1],y:+m[2],text:decode(m[3])}))};
+}
+const aiSeed=page=>page.evaluate(async()=>{
+ const c=document.createElement('canvas');c.width=2400;c.height=1800;c.getContext('2d').fillRect(0,0,2400,1800);const blob=await new Promise(done=>c.toBlob(done,'image/jpeg'));
+ const at=n=>addDays(ymd(),-n)+'T10:00',log=(id,envId,n,x)=>({id,type:'log',envId,plantIds:[],date:at(n),acts:[],photos:[],...x}),many=[1,2,3,4,5,6,7,8];
+ await putFormItems([log('f','a',1,{plantIds:['plant'],acts:['water','feed'],water:{ec:1200,ph:5.8,rec:4400,ecin:500},nutrients:[{name:'Grow Mix',dose:40,unit:'g'}],note:'Bla\u0308tter gelb 🐞 → prüfen <b>\n# keine Überschrift'}),
+  log('i','a',2,{plantIds:['plant'],acts:['inspect'],finding:{result:'sure',pests:['thrips'],level:'low'}}),log('k','b',2,{acts:['env'],env:{temp:24.4,rh:48}}),log('alt','a',40,{note:'Uralter Eintrag'}),
+  ...many.map(i=>log('pa'+i,'a',3,{photos:['fa'+i]})),log('pb','b',9,{photos:['fb1']}),
+  {id:'preis',type:'productPrice',name:'Geheimpreis',cents:4711,quantity:1,unit:'Stück',date:ymd()},{id:'lager',type:'stockProduct',name:'Geheimlager',unit:'Stück'},{id:'dome',type:'env',kind:'dome',name:'Dome'}],[...many.map(i=>['fa'+i,blob]),['fb1',blob]]);
+});
+test('AI share 1.0.76: package holds diary, checks of the app and newest photos, but no prices',()=>isolated(async page=>{
+ await aiSeed(page);const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:6,...choice});return{...p,text:p.lines.join('\n')}},choice);
+ const all=await pack();
+ for(const part of [/EC 1\.200 µS/,/Runoff EC 4\.400 µS/,/Grow Mix 40 g/,/24,4 °C/,/Drain-EC 4\.400 µS am .* Bewertung der App: Nächste Gabe: spülen/,/Offener Befund: Bestätigt: Thripse/,/### Dome \(Anzuchtdome\)/,/Im Glas/,/Empfiehl kein reines Wasser/])assert.match(all.text,part);
+ assert.doesNotMatch(all.text,/Uralter Eintrag|Geheim|undefined|null|NaN|\[object/);assert.equal(all.photos.length,6);assert.ok(all.photos.some(photo=>photo.id==='fb1'),'Jedes Zelt mit Fotos ist vertreten');
+ assert.match((await pack({days:0})).text,/Uralter Eintrag/);const one=await pack({envId:'b',photos:12});assert.doesNotMatch(one.text,/Grow Mix|Im Glas/);assert.equal(one.photos.length,1);assert.equal((await pack({photos:0})).photos.length,0);
+}));
+test('AI share 1.0.76: one readable PDF goes to the share menu and nothing is stored',()=>isolated(async page=>{
+ await aiSeed(page);await page.evaluate(()=>{window.shared=null;navigator.canShare=x=>x.files.length===1;navigator.share=async x=>{window.shared=x};go({v:'more'})});
+ const count=()=>page.evaluate(async()=>[(await req('items','readonly',s=>s.getAll())).length,outbox.size]),before=await count(),ready=page.locator('[data-ai-share]:not([disabled])'),status=page.locator('[data-ai-status]');
+ await page.locator('[data-ai-link]').click();await ready.waitFor();assert.match(await status.innerText(),/^Bereit: 13 Einträge und 9 Fotos/);
+ await page.locator('[data-ai-choice=photos][data-value="6"]').click();await page.getByText('Bereit: 13 Einträge und 6 Fotos').waitFor();
+ for(const width of [320,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(t=>setTheme(t),theme);assert.ok(await page.evaluate(()=>{const o=document.querySelector('.overlay .sbody');return o.scrollWidth<=o.clientWidth}))}
+ await ready.click();await page.getByText('Schreib in Claude „Bitte auswerten“').waitFor();
+ const [keys,name,type,data]=await page.evaluate(async()=>{const file=shared.files[0],url=await new Promise(done=>{const reader=new FileReader();reader.onload=()=>done(reader.result);reader.readAsDataURL(file)});return[Object.keys(shared),file.name,file.type,url.split(',')[1]]});
+ assert.deepEqual(keys,['files']);assert.match(name,/^grow-auswertung-\d{4}-\d\d-\d\d\.pdf$/);assert.equal(type,'application/pdf');
+ const pdf=readPdf(Buffer.from(data,'base64')),text=pdf.rows.map(row=>row.text).join(' ');assert.equal(pdf.images,6);assert.ok(pdf.pages>=8);assert.ok(pdf.rows.every(row=>row.x>=24&&row.y>=24&&row.y<842),'Alles liegt auf der Seite');
+ assert.match(text,/Auftrag: Grow-Auswertung/);assert.match(text,/Notiz: Blätter gelb -> prüfen <b> \/ # keine Überschrift/);assert.match(text,/„Bitte|Foto 6: Zelt B/);assert.deepEqual(await count(),before,'Teilen legt keine Datensätze an');
+}));
+test('AI share 1.0.76: without a share menu the PDF can be saved, missing photos are named',()=>isolated(async page=>{
+ await aiSeed(page);await page.evaluate(async()=>{navigator.canShare=undefined;await req('photos','readwrite',s=>s.delete('fb1'));mem.photos.delete('fb1');go({v:'env',id:'b'})});
+ await page.evaluate(()=>{envMenu()});await answerDialog(page,'ai');assert.equal(await page.locator('[data-ai-env]').inputValue(),'b');
+ await page.getByText('1 Foto war nicht verfügbar.').waitFor();assert.ok(await page.locator('[data-ai-share]').isDisabled());
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-ai-save]').click()]),pdf=readPdf(fs.readFileSync(await download.path()));
+ assert.equal(pdf.images,0);assert.match(pdf.rows.map(row=>row.text).join(' '),/Hinweis: Foto 1 fehlt im PDF/);
 }));
 
 (async () => {

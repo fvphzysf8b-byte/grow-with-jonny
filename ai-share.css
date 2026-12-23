@@ -1,0 +1,7 @@
+/* Sheet that packs diary and photos for Claude */
+.ai-share .btn.block {min-height:48px;margin-top:10px}
+.ai-share [data-ai-status] {min-height:2.8em;margin:16px 0 0;line-height:1.4}
+.ai-share .chip {min-height:44px;min-width:56px}
+.ai-steps {margin:18px 0 0;padding-left:22px;font-size:16px;line-height:1.5}
+.ai-steps li + li {margin-top:6px}
+.ai-share > p.muted {margin:12px 0 0;line-height:1.45}
