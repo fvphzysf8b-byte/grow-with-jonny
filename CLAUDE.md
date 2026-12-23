@@ -381,6 +381,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter **plus Eisenchelat** ersetzen. Core enthält Eisen und Spurenelemente, Kalksalpeter nicht; diesen Hinweis nie weglassen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
 - Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
 - Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.
+- Coco-Anbau (Nutzerwunsch: „Wissensdatenbank erweitern um coco Anbau, nützliche Informationen mit Bezug zu meiner Anbaumethode“): fünf Artikel in `coco.js`, Quellen, Rechenweg und Abweichungen in `docs/coco-anbau.md`. Gleicher Aufbau: Kurz gesagt, Abschnitte, eingeklappter Hintergrund, Weiterlesen, Quellen, Stand. Kurz halten.
+- Grenzen für Drain-EC, Ablauf, pH und Spülen in Artikeln immer aus `mixing.js` und den Düngeplänen übernehmen, keine abweichenden Werte einführen.
+- „Dein Blühzelt“ im Artikel „Gießmenge und Rhythmus“ rechnet aus Zeltgröße, Topfgröße, Pflanzenzahl und Düngetagen auf dem Gerät. Persönliche Zahlen nie in den Code schreiben. Es ist eine Schätzung: Entscheidend bleibt das Topfgewicht (11-L-Topf etwa 2 bis 2,5 kg leichter). Den Abstand ändert nur der Nutzer, die Studienlage dazu ist bei Cannabis gemischt.
+- `assets/leaves/*.svg` sind eigene Zeichnungen zum Bestimmen von Mängeln, keine Symbole, und gehören in den Offline-Shell.
 
 ## Mischanleitung und Drain-EC (23.12.2026)
 - Nutzerwunsch: „Anleitung zum mischen in die App einfügen“ und die Kurskorrektur (hoher Drain-EC, Umstellung auf den Plan) in die App einarbeiten. Alles in `mixing.js`/`mixing.css`, Quellen und Rechenweg in `docs/mischanleitung.md`.

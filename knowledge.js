@@ -1,6 +1,12 @@
 /* Wissen: fest mitgelieferte Artikel, ohne gespeicherte Datensätze. Annahmen und Rechenweg stehen in docs/duengervergleich.md.
-   Neuer Artikel: Eintrag in KNOWLEDGE ergänzen. Vorhandene Seiten der App werden über KNOWLEDGE_PAGES verlinkt, nicht kopiert. */
+   Neuer Artikel: Eintrag in KNOWLEDGE ergänzen. Vorhandene Seiten der App werden über KNOWLEDGE_PAGES verlinkt, nicht kopiert.
+   Die Artikel zu Coco stehen in coco.js. */
 const KNOWLEDGE = [
+  {id: 'coco', group: 'Coco-Anbau', icon: 'cocoBag', title: 'Coco verstehen', teaser: 'Fünf Regeln, Zielwerte und was meist schiefgeht.', body: cocoBasicsArticle},
+  {id: 'coco-rhythmus', group: 'Coco-Anbau', icon: 'water', title: 'Gießmenge und Rhythmus', teaser: 'Nach Topfgewicht gießen, mit Rechnung für deine Zelte.', body: cocoRhythmArticle},
+  {id: 'coco-topf', group: 'Coco-Anbau', icon: 'transplant', title: 'Töpfe füllen und umtopfen', teaser: 'Vom Eazy Plug bis zum 11-L-Topf.', body: cocoPotArticle},
+  {id: 'coco-blaetter', group: 'Coco-Anbau', icon: 'inspect', title: 'Blätter lesen', teaser: 'Ränder, Spitzen und Flecken: was dahintersteckt.', body: cocoLeavesArticle},
+  {id: 'coco-ernte', group: 'Coco-Anbau', icon: 'harvest', title: 'Vor und nach der Ernte', teaser: 'Spülen vor der Ernte und Coco wiederverwenden.', body: cocoHarvestArticle},
   {id: 'mischen', group: 'Düngen', icon: 'feed', title: 'Nährlösung mischen', teaser: 'Reihenfolge, Drain-EC messen und Töpfe spülen.', body: mixingArticle},
   {id: 'duengervergleich', group: 'Düngen', icon: 'feed', title: 'Düngervergleich', teaser: 'Peters, Athena und Hakaphos: Kosten, Nährstoffe und Empfehlung.', body: fertilizerArticle},
 ];
@@ -91,9 +97,14 @@ function fertilizerArticle() {
     <p class="muted small know-date">Stand 23.12.2026</p>`;
 }
 
+const knowledgeEntries = () => [...KNOWLEDGE.map(entry => ({...entry, target: {v: 'knowledge', id: entry.id}})), ...KNOWLEDGE_PAGES.map(entry => ({...entry, id: entry.route, target: {v: entry.route}}))];
+const knowledgeRow = entry => `<button class="lrow" onclick="${invCall('go', entry.target)}"><span class="ico">${picsartIcon(entry.icon)}</span><span class="grow1">${esc(entry.title)}<span class="know-teaser">${esc(entry.teaser)}</span></span><span class="muted">›</span></button>`;
+/* Weiterlesen am Ende eines Artikels: Artikel mit ihrer id, Seiten der App mit ihrer Route. */
+const knowledgeRows = ids => ids.map(id => knowledgeRow(knowledgeEntries().find(entry => entry.id === id))).join('');
+
 function vKnowledge() {
   const article = R.id && knowledgeArticle(R.id);
   if (article) return makeHeader(article.title, article.teaser, '', '', true) + `<div class="wrap know-page" data-article="${article.id}">${article.body()}</div>`;
-  const entries = [...KNOWLEDGE.map(entry => ({...entry, target: {v: 'knowledge', id: entry.id}})), ...KNOWLEDGE_PAGES.map(entry => ({...entry, target: {v: entry.route}}))];
-  return head('Wissen') + `<div class="wrap know-page">${[...new Set(entries.map(entry => entry.group))].map(group => `<div class="h2">${group}</div><div>${entries.filter(entry => entry.group === group).map(entry => `<button class="lrow" onclick="${invCall('go', entry.target)}"><span class="ico">${picsartIcon(entry.icon)}</span><span class="grow1">${esc(entry.title)}<span class="know-teaser">${esc(entry.teaser)}</span></span><span class="muted">›</span></button>`).join('')}</div>`).join('')}</div>`;
+  const entries = knowledgeEntries();
+  return head('Wissen') + `<div class="wrap know-page">${[...new Set(entries.map(entry => entry.group))].map(group => `<div class="h2">${group}</div><div>${entries.filter(entry => entry.group === group).map(knowledgeRow).join('')}</div>`).join('')}</div>`;
 }

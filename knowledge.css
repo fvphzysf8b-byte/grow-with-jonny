@@ -31,6 +31,19 @@
 .know-page dl {margin:4px 0 0;font-size:16px;line-height:1.55}
 .know-page dt {margin-top:10px;font-size:13px;font-weight:700;color:var(--muted)}
 .know-page dd {margin:0}
+.know-page .card > dl:first-child > dt:first-child {margin-top:0}
+.know-page dd .know-list {margin-top:4px}
+.know-page dd .know-list li + li {margin-top:4px}
 .know-date {text-align:center}
+.know-page > .card + details.card {margin-top:10px}
+.know-words .know-table :is(th,td) {white-space:normal;text-align:left;hyphens:auto}
+.know-words .know-table td {padding-right:0}
+.know-stack {display:grid;gap:10px}
+.know-scale {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:15px;line-height:1.4}
+.know-scale > span {padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.know-scale b {display:block}
+.know-scale [data-due] {border-color:var(--accent);background:var(--accent);color:var(--accentInk)}
+.know-scale [data-late] {border-color:var(--danger);color:var(--danger)}
+.know-page summary .pest-picture {margin-block:2px}
 @media (max-width:360px) {.know-table,.know-table th[scope=row] {font-size:13px}.know-table th[scope=col] {padding-inline:2px;font-size:12px}.know-table td {padding:8px 2px}}
 @media (prefers-reduced-motion:reduce) {.know-page summary::after {transition:none}}
