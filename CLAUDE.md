@@ -21,7 +21,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser). Neue Dünge-Einträge sind vorbelegt mit **Ausgangs-EC 500** und **pH 5,8** (`DEF_ECIN`, `DEF_PH`), auch bei Erinnerungen/Sofortmaßnahmen.
 - Reiter im Zelt bleiben farbig gefüllt (Nutzer wollte sie **nicht** neutral).
 - Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
-- Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt).
+- Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt, bleibt Standard). Auf Wunsch des Nutzers (23.12.2026) lässt sich die Stufe am Zelt und in „Plan wählen“ selbst wählen und jederzeit ändern (`env.stageChoice`). Die Auswahl gilt für diesen Plan und diese Pflanzen bis zur nächsten Phase, danach wieder nach Datum. Phasendaten der Pflanzen ändert sie nicht.
+- Im Dünge-Eintrag folgen unveränderte Mengen der gewählten Stufe. Von Hand geänderte und bereits gespeicherte Mengen bleiben stehen, bis „Mengen laut Plan übernehmen“ gedrückt wird.
 - Mengen werden für den Tank und in einer umrechenbaren zweiten Spalte (Standard 10 L) angezeigt.
 - **Zusatzpläne** (`type:'addon'`, `env.addonIds`): eigenständig, mit Grundplan kombinierbar; Rhythmus (z. B. 1× pro Woche), Produkte entweder–oder, Dosis ml/L, Fälligkeit aus letzter Gabe. Enzyme (CANNAZYM **oder** HESI PowerZyme, 1× pro Woche) gehören hierhin, **nicht** in den Athena-Plan.
 - Feste Zusätze im Grundplan (`plan.additives`) nur für Produkte, die bei **jeder** Gabe dazukommen; vom Stärke-Regler nicht skaliert.
@@ -385,4 +386,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Am Zelt steht nur der nächste Schritt mit höchstens **einem** Knopf (`drainBox`). Ist Spülen nötig, rücken die Planmengen als „Nach dem Spülen laut Plan“ in den Hintergrund und der Knopf „Mischanleitung“ entfällt. Auf der Übersichtskarte nur „Spülen nötig“.
 - Spülen ist ein Dünge-Eintrag mit `mixName` „Spülmischung“ (4 g Bittersalz, 12 g Core auf 40 L), ohne Planstufe und unabhängig vom Prozentregler. „Wie zuletzt“ wiederholt nie eine Spülung. Solange gespült werden muss, öffnet eine Dünge-Erinnerung das Formular mit dem Hinweis, statt die normale Gabe still zu buchen.
 - Die Spülmenge ist geschätzt und steht als Spanne da. Entscheidend ist der gemessene Drain-EC.
-- „Plan wählen“ bietet die Stärke 85 % für die erste Woche nach einer Umstellung an. Plan und Stärke stellt nur der Nutzer ein.
+- Sanfter Einstieg (`planPace`): nach einer Umstellung höchstens 85 % und nur etwa 100 µS/cm über der letzten Gabe, größere Sprünge findet der Nutzer zu hoch. Nach zwei Gaben mit dieser Stärke schlägt das Zelt den nächsten Schritt vor (höchstens 150 mehr), ab 85 % entscheidet der Nutzer. Kein Vorschlag zum Erhöhen bei hohem Drain-EC, nach eigenem Absenken oder wo der Plan selbst schwächer wird.
+- Plan, Stufe und Stärke stellt nur der Nutzer ein, die App schlägt höchstens vor.

@@ -43,6 +43,17 @@ Zum vollständigen Durchspülen nennen das Hanf-Magazin 1 bis 2 L je Liter Mediu
 
 CANNA empfiehlt, Coco mit angesäuertem Wasser zu spülen. Die App behauptet deshalb nicht, dass klares Wasser schadet. Die Spülmischung ist gewählt, weil sie Calcium und Magnesium im Substrat hält.
 
+## EC in kleinen Schritten erhöhen
+
+Nach einer Umstellung liegt der Ziel-EC des Plans oft deutlich über dem, was die Pflanzen bisher bekommen haben. Beispiel Anzuchtzelt: bisher EC 900, „Normale Vegetation“ bei 100 % etwa EC 1375.
+
+- Erste Gaben mit dem Plan: etwa 100 µS/cm über der letzten Gabe, höchstens 85 %. Das sind im Beispiel 55 % (etwa EC 980), bei „Frühe Vegetation“ 70 % (etwa EC 970).
+- Nach zwei Gaben mit dieser Stärke: höchstens 150 µS/cm mehr, im Beispiel 70 %, dann 85 %.
+- Hinweis erst ab einem Sprung von mehr als 150 µS/cm. Die Schritte des Plans selbst lösen bei gleicher Stärke keinen Hinweis aus.
+- Fehlt der gemessene EC einer Gabe, zählt das Ziel, nach dem sie gemischt wurde.
+
+Dass der EC schrittweise steigen soll, schreiben Sensi Seeds und Zamnesia. Beide sind Händler, keine Studien. Die Schrittweite von 100 bis 150 µS/cm ist eine vorsichtige Annahme.
+
 ## Quellen
 
 - [ICL: Mischen von Nährsalzen, Teil 2](https://multisite-assets.icl-growingsolutions.com/wp-content/uploads/sites/26/2024/05/06063602/Mischen-Nahrsalze-Part-2_neu.pdf) und [Teil 1](https://assets.test.icl-growingsolutions.com/wp-content/uploads/sites/26/2024/05/10113208/Mischen-Nahrsalze-Part-1-2.pdf)
@@ -51,4 +62,5 @@ CANNA empfiehlt, Coco mit angesäuertem Wasser zu spülen. Die App behauptet des
 - [Oklahoma State](https://extension.okstate.edu/fact-sheets/electrical-conductivity-and-ph-guide-for-hydroponics) (pH nach dem EC prüfen)
 - [NC State: PourThru](https://ncagr.gov/ncsu-pour-through-extraction-procedure/download), [Michigan State](https://www.canr.msu.edu/uploads/resources/pdfs/measuring_ph_and_ec_of_crops_grown_in_large_containers.pdf)
 - [CANNA: Coco messen](https://www.canna-uk.com/articles/measuring-coco-extraction-method)
+- [Sensi Seeds: EC](https://sensiseeds.com/en/blog/electrical-conductivity-ec-in-cannabis-cultivation), [Zamnesia: EC und PPM](https://www.zamnesia.com/us/grow-weed/346-cannabis-ec-pmm-explained)
 - [Hanf-Magazin](https://www.hanf-magazin.com/growing/indoor-growing/warum-steigt-der-ec-wert-im-drainwasser/), [University of California](https://cagardenweb.ucanr.edu/Houseplants/Soluble_Salts/)

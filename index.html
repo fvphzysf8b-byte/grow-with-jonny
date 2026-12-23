@@ -2200,8 +2200,16 @@ function scaleStage(pl,st,pct){if(!st||!pct||pct===100)return st;const f=pct/100
  Object.entries(st.amounts||{}).forEach(([n,r])=>{if(r&&r[0]!=null)am[n]=[r[0]*f,r[1]*f]});
  return{...st,amounts:am,ec:st.ec?st.ec.map(v=>Math.round((b+(v-b)*f)/10)*10):null,pct}}
 function setPlanPct(eid,d){const e=get(eid);const v=Math.max(10,Math.min(200,planPct(e)+d));e.planPct=v===100?null:v;put(e);render()}
+/* Stufe am Zelt selbst gewählt: gilt für diesen Plan und diese Pflanzen, bis sie in die nächste Phase wechseln. Sonst nach Datum. */
+const chosenStage=(e,pl,k)=>{const c=e.stageChoice;return c&&c.plan===pl.id&&c.phase===k&&growingPlants(e.id).some(p=>c.plants.includes(p.id))&&(pl.stages||[]).find(st=>st.key===c.key)||null};
+function setEnvStage(eid,key){const e=get(eid);if(key)e.stageChoice={plan:e.planId,key,phase:envPhase(e),plants:growingPlants(eid).map(p=>p.id)};else delete e.stageChoice;put(e);render()}
+function setEnvPlan(e,id){const next=id||null;if((e.planId||null)!==next)delete e.stageChoice;e.planId=next}
 function envStage(e){const pl=planOf(e);if(!pl)return null;const k=envPhase(e);if(!k)return{plan:pl,stage:null};let w=1;plantsIn(e.id).forEach(p=>{const a=ageAt(p);if(a.ph.k===k)w=Math.max(w,a.pweek)});
- const kk=k==='germination'?'seedling':k;const raw=stageFor(pl,k,w)||stageFor(pl,kk,w);return{plan:pl,stage:scaleStage(pl,raw,planPct(e)),raw,k,w,pct:planPct(e)}}
+ const kk=k==='germination'?'seedling':k;const auto=stageFor(pl,k,w)||stageFor(pl,kk,w),chosen=chosenStage(e,pl,k),raw=chosen||auto;return{plan:pl,stage:scaleStage(pl,raw,planPct(e)),raw,auto,chosen:!!chosen,k,w,pct:planPct(e)}}
+const stageSelect=(e,r)=>`<select data-stage-choice aria-label="Planstufe" onchange="setEnvStage('${e.id}',this.value)"><option value="">Automatisch nach Datum</option>${(r.plan.stages||[]).map(st=>`<option value="${esc(st.key)}" ${r.chosen&&r.raw.key===st.key?'selected':''}>${esc(st.name)}</option>`).join('')}</select>`;
+const stageNote=r=>`<p class="muted small plan-stage-note" data-stage-note>${r.chosen?`Selbst gewählt, gilt bis zur nächsten Phase.${r.auto&&r.auto.key!==r.raw.key?` Nach Datum: ${esc(r.auto.name)}.`:''}`:r.auto?`Jetzt: ${esc(r.auto.name)}.`:'Für diese Phase hat der Plan keine Stufe.'}</p>`;
+const canPickStage=(e,r)=>e.kind!=='dry'&&!!r?.k&&(r.plan.stages||[]).length>0;
+const stageRow=(e,r)=>canPickStage(e,r)?`<label class="plan-stage"><span class="small">Stufe</span>${stageSelect(e,r)}</label>${r.chosen?stageNote(r):''}`:'';
 const calcL=()=>R.calcL||num(ls.get('gwj.calcL'))||10;
 function setCalcL(v){const n=num(v);R.calcL=n&&n>0?n:10;ls.set('gwj.calcL',String(R.calcL));render()}
 function addRows(pl,st,L,two){const a=(pl.additives||[]).filter(n=>st.adds&&st.adds[n]&&st.adds[n][0]!=null);if(!a.length)return'';const T=pl.tank||1;
@@ -2220,12 +2228,13 @@ const stageRef=(pl,st)=>({planId:pl.id,key:st.key,name:st.name,ec:st.ec||null,ph
 const rangeCheck=(v,r)=>v==null||!r||r[0]==null?null:v<r[0]?'low':v>r[1]?'high':'ok';
 const chkTxt=(lab,c)=>c==='ok'?` <span class="st ok">✓ ${lab} im Ziel</span>`:c==='high'?` <span class="st bad">⚠︎ ${lab} zu hoch</span>`:c==='low'?` <span class="st bad">⚠︎ ${lab} zu niedrig</span>`:'';
 function planBox(e,long){const r=envStage(e);if(!r)return'';
- if(!r.stage)return `<div class="small muted" style="margin-top:6px">📋 ${esc(r.plan.name)}${r.k?`: keine Stufe für ${PH[r.k].l} Woche ${r.w}`:''}</div>`;
+ if(!r.stage)return `<div class="small muted" style="margin-top:6px">📋 ${esc(r.plan.name)}${r.k?`: keine Stufe für ${PH[r.k].l} Woche ${r.w}`:''}</div>${long?stageRow(e,r):''}`;
  const pc=r.pct!==100?` · <b class="nowrap">${r.pct} %</b>`:'';
  if(!long)return `<div class="small" style="margin-top:6px">📋 <b>Plan:</b> ${stageLine(r.plan,r.stage,false)}${pc}</div>`;
  const flushFirst=needsFlush(e);
- return `<div class="card" style="margin-top:10px;padding:10px 12px"><div class="small">📋 <b>${flushFirst?'Nach dem Spülen laut Plan':'Heute laut Plan'}:</b> ${esc(r.stage.name)}${pc}</div>${amountTable(r.plan,r.stage,calcL())}
+ return `<div class="card" style="margin-top:10px;padding:10px 12px"><div class="small">📋 <b>${flushFirst?'Nach dem Spülen laut Plan':'Heute laut Plan'}:</b> ${esc(r.stage.name)}${pc}</div>${planStep(e)}${amountTable(r.plan,r.stage,calcL())}
  ${flushFirst?'':`<button class="btn block" data-color="feed" data-mixing style="margin-top:10px" onclick="${invCall('openMixing',e.id)}">🧪 Mischanleitung</button>`}
+ ${stageRow(e,r)}
  <div class="row" style="margin-top:10px"><span class="small grow1">Stärke für dieses Zelt${r.pct!==100?` <button class="small" style="color:var(--accent);text-decoration:underline" onclick="setPlanPct('${e.id}',${100-r.pct})">auf 100 %</button>`:''}</span><button class="btn" style="padding:6px 14px" onclick="setPlanPct('${e.id}',-5)" aria-label="Stärke verringern">−</button><b style="min-width:58px;text-align:center">${r.pct} %</b><button class="btn" style="padding:6px 14px" onclick="setPlanPct('${e.id}',5)" aria-label="Stärke erhöhen">+</button></div>
  ${r.pct!==100?`<div class="muted tiny" style="margin-top:6px">Alle Mengen × ${r.pct} %. Ziel-EC: Leitungswasser (${fmtN(r.plan.baseEc||0,0)} µS) bleibt, nur der Düngeranteil wird angepasst.</div>`:''}</div>`}
 function phaseRangeText(st){const ph=(st.phases||[]).map(k=>PH[k]?PH[k].l:k).join(' / ');return ph+(st.from||st.to?` · Woche ${st.from||1}${st.to?'–'+st.to:' und später'}`:'')}
@@ -2308,20 +2317,22 @@ function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'&&!isDo
  if((pl.rules||[]).length)h+=`<div class="h2">Regeln</div><div class="card small">${pl.rules.map(t=>`<div style="margin-bottom:6px">• ${esc(t)}</div>`).join('')}</div>`;
  return h+`</div>`}
 function planPicker(eid){const o=openOverlay(`<div class="shead"><span style="width:96px"></span><b>📋 Pläne für ${esc(get(eid).name)}</b><button class="btn primary" data-x>Fertig</button></div><div class="sbody"><div class="in" data-body></div></div>`);
- const draw=()=>{const e=get(eid),pl=planOf(e),pls=plans(),ads=addons();
+ const draw=()=>{const e=get(eid),pl=planOf(e),stage=envStage(e),pls=plans(),ads=addons();
   $('[data-body]',o).innerHTML=`<div class="lbl">Düngeplan</div>`+(pls.length?`<div class="chips"><button class="chip ${!pl?'on':''}" data-p="">Kein Plan</button>${pls.map(x=>`<button class="chip ${pl&&pl.id===x.id?'on':''}" data-p="${x.id}">📋 ${esc(x.name)}</button>`).join('')}</div>`:`<div class="muted small">Noch keine Düngepläne.</div>`)
-  +(pl?`<div class="lbl">Stärke</div><div class="chips">${[...new Set([100,CHANGEOVER_PCT,planPct(e)])].sort((a,b)=>b-a).map(v=>`<button class="chip ${planPct(e)===v?'on':''}" data-pct="${v}">${v} %</button>`).join('')}</div><p class="muted small" style="margin:6px 2px 0">Nach einer Umstellung die erste Woche mit ${CHANGEOVER_PCT} % düngen.</p>`:'')
+  +(canPickStage(e,stage)?`<div class="lbl">Stufe</div>${stageSelect(e,stage)}${stageNote(stage)}`:'')
+  +(pl?`<div class="lbl">Stärke</div><div class="chips">${[...new Set([100,startPct(e),planPct(e)])].sort((a,b)=>b-a).map(v=>`<button class="chip ${planPct(e)===v?'on':''}" data-pct="${v}">${v} %</button>`).join('')}</div><p class="muted small" style="margin:6px 2px 0">${startHint(e)}</p>`:'')
   +`<div class="lbl">Zusatzpläne <span class="muted" style="font-weight:400">· mehrere möglich</span></div>`+(ads.length?`<div class="chips">${ads.map(a=>`<button class="chip ${(e.addonIds||[]).includes(a.id)?'on':''}" data-a="${a.id}">🧫 ${esc(a.name)}</button>`).join('')}</div>`:`<div class="muted small">Noch keine Zusatzpläne.</div>`)
   +`<button class="btn block" style="margin-top:20px" data-m>Pläne verwalten</button>`;
-  $$('[data-p]',o).forEach(b=>b.onclick=()=>{const e=get(eid);e.planId=b.dataset.p||null;put(e);draw();render()});
+  $$('[data-p]',o).forEach(b=>b.onclick=()=>{const e=get(eid);setEnvPlan(e,b.dataset.p);put(e);draw();render()});
+  $$('[data-stage-choice]',o).forEach(s=>s.onchange=()=>{setEnvStage(eid,s.value);draw()});
   $$('[data-pct]',o).forEach(b=>b.onclick=()=>{setPlanPct(eid,b.dataset.pct-planPct(get(eid)));draw()});
   $$('[data-a]',o).forEach(b=>b.onclick=()=>{toggleAddonEnv(b.dataset.a,eid);draw()});
   $('[data-m]',o).onclick=()=>{closeOverlay(o);go({v:'plans'})}};
  draw();$('[data-x]',o).onclick=()=>{closeOverlay(o);render()}}
-function togglePlanEnv(pid,eid){const e=get(eid);e.planId=e.planId===pid?null:pid;put(e);render()}
+function togglePlanEnv(pid,eid){const e=get(eid);setEnvPlan(e,e.planId===pid?null:pid);put(e);render()}
 async function planMenu(){const pl=get(R.id);const k=await sheetMenu([['edit','Plan bearbeiten'],['del','Plan löschen','danger']]);
  if(k==='edit')editPlan(pl);
- if(k==='del'&&await confirmDlg(`„${esc(pl.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true)){envs().filter(e=>e.planId===pl.id).forEach(e=>{e.planId=null;put(e)});del(pl.id);back()}}
+ if(k==='del'&&await confirmDlg(`„${esc(pl.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true)){envs().filter(e=>e.planId===pl.id).forEach(e=>{setEnvPlan(e,null);put(e)});del(pl.id);back()}}
 function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{key:'s'+uid(),name:'Wachstum',phases:['veg'],from:1,to:null,amounts:{},ec:null,ph:[5.8,6]}];
  let products=pl?[...(pl.products||[])]:['Dünger A','Dünger B'],adds=pl?[...(pl.additives||[])]:[];
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${pl?'Plan bearbeiten':'Neuer Düngeplan'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
@@ -2569,7 +2580,7 @@ function editEnv(e){
    if(e&&cuttingDomesIn(e.id).length&&!isNurseryEnv(v)){toast('Das zugehörige Zelt muss ein Anzuchtzelt bleiben, solange ein Stecklingsdome angehängt ist');return false}
    const ph={};Object.keys(v).forEach(k=>{if(k.startsWith('ph_')){ph[k.slice(3)]=v[k];delete v[k]}});
    const adIds=[];Object.keys(v).forEach(k=>{if(k.startsWith('ad_')){adIds.push(k.slice(3));delete v[k]}});v.addonIds=adIds;
-   const o=e?structuredClone(e):{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};Object.assign(o,v,{planId:v.planId||null,planPct:(n=>n&&n>0&&n!==100?n:null)(num(v.planPct))});
+   const o=e?structuredClone(e):{id:uid(),type:'env',created:new Date().toISOString(),order:envs().length};setEnvPlan(o,v.planId);Object.assign(o,v,{planId:o.planId,planPct:(n=>n&&n>0&&n!==100?n:null)(num(v.planPct))});
    const changes=Object.entries(ph).filter(([k,val])=>val!==(common[k]??'')&&!(common[k]===null&&!val));
    const phaseWrites=[];
    if(changes.length){
@@ -2790,22 +2801,25 @@ function editLog(seed={}){
  const curPlan=()=>planOf(get(eid)),curStage=()=>{const pl=curPlan();const raw=pl&&planSel?(pl.stages||[]).find(x=>x.key===planSel)||null:null;return raw?scaleStage(pl,raw,planPct(get(eid))):null};
  const upEC=()=>{const st=keptStage()||curStage(),el=$('#ecchk',o);if(!st){el.innerHTML='';return}
   el.innerHTML=`<span class="muted small">Ziel: EC ${rng(st.ec,' µS',0)} · pH ${rng(st.ph,'',1)}</span>`+chkTxt('EC',rangeCheck(num($('[name=w_ec]',o).value),st.ec))+chkTxt('pH',rangeCheck(num($('[name=w_ph]',o).value),st.ph))};
- const applyPlan=()=>{const pl=curPlan(),st=curStage();if(!pl||!st)return;planTouched=true;box.innerHTML=planRows(pl,st).map(nrow).join('');bindRows(box);mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');applyAddons();upEC()};
+ /* Unveränderte Mengen folgen der Planstufe. Von Hand geänderte und bereits gespeicherte bleiben stehen. */
+ let ownRows=!!ex;box.addEventListener('input',()=>{ownRows=true});box.addEventListener('click',ev=>{if(ev.target.closest('[data-rm]'))ownRows=true});
+ const applyPlan=()=>{const pl=curPlan(),st=curStage();if(!pl||!st)return;planTouched=true;ownRows=false;box.innerHTML=planRows(pl,st).map(nrow).join('');bindRows(box);mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');applyAddons();upEC()};
  /* Eine Spülung behält ihre eigene Mischung: keine Planstufe, keine Planmengen */
  const flushing=()=>!ex&&isFlush({mixName});
- const useFlush=()=>{const f=flushEntry(eid);box.innerHTML=f.nutrients.map(nrow).join('');bindRows(box);mixName=f.mixName;planSel=null;planTouched=false;applyAddons();drawPlan(false)};
+ const useFlush=()=>{const f=flushEntry(eid);box.innerHTML=f.nutrients.map(nrow).join('');bindRows(box);mixName=f.mixName;planSel=null;planTouched=false;ownRows=false;applyAddons();drawPlan(false)};
  const drawDrain=()=>{const el=$('#drainhint',o);el.innerHTML=ex?'':drainHint(get(eid),flushing());const b=$('[data-flush]',el);if(b)b.onclick=()=>openFlush(eid,useFlush)};
  const mixButton=()=>ex||needsFlush(get(eid))?'':'<button type="button" class="btn" data-mixing>🧪 Mischanleitung</button>',bindMix=()=>{const b=$('[data-mixing]',pbox);if(b)b.onclick=()=>openMixing(eid,{stageKey:planSel,fromForm:true})};
  const drawPlan=auto=>{drawDrain();const pl=curPlan();if(!pl){pbox.innerHTML=mixButton()&&`<div style="margin-bottom:10px">${mixButton()}</div>`;bindMix();planSel=null;upEC();return}
   const r=envStage(get(eid));if(!planSel||!(pl.stages||[]).some(x=>x.key===planSel))planSel=planTouched&&r&&r.stage?r.stage.key:null;
-  pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b>${r&&r.stage&&r.stage.key===planSel?' <span class="muted">· Stufe automatisch gewählt</span>':''}${planPct(get(eid))!==100?` · <b>Stärke ${planPct(get(eid))} %</b>`:''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><div class="plan-actions"><button type="button" class="btn" data-applyplan>Mengen laut Plan übernehmen</button>${mixButton()}</div></div>`;bindMix();
-  const txt=()=>{const st=curStage();$('[data-stgtxt]',pbox).innerHTML=st?amountTable(pl,st,calcL()):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
-  $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;planTouched=true;txt();upEC()};$('[data-applyplan]',pbox).onclick=applyPlan;
+  pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b> <span class="muted" data-stage-source></span>${planPct(get(eid))!==100?` · <b>Stärke ${planPct(get(eid))} %</b>`:''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><div class="plan-actions"><button type="button" class="btn" data-applyplan>Mengen laut Plan übernehmen</button>${mixButton()}</div></div>`;bindMix();
+  const source=()=>!planSel?'':r&&r.stage&&r.stage.key===planSel?(r.chosen?'· Stufe am Zelt gewählt':'· Stufe automatisch gewählt'):ex?'':'· Stufe nur für diesen Eintrag';
+  const txt=()=>{const st=curStage();$('[data-stage-source]',pbox).textContent=source();$('[data-stgtxt]',pbox).innerHTML=st?amountTable(pl,st,calcL()):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
+  $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;planTouched=true;txt();upEC();if(!planSel)return;if(ownRows)toast('Deine Mengen bleiben stehen. „Mengen laut Plan übernehmen“ ersetzt sie.');else applyPlan()};$('[data-applyplan]',pbox).onclick=applyPlan;
   if(auto&&acts.has('feed')&&curStage())applyPlan();upEC()};
  $('[data-mix]',o).onchange=ev=>{const v=ev.target.value;let items=null;
   if(v==='last'){const l=logsOfEnv(eid).find(l=>l.nutrients&&l.nutrients.length&&!isFlush(l)&&(!ex||l.id!==ex.id));if(!l){toast('In diesem Zelt wurde noch nicht gedüngt');ev.target.value='';return}items=l.nutrients;mixName=l.mixName||''}
   else if(v){const m=get(v);items=m.items||[];mixName=m.name;if(m.ph!=null)$('[name=w_ph]',o).value=m.ph}
-  if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;planTouched=true;const sl=$('[data-stage]',o);if(sl)sl.value='';upEC();drawDrain()}ev.target.value=''};
+  if(items){box.innerHTML=(items.length?items:[{}]).map(nrow).join('');bindRows(box);planSel=null;planTouched=true;ownRows=false;const sl=$('[data-stage]',o);if(sl)sl.value='';upEC();drawDrain()}ev.target.value=''};
  const vo=$('#vpdout',o),upV=()=>{const t=num($('[name=v_temp]',o).value),h=num($('[name=v_rh]',o).value),v=vpd(t,h),e=get(eid);vo.innerHTML=(v!=null&&showsVpd(e)?`VPD ≈ <b>${fmtN(v,2)} kPa</b> `:'')+(e&&(t!=null||h!=null)?statusHTML(t,h,climateTarget(e)):'')};
  $('[name=w_ec]',o).addEventListener('input',upEC);$('[name=w_ph]',o).addEventListener('input',upEC); const abox=$('#addonbox',o);let addSel={};
  const applyAddons=()=>{const e=get(eid);addonsOf(e).forEach(a=>{const names=(a.options||[]).map(x=>x.name.toLowerCase());

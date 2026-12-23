@@ -3669,7 +3669,7 @@ test('Drain 1.0.70: a high reading leads through flushing back to feeding',()=>i
  assert.match(await box().innerText(),/Drain-EC nachtragen/);await box().locator('button').click();assert.deepEqual(await names(),['Bittersalz','Athena Core']);await page.locator('[name=w_rec]').fill('3000');await saveSheet(page);
  assert.match(await box().innerText(),/Noch einmal spülen[\s\S]*3\.000 µS[\s\S]*unter 2\.700/);
  await page.evaluate(()=>editLog(logsOfEnv('a').find(isFlush)));await page.locator('[name=w_rec]').fill('2500');await saveSheet(page);
- assert.match(await box().innerText(),/Gespült, jetzt wieder düngen[\s\S]*85 % Stärke/);assert.equal(await page.locator('[data-mixing]').count(),1);await box().locator('button').click();assert.equal(await page.evaluate(()=>get('a').planPct),85);assert.equal(await box().locator('button').count(),0);
+ assert.match(await box().innerText(),/Gespült, jetzt wieder düngen[\s\S]*höchstens mit EC 1\.200/);assert.equal(await page.locator('[data-mixing]').count(),1);assert.equal(await box().locator('button').count(),0);assert.equal(await page.locator('[data-plan-step]').count(),0,'Nur ein Hinweis zur Stärke');
  await page.evaluate(()=>putFormItems([{...get('a'),planId:null,planPct:null}]));
  assert.equal(await page.evaluate(()=>buildQuick('feed','a',[]).l.mixName),'Peters Bloom','Mit einem Tipp wird nie eine Spülung wiederholt');
  await form();await page.locator('[data-mix]').selectOption('last');assert.deepEqual(await names(),['Grow Mix']);assert.equal(await page.locator('.overlay [data-mixing]').count(),1);await page.locator('.overlay [data-x]').click();
@@ -3693,6 +3693,76 @@ test('Drain 1.0.70: limits, repotting, moves, age and pot sizes',()=>isolated(as
  assert.equal(await page.evaluate(()=>drainState(get('dry'))),null);
  await page.evaluate(plan=>putFormItems([plan]),mixPlan());await page.evaluate(()=>planPicker('b'));assert.equal(await page.locator('[data-pct]').count(),0,'Stärke erst mit Plan');await page.locator('[data-p=mp]').click();await page.locator('[data-pct="85"]').click();
  assert.deepEqual(await page.evaluate(()=>[get('b').planId,get('b').planPct,document.querySelector('[data-pct].on').textContent]),['mp',85,'85 %']);
+}));
+
+/* Zwei Wachstumsstufen und eine schwächere späte Stufe, wie in den Plänen der App. */
+const stagePlan=()=>{const plan=mixPlan(),[normal,bloom]=plan.stages,amounts=(...grams)=>Object.fromEntries(plan.products.map((name,i)=>[name,[grams[i],grams[i]]]));
+ return {...plan,stages:[{...normal,key:'e',name:'Frühe Vegetation',from:1,to:2,amounts:amounts(4,8,12,6),ec:[1100,1250]},normal,{...bloom,to:6},{...bloom,key:'s',name:'Späte Blüte',from:7,to:null,amounts:amounts(8,7,13,8),ec:[1250,1350]}]}};
+const planFeed=(id,days,key,pct,ec,extra={})=>feedLog(id,days,ec==null?{}:{ec},{planStage:{planId:'mp',key,name:key,ec:extra.target||[920,1030],ph:[5.8,6],pct},...extra});
+const doses=page=>page.locator('.nrow [name=ndose]').evaluateAll(fields=>fields.map(field=>field.value));
+
+test('Plan 1.0.70: the stage of a tent can be chosen and changed at any time',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:700});
+ const now=(id='a')=>page.evaluate(id=>{const stage=envStage(get(id));return [stage.stage?.name,stage.chosen]},id),tent=()=>page.evaluate(()=>go({v:'env',id:'a',tab:'plants'})),block=()=>page.locator('[data-mixing]').locator('xpath=..'),pick=page.locator('[data-stage-choice]');
+ await page.evaluate(plan=>putFormItems([plan]),stagePlan());await tent();await page.evaluate(()=>planPicker('a'));assert.equal(await pick.count(),0,'Ohne Plan keine Stufe');
+ const picker=page.locator('.overlay');await picker.locator('[data-p=mp]').click();
+ assert.deepEqual(await picker.locator('[data-stage-choice] option').allInnerTexts(),['Automatisch nach Datum','Frühe Vegetation','Normale Vegetation','Blüte','Späte Blüte']);
+ assert.equal(await picker.locator('[data-stage-choice]').inputValue(),'');assert.match(await picker.innerText(),/Jetzt: Normale Vegetation/);assert.deepEqual(await now(),['Normale Vegetation',false]);
+ await picker.locator('[data-stage-choice]').selectOption('e');assert.match(await picker.locator('[data-stage-note]').innerText(),/Selbst gewählt, gilt bis zur nächsten Phase\. Nach Datum: Normale Vegetation/);assert.deepEqual(await now(),['Frühe Vegetation',true]);await picker.locator('[data-x]').click();
+ assert.match(await block().innerText(),/Heute laut Plan: Frühe Vegetation[\s\S]*4 g[\s\S]*8 g[\s\S]*12 g[\s\S]*6 g/);assert.equal(await pick.inputValue(),'e');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.evaluate(()=>setPlanPct('a',-15));assert.deepEqual(await now(),['Frühe Vegetation',true],'Die Stärke ändert die Stufe nicht');await page.evaluate(()=>setPlanPct('a',15));
+ await page.locator('[data-mixing]').click();assert.match(await page.locator('[data-mix-lead]').innerText(),/Frühe Vegetation/);await page.locator('.overlay [data-x]').click();
+ assert.equal(await page.evaluate(()=>buildQuick('feed','a',[]).l.planStage.key),'e');
+ await page.evaluate(()=>quickAct('feed','a'));assert.equal(await page.locator('.overlay [data-stage]').inputValue(),'e');assert.match(await page.locator('[data-stage-source]').innerText(),/am Zelt gewählt/);assert.deepEqual(await doses(page),['4','8','12','6']);await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const log=logsOfEnv('a').find(isFeed);return [log.planStage.key,log.mixName]}),['e','Peters <Test> · Frühe Vegetation']);
+ await page.evaluate(()=>go({v:'plan',id:'mp'}));assert.match(await page.locator('.card').filter({hasText:'jetzt: Zelt A'}).innerText(),/^Frühe Vegetation/);
+ await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(await now(),['Frühe Vegetation',true],'Bleibt nach dem Neustart');
+ await tent();await pick.selectOption('v');assert.deepEqual(await now(),['Normale Vegetation',true]);assert.doesNotMatch(await page.locator('[data-stage-note]').innerText(),/Nach Datum/);
+ await pick.selectOption('');assert.deepEqual(await now(),['Normale Vegetation',false]);assert.equal(await page.evaluate(()=>'stageChoice' in get('a')),false);assert.equal(await page.locator('[data-stage-note]').count(),0);
+
+ await pick.selectOption('e');const phase=phases=>page.evaluate(phases=>putFormItems([{...get('plant'),phases}]),phases),day=days=>page.evaluate(days=>addDays(ymd(),-days),days);
+ await phase({veg:await day(40),flower:await day(3)});assert.deepEqual(await now(),['Blüte',false],'Mit der nächsten Phase läuft die Stufe wieder nach Datum');
+ await phase({veg:await day(20)});assert.deepEqual(await now(),['Frühe Vegetation',true]);
+ await page.evaluate(()=>putFormItems([{...get('plant'),id:'neu',name:'Neue Pflanze'},{...get('plant'),envId:'b'}]));assert.deepEqual(await now(),['Normale Vegetation',false],'Die Auswahl gilt nicht für den nächsten Durchgang');
+ await page.evaluate(()=>putFormItems([{...get('plant'),envId:'a'}]));assert.deepEqual(await now(),['Frühe Vegetation',true]);
+ await page.evaluate(()=>putFormItems([{...get('mp'),stages:get('mp').stages.filter(stage=>stage.key!=='e')}]));assert.deepEqual(await now(),['Normale Vegetation',false],'Eine gelöschte Stufe gilt nicht weiter');
+ await page.evaluate(async plan=>{await putFormItems([plan,{...plan,id:'zwei',name:'Zweiter Plan'}])},stagePlan());assert.deepEqual(await now(),['Frühe Vegetation',true]);
+ await page.evaluate(()=>editEnv(get('a')));await page.locator('.overlay [name=notes]').fill('bleibt');await saveSheet(page);assert.deepEqual(await now(),['Frühe Vegetation',true],'Andere Zeltangaben ändern die Stufe nicht');
+ await page.evaluate(()=>editEnv(get('a')));await page.locator('.overlay [name=planId]').selectOption('zwei');await saveSheet(page);assert.deepEqual(await now(),['Normale Vegetation',false]);
+ await page.evaluate(()=>{togglePlanEnv('mp','a')});assert.deepEqual(await now(),['Normale Vegetation',false],'Ein neuer Plan beginnt nach Datum');
+ await page.evaluate(()=>putFormItems([{...get('mp'),stages:get('mp').stages.filter(stage=>stage.phases[0]==='flower')}]));await tent();
+ assert.match(await page.locator('.card.tent-surface').innerText(),/keine Stufe für Wachstum/);await pick.selectOption('f');assert.deepEqual(await now(),['Blüte',true],'Auch ohne passende Stufe lässt sich eine wählen');
+}));
+
+test('Plan 1.0.70: amounts in the entry follow the stage unless they were changed by hand',()=>isolated(async page=>{
+ await page.evaluate(plan=>putFormItems([plan,{...get('a'),planId:'mp',planPct:70}]),stagePlan());
+ const form=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),stage=page.locator('.overlay [data-stage]'),source=page.locator('[data-stage-source]'),apply=page.locator('[data-applyplan]'),early=['2.8','5.6','8.4','4.2'],normal=['3.5','7.7','10.5','5.6'];
+ await form();assert.deepEqual(await doses(page),normal);assert.match(await source.innerText(),/automatisch gewählt/);
+ await stage.selectOption('e');assert.deepEqual(await doses(page),early,'Die Mengen folgen der Stufe');assert.match(await source.innerText(),/nur für diesen Eintrag/);await saveSheet(page);
+ const saved=await page.evaluate(()=>{const log=logsOfEnv('a').find(isFeed);return {id:log.id,key:log.planStage.key,mix:log.mixName,doses:log.nutrients.map(row=>String(row.dose))}});
+ assert.deepEqual([saved.key,saved.mix,saved.doses],['e','Peters <Test> · Frühe Vegetation · 70 %',early],'Stufe, Name und Mengen passen zusammen');assert.equal(await page.evaluate(()=>envStage(get('a')).chosen),false,'Der Eintrag ändert das Zelt nicht');
+ await form();await page.locator('.nrow [name=ndose]').first().fill('9');await stage.selectOption('e');assert.deepEqual(await doses(page),['9',...normal.slice(1)],'Eigene Mengen bleiben stehen');await apply.click();assert.deepEqual(await doses(page),early);
+ await stage.selectOption('v');assert.deepEqual(await doses(page),normal);await page.locator('.nrow [data-rm]').first().click();await stage.selectOption('e');assert.deepEqual(await doses(page),normal.slice(1));
+ await page.locator('[data-mix]').selectOption('last');assert.deepEqual(await doses(page),early);await stage.selectOption('v');assert.deepEqual(await doses(page),normal);
+ await stage.selectOption('');assert.deepEqual(await doses(page),normal);assert.equal(await source.innerText(),'');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(id=>editLog(get(id)),saved.id);await stage.selectOption('v');assert.deepEqual(await doses(page),early,'Gespeicherte Mengen ändert erst der Knopf');await apply.click();assert.deepEqual(await doses(page),normal);await page.locator('.overlay [data-x]').click();
+}));
+
+test('Plan 1.0.70: the strength rises in small steps from the last feed',()=>isolated(async page=>{
+ await page.evaluate(plan=>putFormItems([plan,{...get('a'),planId:'mp'}]),stagePlan());await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ const hint=page.locator('[data-plan-step]'),pct=()=>page.evaluate(()=>planPct(get('a'))),kind=async()=>await hint.count()?hint.getAttribute('data-plan-step'):null,set=(key,value)=>page.evaluate(([key,value])=>{setEnvStage('a',key);setPlanPct('a',value-planPct(get('a')))},[key,value]);
+ assert.equal(await kind(),null,'Ohne frühere Düngung kein Hinweis');
+ await saveFeeds(page,feedLog('alt',3,{ec:900}));assert.equal(await kind(),'jump');assert.match(await hint.innerText(),/Zuletzt EC 900\. Besser in kleinen Schritten/);await hint.locator('button').click();assert.deepEqual([await pct(),await kind()],[55,null]);
+ await set('e',55);assert.equal(await kind(),'start');assert.match(await hint.innerText(),/Zuletzt EC 900\. Zum Einstieg passen hier 70 %/);
+ await page.evaluate(()=>planPicker('a'));assert.deepEqual(await page.locator('[data-pct]').allInnerTexts(),['100 %','70 %','55 %']);assert.match(await page.locator('.overlay').innerText(),/Zuletzt EC 900\. Zum Einstieg passen hier 70 %/);await page.locator('[data-pct="70"]').click();await page.locator('.overlay [data-x]').click();assert.deepEqual([await pct(),await kind()],[70,null]);
+ await saveFeeds(page,planFeed('eins',2,'e',70));assert.equal(await kind(),null,'Eine Gabe reicht noch nicht');
+ await saveFeeds(page,planFeed('zwei',1,'e',70,990));assert.equal(await kind(),'up');assert.match(await hint.innerText(),/Zweimal mit etwa EC 990 gedüngt\. Sind Blätter und Drain-EC gut, weiter erhöhen/);
+ await set('e',60);assert.equal(await kind(),null,'Wer schwächer stellt, wird nicht wieder hochgeschickt');await set('e',70);await hint.locator('button').click();assert.deepEqual([await pct(),await kind()],[85,null]);
+ await set('e',130);assert.equal(await kind(),'jump');await hint.locator('button').click();assert.equal(await pct(),85,'In der ersten Woche höchstens 85 %');
+ await saveFeeds(page,planFeed('zwei',1,'e',100,1175));await set('',100);assert.equal(await kind(),null,'Die Schritte des Plans selbst sind in Ordnung');await set('',120);assert.equal(await kind(),'jump');await hint.locator('button').click();assert.equal(await pct(),90,'Höchstens 150 mehr als zuletzt');
+ await saveFeeds(page,planFeed('eins',2,'s',70,1060),planFeed('zwei',1,'s',70,1060));await set('s',70);assert.equal(await kind(),null,'Wo der Plan selbst schwächer wird, nicht erhöhen');
+ await set('e',85);await saveFeeds(page,planFeed('eins',2,'e',55,870),planFeed('zwei',1,'e',55,870));await set('e',55);assert.equal(await kind(),'up');
+ await saveFeeds(page,{...planFeed('zwei',1,'e',55),water:{ec:870,rec:1500}});assert.equal(await kind(),null,'Bei hohem Drain-EC nicht erhöhen');assert.equal(await page.locator('[data-drain=raised]').count(),1);
 }));
 
 (async () => {

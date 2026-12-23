@@ -15,23 +15,29 @@ const FLUSH_EC = 900;
 /* Estimated liters per liter of pot until the drain EC is below the limit again. */
 const FLUSH_SHARE = [0.65, 1];
 
-/* Strength after a changeover or a flush, as in the rules of both plans. */
+/* Highest strength in the first week after a changeover, as in the rules of both plans. */
 const CHANGEOVER_PCT = 85;
+/* One step up from the last feed and the jump that is too big for one feed, both in µS/cm. */
+const EC_STEP = 100;
+const EC_JUMP = 150;
 
 const isFlush = log => (log?.mixName || '').startsWith(FLUSH_NAME);
+const isFeed = log => (log.acts || []).includes('feed');
 const ecText = value => `${fmtN(value, 0)} µS`;
+
+/* Entries of the plants growing in this tent, newest first. They follow the plants to another tent. */
+function recentLogs(env) {
+  const plants = new Set(growingPlants(env.id).map(plant => plant.id)), today = ymd(), since = addDays(today, -DRAIN_DAYS);
+  return plants.size ? all('log').filter(log => log.date.slice(0, 10) >= since && log.date.slice(0, 10) <= today && (log.plantIds || []).some(id => plants.has(id))).sort(byDate) : [];
+}
 
 /* ---------- Drain check ---------- */
 
-/* Latest drain reading of the plants in this tent, compared with their last normal feed.
-   Repotting starts over, and plants keep their reading when they move to another tent. */
+/* Latest drain reading of the plants in this tent, compared with their last normal feed. Repotting starts over. */
 function drainState(env) {
   if (!env || env.kind === 'dry' || isDomeEnv(env)) return null;
-  const plants = new Set(growingPlants(env.id).map(plant => plant.id)), today = ymd(), since = addDays(today, -DRAIN_DAYS);
-  if (!plants.size) return null;
-  const logs = all('log').filter(log => log.date.slice(0, 10) >= since && log.date.slice(0, 10) <= today && (log.plantIds || []).some(id => plants.has(id))).sort(byDate);
-  const repotted = logs.find(log => (log.acts || []).includes('transplant'))?.date || '';
-  const feeds = logs.filter(log => (log.acts || []).includes('feed') && log.date >= repotted);
+  const logs = recentLogs(env), repotted = logs.find(log => (log.acts || []).includes('transplant'))?.date || '';
+  const feeds = logs.filter(log => isFeed(log) && log.date >= repotted);
   const reading = feeds.find(log => log.water?.rec != null), flush = feeds.find(isFlush);
   const latest = flush && (!reading || flush.date > reading.date) ? flush : reading;
   if (!latest) return null;
@@ -61,8 +67,7 @@ const DRAIN_BOXES = {
   missing: (env, drain) => ['Drain-EC nachtragen', `Am ${fmtShort(drain.log.date)} gespült, der Drain-EC danach fehlt noch.`,
     drainButton('Eintrag öffnen', `editLog(get(${esc(JSON.stringify(drain.log.id))}))`)],
   unmeasured: (env, drain) => ['Drain-EC messen', `Seit dem Spülen am ${fmtShort(drain.log.date)} fehlt ein Messwert. Beim nächsten Düngen auffangen, messen und eintragen.`, ''],
-  flushed: (env, drain) => ['Gespült, jetzt wieder düngen', `Der Drain-EC liegt jetzt bei ${ecText(drain.ec)}. Die nächsten Gaben ${planOf(env) ? `mit ${CHANGEOVER_PCT} % Stärke` : 'etwas schwächer'} mischen und 15–20 % unten ablaufen lassen.`,
-    planOf(env) && planPct(env) > CHANGEOVER_PCT ? drainButton(`Stärke auf ${CHANGEOVER_PCT} % stellen`, invCall('setPlanPct', env.id, CHANGEOVER_PCT - planPct(env))) : ''],
+  flushed: (env, drain) => ['Gespült, jetzt wieder düngen', `Der Drain-EC liegt jetzt bei ${ecText(drain.ec)}. Die nächsten Gaben höchstens mit EC ${fmtN(drain.base, 0)} mischen und 15–20 % unten ablaufen lassen.`, ''],
   raised: (env, drain) => ['Drain-EC etwas hoch', `${drainReading(drain)} Beim nächsten Düngen 15–20 % unten ablaufen lassen und 10 % schwächer mischen.`, ''],
 };
 
@@ -81,6 +86,45 @@ function drainHint(env, flushing) {
   if (drain?.state === 'flush') return `<div class="drain-hint"><p class="small"><b>Diesmal spülen statt düngen.</b> ${drainReading(drain)}</p><button type="button" class="btn" data-flush>Spülanleitung</button></div>`;
   return drain?.state === 'raised' ? `<p class="small drain-hint">${drainReading(drain)} Heute 15–20 % unten ablaufen lassen und 10 % schwächer mischen.</p>` : '';
 }
+
+/* ---------- Gentle steps towards the plan ---------- */
+
+const middle = range => (range[0] + range[1]) / 2;
+/* EC of a feed: measured, otherwise the target it was mixed for. */
+const feedEc = log => log.water?.ec ?? (log.planStage?.ec ? middle(log.planStage.ec) : null);
+
+/* Compares the plan at its current stage and strength with the last normal feeds and suggests a strength in steps of 5 %.
+   start: first feeds with this plan. jump: too much at once. up: two feeds at this strength went well.
+   The plan's own steps at the same strength are fine, and where the plan itself gets weaker nothing is raised. */
+function planPace(env) {
+  const current = envStage(env), raw = current?.raw, base = current?.plan.baseEc || 0, full = raw?.ec ? middle(raw.ec) - base : 0;
+  if (full <= 0 || DRAIN_BOXES[drainState(env)?.state]) return null;
+  const feeds = recentLogs(env).filter(log => isFeed(log) && !isFlush(log) && feedEc(log) != null), last = feeds[0];
+  if (!last) return null;
+  const onPlan = log => log.planStage?.planId === current.plan.id, follows = onPlan(last), ec = feedEc(last), lastPct = follows ? last.planStage.pct || 100 : 0;
+  const pct = planPct(env), now = base + full * pct / 100, stages = current.plan.stages, before = stages[stages.indexOf(raw) - 1];
+  const room = Math.max(10, Math.floor((ec + (follows ? EC_JUMP : EC_STEP) - base) / full * 20) * 5), capped = Math.min(CHANGEOVER_PCT, room);
+  const settled = feeds.length > 1 && feeds.slice(0, 2).every(log => onPlan(log) && Math.abs(feedEc(log) - now) <= EC_STEP / 2);
+  const jump = now - ec > EC_JUMP && pct > lastPct, easing = before?.ec && middle(before.ec) > middle(raw.ec);
+  const kind = jump ? 'jump' : !easing && capped > pct && (follows ? settled : now < ec) ? follows ? 'up' : 'start' : null;
+  return {kind, pct: jump && lastPct >= CHANGEOVER_PCT ? room : capped, last: fmtN(Math.round(ec / 10) * 10, 0), start: follows ? CHANGEOVER_PCT : capped};
+}
+
+const PACE_TEXTS = {
+  jump: pace => `Zuletzt EC ${pace.last}. Besser in kleinen Schritten erhöhen.`,
+  start: pace => `Zuletzt EC ${pace.last}. Zum Einstieg passen hier <span class="nowrap">${pace.pct} %</span>.`,
+  up: pace => `Zweimal mit etwa EC ${pace.last} gedüngt. Sind Blätter und Drain-EC gut, weiter erhöhen.`,
+};
+
+/* Above the amounts in the tent. From the changeover strength on, raising is up to the user. */
+function planStep(env) {
+  const pace = planPace(env);
+  return pace?.kind ? `<div class="plan-step" data-plan-step="${pace.kind}"><span class="small">${PACE_TEXTS[pace.kind](pace)}</span><button class="btn" onclick="${invCall('setPlanPct', env.id, pace.pct - planPct(env))}">Auf ${pace.pct} % stellen</button></div>` : '';
+}
+
+/* Strength to start with when a plan is chosen, and why. */
+const startPct = env => planPace(env)?.start ?? CHANGEOVER_PCT;
+const startHint = env => startPct(env) < CHANGEOVER_PCT ? `Zuletzt EC ${planPace(env).last}. Zum Einstieg passen hier <span class="nowrap">${startPct(env)} %</span>.` : `Nach einer Umstellung die erste Woche mit höchstens ${CHANGEOVER_PCT} % düngen.`;
 
 /* ---------- Steps with amounts ---------- */
 
@@ -319,14 +363,22 @@ function mixingArticle() {
     'Mischen wie oben: Wasser, pH-Minus, Bittersalz, Core zuletzt.',
     'Topf für Topf langsam und in Portionen gießen. Ablaufendes Wasser gleich absaugen.',
     `Ein Topf ist fertig, wenn sein frischer Drain weniger als ${limit} über der letzten Gabe liegt.`,
-    `Danach die nächsten Gaben mit ${CHANGEOVER_PCT} % Stärke mischen.`,
+    'Danach die nächsten Gaben nicht stärker mischen als vor dem Spülen.',
   ])}<p class="muted small">Rechne mit etwa 0,7 bis 1 L je Liter Topf. Bei 11-L-Töpfen sind das 7 bis 11 L je Topf. Das ist geschätzt, entscheidend ist der gemessene Drain-EC.</p></div>
+
+    <div class="h2">Auf einen Plan umstellen</div><div class="card">${knowledgeList([
+    `<b>In kleinen Schritten.</b> Pro Schritt etwa ${EC_STEP} bis ${EC_JUMP} mehr als bei der letzten Gabe. Ein plötzlicher Sprung kann die Pflanzen stressen.`,
+    `<b>Mit dem Prozentregler am Zelt.</b> In der ersten Woche höchstens ${CHANGEOVER_PCT} %. Hat die letzte Gabe einen EC, schlägt das Zelt die passende Stärke vor.`,
+    '<b>Nach zwei bis drei Gaben erhöhen</b>, wenn die Blätter gesund sind und der Drain-EC passt.',
+    '<b>Die Stufe an die Pflanzen anpassen.</b> Sind sie langsamer oder schneller als der Kalender, am Zelt unter „Stufe“ eine andere wählen. Mit der nächsten Phase läuft sie wieder nach Datum.',
+  ])}</div>
 
     <details class="card know-sources"><summary><span class="grow1">Quellen</span></summary>${knowledgeList([
     `Säure vor den Nährsalzen: ${knowledgeLink('https://multisite-assets.icl-growingsolutions.com/wp-content/uploads/sites/26/2024/05/06063602/Mischen-Nahrsalze-Part-2_neu.pdf', 'ICL, Hersteller von Peters')}`,
     `Calcium getrennt von Sulfat und Phosphat: ${knowledgeLink('https://assets.test.icl-growingsolutions.com/wp-content/uploads/sites/26/2024/05/10113208/Mischen-Nahrsalze-Part-1-2.pdf', 'ICL')} und ${knowledgeLink('https://extension.missouri.edu/publications/g6984', 'University of Missouri')}`,
     `Ausfällung über pH 7: ${knowledgeLink('https://core.ac.uk/download/322412202.pdf', 'Nutrient Solutions for Hydroponic Systems')}`,
     `Drain auffangen: ${knowledgeLink('https://ncagr.gov/ncsu-pour-through-extraction-procedure/download', 'NC State University')}`,
+    `EC schrittweise erhöhen: ${knowledgeLink('https://sensiseeds.com/en/blog/electrical-conductivity-ec-in-cannabis-cultivation', 'Sensi Seeds')} und ${knowledgeLink('https://www.zamnesia.com/us/grow-weed/346-cannabis-ec-pmm-explained', 'Zamnesia')}`,
     `Menge zum Spülen: ${knowledgeLink('https://www.hanf-magazin.com/growing/indoor-growing/warum-steigt-der-ec-wert-im-drainwasser/', 'Hanf-Magazin')} und ${knowledgeLink('https://cagardenweb.ucanr.edu/Houseplants/Soluble_Salts/', 'University of California')}`,
   ])}<p class="muted small">Zum vollständigen Durchspülen nennen beide Quellen 1 bis 2 L je Liter Topf. Hier geht es nur darum, wieder unter die Grenze zu kommen.</p></details>
     <p class="muted small know-date">Stand 23.12.2026</p>`;
