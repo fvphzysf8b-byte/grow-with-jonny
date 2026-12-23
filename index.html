@@ -54,6 +54,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--card2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .pill i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .pill.strain-harvest-review{white-space:normal}
+.plants-folded{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--text);text-align:left}.plants-folded span{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .pill.plant-place{white-space:normal;text-align:left;max-width:60%}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 /* tab bar */
@@ -2728,6 +2729,8 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
  nx.onclick=saveAction(o,async()=>{if(!await save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()})}
 
 /* ================= Eintrag-Editor ================= */
+/* Ab mehr als so vielen Pflanzen zeigt ein neuer Eintrag die Auswahl zugeklappt */
+const PLANTS_FOLDED_FROM=6;
 function editLog(seed={}){
  const ex=seed.id?seed:null,revision=ex?.updated;
  const booked=isHarvestBooking(ex);
@@ -2741,9 +2744,9 @@ function editLog(seed={}){
  <div class="sbody"><div class="in">
   <div class="lbl">Datum & Uhrzeit</div><input type="datetime-local" name="date" value="${esc(e0.date)}">
   <div class="lbl">Zelt</div><div class="chips">${envs().map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${envIcon(e)} ${esc(e.name)}</button>`).join('')}</div>
-  <div id="pwrap"></div>
+  ${seed.inspection?'':'<div id="pwrap"></div>'}
   <div class="lbl" ${seed.inspection?'hidden':''}>Was hast du gemacht?</div><div class="acts" data-actions ${seed.inspection?'hidden':''}></div>
-  <div class="sec" data-sec="inspect">${findingSection(e0.finding)}</div>
+  <div class="sec" data-sec="inspect">${findingSection(e0.finding)}</div>${seed.inspection?'<div id="pwrap"></div>':''}
   ${e0.lighting?`<div class="sec" data-sec="light"><h4>💡 Gespeicherte Lichteinstellung</h4><div class="small">${lightingLogLines(e0)}</div><p class="muted small">Für eine neue Einstellung „Licht einstellen“ am Zelt verwenden. Dieser Eintrag bewahrt die damaligen Werte.</p></div>`:''}<div class="sec" data-sec="water"><h4>💧 Wasser</h4><div class="grid2">${nf('w_amount','L je Pflanze',W.amount)}</div></div>
   <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><div id="drainhint"></div><div id="planbox"></div><div id="addonbox"></div><select data-mix style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ecin','Ausgangs-EC µS/cm',W.ecin,'Leitungswasser')}</div><div class="grid2" style="margin-top:8px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC µS/cm',W.ec,'z. B. 1400')}</div><div class="vpd" id="ecchk"></div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC µS/cm',W.rec)}</div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><div class="vpd" id="vpdout"></div></div>
@@ -2767,7 +2770,11 @@ function editLog(seed={}){
   $('[data-correct-booking]',o).onclick=()=>{added.forEach(releasePhoto);closeOverlay(o);editHarvestBooking(ex.id)};
  }
  const pwrap=$('#pwrap',o);
+ /* Viele Pflanzen und alle gewählt: eine Zeile statt vieler Knöpfe. Bei einem Befund zählt die Auswahl, dann offen. */
+ let plantsOpen=!!ex;const foldPlants=ps=>!plantsOpen&&ps.length>PLANTS_FOLDED_FROM&&ps.every(p=>sel.has(p.id))&&!(acts.has('inspect')&&findsPest(o));
  const drawPlants=()=>{const ps=plantsIn(eid);(ex?ex.plantIds||[]:seed.plantIds||[]).forEach(id=>{const p=get(id);if(p&&!ps.includes(p))ps.push(p)});
+  if(foldPlants(ps)){pwrap.innerHTML=`<div class="lbl" data-plants-label>${plantsLabel(o)}</div><button type="button" class="plants-folded" data-plants-open aria-expanded="false"><b>Alle ${ps.length} Pflanzen</b><span>Auswahl ändern</span></button>`;
+   $('[data-plants-open]',pwrap).onclick=()=>{plantsOpen=true;drawPlants();$('[data-all]',pwrap).focus()};return}
   pwrap.innerHTML=ps.length?`<div class="lbl" data-plants-label>${plantsLabel(o)}</div><div class="chips"><button class="chip" data-all>Alle</button>${ps.map(p=>`<button class="chip ${sel.has(p.id)?'on':''}" data-pid="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'';
   $$('[data-pid]',pwrap).forEach(b=>b.onclick=()=>{const id=b.dataset.pid;sel.has(id)?sel.delete(id):sel.add(id);b.classList.toggle('on');drawPhaseSel()});
   const a=$('[data-all]',pwrap);if(a)a.onclick=()=>{const on=sel.size!==ps.length;sel=new Set(on?ps.map(p=>p.id):[]);$$('[data-pid]',pwrap).forEach(b=>b.classList.toggle('on',on));drawPhaseSel()}};
@@ -2790,7 +2797,7 @@ function editLog(seed={}){
  $$('[data-single] .chip',o).forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');$$('.chip',b.parentElement).forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on')});
  const drawPestPreview=()=>{const preview=$('[data-log-pest-preview]',o),name=$('[name=p_name]',o).value.trim();preview.hidden=!name;preview.innerHTML=name?pestPreview({name}):'';drawPestCompat()};
  const drawPestCompat=()=>{const line=acts.has('pest')?sprayConflict(eid,$('[name=p_name]',o).value.trim(),$('[name=date]',o).value.slice(0,10)||ymd()):'';$('[data-pest-compat]',o).innerHTML=compatHTML(line?[line]:[])};
- $('[name=date]',o).addEventListener('change',drawPestCompat);drawPestCompat();bindFinding(o);$('[name=p_name]',o).addEventListener('input',drawPestPreview);
+ $('[name=date]',o).addEventListener('change',drawPestCompat);drawPestCompat();bindFinding(o,()=>{if(!ex&&!plantsOpen)drawPlants()});$('[name=p_name]',o).addEventListener('input',drawPestPreview);
  const pp=$('[data-pestp]',o);if(pp)pp.onchange=ev=>{const x=get(ev.target.value);ev.target.value='';if(!x)return;$('[name=p_name]',o).value=x.name;$('[name=p_dose]',o).value=x.dose??'';$('[name=p_unit]',o).value=x.unit||'ml/L';$$('[data-single=pmethod] .chip',o).forEach(b=>b.classList.toggle('on',b.dataset.v===x.method));drawPestPreview()};
  if(seed.focusNote)setTimeout(()=>{const t=$('[name=note]',o);t&&t.focus()},300);
  const box=$('#nrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
@@ -2909,7 +2916,7 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
   if(acts.has('measure')){const h=val('height');if(h!=null)out.height=h}
   if(acts.has('train'))out.training=$$('[data-multi=training] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('pest')){const n=$('[name=p_name]',o).value.trim();if(n){const m=$('[data-single=pmethod] .chip.on',o);out.pest={name:n,dose:val('p_dose'),unit:$('[name=p_unit]',o).value,method:m?m.dataset.v:null,...(isRelease(e0)&&n===e0.pest.name?{key:e0.pest.key,against:e0.pest.against}:{})}}}
-  if(acts.has('inspect')){const finding=readFinding(o),problem=findingProblem(finding,seed.inspection);if(problem){toast(problem);return}if(finding)out.finding=finding}
+  if(acts.has('inspect')){const finding=readFinding(o,e0.finding?.checked),problem=findingProblem(finding,seed.inspection);if(problem){toast(problem);return}if(finding)out.finding=finding}
   if(acts.has('problem'))out.problems=$$('[data-multi=problems] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('transplant')){const pot=$('[name=pot]',o).value.trim();if(pot){out.pot=pot;sel.forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.pot=pot;if(!writes.includes(p))writes.push(p)}})}}
   if(acts.has('phase')){out.phase=$('[name=phase]',o).value;
@@ -3355,7 +3362,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  }else if(view==='roomTodos'&&R.todoFilter==='equipment'){
   subtitle='Gemeinsam genutzte Geräte im Raum.';facts=[fact(roomEquipment().length,'Geräte im Growraum')];
  }else if(view==='roomTodos'){
-  title=R.todoFilter==='log'?'Growraum-Logbuch':'Growraum-To-dos';subtitle=R.todoFilter==='log'?'Erledigte Arbeiten und Ereignisse im Growraum.':'Ordnung, Reinigung, Belüftung und Montage.';facts=R.todoFilter==='log'?[fact(roomLogEntries().filter(l=>!l.archived).length,'Raum-Einträge'),fact(roomLogEntries().filter(l=>!l.archived&&!l.cancelled&&l.date?.slice(0,10)===ymd()).length,'heute erledigt')]:[fact(roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben'),fact(roomDueTodos().length,'heute fällig')];
+  title=R.todoFilter==='log'?'Growraum-Logbuch':'Growraum-To-dos';subtitle=R.todoFilter==='log'?'Erledigte Arbeiten und Ereignisse im Growraum.':'Ordnung, Reinigung, Belüftung, Messgeräte und Montage.';facts=R.todoFilter==='log'?[fact(roomLogEntries().filter(l=>!l.archived).length,'Raum-Einträge'),fact(roomLogEntries().filter(l=>!l.archived&&!l.cancelled&&l.date?.slice(0,10)===ymd()).length,'heute erledigt')]:[fact(roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben'),fact(roomDueTodos().length,'heute fällig')];
  }else if(view==='inventory'){
   title='Inventar & Bestellliste';subtitle='Gemeinsam einkaufen und Vorräte im Blick behalten.';facts=[fact(openBuyItems().length,'noch kaufen'),fact(stockProducts().length,'Lagerartikel'),fact(stockProducts().filter(stockLow).length,'Bestand niedrig',false,stockReorder().length>0,'openReorderList()')];
  }else if(view==='more'){

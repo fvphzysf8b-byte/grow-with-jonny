@@ -50,7 +50,8 @@
 .pest-choice .btn {min-height:44px;margin-top:10px;padding:8px 14px;font-size:14px}
 
 /* Block in the tent */
-.pest-card {margin-top:10px}
+.pest-card {margin:10px 0}
+
 .pest-card h5 {display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:15px}
 .pest-card > p {margin:4px 0 0}
 .pest-card > .btn {margin-top:12px}
