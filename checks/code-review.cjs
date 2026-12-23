@@ -8,7 +8,7 @@ const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tests = [];
 const test = (name, run) => { if (!process.env.TEST_FILTER || name.includes(process.env.TEST_FILTER)) tests.push({ name, run }); };
 let browser;
-async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId } = {}) {
+async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId, startErrors = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, hasTouch, ...(timezoneId ? { timezoneId } : {}) });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -39,7 +39,7 @@ async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId } 
       render();
     });
     await run(page, context);
-    assert.deepEqual(errors, [], 'Keine unbehandelten Browserfehler');
+    if (!startErrors) assert.deepEqual(errors, [], 'Keine unbehandelten Browserfehler');
   } finally { await context.close(); }
 }
 
@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -210,7 +210,7 @@ test('Service worker keeps a valid offline page after an HTTP error', async () =
   const listeners = {}; const writes = [];
   const fallback = new Response('offline app', { status: 200 });
   const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
-  const context = { self: worker, URL, Promise, caches: { open: async () => ({ put: async (...args) => writes.push(args) }), match: async () => fallback }, fetch: async () => new Response('Service unavailable', { status: 503 }) };
+  const context = { self: worker, URL, Promise, caches: { open: async () => ({ put: async (...args) => writes.push(args), match: async () => undefined }), match: async () => fallback }, fetch: async () => new Response('Service unavailable', { status: 503 }) };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), context);
   let response;
   listeners.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://jonny.test/' }, respondWith: p => response = p });
@@ -222,6 +222,94 @@ test('Service worker keeps a valid offline page after an HTTP error', async () =
   assert.equal(await response, fallback);
 });
 
+test('Update 1.0.73: page and modules always belong to the same build', async () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), build = html.match(/const APP_BUILD=(\d+)/)[1];
+  const files = [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"/]+\.(?:js|css))(\?v=\d+)?"/g)];
+  assert.ok(files.length > 20);
+  for (const [, file, version] of files) { assert.equal(version, '?v=' + build, file + ' braucht die Build-Nummer'); assert.ok(sw.includes(`"./${file}?v=${build}"`), file + ' fehlt offline'); }
+  const listeners = {}, writes = [], stored = { ['./mixing.js?v=' + build]: 'altes Modul', './index.html': 'alte Seite' };
+  const find = async (key, { ignoreSearch } = {}) => { const wanted = key.url ? './' + key.url.split('/app/')[1] : key, plain = name => ignoreSearch ? name.split('?')[0] : name; return stored[Object.keys(stored).find(name => plain(name) === plain(wanted))]; };
+  let online = true;
+  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
+  const page = v => new Response(`<script src="mixing.js?v=${v}"></script>`), next = Number(build) + 1;
+  let served = page(build);
+  vm.runInNewContext(sw, { self: worker, URL, Response, caches: { open: async () => ({ match: find, put: async key => writes.push(key) }), match: find }, fetch: async r => { if (!online) throw new Error('offline'); return r.mode === 'navigate' ? served : new Response('vom Server'); } });
+  const load = async (url, mode) => { let result; listeners.fetch({ request: { method: 'GET', mode, url: 'https://jonny.test/app/' + url }, respondWith: p => result = p }); const r = await result; await new Promise(done => setTimeout(done, 20)); return r; };
+  assert.equal(await load('mixing.js?v=' + build), 'altes Modul', 'Gleicher Stand: ohne Netz aus dem Cache');
+  assert.equal(await (await load('mixing.js?v=' + next)).text(), 'vom Server', 'Neuere Seite bekommt nie ein altes Modul');
+  await load('', 'navigate'); assert.deepEqual(writes, ['./index.html']);
+  served = page(next); await load('', 'navigate'); assert.equal(writes.length, 1, 'Eine neuere Seite nicht neben die alten Module legen');
+  online = false;
+  assert.equal(await load('mixing.js?v=' + next), 'altes Modul'); assert.equal(await load('', 'navigate'), 'alte Seite');
+});
+test('Update 1.0.73: a failed start reloads once and then explains itself', () => isolated(async (page, context) => {
+  await context.route('**/maintenance.js*', route => route.abort());
+  await page.goto('http://jonny.test/').catch(() => {});
+  await page.locator('.start-problem').waitFor({ timeout: 12000 });
+  assert.match(await page.locator('.start-problem').innerText(), /Deine Daten sind noch da/);
+  await context.unroute('**/maintenance.js*');
+  await page.locator('.start-problem button').click(); await page.locator('.tabbar').waitFor();
+  assert.equal(await page.evaluate(() => get('a').name), 'Zelt A');
+}, { startErrors: true }));
+test('Tiefenprüfung 1.0.73: saving waits for photos that are still being processed', () => isolated(async page => {
+  const files = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 20; const real = shrink; window.shrink = async (...a) => { await new Promise(r => setTimeout(r, 120)); return real(...a); }; return c.toDataURL('image/png').split(',')[1]; });
+  const pick = n => page.locator('.overlay #phs input[type=file]').setInputFiles(Array.from({ length: n }, (_, i) => ({ name: i + '.png', mimeType: 'image/png', buffer: Buffer.from(files, 'base64') })));
+  const stored = () => page.evaluate(async () => (await req('photos', 'readonly', s => s.getAllKeys())).length);
+  await page.evaluate(() => editLog({ envId: 'a', acts: [] })); await pick(4); await page.locator('.overlay [name=note]').fill('Vier Fotos'); await saveSheet(page);
+  assert.deepEqual(await page.evaluate(async () => { const l = all('log').find(l => l.note === 'Vier Fotos'); return [l.photos.length, (await req('items', 'readonly', s => s.get(l.id))).photos.length]; }), [4, 4], 'Alle gewählten Fotos gehören zum Eintrag');
+  assert.equal(await stored(), 4);
+  await page.evaluate(() => editLog({ envId: 'a', acts: [] })); await pick(3); await page.waitForTimeout(150); await page.locator('.overlay [data-x]').click(); await page.waitForTimeout(500);
+  assert.equal(await stored(), 4, 'Nach dem Abbrechen bleibt kein Foto zurück');
+}));
+test('Tiefenprüfung 1.0.73: cloud data does not interrupt typing', () => isolated(async page => {
+  await page.evaluate(() => go({ v: 'inventory', tab: 'stock' }));
+  const field = page.locator('[data-inventory-search]'); await field.click(); await page.keyboard.type('Co');
+  await page.evaluate(async () => { await localPut({ id: 'neu', type: 'stockProduct', name: 'Coco neu', unit: 'Stück', updated: 5 }); renderCloud(); });
+  await page.keyboard.type('co'); assert.equal(await field.inputValue(), 'Coco'); assert.ok(await field.evaluate(n => n === document.activeElement));
+  await page.evaluate(() => { go({ v: 'addon', id: 'x' }); });
+  await page.evaluate(async () => { await put({ id: 'z', type: 'addon', name: 'Zusatz', interval: 7, tank: 40, phases: [], options: [{ name: 'A', dose: 2 }] }); go({ v: 'addon', id: 'z' }); });
+  const calc = page.locator('.calcrow input'); await calc.click(); await calc.fill('2');
+  await page.evaluate(async () => { await localPut({ ...get('z'), name: 'Vom anderen Gerät' }); renderCloud(); });
+  await page.keyboard.type('5'); assert.equal(await calc.inputValue(), '25'); await page.keyboard.press('Tab');
+  await page.locator('.header-title:has-text("Vom anderen Gerät")').waitFor(); assert.equal(await page.evaluate(() => calcL()), 25);
+}));
+test('Tiefenprüfung 1.0.73: a changed light date shows the setting of that day', () => isolated(async page => {
+  await page.evaluate(async () => { const lamp = { id: 'l', name: 'LED', maxWatt: 720, dimmable: true, percent: 100, enabled: true, started: '', measuredWatt: null }; await put({ ...get('a'), lamps: [lamp], lightingBase: [lamp] }); await putFormItems(lightingRecords(get('a'), [{ ...lamp, percent: 60 }], addDays(ymd(), -3) + 'T10:00', [], '')); editLighting('a'); });
+  const percent = page.locator('.overlay [data-lamp-percent]'), date = page.locator('.overlay [data-light-date]'), day = n => page.evaluate(n => addDays(ymd(), n) + 'T10:00', n);
+  assert.equal(await percent.inputValue(), '60'); await date.fill(await day(-10)); await date.dispatchEvent('change'); assert.equal(await percent.inputValue(), '100', 'Damals galten 100 %');
+  await percent.fill('80'); await date.fill(await day(-1)); await date.dispatchEvent('change'); assert.equal(await percent.inputValue(), '80', 'Eigene Eingaben bleiben stehen');
+}));
+test('Tiefenprüfung 1.0.73: deleting a plant or tent is all or nothing', () => isolated(async page => {
+  await page.evaluate(async () => { const photo = await putPhoto(new Blob(['x'], { type: 'image/jpeg' })); await put({ id: 'only', type: 'log', envId: 'a', plantIds: ['plant'], date: nowLocal(), acts: [], note: 'Nur diese', photos: [photo] }); await put({ id: 'climate', type: 'log', envId: 'b', plantIds: [], date: nowLocal(), acts: ['env'], env: { temp: 22, rh: 50 }, photos: [] }); await put({ id: 'tb', type: 'task', title: 'Prüfen', envId: 'b', due: ymd(), done: false }); window.kept = photo; window.realSave = putFormItems; });
+  const remove = async route => { await page.evaluate(route => { go(route); (route.v === 'env' ? envMenu : plantMenu)(); }, route); await page.locator('.dlgbg [data-k=del]').click(); await answerDialog(page, 'ok'); };
+  await page.evaluate(() => { window.putFormItems = async () => { throw new Error('voll'); }; });
+  await remove({ v: 'plant', id: 'plant', tab: 'log' }); await page.locator('.toast:has-text("Speichern fehlgeschlagen")').waitFor();
+  assert.deepEqual(await page.evaluate(async () => [!!get('plant'), get('only').plantIds, !!(await getPhoto(kept))]), [true, ['plant'], true]);
+  await remove({ v: 'env', id: 'b', tab: 'plants' }); await page.waitForTimeout(50); assert.deepEqual(await page.evaluate(() => [!!get('b'), !!get('climate'), get('tb').envId]), [true, true, 'b']);
+  await page.evaluate(() => { window.putFormItems = realSave; });
+  await remove({ v: 'plant', id: 'plant', tab: 'log' }); await page.waitForFunction(() => !get('plant')); await page.waitForTimeout(50);
+  assert.deepEqual(await page.evaluate(async () => [!!get('only'), !!get('log'), !!(await req('photos', 'readonly', s => s.get(kept)))]), [false, false, false]);
+  await remove({ v: 'env', id: 'b', tab: 'plants' }); await page.waitForFunction(() => !get('b')); assert.deepEqual(await page.evaluate(() => [!!get('climate'), get('tb').envId]), [false, null]);
+}));
+test('Tiefenprüfung 1.0.73: add-on plans from creation to deletion', () => isolated(async page => {
+  await page.evaluate(() => { go({ v: 'plans' }); editAddon(); });
+  await page.locator('.overlay [name=aname]').fill('Wurzelbooster'); await page.locator('.overlay [data-s]').click(); await page.locator('.toast:has-text("mindestens ein Produkt")').waitFor();
+  await page.locator('.overlay [name=oname]').fill('A'); await page.locator('.overlay [name=odose]').fill('2.5'); await page.locator('.overlay [data-addo]').click(); await page.locator('.overlay [data-rmo]').nth(1).click(); await page.locator('.overlay [data-ph=flower]').click(); await saveSheet(page);
+  const id = await page.evaluate(() => R.id); assert.deepEqual(await page.evaluate(id => [get(id).options, get(id).phases], id), [[{ name: 'A', dose: 2.5 }], ['seedling', 'veg']]);
+  await page.locator('.chips .chip:has-text("Zelt A")').click(); assert.equal(await page.evaluate(id => get('a').addonIds.includes(id) && addonStatus(get('a'), get(id)).due, id), true);
+  await page.evaluate(() => { addonMenu(); }); await page.locator('.dlgbg [data-k=del]').click(); await answerDialog(page, 'ok');
+  assert.deepEqual(await page.evaluate(id => [!!get(id), get('a').addonIds, R.v], id), [false, [], 'plans']);
+}));
+test('Tiefenprüfung 1.0.73: calendar years, colour mode and strain library', () => isolated(async page => {
+  await page.evaluate(() => { go({ v: 'cal' }); R.month = '2026-12'; render(); });
+  await page.getByLabel('Nächster Monat').click(); assert.match(await page.locator('.calhead').innerText(), /Januar 2027/); await page.getByLabel('Vorheriger Monat').click(); assert.match(await page.locator('.calhead').innerText(), /Dezember 2026/);
+  await page.emulateMedia({ colorScheme: 'light' }); await page.evaluate(() => setTheme('auto')); const mode = () => page.evaluate(() => document.documentElement.dataset.theme);
+  assert.equal(await mode(), 'light'); await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await page.evaluate(async () => { await put({ ...get('plant'), strain: ' Northern Lights ' }); await put({ ...get('jar'), strain: 'northern lights' }); go({ v: 'strains' }); importStrains(); });
+  assert.deepEqual(await page.evaluate(() => strains().map(s => s.name)), ['Northern Lights'], 'Groß- und Kleinschreibung ergibt eine Sorte');
+  await page.evaluate(() => editStrain(strains()[0])); await page.locator('.overlay [name=name]').fill('NL 5'); await saveSheet(page); assert.deepEqual(await page.evaluate(() => [get('plant').strain, get('jar').strain]), ['NL 5', 'NL 5']);
+  await page.evaluate(() => editStrain(strains()[0])); await page.locator('.overlay [data-delst]').click(); await answerDialog(page, 'ok'); assert.deepEqual(await page.evaluate(() => [strains().length, get('plant').strain]), [0, 'NL 5']);
+}));
 test('Tagebuch und Galerie laden seitenweise nach', () => isolated(async page => {
   await page.evaluate(async () => {
     for (let i = 0; i < 150; i++) await put({ id: 'big' + i, type: 'log', envId: 'a', plantIds: ['plant'], date: addDays(ymd(), -i) + 'T08:00', acts: [], note: 'E' + i, photos: [] });
@@ -1811,7 +1899,7 @@ test('Code-Prüfung 09.12: Bearbeiten erhält alte Plan-/Phasendaten, Löschen f
  await page.locator('.overlay [data-light-note]').fill('Zweite Lampe');await saveSheet(page);
  assert.equal(await page.evaluate(()=>get('lt').done),true);assert.ok(await page.evaluate(()=>all('log').some(l=>l.lighting&&l.note==='Zweite Lampe')));
  await page.evaluate(async()=>{await put({id:'tp',type:'plant',name:'Kurz',envId:'a',phases:{veg:ymd()}});await put({id:'tk',type:'task',title:'Kontrolle',act:'inspect',envId:'a',plantIds:['tp'],due:ymd(),done:false});go({v:'plant',id:'tp',tab:'log'})});
- await page.evaluate(()=>{plantMenu()});await page.locator('.dlgbg [data-k=del]').click();await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg').waitFor({state:'detached'});
+ await page.evaluate(()=>{plantMenu()});await page.locator('.dlgbg [data-k=del]').click();await page.locator('.dlgbg [data-k=ok]').click();await page.waitForFunction(()=>!get('tp'));
  assert.equal(await page.evaluate(()=>get('tk').plantIds),null,'Erinnerung verweist nicht mehr auf gelöschte Pflanze');
  await page.evaluate(()=>{const e=get('a');e.lamps=[{id:'l1',name:'LED 720',maxWatt:720,dimmable:true,percent:null,enabled:true,started:'',measuredWatt:null}];put(e);editLighting('a')});
  const range=page.locator('.overlay [data-lamp-range]').first();assert.equal(await range.getAttribute('data-unset'),'','Offene Dimmung erkennbar');await page.locator('.overlay [data-lamp-unset]').waitFor();
@@ -2696,7 +2784,7 @@ test('Room equipment: navigation, editing, reload and archive keep devices in th
  await form.waitFor({state:'hidden'});
  await page.locator('[data-room-equipment-archive]').click();
  assert.match(await row.innerText(),/An der Rückwand/);
- assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/"\.\/room-equipment\.js"/);
+ assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/"\.\/room-equipment\.js\?v=\d+"/);
 }));
 
 test('Room equipment: climate shortcut opens the room list with the three new equipment icons',()=>isolated(async page=>{
@@ -3048,7 +3136,7 @@ test('Code-Prüfung 20.12: service worker installs the shell bypassing the HTTP 
   let wait; listeners.install({ waitUntil: p => wait = p }); await wait;
   assert.ok(added.length > 50);
   assert.ok(added.every(r => r instanceof FakeRequest && r.cache === 'reload'), 'Jede Shell-Datei frisch vom Server');
-  assert.ok(added.some(r => r.url === './room-climate.js'));
+  assert.ok(added.some(r => r.url.startsWith('./room-climate.js?v=')));
 });
 test('Harvest 1.0.51: mixed harvest, stable charge, weight correction, bulk archive and review',()=>isolated(async page=>{
  await page.evaluate(async()=>{
@@ -3623,7 +3711,7 @@ test('Knowledge: articles are reachable, link to existing pages and stay read-on
  assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
  for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
-  if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4 g Bittersalz und 12 g Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
+  if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
   if(name!=='Düngervergleich')await page.evaluate(()=>back());
  }
  assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter \+ Eisen[\s\S]*Empfehlung[\s\S]*2,80 €/);
@@ -3786,6 +3874,96 @@ test('Plan 1.0.70: the strength rises in small steps from the last feed',()=>iso
  await saveFeeds(page,planFeed('eins',2,'s',70,1060),planFeed('zwei',1,'s',70,1060));await set('s',70);assert.equal(await kind(),null,'Wo der Plan selbst schwächer wird, nicht erhöhen');
  await set('e',85);await saveFeeds(page,planFeed('eins',2,'e',55,870),planFeed('zwei',1,'e',55,870));await set('e',55);assert.equal(await kind(),'up');
  await saveFeeds(page,{...planFeed('zwei',1,'e',55),water:{ec:870,rec:1500}});assert.equal(await kind(),null,'Bei hohem Drain-EC nicht erhöhen');assert.equal(await page.locator('[data-drain=raised]').count(),1);
+}));
+
+test('Release 1.0.72: every module is precached under the address the page asks for',async()=>{
+ const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}}),build=appSource.match(/const APP_BUILD=(\d+)/)[1];
+ const modules=[...appSource.matchAll(/<(?:script src|link rel="stylesheet" href)="([^":]+)"/g)].map(match=>match[1]);assert.ok(modules.length>20);
+ for(const module of modules){assert.ok(shell.includes('./'+module),module+' fehlt im Offline-Paket');const version=module.split('?v=')[1];assert.ok(!version||version===build,module+' trägt eine alte Build-Nummer')}
+ assert.equal(new Set(shell.map(file=>file.split('?')[0])).size,shell.length,'Keine Datei doppelt');assert.ok(modules.includes('mixing.js?v='+build)&&modules.includes('mixing.css?v='+build));
+});
+
+test('Flush 1.0.72: the mix follows products, tank and stage of the plan',()=>isolated(async page=>{
+ const mix=(extra,stage)=>page.evaluate(([plan,stage])=>{const {items,...rest}=flushMix(plan,stage);return {...rest,items:items.map(item=>`${item.name} ${item.dose}`)}},[mixPlan(extra),stage]);
+ const both={tank:40,ec:900,open:false,items:['Bittersalz 4','Athena Core 12']};
+ assert.deepEqual(await mix(),both);assert.deepEqual(await page.evaluate(()=>flushMix(null).items.map(item=>item.dose)),[4,12],'Ohne Plan die Standardmischung');
+ assert.deepEqual(await mix({products:['Core','Grow','Bloom','Bittersalz'],tank:20}),{tank:20,ec:900,open:false,items:['Bittersalz 2','Core 6']},'Athena mit eigenem Namen und halbem Tank');
+ assert.deepEqual(await mix({products:['Grow Mix','Kalksalpeter (Calcinit)','Bittersalz']}),{...both,items:['Bittersalz 4','Kalksalpeter (Calcinit) 11']});
+ assert.deepEqual(await mix({products:['Core','Grow'],baseEc:0}),{...both,ec:350,items:['Core 12']},'Osmosewasser, kein Bittersalz im Plan');
+ const parts={products:['Coco A','Coco B'],stages:[{key:'v',ec:[1400,1600],amounts:{'Coco A':[20,20],'Coco B':[10,30]}},{key:'k',ec:[900,1000],amounts:{'Coco A':[9,9],'Coco B':[1.6,1.6]}}]};
+ assert.deepEqual(await mix(parts),{...both,items:['Coco A 8','Coco B 1.4']},'Ohne Calciumprodukt die schwächste Stufe, verdünnt');assert.deepEqual((await mix(parts,parts.stages[0])).items,['Coco A 8','Coco B 8'],'Am Zelt die Stufe des Zelts');
+ assert.deepEqual(await mix({...parts,stages:[{key:'s',ec:[600,700],amounts:{'Coco A':[3,3]}}]}),{...both,ec:650,items:['Coco A 3']},'Nie stärker als die Stufe selbst');
+ assert.deepEqual(await mix({products:['Coco A'],stages:[]}),{...both,open:true,items:[]});
+ const own=(amounts,extra)=>mix({flush:{amounts,...extra}});
+ assert.deepEqual(await own({'Athena Core':15}),{...both,ec:1000,items:['Bittersalz 4','Athena Core 15']},'Leere Felder behalten den Vorschlag');assert.deepEqual(await own({Bittersalz:0,'Grow Mix':3}),{...both,ec:null,items:['Grow Mix 3','Athena Core 12']},'Unbekannter EC wird nicht erfunden');
+ assert.equal((await own({'Grow Mix':3},{ec:820})).ec,820);assert.deepEqual(await own({Bittersalz:0,'Athena Core':0}),{...both,ec:500,items:[]},'Nur Wasser');
+ assert.deepEqual(await page.evaluate(plans=>plans.map(flushText),[mixPlan(),mixPlan({flush:{amounts:{'Grow Mix':1.5}}}),mixPlan({products:['X'],stages:[]}),mixPlan({flush:{amounts:{Bittersalz:0,'Athena Core':0}}})]).then(list=>list.map(text=>text.replace(/\u00a0/g,' '))),['4 g Bittersalz und 12 g Athena Core auf 40 L','1,5 g Grow Mix, 4 g Bittersalz und 12 g Athena Core auf 40 L','Stark verdünnter Dünger auf 40 L','Nur Wasser auf 40 L']);
+}));
+
+test('Flush 1.0.72: the plan page shows limit, mix and the guide for its tents',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:700});await page.evaluate(plans=>putFormItems([...plans,{...get('plant'),pot:'11 L'}]),[mixPlan(),mixPlan({id:'ap',name:'Athena',products:['Core','Bloom'],tank:20,flush:{over:2500}})]);
+ const section=page.locator('[data-flush-plan]'),guide=page.locator('.overlay').last(),open=id=>page.evaluate(id=>go({v:'plan',id}),id),plain=async locator=>(await locator.innerText()).replace(/\s+/g,' ').trim(),fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await open('mp');assert.match(await plain(section),/mehr als 1\.500 µS über der Gabe, spülen statt düngen\. Ab 500 darüber .*40 L 10 L Bittersalz 4 g 1 g Athena Core 12 g 3 g Ziel-EC 900 µS pH 5,8 Spülanleitung$/);await fits();
+ assert.deepEqual((await page.locator('[data-flush-from]').allInnerTexts()).map(text=>text.replace(/\s+/g,' ').trim()),['Spülen ab Drain-EC 2.900 µS','Spülen ab Drain-EC 3.100 µS'],'Grenze je Stufe');
+ await section.locator('button').click();assert.equal(await guide.locator('[data-mix-step]').count(),6);assert.equal(await guide.locator('[data-mix-action]').count(),0,'Ohne Zelt nichts einzutragen');
+ assert.match(await plain(guide),/Mischung aus dem Plan „Peters <Test>“\. Das Spülen ersetzt eine normale Gabe\..*4 g Bittersalz.*12 g Athena Core Zuletzt.*EC etwa 900 µS · pH 5,8.*Etwa 0,7–1 L je Liter Topf.*Drain-EC höchstens 1\.500 µS über der letzten Gabe/);
+ await guide.locator('[name=mixliters]').fill('10');assert.match(await plain(guide),/1 g Bittersalz.*3 g Athena Core.*Auf 10 L auffüllen/);await fits();await guide.locator('[data-x]').click();
+ await open('ap');assert.match(await plain(section),/mehr als 2\.500 µS über der Gabe.*20 L 10 L Core 6 g 3 g Ziel-EC 850 µS/);assert.match(await page.locator('[data-flush-from]').first().innerText(),/3\.900 µS/);
+ await page.evaluate(()=>putFormItems([{...get('a'),planId:'mp'}]));await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:4400}));await open('mp');
+ assert.match(await plain(section.locator('[data-flush-now]')),/Zelt A muss gespült werden, Drain-EC zuletzt 4\.400 µS/);await fits();assert.equal(await section.locator('button').count(),1);await section.getByRole('button',{name:'Spülanleitung für dieses Zelt'}).click();
+ assert.match(await plain(guide),/Zelt A · Drain-EC zuletzt 4\.400 µS.*Etwa 7–11 L je Topf.*Drain-EC unter 2\.700 µS/);await guide.locator('summary').first().click();assert.match(await guide.innerText(),/laut Plan mit „Normale Vegetation“ mischen, aber nicht stärker als EC 1\.200/);
+ await guide.locator('[data-mix-action]').click();assert.deepEqual(await page.locator('.nrow [name=nname]').evaluateAll(fields=>fields.map(field=>field.value)),['Bittersalz','Athena Core']);assert.deepEqual(await doses(page),['4','12']);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems([{...get('a'),planId:'ap'}]));assert.equal(await drainOf(page),'flush');await page.evaluate(()=>openFlush('a'));assert.match(await plain(guide),/6 g Core.*Drain-EC unter 3\.700 µS/,'Mischung und Grenze gehören zum Plan des Zelts');await guide.locator('[data-x]').click();
+ await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:3600}));assert.equal(await drainOf(page),'raised','Der Plan erlaubt 2500 über der Gabe');await page.evaluate(()=>putFormItems([{...get('a'),planId:'mp'}]));assert.equal(await drainOf(page),'flush');
+ await page.evaluate(()=>go({v:'knowledge',id:'mischen'}));const rows=page.locator('.know-page .lrow').filter({hasText:'auf'});assert.deepEqual((await rows.locator('.know-teaser').allInnerTexts()).map(text=>text.replace(/\u00a0/g,' ')),['6 g Core auf 20 L','4 g Bittersalz und 12 g Athena Core auf 40 L']);
+ await rows.last().click();assert.match(await plain(guide),/Peters <Test>/);
+}));
+
+test('Flush 1.0.72: own values in the plan form replace the suggestion',()=>isolated(async page=>{
+ await page.evaluate(plan=>putFormItems([plan]),mixPlan());
+ const edit=async()=>{await page.evaluate(()=>editPlan(get('mp')));const fold=page.locator('.plan-flush');if(!await fold.evaluate(node=>node.open))await fold.locator('summary').click()},stored=()=>page.evaluate(()=>get('mp').flush),state=page.locator('[data-flush-state]');
+ const dose=name=>page.locator(`[data-flush-dose="${name}"]`),ec=page.locator('[data-flush-ec]'),over=page.locator('[data-flush-over]'),hints=()=>page.locator('[data-flush-fields] input').evaluateAll(fields=>fields.map(field=>field.placeholder)),toasts=text=>page.locator('.toast').filter({hasText:text}).waitFor();
+ await edit();assert.deepEqual(await hints(),['0','0','12','4','900','1500']);assert.equal(await state.innerText(),'Vorschlag');await page.locator('[name=ptank]').fill('20');await page.locator('[name=ptank]').blur();assert.deepEqual(await hints(),['0','0','6','2','900','1500'],'Der Vorschlag folgt dem Tank');
+ await saveSheet(page);assert.equal(await page.evaluate(()=>'flush' in get('mp')),false,'Ohne eigene Werte wird nichts gespeichert');
+ await edit();await page.locator('[name=ptank]').fill('40');await dose('Athena Core').fill('15');assert.equal(await ec.getAttribute('placeholder'),'1000');assert.equal(await state.innerText(),'eigene Werte');await over.fill('2000');await saveSheet(page);
+ assert.deepEqual(await stored(),{amounts:{'Athena Core':15},over:2000});await page.evaluate(()=>go({v:'plan',id:'mp'}));assert.match((await page.locator('[data-flush-plan]').innerText()).replace(/\s+/g,' '),/mehr als 2\.000 µS.*Bittersalz 4 g 1 g Athena Core 15 g 3,8 g Ziel-EC 1\.000 µS/);
+ await page.evaluate(()=>editPlan(get('mp')));assert.equal(await page.locator('.plan-flush').evaluate(node=>node.open),true,'Eigene Werte sind gleich sichtbar');assert.equal(await dose('Athena Core').inputValue(),'15');
+ await over.fill('0');await page.locator('.overlay [data-s]').click();await toasts('die Grenze muss über 0 liegen');await over.fill('2000');await dose('Bittersalz').fill('-1');await page.locator('.overlay [data-s]').click();await toasts('dürfen nicht negativ sein');assert.deepEqual(await stored(),{amounts:{'Athena Core':15},over:2000});await dose('Bittersalz').fill('0');
+ await page.locator('[name=pprod]').fill('Blossom Booster, Grow Mix, Kalksalpeter, Bittersalz');await page.locator('[name=pprod]').blur();assert.equal(await dose('Athena Core').count(),0);assert.deepEqual([await dose('Bittersalz').inputValue(),await dose('Kalksalpeter').getAttribute('placeholder'),await over.inputValue()],['0','11','2000'],'Eigene Werte bleiben beim Produktwechsel stehen');
+ await dose('Bittersalz').fill('');await over.fill('');assert.equal(await state.innerText(),'Vorschlag');await saveSheet(page);assert.equal(await page.evaluate(()=>'flush' in get('mp')),false);assert.deepEqual(await page.evaluate(()=>flushMix(get('mp')).items.map(item=>item.name)),['Bittersalz','Kalksalpeter']);
+ await page.evaluate(()=>editPlan());await page.locator('.plan-flush summary').click();assert.deepEqual(await hints(),['0','0','900','1500']);const stage=page.locator('.stg').first();await stage.locator('[data-prod="Dünger A"]').first().fill('20');await stage.locator('[data-f=ecmin]').fill('1500');await stage.locator('[data-f=ecmin]').blur();assert.deepEqual(await hints(),['8','0','900','1500'],'Auch ein neuer Plan bekommt einen Vorschlag');
+}));
+
+test('Flush 1.0.72: a typed drain EC is judged at once',()=>isolated(async page=>{
+ const form=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),check=async()=>(await page.locator('[data-drain-check]').innerText()).replace(/\s+/g,' ').trim(),type=async(name,value)=>page.locator(`[name=${name}]`).fill(value),close=()=>page.locator('.overlay [data-x]').last().click();
+ await form();assert.equal(await check(),'');await type('w_rec','4400');assert.match(await check(),/^Trag oben den EC der Gabe ein/);await type('w_ec','1200');assert.equal(await check(),'Zu hoch: 3.200 über der Gabe. Nächstes Mal spülen statt düngen. Spülanleitung');
+ for(const digits of ['4','44','440'])assert.equal((await type('w_rec',digits),await check()),'','Beim Tippen blitzt nichts auf');
+ await type('w_rec','2000');assert.match(await check(),/^Etwas hoch: 800 über der Gabe\. Nächstes Mal 15–20 % unten ablaufen lassen/);assert.equal(await page.locator('[data-flush-next]').count(),0);await type('w_rec','1699');assert.equal(await check(),'✓ Drain-EC passt');
+ await type('w_rec','2701');await page.locator('[data-flush-next]').click();const guide=page.locator('.overlay').last();assert.match((await guide.innerText()).replace(/\s+/g,' '),/Drain-EC zuletzt 2\.701 µS.*Ohne Düngeplan am Zelt gilt die Standardmischung.*Drain-EC unter 2\.700 µS/);
+ await guide.getByRole('button',{name:'Zurück zum Eintrag'}).click();assert.deepEqual([await page.locator('.overlay').count(),await page.locator('[name=w_rec]').inputValue()],[1,'2701']);await saveSheet(page);assert.equal(await drainOf(page),'flush','Gleiches Ergebnis wie nach dem Sichern');
+ await form();await page.locator('[data-flush]').click();await page.locator('.overlay').last().locator('[data-mix-action]').click();await type('w_rec','3000');assert.equal(await check(),'Noch zu hoch. Weiterspülen, bis der Wert unter 2.700 µS liegt.');await type('w_rec','2500');assert.equal(await check(),'✓ Ziel erreicht');await close();
+ await page.evaluate(()=>{const id=logsOfEnv('a').find(isFeed).id;editLog(get(id))});assert.equal(await check(),'','Alte Einträge öffnen ohne neuen Rat');await type('w_rec','1300');assert.equal(await check(),'✓ Drain-EC passt');await close();
+ await page.evaluate(()=>del(logsOfEnv('a').find(isFeed).id));await saveFeeds(page,feedLog('vor',3,{ec:1000}));await form();await type('w_rec','2600');assert.match(await check(),/^Zu hoch: 1\.600 über der letzten Gabe\./);await close();
+ await page.evaluate(plan=>putFormItems([plan,{...get('a'),planId:'mp',planPct:70}]),mixPlan({flush:{over:1000}}));await form();await type('w_rec','2200');assert.match(await check(),/^Zu hoch: 1\.085 über der Gabe\./,'Ohne Messwert zählt das Ziel der Stufe, mit der Grenze des Plans');await page.locator('[data-stage]').selectOption('');assert.match(await check(),/1\.200 über der letzten Gabe/);
+ await page.locator('.overlay [data-env=dry]').click();assert.equal(await check(),'');await close();
+ await page.evaluate(()=>putFormItems([{id:'tr',type:'log',envId:'a',plantIds:['plant'],date:ymd()+'T00:05',acts:['train'],training:['LST','Spülen'],photos:[]}]));const chips=()=>page.locator('[data-multi=training] .chip').allInnerTexts();
+ await page.evaluate(()=>editLog({envId:'a',acts:['train']}));assert.ok(!(await chips()).includes('Spülen'),'Spülen wird als Düngen eingetragen');await close();await page.evaluate(()=>editLog(get('tr')));assert.ok((await chips()).includes('Spülen'));await saveSheet(page);assert.deepEqual(await page.evaluate(()=>get('tr').training.sort()),['LST','Spülen'],'Alte Einträge bleiben erhalten');
+}));
+
+test('Drain 1.0.73: a new feed asks for a drain reading that has been missing for a week',()=>isolated(async page=>{
+ const hint=async(id='a')=>{await page.evaluate(id=>editLog({envId:id,acts:['feed']}),id);const box=page.locator('.overlay [data-drain-due]'),text=await box.count()?(await box.innerText()).replace(/\s+/g,' '):'';await page.locator('.overlay [data-x]').last().click();return text};
+ assert.equal(await hint(),'','Ohne Düngung kein Hinweis');
+ await saveFeeds(page,feedLog('alt',6,{ec:1200}));assert.equal(await hint(),'');
+ await saveFeeds(page,feedLog('alt',7,{ec:1200}));assert.match(await hint(),/^Runoff EC mitmessen\. Seit dem .* ist keiner eingetragen\. Ablauf auffangen/);
+ await saveFeeds(page,feedLog('mess',6,{ec:1200,rec:1300}));assert.equal(await hint(),'','Vor sechs Tagen gemessen reicht');
+ await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:1300}),feedLog('neu',2,{ec:1200}));assert.match(await hint(),/Zuletzt am .* eingetragen\./);
+ await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:2000}));assert.match(await hint(),/Runoff EC mitmessen/);await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:4400}));assert.equal(await hint(),'','Erst spülen');
+ await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:1300}));
+ await page.evaluate(()=>putFormItems([{id:'erinnern',type:'task',title:'Düngen',act:'feed',envId:'a',plantIds:['plant'],due:ymd(),done:false}]));await page.evaluate(()=>toggleTask('erinnern'));
+ const toast=page.locator('.toast').last();assert.match(await toast.innerText(),/Runoff EC fehlt noch/);await toast.getByRole('button',{name:'Eintragen'}).click();assert.equal(await page.locator('.overlay [data-drain-due]').count(),0,'Gespeicherte Einträge ohne Hinweis');await page.locator('.overlay [name=w_rec]').fill('1300');await saveSheet(page);assert.equal(await hint(),'','Nachgetragen');
+ await page.evaluate(async()=>{const id=get('erinnern').logId;await del(id)});assert.match(await hint(),/Zuletzt am/);
+ await saveFeeds(page,{id:'t',type:'log',envId:'a',plantIds:['plant'],days:1,acts:['transplant'],photos:[]});assert.equal(await hint(),'','Umtopfen beginnt neu');await page.evaluate(()=>del('t'));
+ await saveFeeds(page,feedLog('s',1,{ec:900},{mixName:'Spülmischung'}));assert.match(await hint(),/Seit dem Spülen am .* fehlt er\./);assert.equal(await hint('dry'),'');
 }));
 
 (async () => {

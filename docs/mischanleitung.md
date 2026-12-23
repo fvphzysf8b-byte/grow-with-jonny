@@ -23,15 +23,47 @@ Unterschied zwischen Drain-EC und EC der letzten normalen Gabe, dieselben Werte 
 | 500 bis 1500 | mehr ablaufen lassen, 10 % schwächer mischen |
 | über 1500 | spülen |
 
-Das sind Richtwerte, keine festen Grenzen aus einer Studie. Gemessen wird nach dem PourThru-Verfahren der NC State University: etwa 50 ml je Topf, mehrere Töpfe.
+Die Grenze zum Spülen lässt sich je Düngeplan ändern (`plan.flush.over`). Das sind Richtwerte, keine festen Grenzen aus einer Studie. Gemessen wird nach dem PourThru-Verfahren der NC State University: etwa 50 ml je Topf, mehrere Töpfe.
 
 Fehlt der gemessene EC einer Gabe, nimmt die App das Ziel der Planstufe, nach der gemischt wurde, und schreibt „laut Plan“ dazu.
 
 Die App vergleicht nur Einträge der letzten 14 Tage. Umtopfen setzt den Vergleich zurück, bei einem Umzug folgt der Wert der Pflanze.
 
-## Spülmischung
+Beim Eintragen bewertet die App einen getippten Runoff EC sofort. Werte unter der Hälfte der Gabe gelten dabei als noch nicht fertig getippt.
 
-4 g Bittersalz und 12 g Athena Core auf 40 L ergeben etwa EC 900. Der Wert ist gerechnet (Core etwa 1,1 mS/cm je g/L, geschätzt).
+### Vergleich mit Athena
+
+Athena nennt in der Anleitung zum Gießen von Hand Zielwerte für den Drain. Die Gaben dort sind stärker (EC 3000) als im Athena-Plan der App (Ziel-EC 1350 bis 1900). Umgerechnet auf das Verhältnis zur Gabe:
+
+| Stufe im Athena-Plan | Drain-Ziel von Athena, umgerechnet | Spülen in der App ab |
+| --- | --- | --- |
+| Frühe Vegetation | 1800–2250 | 2850 |
+| Normale Vegetation | 2070–2590 | 3050 |
+| Blüte Woche 1–2 | 3400–3960 | 3200 |
+| Blüte Woche 3–6 | 3170–3800 | 3400 |
+| Späte Blüte | 2200–2890 | 3150 |
+
+In der Vegetation und in der späten Blüte liegt die Grenze etwas über diesen Zielen, in den Blütewochen 3–6 mittendrin. In den Blütewochen 1–2 ist sie strenger. Das passt, weil die App mit schwächeren Gaben arbeitet und kein Salz im Topf aufbauen will. Für beide Pläne gilt deshalb zunächst dieselbe Grenze.
+
+## Spülmischung je Düngeplan
+
+Gespült wird mit einem schwachen Dünger, der Calcium und Magnesium enthält. Die Mischung leitet die App aus den Produkten des Plans ab (`flushMix`):
+
+| Im Plan enthalten | Menge zum Spülen | Beitrag zum EC (gerechnet) |
+| --- | --- | --- |
+| Bittersalz | 0,1 g je L | 750 µS/cm je g/L |
+| Athena Core | 0,3 g je L | 1100 µS/cm je g/L, geschätzt |
+| Kalksalpeter | 0,275 g je L | 1200 µS/cm je g/L |
+
+- Peters- und Athena-Plan: beide enthalten Core und Bittersalz. Daraus werden auf 40 L in beiden Fällen 4 g Bittersalz und 12 g Core, EC etwa 900. Die Mischung unterscheidet sich nicht, weil beide Pläne ihr Calcium aus Core bekommen.
+- Mit Kalksalpeter statt Core: 4 g Bittersalz und 11 g Kalksalpeter, ebenfalls EC etwa 900.
+- Plan ohne Calciumprodukt, zum Beispiel ein Zwei-Komponenten-Dünger: der ganze Dünger der Stufe, verdünnt auf etwa 400 µS/cm über dem Leitungswasser. Am Zelt zählt die Stufe des Zelts, auf der Planseite die schwächste Stufe.
+- Zelt ohne Plan: 4 g Bittersalz und 12 g Core auf 40 L.
+- Eigene Werte im Plan (`plan.flush`: `amounts` in g je Tank, `ec`, `over`) gehen dem Vorschlag vor. Leere Felder behalten ihn, 0 lässt ein Produkt weg. Kennt die App den EC-Beitrag eines Produkts nicht, zeigt sie keinen Ziel-EC statt eines erfundenen.
+
+Eine Spülmischung für zwischendurch war bei ICL (Peters) und Athena nicht zu finden. Die Mengen sind eigene Rechnung.
+
+Schwachen Dünger statt klarem Wasser empfehlen FloraFlex und Hydrobuilder, beides Händler. Fachtexte zum Gartenbau (e-GRO, Cannabis Business Times) raten zuerst zu schwächeren Gaben und bei sehr hohem EC zu zweimal klarem Wasser. CANNA empfiehlt, Coco mit angesäuertem Wasser zu spülen. Die App behauptet deshalb nicht, dass klares Wasser schadet. Die Spülmischung ist gewählt, weil sie Calcium und Magnesium im Substrat hält.
 
 ### Menge
 
@@ -42,8 +74,6 @@ Geschätzt mit einem einfachen Mischmodell:
 - Die App zeigt 0,65 bis 1 L je Liter Topf, weil Wasser im Topf ungleichmäßig läuft.
 
 Zum vollständigen Durchspülen nennen das Hanf-Magazin 1 bis 2 L je Liter Medium und die University of California das doppelte Topfvolumen. Hier geht es nur darum, wieder unter die Grenze zu kommen. Entscheidend ist der gemessene Drain-EC, nicht die Menge.
-
-CANNA empfiehlt, Coco mit angesäuertem Wasser zu spülen. Die App behauptet deshalb nicht, dass klares Wasser schadet. Die Spülmischung ist gewählt, weil sie Calcium und Magnesium im Substrat hält.
 
 ## EC in kleinen Schritten erhöhen
 
@@ -63,6 +93,9 @@ Dass der EC schrittweise steigen soll, schreiben Sensi Seeds und Zamnesia. Beide
 - [Nutrient Solutions for Hydroponic Systems](https://core.ac.uk/download/322412202.pdf)
 - [Oklahoma State](https://extension.okstate.edu/fact-sheets/electrical-conductivity-and-ph-guide-for-hydroponics) (pH nach dem EC prüfen)
 - [NC State: PourThru](https://ncagr.gov/ncsu-pour-through-extraction-procedure/download), [Michigan State](https://www.canr.msu.edu/uploads/resources/pdfs/measuring_ph_and_ec_of_crops_grown_in_large_containers.pdf)
-- [CANNA: Coco messen](https://www.canna-uk.com/articles/measuring-coco-extraction-method)
+- [CANNA: Coco messen](https://www.canna-uk.com/articles/measuring-coco-extraction-method), [CANNA: Coco verwenden](https://www.canna-uk.com/using_canna_coco)
+- [Athena: Gießen von Hand](https://cdn.shopify.com/s/files/1/0910/5912/6550/files/Athena_Pro_And_Blended_Hand_Watering_SOP.pdf?v=1740548816), [Athena: EC](https://www.athenaag.com/blog/understanding-ec-electrical-conductivity-in-cannabis)
+- [FloraFlex: Salz in Coco](https://floraflex.com/blogs/floraflex-media/salt-buildup-coco-rockwool-dryback-fix), [Hydrobuilder: Coco](https://learn.hydrobuilder.com/growing-in-coco/)
+- [e-GRO](https://www.e-gro.org/pdf/2018_702.pdf), [Cannabis Business Times: EC](https://www.cannabisbusinesstimes.com/article/optimizing-electrcal-conductivity-ec/)
 - [Sensi Seeds: EC](https://sensiseeds.com/en/blog/electrical-conductivity-ec-in-cannabis-cultivation), [Zamnesia: EC und PPM](https://www.zamnesia.com/us/grow-weed/346-cannabis-ec-pmm-explained)
 - [Hanf-Magazin](https://www.hanf-magazin.com/growing/indoor-growing/warum-steigt-der-ec-wert-im-drainwasser/), [University of California](https://cagardenweb.ucanr.edu/Houseplants/Soluble_Salts/)

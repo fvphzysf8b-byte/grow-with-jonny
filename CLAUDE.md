@@ -49,6 +49,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - GitHub Pages veröffentlicht vom Branch `claude/growlogs-app-clone-doqfj1`.
 - Sichtbare Produktversion `APP_VERSION` als String führen, ab jetzt ausgehend von **1.0**. Die bisherige technische Build-Zählung nicht mehr als App-Version anzeigen.
 - Bei jeder Änderung `APP_BUILD` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen; diese internen Nummern getrennt von der Produktversion weiterführen, damit bestehende Installationen aktualisiert werden.
+- Alle eigenen Skripte und Stylesheets tragen in `index.html` **und** in der `SHELL` von `sw.js` dieselbe Nummer (`datei.js?v=N`), auch neue Dateien. Beim Hochzählen immer mitändern: Sonst läuft nach einem Update die neue Seite mit alten Modulen und die App kann leer bleiben (so geschehen bei 1.0.68 auf 1.0.69). Ein Test prüft das.
+- Foto-Verarbeitung im Eintrag abwarten, bevor gespeichert wird. Cloud-Daten unterbrechen kein Tippen (`renderCloud`).
 - Daten liegen in Supabase (Tabelle `items`, Soft-Delete über `deleted=true`).
 - Supabase-JS 2.45.4 liegt lokal unter `assets/vendor/supabase.js` (MIT-Lizenz daneben) und ist im Offline-Shell; nicht wieder vom CDN laden. Tests laden die Bibliothek nur mit `isolated(…, {cloudLib:true})`.
 
@@ -242,7 +244,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Je Grow-/Blütezelt (ohne Anzucht und Trockenzelte) nach drei beendeten Runs an den Wechsel des Aktivkohle-Granulats erinnern (Nutzer tauscht nur das Granulat, nicht den Filter). Ein Run endet erst beim Umzug der letzten blühenden Pflanze ins Trockenzelt; vegetative Pflanzen dürfen im Herkunftszelt bleiben. Teil-Ernten und „Im Zelt lassen“ zählen nicht.
 - Run-Ende als `tentRun` mit stabiler fortlaufender Nummer/ID pro Herkunftszelt atomar mit der Ernte speichern. Gleichzeitige Abschlüsse desselben Runs auf zwei Geräten erhalten dieselbe Nummer. Tagebuchlöschungen löschen keine physische Wartungshistorie. Keine alten Runs aus unvollständiger Historie erfinden. Bisherige Anzahl manuell einstellen; bestätigten Filterwechsel datiert als `filterService` speichern und neue Zählung ab diesem Stand beginnen.
 - Fälligkeit in Heute-Aufgaben und im Zelt anzeigen, Zähler/Wechselhistorie unter Ausrüstung. Bestellliste vom Filterbereich aus erreichbar. Eine Erinnerung öffnet die Wechselbestätigung; erst Speichern setzt den Zähler zurück.
-- `maintenance.js` und `storage.js` im Offline-Shell mitliefern.
+- `maintenance.js` im Offline-Shell mitliefern.
 
 ## Growraum-To-dos (13.12.2026)
 - Growraum-Logbuch unter den Growraum-To-dos: `roomLog`, unabhängig von Pflanzen-/Zelttagebüchern. Abhaken schreibt Aufgabe und datierten Logbuch-Snapshot atomar; stabile ID `room-log:<todoId>:<roomLogCycle>` verhindert doppelte Abschlüsse derselben Runde. Wiederöffnen kennzeichnet den zugehörigen Eintrag als „Zurückgenommen“, erneutes Erledigen beginnt eine neue Runde. Titel/Notizen späterer Aufgabenänderungen schreiben die Historie nicht um.
@@ -265,7 +267,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - In `stock-editor.js` Artikelname, freie Einheit/Kategorie, aktueller Gesamtbestand, Mindestbestand, Notiz und Symbol zusammen bearbeiten. Auch Anfangsbestand beim Anlegen. Preise bleiben über die stabile Produkt-ID zugeordnet. Reversible Artikel-Archivierung, Kategorie- und Suchfilter. Keine echten Lagerartikel löschen.
 - Mengen-/Stammänderungen atomar über `putFormItems` speichern, veraltete Stamm- und Bestandsstände ablehnen. Bei Einheitenwechsel neue eindeutige `stockRevision` am Produkt und eine bestätigte Anfangsbuchung mit derselben Revision; nur Bewegungen der aktiven Revision zählen. Alte Buchungen behalten Einheit und Revision, `stockUnitHistory` dokumentiert ältere Einheiten. Keine Zahlen verschiedener Einheiten addieren.
 - ml/L und g/kg im Formular als Vorschlag umrechnen; bei inkompatiblen Einheiten müssen Bestand und gegebenenfalls Mindestbestand neu eingegeben werden. Einheitenwechsel nicht auf alte Preise oder Kauf-Snapshots übertragen. Jede neue Buchung speichert ihre Einheit und `stockRevision`. Offene Verbrauchs-/Wareneingangs-/Granulatformulare bei zwischenzeitlichem Einheitenwechsel ablehnen.
-- `storage.js` ist nur noch eine lesende Kompatibilitätsschicht für alte Metadaten/Links; keine festen Regale oder Platzformulare mehr. `stock-editor.js` offline mitliefern.
+- Keine festen Regale oder Platzformulare mehr (die leere Übergangsdatei `storage.js` ist seit 1.0.73 entfernt, alte `stockPlace`-Datensätze bleiben erhalten). `stock-editor.js` offline mitliefern.
 
 ## Growraum-To-dos: Übersicht und Material (13.12.2026)
 - Nutzer wählte Gruppen/Filter, Material auf die Bestellliste und kompakte Zeilen; **keine Teilschritte** und keine Wiederholung bauen.
@@ -383,12 +385,17 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Mischanleitung und Drain-EC (23.12.2026)
 - Nutzerwunsch: „Anleitung zum mischen in die App einfügen“ und die Kurskorrektur (hoher Drain-EC, Umstellung auf den Plan) in die App einarbeiten. Alles in `mixing.js`/`mixing.css`, Quellen und Rechenweg in `docs/mischanleitung.md`.
 - Schritte, Gramm und Ziel-EC kommen aus dem Düngeplan samt Stärke des Zelts, nie eigene Mengen in der Anleitung pflegen. Reihenfolge: Wasser, pH-Minus bis etwa pH 6, Grunddünger, Bittersalz, Calcium (Core/Kalksalpeter) zuletzt, auffüllen, EC, Zusätze, pH. Häkchen liegen nur auf dem Gerät und gelten 12 Stunden.
-- Drain-EC gegen den EC der letzten normalen Gabe: 500–1500 darüber „etwas hoch“, mehr als 1500 „spülen“ (Richtwerte aus den Plänen, `DRAIN_RAISED`, `DRAIN_FLUSH`). Fehlt der gemessene EC einer Gabe, zählt ihr Ziel laut Plan (`feedEc`). Nur Einträge der letzten 14 Tage, Umtopfen setzt zurück, bei Umzug folgt der Wert der Pflanze.
+- Drain-EC gegen den EC der letzten normalen Gabe: 500–1500 darüber „etwas hoch“, mehr als 1500 „spülen“ (Richtwerte aus den Plänen, `DRAIN_RAISED`, `DRAIN_FLUSH`, je Plan änderbar). Fehlt der gemessene EC einer Gabe, zählt ihr Ziel laut Plan (`feedEc`). Nur Einträge der letzten 14 Tage, Umtopfen setzt zurück, bei Umzug folgt der Wert der Pflanze.
 - Am Zelt steht nur der nächste Schritt mit höchstens **einem** Knopf (`drainBox`). Ist Spülen nötig, rücken die Planmengen als „Nach dem Spülen laut Plan“ in den Hintergrund und der Knopf „Mischanleitung“ entfällt. Auf der Übersichtskarte nur „Spülen nötig“.
-- Spülen ist ein Dünge-Eintrag mit `mixName` „Spülmischung“ (4 g Bittersalz, 12 g Core auf 40 L), ohne Planstufe und unabhängig vom Prozentregler. „Wie zuletzt“ wiederholt nie eine Spülung. Solange gespült werden muss, öffnet eine Dünge-Erinnerung das Formular mit dem Hinweis, statt die normale Gabe still zu buchen.
+- Spülen ist ein Dünge-Eintrag mit `mixName` „Spülmischung“, ohne Planstufe und unabhängig vom Prozentregler. „Wie zuletzt“ wiederholt nie eine Spülung. Solange gespült werden muss, öffnet eine Dünge-Erinnerung das Formular mit dem Hinweis, statt die normale Gabe still zu buchen.
 - Die Spülmenge ist geschätzt und steht als Spanne da. Entscheidend ist der gemessene Drain-EC.
 - Sanfter Einstieg (`planPace`): nach einer Umstellung höchstens 85 % und nur etwa 100 µS/cm über der letzten Gabe, größere Sprünge findet der Nutzer zu hoch. Nach zwei Gaben mit dieser Stärke schlägt das Zelt den nächsten Schritt vor (höchstens 150 mehr), ab 85 % entscheidet der Nutzer. Kein Vorschlag zum Erhöhen bei hohem Drain-EC, nach eigenem Absenken oder wo der Plan selbst schwächer wird.
 - Plan, Stufe und Stärke stellt nur der Nutzer ein, die App schlägt höchstens vor.
+- Nutzerwunsch (23.12.2026): „Empfehlung zum spülen einbauen wenn der Wert zu hoch ist mit Anleitung je düngeplan“. Jeder Plan hat eine eigene Spülmischung und Spülanleitung, Abschnitt „Spülen bei hohem Drain-EC“ auf der Planseite. Am Zelt gilt die Mischung seines Plans, ohne Plan 4 g Bittersalz und 12 g Core auf 40 L.
+- Die Mischung leitet `flushMix` aus den Produkten des Plans ab (Calciumprodukt und Bittersalz, sonst der verdünnte Dünger der Stufe). Gespeichert werden nur eigene Werte: `plan.flush` mit `amounts` (g je Tank), `ec` und `over` (Grenze über der Gabe). Leere Felder behalten den Vorschlag, 0 lässt ein Produkt weg. Einen unbekannten EC nicht erfinden.
+- Beim Eintragen bewertet die App einen getippten Runoff EC sofort (`drainCheck`). Beim Öffnen eines alten Eintrags erscheint keine Bewertung.
+- Nutzerwunsch (23.12.2026): Fehlt der Runoff EC seit 7 Tagen (`DRAIN_REMIND`) oder nach einer Spülung, erinnert ein neuer Dünge-Eintrag ans Mitmessen (`drainDue`). Beim Abhaken einer Dünge-Erinnerung steht es in der Meldung. Es ist nur ein Hinweis: nichts sperren, nicht nachfragen, keine eigene Aufgabe anlegen. Umtopfen beginnt neu.
+- „Spülen“ steht nicht mehr unter Training, weil es als Düngen eingetragen wird. Alte Trainings-Einträge mit „Spülen“ behalten den Wert.
 
 ## Pflanzenauswahl im Eintrag (23.12.2026)
 - Ab sieben Pflanzen zeigt ein neuer Eintrag nur „Alle N Pflanzen · Auswahl ändern“, solange alle gewählt sind. Bei einem Befund steht die Auswahl immer offen. In Kontrollen kommt erst der Befund, dann die Pflanzen.
