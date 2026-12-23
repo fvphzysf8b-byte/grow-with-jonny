@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','beneficials.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -1228,9 +1228,9 @@ test('Reminder options: new actions and title suggestions match the requested ch
 }));
 test('Reminder options: inspection logs only an inspection and supports editing and undo',()=>isolated(async page=>{
  await page.evaluate(()=>editTask());await page.locator('#tact [data-a=inspect]').click();await page.locator('[name=env]').selectOption('a');await saveSheet(page);
- const id=await page.evaluate(()=>all('task').find(t=>t.act==='inspect').id);await page.evaluate(id=>toggleTask(id),id);
+ const id=await page.evaluate(()=>all('task').find(t=>t.act==='inspect').id);await page.evaluate(id=>{toggleTask(id)},id);await answerDialog(page,'none');await page.waitForFunction(id=>get(id).done,id);
  const data=await page.evaluate(id=>{const t=get(id),l=get(t.logId);return{done:t.done,log:l,label:logLabel(l),icon:logActionIcon(l,'inspect')}},id);
- assert.equal(data.done,true);assert.deepEqual(data.log.acts,['inspect']);assert.equal(data.log.pest,undefined);assert.equal(data.label,'Schädlingskontrolle');assert.match(data.icon,/data-symbol="inspect"/);
+ assert.equal(data.done,true);assert.deepEqual(data.log.acts,['inspect']);assert.equal(data.log.pest,undefined);assert.equal(data.label,'Schädlingskontrolle (Nichts gefunden)');assert.match(data.icon,/data-symbol="inspect"/);
  await page.evaluate(id=>editLog(get(get(id).logId)),id);await page.locator('[name=note]').fill('Kontrolle dokumentiert');await saveSheet(page);
  assert.deepEqual(await page.evaluate(id=>get(get(id).logId).acts,id),['inspect']);await page.evaluate(id=>{toggleTask(id)},id);await answerDialog(page,'drop');await page.waitForFunction(id=>!get(id).done,id);assert.equal(await page.evaluate(id=>get(id).done,id),false);assert.equal(await page.evaluate(id=>get(id),data.log.id),undefined);
 }));
@@ -3264,7 +3264,7 @@ test('Icons 1.0.57: every list, reminder and diary line carries one matching bun
   await page.evaluate(v=>go({v}),route);
   assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
  }
- for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
   await page.evaluate(r=>go(r),route);
   assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
  }
@@ -3446,6 +3446,88 @@ test('Start 1.0.61: the open app moves on to the next day and damaged records ne
   await page.evaluate(bad=>req('items','readwrite',s=>s.put(bad)),bad);await page.reload();await page.locator('.tabbar').waitFor();assert.deepEqual(errors,[]);
  }finally{await ctx.close()}
 });
+
+const BENEFICIAL_SEED=async page=>page.evaluate(async()=>{
+ await putFormItems([
+  {id:'bz',type:'env',kind:'grow',name:'Blühzelt 9',size:'120×240×200',schedule:'12/12',lightOn:'17:00',lightOff:'05:00'},
+  {id:'b1',type:'plant',name:'B1',envId:'bz',phases:{flower:addDays(ymd(),-10)}},{id:'b2',type:'plant',name:'B2',envId:'bz',phases:{flower:addDays(ymd(),-10)}},
+  {id:'bk',type:'log',envId:'bz',plantIds:[],date:addDays(ymd(),-1)+'T12:00',acts:['env'],env:{temp:24,rh:50},photos:[]}]);
+ go({v:'env',id:'bz',tab:'plants'})});
+const addLog=(page,log)=>page.evaluate(log=>putFormItems([{type:'log',envId:'bz',plantIds:['b1','b2'],acts:['inspect'],photos:[],...log,date:addDays(ymd(),-log.ago)+'T10:00'}]),log);
+const openPests=page=>page.evaluate(()=>openFindings(get('bz')).map(f=>f.pest+':'+(f.sure?'sure':'suspect')).sort());
+test('Beneficials: findings open, get confirmed and close per plant',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);assert.deepEqual(await openPests(page),[]);
+ await addLog(page,{id:'alt',ago:30,finding:{result:'sure',pests:['aphids']}});await addLog(page,{id:'v',ago:6,acts:['problem'],problems:['Spinnmilben','Blattläuse','Kaliummangel']});
+ assert.deepEqual(await openPests(page),['aphids:suspect','spiderMites:suspect'],'Alte Befunde laufen ab, Problem-Einträge zählen als Verdacht');
+ await addLog(page,{id:'t',ago:4,finding:{result:'sure',pests:['thrips'],level:'spots'}});assert.deepEqual(await openPests(page),['thrips:sure'],'Ein bestätigter Befund ersetzt ältere Vermutungen');
+ await addLog(page,{id:'n1',ago:3,plantIds:['b1'],finding:{result:'none'}});assert.deepEqual(await openPests(page),['thrips:sure'],'Eine Teilkontrolle schließt den Befund nicht');
+ await addLog(page,{id:'n2',ago:2,finding:{result:'none'}});assert.deepEqual(await openPests(page),[]);
+ await addLog(page,{id:'z',ago:-1,finding:{result:'sure',pests:['thrips']}});assert.deepEqual(await openPests(page),[],'Zukünftige Einträge zählen nicht');
+ await page.evaluate(()=>putFormItems([{...get('b1'),envId:'b'},{...get('b2'),envId:'b'},{id:'neu',type:'plant',name:'Neu',envId:'bz',phases:{veg:ymd()}}]));await addLog(page,{id:'x',ago:1,finding:{result:'sure',pests:['thrips']}});
+ assert.deepEqual(await openPests(page),[],'Befunde ausgezogener Pflanzen gelten nicht für neue');assert.equal(await page.evaluate(()=>openFindings(get('b')).length),1);
+}));
+test('Beneficials: inspection form requires a finding, saves, edits and shows it',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await page.evaluate(()=>putFormItems([{id:'kt',type:'task',title:'Kontrolle',act:'inspect',envId:'bz',due:addDays(ymd(),-1),repeat:3,done:false}]));await page.evaluate(()=>render());
+ await page.locator('[data-inspect]').click();await answerDialog(page,'finding');assert.equal(await page.locator('.overlay .shead b').innerText(),'Kontrolle');assert.equal(await page.locator('.overlay [data-actions]').isVisible(),false);
+ await page.locator('.overlay [data-s]').click();assert.equal(await page.evaluate(()=>all('log').filter(l=>l.acts.includes('inspect')).length),0);
+ await page.locator('[data-finding-result=sure]').click();await page.locator('.overlay [data-s]').click();assert.equal(await page.locator('.overlay').count(),1,'Ohne Schädling wird nicht gespeichert');
+ await page.locator('[data-finding-pest=thrips]').click();await page.locator('[data-finding-level=spots]').click();await page.locator('[name=note]').fill('Blattunterseite');await saveSheet(page);
+ const log=await page.evaluate(()=>all('log').find(l=>l.finding));assert.deepEqual(log.finding,{result:'sure',pests:['thrips'],level:'spots'});assert.equal(log.note,'Blattunterseite');
+ const task=await page.evaluate(()=>({done:get('kt').done,logId:get('kt').logId,next:get(get('kt').nextId)?.due,want:addDays(ymd(),2)}));assert.equal(task.done,true);assert.equal(task.logId,log.id);assert.equal(task.next,task.want);
+ assert.equal(await page.evaluate(id=>logLabel(get(id)),log.id),'Schädlingskontrolle (Bestätigt: Thripse · Einzelne Herde)');
+ await page.evaluate(id=>editLog(get(id)),log.id);await page.locator('[name=note]').fill('Geändert');await saveSheet(page);assert.deepEqual(await page.evaluate(id=>get(id).finding,log.id),log.finding);
+ await page.evaluate(()=>go({v:'today'}));assert.match(await page.locator('[data-pest-line]').innerText(),/Befund: Thripse/);
+ await page.evaluate(()=>putFormItems([{id:'k2',type:'task',title:'Kontrolle',act:'inspect',envId:'bz',due:ymd(),done:false}]));await page.evaluate(()=>{toggleTask('k2')});await page.locator('.dlgbg [data-k=""]').click();await page.locator('.dlgbg').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>get('k2').done),false);
+}));
+test('Beneficials: suggestions check climate, light, area and flowering week',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);
+ const fits=(pest,level='spots')=>page.evaluate(([pest,level])=>speciesFor(get('bz'),pest,level).map(o=>o.species.key+(o.fit.blocks.length?'!':'')),[pest,level]);
+ assert.equal((await fits('spiderMites'))[0],'californicus');const thrips=await fits('thrips');assert.equal(thrips[0],'swirskii');assert.ok(thrips.includes('orius!'),'Orius ruht bei 12 Stunden Licht');
+ assert.deepEqual(await page.evaluate(()=>['120x240x200','120 × 120','1,2 x 2,4 m','groß',''].map(size=>tentArea({size}))),[2.88,1.44,2.88,null,null]);
+ assert.deepEqual(await page.evaluate(()=>[lightHours(get('bz')),lightHours({schedule:'18/6'}),lightHours({})]),[12,18,null]);
+ assert.deepEqual(await page.evaluate(()=>[releaseAmount(beneficial('californicus'),2.88,'all'),releaseAmount(beneficial('feltiae'),2.88,'single'),releaseAmount(beneficial('swirskii'),null,'all')]),[360,1.5,null]);
+ await addLog(page,{id:'v',ago:1,finding:{result:'suspect',pests:['thrips']}});await page.evaluate(()=>render());assert.equal(await page.locator('[data-suggestion]').count(),0,'Kein Vorschlag bei Verdacht');
+ await page.locator('[data-confirm-finding]').click();assert.equal(await page.locator('[data-finding-pest=thrips].on').count(),1);await page.locator('[data-finding-level=single]').click();await saveSheet(page);
+ assert.match(await page.locator('[data-suggestion=thrips]').innerText(),/Amblyseius swirskii[\s\S]*trocken/);const tasks=await page.evaluate(()=>all('task').length);assert.equal(tasks,0,'Ein Vorschlag legt nichts an');
+ await page.locator('[data-hide-hint]').click();await page.locator('[data-restore-hints]').waitFor();assert.equal(await page.locator('[data-suggestion]').count(),0);await page.locator('[data-restore-hints]').click();await page.locator('[data-suggestion=thrips]').waitFor();
+ await page.locator('[data-suggestion] [data-beneficial-buy]').click();assert.equal(await page.locator('[name=name]').inputValue(),'Amblyseius swirskii');assert.equal(await page.evaluate(()=>all('shopping').length),0);await saveSheet(page);await page.locator('[data-suggestion] [data-beneficial-listed]').waitFor();
+ await page.evaluate(()=>putFormItems([{...get('b1'),phases:{flower:addDays(ymd(),-40)}}]));assert.match((await page.evaluate(()=>speciesFor(get('bz'),'thrips','spots')[0].fit.cautions)).join(),/Blütewoche 6/);
+}));
+test('Beneficials: release, reminders and later edits stay linked',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await addLog(page,{id:'s',ago:1,finding:{result:'sure',pests:['spiderMites'],level:'all'}});await page.evaluate(()=>render());
+ await page.locator('[data-suggestion=spiderMites] [data-release]').click();assert.equal(await page.locator('[name=dose]').inputValue(),'360');assert.equal(await page.locator('[name=against]').inputValue(),'spiderMites');
+ await page.locator('[name=key]').selectOption('persimilis');assert.equal(await page.locator('[name=dose]').inputValue(),'150');await page.locator('[name=dose]').fill('');await page.locator('.overlay [data-s]').click();assert.equal(await page.locator('.overlay').count(),1);
+ await page.locator('[name=key]').selectOption('californicus');await saveSheet(page);
+ const one=await page.evaluate(()=>{const log=all('log').find(isRelease),t=all('task');return{log,renew:t.find(x=>x.beneficial),check:t.find(x=>x.act==='inspect'),week:addDays(ymd(),7),label:logLabel(log),lines:logLines(log,false).join()}});
+ assert.deepEqual(one.log.pest,{name:'Neoseiulus californicus',dose:360,unit:'Tiere',method:'Nützlinge',key:'californicus',against:'spiderMites'});assert.deepEqual(one.log.plantIds.sort(),['b1','b2']);assert.equal(one.renew.due,one.week);assert.equal(one.check.due,one.week);assert.equal(one.label,'Nützlinge: Neoseiulus californicus');assert.match(one.lines,/gegen Spinnmilben/);
+ await page.evaluate(id=>editLog(get(id)),one.log.id);assert.equal(await page.locator('[name=p_unit]').inputValue(),'Tiere');await page.locator('[name=p_dose]').fill('300');await saveSheet(page);assert.deepEqual(await page.evaluate(id=>get(id).pest,one.log.id),{...one.log.pest,dose:300});
+ await page.evaluate(id=>editTask(get(id)),one.renew.id);await page.locator('[name=due]').fill(await page.evaluate(()=>ymd()));await saveSheet(page);assert.equal(await page.evaluate(id=>get(id).beneficial,one.renew.id),'californicus');
+ await page.evaluate(id=>toggleTask(id),one.renew.id);await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(id=>get(id).done,one.renew.id),false,'Abbrechen lässt die Erinnerung offen');
+ await page.evaluate(id=>toggleTask(id),one.renew.id);await saveSheet(page);
+ const two=await page.evaluate(id=>({task:get(id),releases:all('log').filter(isRelease).length,open:all('task').filter(t=>!t.done&&t.beneficial).map(t=>t.id)}),one.renew.id);assert.equal(two.task.done,true);assert.equal(two.releases,2);assert.deepEqual(two.open,[two.task.nextId]);
+ await page.evaluate(id=>{toggleTask(id)},one.renew.id);await answerDialog(page,'drop');await page.waitForFunction(id=>!get(id).done,one.renew.id);assert.deepEqual(await page.evaluate(()=>[all('log').filter(isRelease).length,all('task').filter(t=>!t.done&&t.beneficial).length]),[1,1]);
+ await page.evaluate(id=>editTask(get(id)),one.renew.id);await page.locator('#tact [data-a=env]').click();await saveSheet(page);assert.equal(await page.evaluate(id=>'beneficial' in get(id),one.renew.id),false);
+}));
+test('Beneficials: compatibility warns in both directions and never blocks',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await page.evaluate(()=>putFormItems([{id:'sw',type:'pestp',name:'Netzschwefel',dose:3,unit:'g/L',method:'Sprühen'},{id:'st',type:'task',title:'Spritzen',act:'pest',pestId:'sw',envId:'bz',due:addDays(ymd(),2),done:false}]));
+ await addLog(page,{id:'kn',ago:2,acts:['pest'],pest:{name:'Knoblauchsud',dose:10,unit:'ml/L',method:'Sprühen'}});await addLog(page,{id:'gt',ago:2,acts:['pest'],pest:{name:'Gelbtafeln',dose:2,unit:'Stück',method:'Gelbtafeln'}});
+ await page.evaluate(()=>{editRelease('bz',{key:'californicus',against:''})});let note=await page.locator('[data-release-compat]').innerText();assert.match(note,/Knoblauchsud \(zuletzt/);assert.match(note,/Netzschwefel ist für/);assert.doesNotMatch(note,/Blautafeln/);
+ await page.locator('[name=key]').selectOption('encarsia');assert.match(await page.locator('[data-release-compat]').innerText(),/Blautafeln/);await page.locator('[name=key]').selectOption('californicus');await saveSheet(page);
+ await page.evaluate(()=>{quickAct('pest','bz')});await page.locator('.dlgbg').waitFor();assert.match(await page.locator('.dlgbg').innerText(),/Nützlinge im Einsatz/);await answerDialog(page,'no');
+ await page.evaluate(()=>putFormItems([{...get('gt'),date:addDays(ymd(),-9)+'T10:00'}]));const count=()=>page.evaluate(()=>all('log').filter(l=>l.pest).length);const before=await count();
+ await page.evaluate(()=>{quickAct('pest','bz')});await answerDialog(page,'ok');assert.equal(await count(),before+1);assert.equal(await page.evaluate(()=>all('log').filter(l=>l.pest?.name==='Knoblauchsud').length),2,'„Wie zuletzt“ wiederholt nie einen Nützling');
+ await page.evaluate(()=>{toggleTask('st')});await answerDialog(page,'no');assert.equal(await page.evaluate(()=>get('st').done),false);await page.evaluate(()=>{toggleTask('st')});await answerDialog(page,'ok');await page.waitForFunction(()=>get('st').done);
+ await page.evaluate(()=>editLog({envId:'bz',acts:['pest']}));await page.locator('[name=p_name]').fill('Neemöl');assert.match(await page.locator('[data-pest-compat]').innerText(),/Neem:/);await page.locator('[name=p_name]').fill('Unbekannt');assert.equal(await page.locator('[data-pest-compat]').innerText(),'');
+}));
+test('Beneficials: mildew has its own path and prevention follows the phase',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await addLog(page,{id:'m',ago:1,finding:{result:'sure',pests:['mildew']}});await page.evaluate(()=>render());
+ assert.equal(await page.locator('[data-suggestion]').count(),0,'Mehltau führt nie zu Nützlingen');assert.match(await page.locator('[data-mildew]').innerText(),/Blütewoche 1 bis 3[\s\S]*Kaliumhydrogencarbonat/);assert.equal(await page.evaluate(()=>BENEFICIALS.some(s=>s.pests.includes('mildew'))),false);
+ await page.evaluate(()=>putFormItems([{...get('b1'),phases:{flower:addDays(ymd(),-25)}}]));await page.evaluate(()=>go({v:'mildew'}));assert.match(await page.locator('[data-mildew-tent]').innerText(),/Blühzelt 9[\s\S]*Nicht mehr in die Blüten sprühen/);
+ const stage=days=>page.evaluate(async days=>{await putFormItems(['b1','b2'].map(id=>({...get(id),phases:days==null?{veg:ymd()}:{flower:addDays(ymd(),-days)}})));return preventionStage(get('bz'))},days);
+ assert.deepEqual([await stage(null),await stage(0),await stage(13),await stage(14),await stage(34),await stage(35)],['young','early','early','middle','middle','late']);assert.equal(await page.evaluate(()=>preventionStage(get('b'))),'empty');
+ await page.evaluate(async()=>{await putFormItems([{id:'so',type:'strain',name:'Zarte <b>',mildew:'prone'},{...get('b1'),strain:'Zarte <b>'}]);go({v:'env',id:'bz',tab:'plants'})});await page.locator('[data-prevention] summary').click();assert.match(await page.locator('[data-prevention]').innerText(),/Zarte <b>: anfällig für Mehltau/);
+ await page.evaluate(()=>go({v:'env',id:'dry'}));assert.equal(await page.locator('[data-pest-card]').count(),0);
+}));
 
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);

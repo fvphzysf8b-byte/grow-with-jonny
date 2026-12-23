@@ -353,3 +353,13 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Reinigung nach der Ernte **nicht** vorschlagen: Dafür legt das Ernten bereits die Zelt-Erinnerung „Gründliche Reinigung“ an. Granulat und Nachkaufen stehen ebenfalls schon in Heute.
 - Aufgaben und Logbuch-Einträge aus Vorschlägen tragen `hintKey`; so gilt ein Vorschlag auch nach Umbenennen als geplant oder erledigt. „Ausblenden“ speichert `roomHint` (`room-hint:<key>`, `until`) für 14 Tage und lässt sich zurücknehmen.
 - „Aktion eintragen“ öffnet das Logbuch-Formular mit häufigen Aktionen (eigene zuerst) und den Knöpfen Heute, Gestern, Vor 3 Tagen, Vor 1 Woche. Auf Nutzerwunsch ergänzt: Messgeräte kalibrieren (eigener Bereich „Messgeräte“), pH-Elektrode, Wassertank, Raumluftfilter und Entfeuchter reinigen, Müll entsorgen. Auswahl klein halten.
+
+## Nützlinge, Vorbeugen und Mehltau (23.12.2026)
+- Nutzer wählte „Paket 1 aber mit Vorbeugetipps, Mehltau extra“ (`beneficials.js`, `beneficials.css`, Quellen in `docs/nuetzlinge.md`). Nicht gewählt: Vorbeugeplan als zuordenbare Vorlage und Auszählung der Klebetafeln.
+- Schädlingskontrollen speichern einen Befund am Log (`finding:{result:'none'|'suspect'|'sure',pests,level}`). Abhaken einer Kontroll-Erinnerung fragt „Nichts gefunden“ oder „Befund eintragen“. Ältere Problem-Einträge mit Schädlingsnamen zählen als Verdacht; bestehende Einträge nicht umschreiben.
+- Offene Befunde werden aus den Einträgen der Pflanzen im Zelt berechnet und laufen nach 21 Tagen ab. „Nichts gefunden“ schließt sie nur für die kontrollierten Pflanzen, ein neuer Befund ersetzt ältere Vermutungen.
+- Nützlinge nur bei bestätigtem Befund vorschlagen, bei Verdacht erst „Befund bestätigen“. Klima (Ø 7 Tage), Lichtstunden, Zeltgröße und Blütewoche prüfen. Bestellung, Einsatz und Erinnerungen erst nach „Sichern“; „Ausblenden“ gilt 14 Tage (`roomHint`). Nützlinge gehören nicht in den Lagerbestand.
+- Ein Einsatz ist ein Abwehrmittel-Eintrag mit `pest.key` und `pest.against`. „Erneut einsetzen“ ist eine Erinnerung mit `beneficial`, die beim Abhaken das Einsatz-Formular öffnet. „Abwehrmittel wie zuletzt“ wiederholt nie einen Nützling.
+- Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Fehlende Daten (Knoblauchsud, Purolyte) als fehlend benennen.
+- Mehltau ist ein Pilz und führt nie zu Nützlingen: eigene Seite und Schritte je Phase. Ab Blütewoche 4 nicht mehr in die Blüten sprühen. An der Sorte lässt sich „Robust/Anfällig“ vermerken (`strain.mildew`).
+- Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
