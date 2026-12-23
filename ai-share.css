@@ -19,21 +19,39 @@
 .ai-share > .ai-fold .lbl:first-of-type {margin-top:2px}
 .ai-share > .ai-fold + .ai-fold {border-top:0}
 
-.ai-entry {display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ai-entry {padding:12px 0;border-bottom:1px solid var(--line)}
+.ai-entry label {display:flex;align-items:flex-start;gap:12px}
 .ai-entry input {flex:none;width:22px;height:22px;margin:1px 0 0;padding:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
-.ai-entry > span {min-width:0;line-height:1.45;overflow-wrap:anywhere}
+.ai-entry label > span {min-width:0;line-height:1.45;overflow-wrap:anywhere}
 .ai-entry b {font-weight:600}
 .ai-entry .small {display:block;margin-top:3px}
 .ai-entry:has(input:disabled) b {color:var(--muted)}
+.ai-entry select {width:calc(100% - 34px);min-height:44px;margin:8px 0 0 34px}
 .ai-hint {color:var(--danger)}
 
 .ai-page > .btn.block {min-height:48px;margin-top:10px}
+.ai-page [data-ai-next] {margin:12px 0 0;line-height:1.45}
 .ai-page > .ai-fold,.ai-tent {margin-top:10px;padding-block:2px}
+.ai-page > .ai-fold[open],.ai-tent[open] {padding-bottom:12px}
+.ai-fold > summary > span {min-width:0;overflow-wrap:anywhere}
+.ai-fold > summary .ui-symbol {flex:none}
+.ai-count {display:block;margin-top:2px}
+[data-ai-group] > summary {min-height:60px}
+.ai-day {margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:16px;font-weight:700}
+.ai-fold > summary + section .ai-day {margin-top:0}
+.ai-kind {margin:12px 0 2px;font-size:13px;font-weight:650;color:var(--muted)}
+.ai-fold .ai-fold {margin-top:14px;border-top:1px solid var(--line)}
+.ai-item {padding-bottom:4px}
+.ai-item + .ai-item,.ai-text + .ai-text {border-top:1px solid var(--line)}
+.ai-item .chips {padding-bottom:8px}
+.ai-item .chip {min-height:44px}
+.ai-item.over .ai-text {color:var(--muted)}
+.ai-step {display:flex;align-items:flex-start;gap:4px}
+.ai-check {display:grid;flex:none;place-items:center;width:44px;min-height:44px;margin-left:-9px}
 .ai-text {display:block;width:100%;min-height:44px;padding:10px 0;font-size:16px;line-height:1.5;text-align:left;overflow-wrap:anywhere}
 .ai-text .small {display:block;margin-top:2px}
-.ai-text + .ai-text,.ai-tip + .ai-tip {border-top:1px solid var(--line)}
-.ai-tip {padding-bottom:12px}
-.ai-tip .chip {min-height:44px}
-.ai-page .h2 button {min-height:44px}
+.ai-origin {margin:0 0 14px;line-height:1.45;overflow-wrap:anywhere}
+.ai-origin .small {display:block;margin-top:3px}
+.grid2 + .ai-origin {margin:18px 0 8px}
 .ai-page .card > p {margin:6px 0}
 @media (prefers-reduced-motion:reduce) {.ai-fold > summary::after {transition:none}}

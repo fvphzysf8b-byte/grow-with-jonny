@@ -307,7 +307,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .da:first-of-type{border-top:0}
 .dchk{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none;font-size:15px}
 .dchk.open{box-shadow:inset 0 0 0 2px var(--faint)}
-.da .dl{flex:1;min-width:0}.da .dl.done{text-decoration:line-through;color:var(--muted)}
+.da .dl{flex:1;min-width:0;overflow-wrap:anywhere}.da .dl.done{text-decoration:line-through;color:var(--muted)}
 .da .dt{font-size:12px;color:var(--faint)}
 .nrow3{display:grid;grid-template-columns:1fr 78px 86px;gap:6px}
 .toast{display:flex;align-items:center;gap:4px;width:max-content;max-width:92vw}
@@ -1048,42 +1048,42 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=168">
-<link rel="stylesheet" href="microscopy.css?v=168">
-<link rel="stylesheet" href="dome.css?v=168">
-<link rel="stylesheet" href="beneficials.css?v=168">
-<link rel="stylesheet" href="compat.css?v=168">
-<link rel="stylesheet" href="knowledge.css?v=168">
-<link rel="stylesheet" href="mixing.css?v=168">
-<link rel="stylesheet" href="ai-share.css?v=168">
+<link rel="stylesheet" href="inventory.css?v=169">
+<link rel="stylesheet" href="microscopy.css?v=169">
+<link rel="stylesheet" href="dome.css?v=169">
+<link rel="stylesheet" href="beneficials.css?v=169">
+<link rel="stylesheet" href="compat.css?v=169">
+<link rel="stylesheet" href="knowledge.css?v=169">
+<link rel="stylesheet" href="mixing.css?v=169">
+<link rel="stylesheet" href="ai-share.css?v=169">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=168"></script>
-<script src="stock-editor.js?v=168"></script>
-<script src="microscopy.js?v=168"></script>
-<script src="product-icons.js?v=168"></script>
-<script src="prices.js?v=168"></script>
-<script src="maintenance.js?v=168"></script>
-<script src="harvest-runs.js?v=168"></script>
-<script src="room-todos.js?v=168"></script>
-<script src="room-log.js?v=168"></script>
-<script src="room-hints.js?v=168"></script>
-<script src="room-equipment.js?v=168"></script>
-<script src="room-climate.js?v=168"></script>
-<script src="dome.js?v=168"></script>
-<script src="pest-data.js?v=168"></script>
-<script src="compat.js?v=168"></script>
-<script src="beneficials.js?v=168"></script>
-<script src="mixing.js?v=168"></script>
-<script src="coco.js?v=168"></script>
-<script src="knowledge.js?v=168"></script>
-<script src="ai-share.js?v=168"></script>
-<script src="ai-tips.js?v=168"></script>
+<script src="inventory.js?v=169"></script>
+<script src="stock-editor.js?v=169"></script>
+<script src="microscopy.js?v=169"></script>
+<script src="product-icons.js?v=169"></script>
+<script src="prices.js?v=169"></script>
+<script src="maintenance.js?v=169"></script>
+<script src="harvest-runs.js?v=169"></script>
+<script src="room-todos.js?v=169"></script>
+<script src="room-log.js?v=169"></script>
+<script src="room-hints.js?v=169"></script>
+<script src="room-equipment.js?v=169"></script>
+<script src="room-climate.js?v=169"></script>
+<script src="dome.js?v=169"></script>
+<script src="pest-data.js?v=169"></script>
+<script src="compat.js?v=169"></script>
+<script src="beneficials.js?v=169"></script>
+<script src="mixing.js?v=169"></script>
+<script src="coco.js?v=169"></script>
+<script src="knowledge.js?v=169"></script>
+<script src="ai-share.js?v=169"></script>
+<script src="ai-tips.js?v=169"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.83';
-const APP_BUILD=168;
+const APP_VERSION='1.0.84';
+const APP_BUILD=169;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2068,22 +2068,23 @@ function calMove(n){const m=R.month||ymd().slice(0,7);let[y,mo]=m.split('-').map
 /* ================= Aufgaben / Erinnerungen ================= */
 function dueLabel(t){if(!t.due)return'Ohne Datum';const d=dayDiff(ymd(),t.due);return d<0&&!t.done?'Überfällig · '+fmtDay(t.due):d===0?'Heute':d===1?'Morgen':fmtDay(t.due)}
 function taskRow(t){const late=t.due&&t.due<ymd()&&!t.done,e=get(t.envId),rep=REPEATS.find(r=>r[0]===t.repeat),c=t.act?ACOL[t.act]:null;
- return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" style="${c?(t.done?`background:${c};border-color:${c}`:`border-color:${c}`):''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt">${t.done?'✓':''}</button><button data-color="reminder" class="grow1" style="text-align:left" onclick="editTask(get('${t.id}'))"><div class="tt">${taskTitleHTML(t)}</div><div class="due ${late?'late':''}">${dueLabel(t)}${e?' · '+esc(e.name):''}${taskWarningHTML(t)}${t.act&&t.act!=='env'?' · wird beim Abhaken geloggt':''}${t.repeat?' · 🔁 '+(rep?rep[1]:''):''}</div></button></div>`}
+ return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" style="${c?(t.done?`background:${c};border-color:${c}`:`border-color:${c}`):''}" onclick="toggleTask('${t.id}')" aria-label="Erledigt">${t.done?'✓':''}</button><button data-color="reminder" class="grow1" style="text-align:left" onclick="editTask(get('${t.id}'))"><div class="tt">${taskTitleHTML(t)}</div><div class="due ${late?'late':''}">${dueLabel(t)}${e?' · '+esc(e.name):''}${t.ai?' · von Claude':''}${t.skipped?' · verworfen':''}${taskWarningHTML(t)}${t.act&&t.act!=='env'?' · wird beim Abhaken geloggt':''}${t.repeat?' · 🔁 '+(rep?rep[1]:''):''}</div></button></div>`}
 /* Erledigt-Stand und nächste Wiederholung zusammen speichern; das gespeicherte Objekt erst nach dem Commit ersetzen */
 async function completeTask(t,logId,extra=[]){
- const done={...t,done:true},writes=[...extra,done];let next=null;if(logId)done.logId=logId;
+ const done={...t,done:true,doneAt:ymd()},writes=[...extra,done];let next=null;if(logId)done.logId=logId;
  if(done.repeat&&!done.nextId){let nd=addDays(done.due||ymd(),done.repeat);while(nd<=ymd())nd=addDays(nd,done.repeat);
   /* Feste ID je Reihe und Termin: haken zwei Geräte dieselbe Erinnerung ab, entsteht der nächste Termin nur einmal */
   const series=done.seriesId||done.id,known=get(series+'~'+nd);
   if(known&&!known.done)done.nextId=known.id;
-  else{next={...done,id:known?uid():series+'~'+nd,seriesId:series,done:false,due:nd};delete next.nextId;delete next.logId;done.nextId=next.id;writes.unshift(next)}}
+  else{next={...done,id:known?uid():series+'~'+nd,seriesId:series,done:false,due:nd};for(const key of ['nextId','logId','doneAt','rating','result'])delete next[key];done.nextId=next.id;writes.unshift(next)}}
  try{await putFormItems(writes)}catch(e){saveErr(e);return false}
- render();if(next)toast('Erledigt · nächste am '+fmtShort(next.due));return true}
+ render();if(next)toast('Erledigt · nächste am '+fmtShort(next.due));else if(t.ai&&!t.act)toast('Erledigt',[['Ergebnis notieren',()=>noteAiStep(t.id)]]);return true}
 /* Ein Tipp zum Abhaken bucht mit fester ID: Haken zwei Geräte dieselbe Erinnerung ab, steht der Eintrag nur einmal im Tagebuch */
 const taskLogId=t=>get('task-log-'+t.id)?uid():'task-log-'+t.id;
 function reopenReminder(t,removeIds){
  const next=t.nextId&&get(t.nextId);if(next&&!next.done)removeIds.add(next.id);
- return {...t,done:false,logId:null,nextId:next?.done?next.id:null};
+ const {doneAt,rating,skipped,...open}=t;
+ return {...open,done:false,logId:null,nextId:next?.done?next.id:null};
 }
 async function deleteDiaryEntry(log){
  const linked=all('task').filter(t=>t.logId===log.id),removeIds=new Set([log.id]);
@@ -2133,6 +2134,7 @@ async function toggleTask(id){let t=get(id);if(!t)return;
 
 function editTask(t,envId,due){
  if(t?.curingReminder)return editCuringReminder(null,t);
+ if(t?.ai&&t.done)return noteAiStep(t.id);
  const taskActs=[...TASK_ACTS,...(envs().some(isDomeEnv)||DOME_ACTIONS[t?.act]?DOME_TASK_ACTS:[]),...LEGACY_TASK_ACTS.filter(([k])=>k===t?.act)];
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${t?'Erinnerung':'Neue Erinnerung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Was ist zu tun?</div><div class="chips" id="tact">${taskActs.map(([k,l])=>`<button class="chip ${(t?t.act||'':'')===k?'on':''}" data-a="${k}">${l}</button>`).join('')}</div>
@@ -2142,7 +2144,7 @@ function editTask(t,envId,due){
  <div class="lbl">Titel</div><input aria-label="Titel" name="title" value="${esc(t?t.title:'')}" placeholder="z. B. Netz spannen">
  <div class="chips" style="margin-top:8px">${['✂️ Entlauben','🔍 Schädlingskontrolle','🪴 Umtopfen','🕸️ Netz spannen'].map(s=>`<button class="chip" data-sug="${s}">${s}</button>`).join('')}</div>
  <div class="lbl">Zelt</div><select aria-label="Zelt" name="env"><option value="">Kein bestimmtes Zelt</option>${envs().map(e=>`<option value="${e.id}" ${(t?t.envId:envId||ctx().envId)===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
- <div class="grid2" style="margin-top:12px"><label class="field"><span>Datum</span><input type="date" name="due" value="${t?t.due||'':due||ymd()}"></label><label class="field"><span>Wiederholen</span><select name="rep">${REPEATS.map(([v,l])=>`<option value="${v}" ${(t?t.repeat||0:0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+ <div class="grid2" style="margin-top:12px"><label class="field"><span>Datum</span><input type="date" name="due" value="${t?t.due||'':due||ymd()}"></label><label class="field"><span>Wiederholen</span><select name="rep">${REPEATS.map(([v,l])=>`<option value="${v}" ${(t?t.repeat||0:0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div>${aiOriginHTML(t)}
  ${t?`<button class="btn danger block" style="margin-top:20px" data-del>Erinnerung löschen</button>`:''}</div></div>`);
  const ti=$('[name=title]',o);let act=t?t.act||'':'';const tm=$('#tmix',o);
  const setAct=k=>{act=k;$$('[data-a]',o).forEach(b=>b.classList.toggle('on',b.dataset.a===k));tm.style.display=k==='feed'?'':'none';$('#tpest',o).style.display=k==='pest'?'':'none';$('[name=rep]',o).disabled=k==='clean'};setAct(act);
@@ -2150,6 +2152,7 @@ function editTask(t,envId,due){
  $$('[data-sug]',o).forEach(b=>b.onclick=()=>{ti.value=b.dataset.sug;setAct('')});
  const drawCompat=()=>drawTaskWarnings(o,t);
  for(const n of ['env','pestp','due','rep'])$(`[name=${n}]`,o).addEventListener('change',drawCompat);drawCompat();
+ const drop=$('[data-ai-drop]',o);if(drop)drop.onclick=()=>{closeOverlay(o);dropAiStep(t.id)};
  const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`Erinnerung „${esc(t.title)}“ löschen?`,'Löschen',true))return;del(t.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=saveAction(o,async()=>{const title=ti.value.trim()||((taskActs.find(x=>x[0]===act&&act)||[])[1]||'');if(!title){toast('Bitte eine Aktion wählen oder einen Titel eingeben');return}
   if(DOME_ACTIONS[act]&&!isDomeEnv(get($('[name=env]',o).value))){toast('Bitte bei „Zelt“ einen Dome für diese Aktion wählen');return}
