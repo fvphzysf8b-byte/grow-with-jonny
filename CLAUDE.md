@@ -434,3 +434,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Schritte und Tipps aus der Antwort, die vom Sprühen sprechen, prüft die App mit ihren eigenen Regeln (`sprayWarnings`) und zeigt den Hinweis vor dem Sichern. Sie sperrt nichts.
 - Am Zelt und am Dome steht nur eine eingeklappte Zeile „Tipps von Claude“, solange dort Tipps gelten. Nicht in Heute anzeigen, dort stehen schon die übernommenen Erinnerungen.
 - Geänderte Zeilenformate immer in `AI_LINES`, `aiReadAnswer` und `aiTask` gemeinsam anpassen. Alte Schreibweisen weiter annehmen.
+
+## Mikroskopie bei Curing und im Archiv (23.12.2026)
+- Nutzerwunsch: Die Trichom-Aufnahmen stehen auch auf „Curing-Chargen“ und im Archiv, je Sorte zusammengefasst (`microscopyByStrain` in `microscopy.js`). Ein gemeinsames Sortenbild erscheint dort nur einmal, auch wenn es an mehreren Pflanzen hängt.
+- Beide Stellen zeigen nur an. Hinzufügen, Vergleichen und Löschen bleiben an der Pflanze und am Zelt. Im Archiv zählen auch Bilder mit, die nur noch in der Abschlussdokumentation liegen.
