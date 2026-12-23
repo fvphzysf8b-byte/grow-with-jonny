@@ -211,10 +211,14 @@ function aiTaskText(task) {
   return `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[task.title, get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`].filter(Boolean).join(' · ')}${warnings.length ? ' · Hinweis der App: ' + warnings.map(({title, text}) => `${sentence(title)} ${text}`).join(' ') : ''}`;
 }
 
-/* Phase day of the plants on a photo, so that growth can be compared */
+/* Phase day of the plants on a photo, so that growth can be compared. On the day of the harvest a photo
+   from the grow tent still shows them in flower, because the phase dates have no time. */
 function aiPhotoStage(log, memo) {
-  const day = log.date.slice(0, 10), named = (log.plantIds || []).map(get).filter(Boolean);
-  const stages = new Set((named.length ? named : aiPlantsOn(log.envId, day, memo)).filter(plant => plantStart(plant) <= day).map(plant => { const {ph, pday} = ageAt(plant, day); return `${ph.l} Tag ${pday}`; }));
+  const day = log.date.slice(0, 10), named = (log.plantIds || []).map(get).filter(Boolean), growing = log.envId && get(log.envId)?.kind !== 'dry';
+  const stages = new Set((named.length ? named : aiPlantsOn(log.envId, day, memo)).filter(plant => plantStart(plant) <= day).map(plant => {
+    const before = growing && plant.phases?.drying === day && plantStart(plant) < day, {ph, pday} = ageAt(plant, before ? addDays(day, -1) : day);
+    return `${ph.l} Tag ${pday + (before ? 1 : 0)}`;
+  }));
   return stages.size > 2 ? '' : [...stages].join(' und ');
 }
 
