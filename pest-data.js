@@ -1,5 +1,6 @@
-/* Reference data for pests, beneficial insects, prevention and powdery mildew.
-   Sources and own assumptions: docs/nuetzlinge.md. Logic and pages: beneficials.js */
+/* Reference data for pests, beneficial insects, products, prevention and powdery mildew.
+   Sources and own assumptions: docs/nuetzlinge.md, for products and combinations docs/kombinationen.md.
+   Logic and pages: beneficials.js and compat.js */
 
 /* desc: what the level means, so that two checks can be compared. */
 const FINDING_LEVELS = [
@@ -180,17 +181,80 @@ const BENEFICIALS = [
     success: 'Braune, flinke Wanzen an den Triebspitzen.'}
 ];
 
-/* days: how long product and beneficials should stay apart. waspsOnly: harmless for mites and nematodes. */
-const AGENT_RULES = [
-  {match: /schwefel|sulfur/i, days: 42, l: 'Netzschwefel', text: 'schadet Raubmilben, je nach Art 1 bis 6 Wochen lang'},
-  {match: /nikotin/i, days: 42, l: 'Nikotin', text: 'ist sehr giftig, tötet auch Nützlinge und ist in der EU nicht als Pflanzenschutzmittel zugelassen'},
-  {match: /neem|azadirachtin/i, days: 7, l: 'Neem', text: 'schadet Raubmilben kurz. Erst spritzen und trocknen lassen, dann freilassen'},
-  {match: /spruzit|pyreth/i, days: 7, l: 'Pyrethrum', text: 'wirkt auf alle Insekten und Milben, auch auf Nützlinge'},
-  {match: /knoblauch/i, days: 7, l: 'Knoblauchsud', text: 'dazu fehlen verlässliche Daten. Vorsichtshalber eine Woche Abstand halten'},
-  {match: /purolyt/i, days: 7, l: 'Purolyte', text: 'dazu fehlen verlässliche Daten. Vorsichtshalber eine Woche Abstand halten und nie zusammen mit Nematoden ausbringen'},
-  {match: /kaliseife|schmierseife|neudosan/i, days: 1, l: 'Kaliseife', text: 'erst vollständig trocknen lassen, dann freilassen'},
-  {match: /hydrogencarbonat|bicarbonat|backpulver|natron/i, days: 1, l: 'Kaliumhydrogencarbonat', text: 'erst vollständig trocknen lassen, dann freilassen'},
-  {match: /gelbtafel|blautafel|klebtafel/i, days: 28, l: 'Gelb- und Blautafeln', waspsOnly: true, text: 'fangen auch Schlupfwespen. Auf wenige Tafeln zur Kontrolle reduzieren'}
+/* Do not combine these beneficials (good: they complement each other). All other pairs have no known conflict. */
+const SPECIES_PAIRS = [
+  {a: 'swirskii', b: 'aphidoletes', text: 'Die Raubmilbe frisst die Eier der Gallmücke.'},
+  {a: 'cucumeris', b: 'aphidoletes', text: 'Die Raubmilbe frisst die Eier der Gallmücke.'},
+  {a: 'swirskii', b: 'cucumeris', text: 'Beide fressen die Jungtiere der anderen Art und haben dieselbe Aufgabe. Eine davon reicht.'},
+  {a: 'cucumeris', b: 'persimilis', text: 'Cucumeris frisst auch Eier und Jungtiere anderer Raubmilben.'},
+  {a: 'cucumeris', b: 'californicus', text: 'Cucumeris frisst auch Eier und Jungtiere anderer Raubmilben.'},
+  {a: 'orius', b: 'aphidoletes', text: 'Orius frisst auch andere Nützlinge, vor allem wenn Thripse knapp werden.'},
+  {a: 'orius', b: 'encarsia', text: 'Orius frisst auch andere Nützlinge, vor allem wenn Thripse knapp werden.'},
+  {a: 'orius', b: 'matricariae', text: 'Orius frisst auch andere Nützlinge, vor allem wenn Thripse knapp werden.'},
+  {a: 'chrysoperla', b: 'aphidoletes', text: 'Florfliegenlarven fressen auch die Larven der Gallmücke. Besser nacheinander einsetzen.'},
+  {a: 'persimilis', b: 'californicus', good: true, text: 'Persimilis räumt Herde schnell ab, californicus hält danach länger durch.'},
+  {a: 'persimilis', b: 'swirskii', good: true, text: 'Eine Art gegen Spinnmilben, eine gegen Thripse und Weiße Fliege.'},
+  {a: 'scimitus', b: 'feltiae', good: true, text: 'Nematoden wirken schnell gegen Larven, die Bodenraubmilbe bleibt wochenlang.'}
+];
+
+/* ---------- Products against pests and mildew ---------- */
+
+/* effects: [harm, days until a release, assumed] per species, "all" for every other one. One day means: once it has dried.
+   Harm as in the tables of the plant protection services: 1 below 25 % losses, 2 up to 50 %, 3 up to 75 %, 4 above.
+   assumed: "distance" if only the harm is documented, "harm" if neither is. Both are own precautions.
+   group: mode of action. resist: see RESIST_TEXT. note: [title, text] shown whenever the product is chosen, risk makes it important.
+   wet: only kills what gets wet. vapour: also harms when poured. idle: does not count as a change of the mode of action.
+   oily, living: groups for AGENT_PAIRS. The first match by name wins, so special products stand before general ones. */
+const RESIST_TEXT = {none: 'kaum zu erwarten', possible: 'möglich', frequent: 'häufig', unknown: 'unklar'};
+const AGENTS = [
+  {key: 'traps', l: 'Klebetafeln', match: /gelbtafel|blautafel|klebe?tafel|leimtafel/i, group: 'Fallen', resist: 'none', idle: true, traps: true, effects: {all: [1, 0]}},
+  {key: 'sulfur', l: 'Netzschwefel', match: /schwefel|sulfur|kumulus/i, group: 'Schwefel (FRAC M02)', resist: 'none',
+    effects: {all: [2, 1], scimitus: [1, 1], chrysoperla: [1, 1], persimilis: [4, 7], feltiae: [4, 7], encarsia: [4, 28]}},
+  {key: 'neem', l: 'Neem', match: /neem|azadirachtin/i, group: 'Azadirachtin (IRAC UN)', resist: 'possible', oily: true,
+    effects: {all: [2, 1], swirskii: [1, 1], aphidoletes: [1, 1], scimitus: [1, 1], feltiae: [1, 0], cucumeris: [3, 7, 'distance'], chrysoperla: [3, 7, 'distance'], orius: [2, 7, 'distance']}},
+  {key: 'pyrethrum', l: 'Pyrethrum', match: /spruzit|pyreth/i, group: 'Pyrethrine (IRAC 3A)', resist: 'frequent', oily: true,
+    effects: {all: [4, 7], chrysoperla: [2, 7], scimitus: [2, 7], feltiae: [1, 0]}},
+  {key: 'soap', l: 'Kaliseife', match: /kaliseife|schmierseife|neudosan/i, group: 'Kaliseife', resist: 'none', wet: true, effects: {all: [4, 1]}},
+  {key: 'bicarbonate', l: 'Kaliumhydrogencarbonat', match: /hydrogencarbonat|bicarbonat|backpulver|natron|kumar|vitisan/i, group: 'Kaliumhydrogencarbonat', resist: 'none', wet: true,
+    effects: {all: [1, 1], persimilis: [2, 1], californicus: [2, 1], swirskii: [2, 1], cucumeris: [2, 1], orius: [3, 1]}},
+  {key: 'thuringiensis', l: 'Bacillus thuringiensis', match: /thuringiensis|israelensis|\bbti?\b|neudom|solbac|dipel|xentari/i, group: 'Bacillus thuringiensis (IRAC 11A)', resist: 'possible', living: true, effects: {all: [1, 0]}},
+  {key: 'subtilis', l: 'Bacillus subtilis', match: /bacillus|serenade/i, group: 'Bacillus subtilis', resist: 'none', living: true, effects: {all: [2, 1, 'harm']}},
+  {key: 'garlic', l: 'Knoblauchsud', match: /knoblauch|garlic/i, group: 'Knoblauch (keine Gruppe festgelegt)', resist: 'unknown', effects: {all: [2, 7, 'harm']}},
+  {key: 'purolyte', l: 'Purolyte', match: /purolyt|hypochlor/i, group: 'Desinfektionsmittel', resist: 'none', idle: true, effects: {all: [2, 7, 'harm']},
+    note: ['Nicht zusammen mit Enzymen', 'Enzyme und nützliche Bakterien frühestens 2 Stunden danach geben, sonst werden sie mit zerstört.']},
+  {key: 'nicotine', l: 'Nikotin', match: /nikotin|nicotin|tabak/i, group: 'Nikotin (IRAC 4B)', resist: 'frequent', vapour: true,
+    effects: {all: [4, 28, 'distance'], persimilis: [2, 28, 'harm'], californicus: [2, 28, 'harm'], swirskii: [2, 28, 'harm'], cucumeris: [2, 28, 'harm'], scimitus: [2, 28, 'harm'], feltiae: [2, 28, 'harm']},
+    risk: true, note: ['Sehr giftig', 'Auch für dich, und in der Pflanze hält es sich über Wochen. In der EU nicht als Pflanzenschutzmittel zugelassen.']},
+  {key: 'spinosad', l: 'Spinosad', match: /spinosad|spintor/i, group: 'Spinosyne (IRAC 5)', resist: 'frequent',
+    effects: {all: [3, 14], persimilis: [4, 14], orius: [2, 14], matricariae: [3, 7], encarsia: [3, 7], feltiae: [4, 7], aphidoletes: [1, 1], chrysoperla: [1, 1], scimitus: [1, 1]}},
+  {key: 'abamectin', l: 'Abamectin', match: /abamectin|vertimec/i, group: 'Avermectine (IRAC 6)', resist: 'frequent', effects: {all: [4, 14], scimitus: [2, 14], orius: [4, 21], feltiae: [1, 0]}},
+  {key: 'oil', l: 'Öl', match: /öl|oil|micula|promanal|paraffin/i, group: 'Öl', resist: 'none', wet: true, oily: true, effects: {all: [4, 1], scimitus: [1, 1]}}
+];
+
+/* days: distance in both directions, one day means not on the same day. burns: damages the leaves, so only sprays count.
+   a and b are keys of AGENTS or one of the groups oily and living. */
+const AGENT_PAIRS = [
+  {a: 'sulfur', b: 'oily', days: 14, burns: true, text: 'Schwefel und Öl zusammen können die Blätter verbrennen.'},
+  {a: 'soap', b: 'pyrethrum', days: 1, text: 'Laut Etikett nicht miteinander mischen.'},
+  {a: 'soap', b: 'oil', days: 1, text: 'Laut Etikett nicht miteinander mischen.'},
+  {a: 'neem', b: 'pyrethrum', days: 1, text: 'Laut Etikett nicht miteinander mischen.'},
+  {a: 'purolyte', b: 'living', days: 1, text: 'Purolyte tötet auch die nützlichen Bakterien.'}
+];
+
+const RESISTANCE_TIPS = [
+  'Erst kontrollieren, dann behandeln. Spritzen nach festem Kalender fördert Resistenzen.',
+  'Dieselbe Wirkung höchstens zweimal hintereinander, danach wechseln.',
+  'Die Menge vom Etikett einhalten. Zu schwach dosiert überleben die unempfindlichsten Tiere.',
+  'Zwei Mittel nicht mischen. Schädlinge können gegen beide zugleich unempfindlich werden.',
+  'Nützlinge, Abbrausen und das Entfernen befallener Blätter machen nicht resistent.'
+];
+
+/* How to need fewer products in the first place. */
+const COMBINE_TIPS = [
+  'Vor dem Durchgang entscheiden: Nützlinge oder regelmäßig spritzen. Beides zusammen hebt sich auf.',
+  'Vor dem Einsatz von Nützlingen eine Woche nicht spritzen, danach nur einzelne befallene Stellen.',
+  'Bei jedem Befund zuerst von Hand: Blätter entfernen, abbrausen, Pflanze abseits stellen.',
+  'Zwischen zwei Durchgängen gründlich reinigen, damit keine unempfindlichen Tiere überleben.'
 ];
 
 /* ---------- Prevention and powdery mildew ---------- */
@@ -216,6 +280,6 @@ const MILDEW_TREATMENTS = [
   {l: 'Bacillus subtilis', when: 'Vorbeugend und bei frühem Befall', text: 'Wirkte in Versuchen etwa so gut wie Kaliumhydrogencarbonat.'},
   {l: 'Staudenknöterich-Extrakt', when: 'Nur vorbeugend', text: 'Muss vor dem Befall auf die Blätter. Sichtbaren Belag entfernt er nicht.'},
   {l: 'Silizium', when: 'Vorbeugend in der Vegetation', text: 'Wöchentlich gesprüht senkte es den Befall deutlich. In der Blüte zeigte sich kein Effekt.'},
-  {l: 'Schwefel', when: 'Nur in der Vegetation', text: 'Wirkt vorbeugend, schadet aber Raubmilben bis zu 6 Wochen und gehört nicht auf Blüten.'},
+  {l: 'Schwefel', when: 'Nur in der Vegetation', text: 'Wirkt vorbeugend, gehört aber nicht auf Blüten. Zu Neemöl und anderen Ölen 2 Wochen Abstand halten, sonst können die Blätter verbrennen.'},
   {l: 'Wasserstoffperoxid', when: 'Unsicher', text: 'Half nur in einem Teil der Versuche. Nicht darauf verlassen.'}
 ];

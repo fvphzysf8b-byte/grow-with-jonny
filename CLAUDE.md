@@ -363,7 +363,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Offene Befunde werden aus den Einträgen der Pflanzen im Zelt berechnet und laufen nach 21 Tagen ab. „Nichts gefunden“ schließt sie nur für die kontrollierten Pflanzen, ein neuer Befund ersetzt ältere Vermutungen.
 - Nützlinge nur bei bestätigtem Befund vorschlagen, bei Verdacht erst „Jetzt bestimmen“. Klima (Ø 7 Tage), Lichtstunden, Zeltgröße und Blütewoche prüfen. Bestellung, Einsatz und Erinnerungen erst nach „Sichern“; „Ausblenden“ gilt 14 Tage (`roomHint`). Nützlinge gehören nicht in den Lagerbestand.
 - Ein Einsatz ist ein Abwehrmittel-Eintrag mit `pest.key` und `pest.against`. „Erneut einsetzen“ ist eine Erinnerung mit `beneficial`, die beim Abhaken das Einsatz-Formular öffnet. „Abwehrmittel wie zuletzt“ wiederholt nie einen Nützling.
-- Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Fehlende Daten (Knoblauchsud, Purolyte) als fehlend benennen.
+- Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Einzelheiten stehen unter „Kombinationen, Abstände und Resistenz“.
 - Mehltau ist ein Pilz und führt nie zu Nützlingen: eigene Seite und Schritte je Phase. Ab Blütewoche 4 nicht mehr in die Blüten sprühen. An der Sorte lässt sich „Robust/Anfällig“ vermerken (`strain.mildew`).
 - Ausgebaut mit 1.0.69 (Nutzer: „noch detaillierter ausarbeiten und optimieren“). Daten und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. `assets/pests/*.svg` sind eigene Zeichnungen zum Bestimmen, keine Symbole, und gehören in den Offline-Shell.
 - Bestimmen: Stehen mehrere Schädlinge im Verdacht, vergleicht das Formular sie mit Bild und Prüftipp. Andere Schädlinge und die Suche nach Anzeichen (`PEST_SIGNS`) sind eingeklappt. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
@@ -375,9 +375,19 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - „Jetzt bestimmen“ beantwortet den Verdacht für alle betroffenen Pflanzen (`finding.checked`), auch wenn nur einzelne als befallen gewählt werden. Kontrollen einzelner Pflanzen schließen einen Befund Pflanze für Pflanze.
 - Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
 
+## Kombinationen, Abstände und Resistenz (23.12.2026)
+- Nutzerwunsch: „Baue ein System ein das uns vor Kombinationen von nützlingen und u deren Abwehrmitteln warnt zeitlicher Abstand Resistenz vorbeugende Maßnahmen“. Alle Prüfungen stehen in `compat.js` (`compat.css`), die Daten in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`), Quellen und Annahmen in `docs/kombinationen.md`. Neue Mittel oder Paare nur dort ergänzen und mit der Doku gemeinsam ändern.
+- Warnungen sperren nie und schreiben nichts. Erinnerungen und Einträge ändert nur der Nutzer; „Auf den … verschieben“ und „Für den … vormerken“ füllen nur das Formular bis „Sichern“.
+- Jede Warnung nennt den Grund und, wo es einen Abstand gibt, den ersten freien Tag. Geplante Mittel zählen dabei mit (`findFreeDay`); lassen wiederkehrende Erinnerungen keine Lücke, nennt die App kein Datum. Nachgefragt wird bei „wie zuletzt“ und beim Abhaken einer Erinnerung nur, wenn Nützlinge oder ein anderes Mittel betroffen sind. Bei „wie zuletzt“ zusätzlich bei Blüte, Resistenz und Giftigkeit.
+- Fehlende Daten als fehlend benennen, eigene Annahmen als „vorsichtshalber“ (`assumed`). Knoblauchsud, Purolyte und unbekannte Mittel: 1 Woche. Nikotin: 4 Wochen. Nie „verträglich“ schreiben, wo die Quellen nur nichts nennen.
+- Der Wirkstoff wird am Namen erkannt oder am Mittel gewählt (`pestp.agent`, „Nicht in der Liste“ bleibt unbekannt). Er steht nur am Mittel, Einträge bleiben unverändert.
+- Resistenz: Dieselbe Wirkung ist zweimal hintereinander in Ordnung, beim dritten Mal rät die App zum Wechsel. Klebetafeln und Purolyte zählen nicht als Wechsel.
+- Am Zelt und in Heute steht nur die wichtigste Warnung einer Erinnerung in einer Zeile. Alles Weitere steht auf der Seite „Kombinationen prüfen“ (Pflanzenschutz, Wissen und am Zelt unter „Nützlinge & Vorbeugen“). Ein leeres Zelt zeigt dort nur Tipps zum Reinigen.
+- Gespeicherte Einträge zeigen erst nach einer Änderung einen Hinweis.
+
 ## Wissen (23.12.2026)
 - Nutzerwunsch: Der Düngervergleich steht als Wissensdatenbank in der App (Mehr → Wissen, `knowledge.js`, `knowledge.css`). Artikel sind fest mitgeliefert, offline lesbar und legen keine Datensätze an. Neue Artikel kommen in `KNOWLEDGE`.
-- Nur eine Wissensrubrik: Vorhandene Seiten (Nützlinge & Vorbeugen, Mehltau) werden über `KNOWLEDGE_PAGES` verlinkt, ihre Inhalte nicht kopiert.
+- Nur eine Wissensrubrik: Vorhandene Seiten (Nützlinge & Vorbeugen, Mehltau, Kombinationen prüfen) werden über `KNOWLEDGE_PAGES` verlinkt, ihre Inhalte nicht kopiert.
 - Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter **plus Eisenchelat** ersetzen. Core enthält Eisen und Spurenelemente, Kalksalpeter nicht; diesen Hinweis nie weglassen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
 - Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
 - Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.

@@ -13,6 +13,7 @@ const KNOWLEDGE = [
 const KNOWLEDGE_PAGES = [
   {route: 'beneficials', group: 'Pflanzenschutz', icon: 'defense', title: 'Nützlinge & Vorbeugen', teaser: 'Schädlinge erkennen, vorbeugen und Nützlinge einsetzen.'},
   {route: 'mildew', group: 'Pflanzenschutz', icon: 'problem', title: 'Mehltau', teaser: 'Erkennen, vorbeugen und Schritte je Phase.'},
+  {route: 'compat', group: 'Pflanzenschutz', icon: 'inspect', title: 'Kombinationen prüfen', teaser: 'Was sich verträgt, Abstände und Resistenz.'},
 ];
 const knowledgeArticle = id => KNOWLEDGE.find(article => article.id === id);
 
