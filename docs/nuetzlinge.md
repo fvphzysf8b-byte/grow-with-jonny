@@ -1,6 +1,6 @@
 # Nützlinge, Vorbeugen und Mehltau
 
-Stand 23.12.2026, erweitert mit Version 1.0.67. Alle Werte und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. Es sind Richtwerte: Viele Mengen stammen aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es wenige Versuche. Die Angabe auf der Packung geht vor.
+Stand 23.12.2026, erweitert mit Version 1.0.69. Alle Werte und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. Es sind Richtwerte: Viele Mengen stammen aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es wenige Versuche. Die Angabe auf der Packung geht vor.
 
 | Art | Gegen | Temperatur | Luftfeuchte | Menge pro m² | Erneuern | Wirkung ab |
 | --- | --- | --- | --- | --- | --- | --- |

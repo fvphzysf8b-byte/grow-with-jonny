@@ -362,10 +362,17 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Ein Einsatz ist ein Abwehrmittel-Eintrag mit `pest.key` und `pest.against`. „Erneut einsetzen“ ist eine Erinnerung mit `beneficial`, die beim Abhaken das Einsatz-Formular öffnet. „Abwehrmittel wie zuletzt“ wiederholt nie einen Nützling.
 - Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Fehlende Daten (Knoblauchsud, Purolyte) als fehlend benennen.
 - Mehltau ist ein Pilz und führt nie zu Nützlingen: eigene Seite und Schritte je Phase. Ab Blütewoche 4 nicht mehr in die Blüten sprühen. An der Sorte lässt sich „Robust/Anfällig“ vermerken (`strain.mildew`).
-- Ausgebaut mit 1.0.67 (Nutzer: „noch detaillierter ausarbeiten und optimieren“). Daten und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. `assets/pests/*.svg` sind eigene Zeichnungen zum Bestimmen, keine Symbole, und gehören in den Offline-Shell.
+- Ausgebaut mit 1.0.69 (Nutzer: „noch detaillierter ausarbeiten und optimieren“). Daten und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. `assets/pests/*.svg` sind eigene Zeichnungen zum Bestimmen, keine Symbole, und gehören in den Offline-Shell.
 - Bestimmen: Anzeichen antippen sortiert die Schädlinge (`PEST_SIGNS`) mit Bild und Prüftipp. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
 - Am Zelt steht bei einem bestätigten Befund zuerst „Jetzt tun“, danach höchstens ein Vorschlag. Anleitung und weitere Arten bleiben eingeklappt.
 - Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung. Danach steht das offen da, „Trotzdem möglich“ sperrt nichts.
 - Vorbeugend ein Tütchen je Pflanze (4 Wochen), bei Befall Tiere pro m². Nach einem Einsatz vergleicht die App die Stärke vor dem Einsatz mit der letzten Kontrolle.
 - Ab Blütewoche 4 weist die App auf geplante Spritzungen hin. Erinnerungen ändert nur der Nutzer.
 - Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
+
+## Wissen (23.12.2026)
+- Nutzerwunsch: Der Düngervergleich steht als Wissensdatenbank in der App (Mehr → Wissen, `knowledge.js`, `knowledge.css`). Artikel sind fest mitgeliefert, offline lesbar und legen keine Datensätze an. Neue Artikel kommen in `KNOWLEDGE`.
+- Nur eine Wissensrubrik: Vorhandene Seiten (Nützlinge & Vorbeugen, Mehltau) werden über `KNOWLEDGE_PAGES` verlinkt, ihre Inhalte nicht kopiert.
+- Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter **plus Eisenchelat** ersetzen. Core enthält Eisen und Spurenelemente, Kalksalpeter nicht; diesen Hinweis nie weglassen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
+- Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
+- Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.
