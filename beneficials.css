@@ -1,0 +1,45 @@
+/* Findings, beneficial insects, prevention and powdery mildew. */
+[data-actions][hidden] {display:none}
+.sec[data-sec=inspect] .chips {flex-wrap:wrap}
+.sec[data-sec=inspect] .chip {min-height:44px}
+.sec[data-sec=inspect] h4 {display:flex;align-items:center;gap:6px}
+[data-finding-signs] p {margin:10px 0 0;line-height:1.5}
+
+.pest-card {margin-top:10px}
+.pest-card h5 {display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:15px}
+.pest-card p,.pest-page p {line-height:1.5}
+.pest-card > p {margin:4px 0 0}
+.pest-finding {display:flex;align-items:center;gap:10px;padding:6px 0}
+.pest-finding > .ui-symbol {flex:none;width:28px;height:28px}
+.pest-finding .grow1,.pest-other .grow1,.pest-row .grow1 {min-width:0;overflow-wrap:anywhere}
+.pest-card .grow1 > *,.pest-species > *,.pest-guide > * {display:block}
+.pest-suggestion {margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
+.pest-suggestion p {margin:8px 0}
+.pest-suggestion > .btn.block {margin-top:8px}
+.pest-species {margin-top:6px;font-size:16px}
+.pest-checks {list-style:none;margin:8px 0;padding:0;line-height:1.55}
+.pest-checks .warn {color:var(--warn);font-weight:600}
+.pest-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));align-items:center;gap:8px;margin-top:12px}
+.pest-actions .btn {min-width:0;min-height:44px;padding:8px 4px;font-size:13px}
+.pest-main .btn {font-size:15px}
+.pest-actions .ui-symbol {width:20px;height:20px}
+.pest-actions .st {text-align:center}
+.pest-card details,.pest-page .card details + details {margin-top:10px;border-top:1px solid var(--line)}
+.pest-card summary,.pest-page summary {min-height:44px;padding:12px 0;font-weight:650;cursor:pointer}
+.pest-other,.pest-row {display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 0;text-align:left}
+.pest-other .btn {flex:none;min-height:44px}
+.pest-active {margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.pest-restore {min-height:44px;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+.pest-tips {margin:6px 0 10px;padding-left:20px;font-size:15px;line-height:1.5}
+.pest-tips li + li {margin-top:6px}
+.pest-line {display:flex;align-items:center;gap:6px;margin-top:6px}
+.pest-line > span {min-width:0;overflow-wrap:anywhere}
+.pest-line .ui-symbol {flex:none;width:20px;height:20px}
+.pest-page .card {margin-bottom:10px}
+.pest-page > details.card {padding-block:2px}
+.pest-guide {padding:10px 0;border-top:1px solid var(--line)}
+.pest-guide > .small {margin-top:4px;line-height:1.5}
+.pest-guide > .btn {display:inline-flex;align-items:center;min-height:44px;margin-top:8px}
+.pest-note {display:flex;gap:10px;margin:12px 0 14px;padding:12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;background:var(--card);line-height:1.5}
+.pest-note p {margin:4px 0 0;font-size:14px}
+.pest-note > .ui-symbol {flex:none;width:26px;height:26px}
