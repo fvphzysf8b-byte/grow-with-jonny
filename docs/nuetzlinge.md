@@ -1,6 +1,6 @@
 # Nützlinge, Vorbeugen und Mehltau
 
-Stand 23.12.2026, erweitert mit Version 1.0.69. Alle Werte und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. Es sind Richtwerte: Viele Mengen stammen aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es wenige Versuche. Die Angabe auf der Packung geht vor.
+Stand 23.12.2026, erweitert mit Version 1.0.69. Alle Werte und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. Abstände zu Mitteln, Kombinationen und Resistenz stehen seit 1.0.75 in `docs/kombinationen.md`. Es sind Richtwerte: Viele Mengen stammen aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es wenige Versuche. Die Angabe auf der Packung geht vor.
 
 | Art | Gegen | Temperatur | Luftfeuchte | Menge pro m² | Erneuern | Wirkung ab |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -34,8 +34,7 @@ Die Anzeichen in `PEST_SIGNS` ordnen die Schädlinge: Der erste ist typisch und 
 - 21 Tage Gültigkeit eines Befunds, 42 Tage Rückblick beim Vergleich vor und nach einem Einsatz, 60 Tage Rückblick auf den letzten Durchgang im leeren Zelt, 28 Tage für Klebetafeln.
 - Eine einheitliche Grenze von 28 Tagen für alle Arten auf den Blättern und im Substrat die Wirkungszeit plus 7 Tage (`SOIL_USE_DAYS`).
 - Keine Spritzung in die Blüten ab Blütewoche 4 und mehr als 5 °C Unterschied zwischen Licht an und aus als Hinweis bei Mehltau.
-- Eine Woche Abstand bei Knoblauchsud und Purolyte. Zu beiden Mitteln wurden keine verlässlichen Verträglichkeitsdaten gefunden.
-- Der Schwefelabstand von 1 bis 6 Wochen stammt aus einer schlecht lesbaren Tabelle. Die App rechnet mit dem längeren Wert.
+- Eine Art, die wegen eines Mittels länger als 3 Tage warten müsste, rückt im Vorschlag hinter eine, die sofort eingesetzt werden kann (`SHORT_WAIT_DAYS`).
 
 ## Quellen
 
@@ -47,5 +46,5 @@ Die Anzeichen in `PEST_SIGNS` ordnen die Schädlinge: Der erste ist typisch und 
 - Lagern und Ausbringen: [Koppert, Lagerung](https://retail.koppert.ca/blogs/knowledge-centre/smart-storage-and-release-for-living-products), [Koppert Spical](https://www.koppertus.com/spical), [Koppert Swirski-Mite Plus](https://www.koppert.ca/swirski-mite-plus/), [Koppert Entomite-M](https://www.koppertus.com/entomite-m/), [Koppert Entonem](https://www.koppert.ca/content/canada/Documents/Entonem/Entonem_PDS_EN.pdf), [Koppert Chrysopa](https://www.koppertus.com/chrysopa/), [Koppert Aphidius](https://retail.koppert.ca/pages/beneficial-insects/aphidius-colemani), [Koppert Aphidend](https://koppert.ca/aphidend/), [Koppert En-Strip](https://www.koppert.ca/en-strip/), [Koppert Thripor-I](https://www.koppert.ca/thripor-i/), [UMass, Nematoden](https://www.umass.edu/agriculture-food-environment/greenhouse-floriculture/fact-sheets/biological-control-using-beneficial-nematodes)
 - Wirkungsdauer: [UConn, Spinnmilben](https://ipm-cahnr.media.uconn.edu/wp-content/uploads/sites/3216/2024/08/biologicalcontrolspidermites.pdf), [UConn, Thripse](https://ipm-cahnr.media.uconn.edu/wp-content/uploads/sites/3216/2024/09/biologicalcontrolWFT.pdf), [UConn, Blattläuse](https://ipm.cahnr.uconn.edu/wp-content/uploads/sites/3216/2022/12/2019Biologicalcontrolofaphidsfinal3.pdf)
 - Packungsgrößen: [Hornbach](https://www.hornbach.at/c/garten/pflanzenschutzmittel-schaedlingsbekaempfung/nuetzlinge-nutzinsekten/S25443)
-- Verträglichkeit: [ISIP Nützlingsverträglichkeit](https://isip.de/resource/blob/456546/f3c986cdf37b9305e85079daa84b5277/nuetzlingsvertraeglichkeit-data.pdf), [UC IPM](https://ipm.ucanr.edu/agriculture/strawberry/relative-toxicities-of-insecticides-and-miticides-used-in-strawberry-to-natural-enemies-and-honey-bees/), [ÖKO-TEST, Nikotin](https://www.oekotest.de/essen-trinken/Pestizid-Schaedlinge-nicht-mit-Zigarettenstummeln-in-Wasser-bekaempfen_600040_1.html)
+- Verträglichkeit mit Mitteln: siehe `docs/kombinationen.md`
 - Mehltau: [Greenhouse Canada](https://www.greenhousecanada.com/how-can-powdery-mildew-on-cannabis-be-managed), [Greenhouse Canada, Vegetation bis Blüte](https://www.greenhousecanada.com/taking-on-pests-and-diseases-in-cannabis-vegetative-to-flowering), [PMC8451794](https://pmc.ncbi.nlm.nih.gov/articles/PMC8451794), [PMC10974757](https://pmc.ncbi.nlm.nih.gov/articles/PMC10974757)

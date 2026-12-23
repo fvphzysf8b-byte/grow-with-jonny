@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','coco.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -3352,7 +3352,7 @@ test('Icons 1.0.57: every list, reminder and diary line carries one matching bun
   await page.evaluate(v=>go({v}),route);
   assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
  }
- for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'knowledge'},'note'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'compat'},'inspect'],[{v:'knowledge'},'note'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
   await page.evaluate(r=>go(r),route);
   assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
  }
@@ -3600,13 +3600,13 @@ test('Beneficials: release, reminders and later edits stay linked',()=>isolated(
 test('Beneficials: compatibility warns in both directions and never blocks',()=>isolated(async page=>{
  await BENEFICIAL_SEED(page);await page.evaluate(()=>putFormItems([{id:'sw',type:'pestp',name:'Netzschwefel',dose:3,unit:'g/L',method:'Sprühen'},{id:'st',type:'task',title:'Spritzen',act:'pest',pestId:'sw',envId:'bz',due:addDays(ymd(),2),done:false}]));
  await addLog(page,{id:'kn',ago:2,acts:['pest'],pest:{name:'Knoblauchsud',dose:10,unit:'ml/L',method:'Sprühen'}});await addLog(page,{id:'gt',ago:2,acts:['pest'],pest:{name:'Gelbtafeln',dose:2,unit:'Stück',method:'Gelbtafeln'}});
- await page.evaluate(()=>{editRelease('bz',{key:'californicus',against:''})});let note=await page.locator('[data-release-compat]').innerText();assert.match(note,/Knoblauchsud \(zuletzt/);assert.match(note,/Netzschwefel ist für/);assert.doesNotMatch(note,/Blautafeln/);
+ await page.evaluate(()=>{editRelease('bz',{key:'californicus',against:''})});let note=await page.locator('[data-release-compat]').innerText();assert.match(note,/Besser erst ab[\s\S]*Zu Knoblauchsud vom .* fehlen sichere Daten/);assert.match(note,/Netzschwefel ist am .* geplant/);assert.doesNotMatch(note,/Blautafeln/);
  await page.locator('[name=key]').selectOption('encarsia');assert.match(await page.locator('[data-release-compat]').innerText(),/Blautafeln/);await page.locator('[name=key]').selectOption('californicus');await saveSheet(page);
  await page.evaluate(()=>{quickAct('pest','bz')});await page.locator('.dlgbg').waitFor();assert.match(await page.locator('.dlgbg').innerText(),/Nützlinge im Einsatz/);await answerDialog(page,'no');
  await page.evaluate(()=>putFormItems([{...get('gt'),date:addDays(ymd(),-9)+'T10:00'}]));const count=()=>page.evaluate(()=>all('log').filter(l=>l.pest).length);const before=await count();
  await page.evaluate(()=>{quickAct('pest','bz')});await answerDialog(page,'ok');assert.equal(await count(),before+1);assert.equal(await page.evaluate(()=>all('log').filter(l=>l.pest?.name==='Knoblauchsud').length),2,'„Wie zuletzt“ wiederholt nie einen Nützling');
  await page.evaluate(()=>{toggleTask('st')});await answerDialog(page,'no');assert.equal(await page.evaluate(()=>get('st').done),false);await page.evaluate(()=>{toggleTask('st')});await answerDialog(page,'ok');await page.waitForFunction(()=>get('st').done);
- await page.evaluate(()=>editLog({envId:'bz',acts:['pest']}));await page.locator('[name=p_name]').fill('Neemöl');assert.match(await page.locator('[data-pest-compat]').innerText(),/Neem:/);await page.locator('[name=p_name]').fill('Unbekannt');assert.equal(await page.locator('[data-pest-compat]').innerText(),'');
+ await page.evaluate(()=>editLog({envId:'bz',acts:['pest']}));await page.locator('[name=p_name]').fill('Neemöl');assert.match(await page.locator('[data-pest-compat]').innerText(),/Nützlinge im Einsatz[\s\S]*Neemöl kostet einen Teil der Tiere/);await page.locator('[name=p_name]').fill('Unbekannt');assert.match(await page.locator('[data-pest-compat]').innerText(),/Zu Unbekannt fehlen Angaben/);
 }));
 test('Beneficials: mildew has its own path and prevention follows the phase',()=>isolated(async page=>{
  await BENEFICIAL_SEED(page);await addLog(page,{id:'m',ago:1,finding:{result:'sure',pests:['mildew']}});await page.evaluate(()=>render());
@@ -3654,8 +3654,8 @@ test('Beneficials 1.0.69: first steps come first and the harvest limits suggesti
  await addLog(page,{id:'kt',ago:10,acts:['pest'],pest:{name:'Gelb-/Blautafeln',dose:8,unit:'Stück',method:'Gelbtafeln'}});await page.evaluate(()=>render());assert.match(await thrips.innerText(),/Klebetafeln vom .* vergleichen: Werden es mehr Thripse\?/);
  for(const [name,want] of [['thrips',[]],['spiderMites',['spiderMites']],['thrips',['thrips','spiderMites']]]){await page.locator(`[data-finding=${name}] summary`).first().click();await page.waitForFunction(([id,open])=>pestPanels.get('bz:'+id)===open,[name,want.includes(name)]);await page.evaluate(()=>render());assert.deepEqual(await open(),want,'Der gewählte Zustand bleibt erhalten')}
  await page.evaluate(()=>putFormItems([{id:'ks',type:'pestp',name:'Knoblauchsud',dose:10,unit:'ml/L',method:'Sprühen'},{id:'st',type:'task',title:'Spritzen',act:'pest',pestId:'ks',envId:'bz',due:addDays(ymd(),2),done:false}]));
- for(const [day,count] of [[21,0],[22,1]]){await flowerDay(page,day);await page.evaluate(()=>render());assert.equal(await page.locator('[data-late-spray]').count(),count,'Blütetag '+day)}
- await page.locator('[data-late-spray]').click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Spritzen');await page.locator('.overlay [data-x]').click();
+ for(const [day,count] of [[19,0],[20,1]]){await flowerDay(page,day);await page.evaluate(()=>render());assert.equal(await page.locator('[data-planned-warning=flower]').count(),count,'Blütetag '+day+', geplant in 2 Tagen')}
+ await page.locator('[data-planned-warning]').click();assert.equal(await page.locator('.overlay [name=title]').inputValue(),'Spritzen');await page.locator('.overlay [data-x]').click();
  for(const theme of ['light','dark'])for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);render();document.querySelectorAll('[data-pest-card] details').forEach(node=>{node.open=true})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}: kein horizontaler Überlauf`)}
 }));
 test('Beneficials 1.0.69: the tent shows one next step and folds everything else',()=>isolated(async page=>{
@@ -3705,10 +3705,133 @@ test('Beneficials 1.0.69: checks can be planned, clean tents come first and earl
  await page.evaluate(()=>go({v:'mildew'}));assert.match(await page.locator('[data-mildew-climate]').innerText(),/Unterschied zwischen Licht an und aus[\s\S]*Luftfeuchte, in der Blüte höchstens/);assert.equal(await page.locator('[data-treatment]').count(),6);
 }));
 
+/* Combinations of products and beneficials. Days count from today: ago 3 = three days ago. */
+const addPest=(page,id,ago,name,method='Sprühen',extra={})=>addLog(page,{id,ago,acts:['pest'],pest:{name,method},...extra});
+const addRelease=(page,id,ago,key)=>page.evaluate(([id,ago,key])=>putFormItems([{id,type:'log',envId:'bz',plantIds:['b1','b2'],date:addDays(ymd(),-ago)+'T09:00',acts:['pest'],photos:[],pest:{name:beneficial(key).name,key,against:'',method:'Nützlinge',unit:'Tiere',dose:100}}]),[id,ago,key]);
+const sprayKinds=(page,name,method='Sprühen',{day=0,...options}={})=>page.evaluate(([name,method,day,options])=>sprayWarnings(get('bz'),{name,method},addDays(ymd(),day),options).map(w=>w.kind+':'+w.level),[name,method,day,options]);
+test('Combinations: every product and species has valid data and names are recognized',()=>isolated(async page=>{
+ assert.deepEqual(await page.evaluate(()=>['Gelb-/Blautafeln','Netzschwefel','Neemöl','Spruzit','Neudosan Neu','VitiSan','Neudomück BTI','Serenade ASO','Knoblauchsud','Purolyte','Nikotin','SpinTor','Vertimec','Micula','Zitronensaft'].map(name=>agentOf({name})?.key||'')),
+  ['traps','sulfur','neem','pyrethrum','soap','bicarbonate','thuringiensis','subtilis','garlic','purolyte','nicotine','spinosad','abamectin','oil','']);
+ assert.deepEqual(await page.evaluate(()=>{const species=BENEFICIALS.map(s=>s.key),found=[];
+  for(const agent of AGENTS){if(!agent.group||!RESIST_TEXT[agent.resist]||!agent.effects.all)found.push(agent.key);for(const [key,[harm,days,assumed]] of Object.entries(agent.effects))if(key!=='all'&&!species.includes(key)||!(harm>=1&&harm<=4)||!(days>=0)||![undefined,'distance','harm'].includes(assumed))found.push(agent.key+':'+key)}
+  for(const {a,b,text} of SPECIES_PAIRS)if(!species.includes(a)||!species.includes(b)||a===b||!text)found.push(a+'×'+b);
+  for(const {a,b,days} of AGENT_PAIRS)for(const name of [a,b])if(!(days>=1)||!AGENTS.some(agent=>isGroup(agent,name)))found.push(name);
+  return found}),[]);
+ await page.evaluate(()=>putFormItems([{id:'x',type:'pestp',name:'Hausmittel',agent:'oil'},{id:'y',type:'pestp',name:'Neemöl',agent:'other'}]));
+ assert.deepEqual(await page.evaluate(()=>[agentOf({name:'hausmittel '})?.key,agentOf({name:'Neemöl'}),agentOf({name:'Tafeln',method:'Gelbtafeln'})?.key]),['oil',null,'traps'],'Der gewählte Wirkstoff geht vor');
+}));
+test('Combinations: a release waits for residues and only the user schedules it',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);
+ for(const [key,ago,name,method,level,wait] of [
+  ['persimilis',3,'Netzschwefel','Sprühen','stop',4],['persimilis',7,'Netzschwefel','Sprühen','',0],['encarsia',7,'Netzschwefel','Sprühen','stop',21],
+  ['californicus',3,'Netzschwefel','Sprühen','',0],['californicus',0,'Netzschwefel','Sprühen','warn',1],
+  ['cucumeris',2,'Neemöl','Sprühen','stop',5],['cucumeris',2,'Neemöl','Gießen','',0],['scimitus',0,'Neemöl','Gießen','warn',1],
+  ['encarsia',20,'Nikotin','Gießen','stop',8],['persimilis',20,'Nikotin','Gießen','warn',8],['californicus',2,'Knoblauchsud','Sprühen','warn',5],['californicus',2,'Wundermittel','Sprühen','warn',5]]){
+  await addPest(page,'mittel',ago,name,method);
+  assert.deepEqual(await page.evaluate(key=>{const warnings=releaseWarnings(get('bz'),beneficial(key)),from=possibleFrom(warnings);return[warnings.map(w=>w.level).join(),from?dayDiff(ymd(),from):0]},key),[level,wait],`${key} ${ago} Tage nach ${name} (${method})`);
+ }
+ const reason=(key,name)=>page.evaluate(async([key,name])=>{await putFormItems([{...get('mittel'),pest:{name,method:'Sprühen'}}]);return releaseWarnings(get('bz'),beneficial(key))[0]},[key,name]);
+ assert.match((await reason('encarsia','Netzschwefel')).text,/schadet dieser Art noch\. 4 Wochen Abstand halten/);assert.match((await reason('encarsia','Nikotin')).text,/ist nicht belegt\. Vorsichtshalber 4 Wochen warten/,'Eigene Annahmen sind als solche erkennbar');assert.match((await reason('encarsia','Knoblauchsud')).title,/^Besser erst ab/);
+ await addPest(page,'mittel',3,'Netzschwefel');const tasks=()=>page.evaluate(()=>all('task').map(t=>[t.beneficial,t.against,t.act,dayDiff(ymd(),t.due),t.done])),day=n=>page.evaluate(n=>addDays(ymd(),n),n);
+ await page.evaluate(()=>{editRelease('bz',{key:'persimilis',against:'spiderMites'})});assert.match(await page.locator('[data-release-compat]').innerText(),/Erst ab .*[\s\S]*Netzschwefel vom .* 1 Woche Abstand halten\.\s*Für den .* vormerken/);
+ await page.locator('[data-release-later]').click();assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.locator('.overlay [name=due]').inputValue(),await day(4));assert.deepEqual(await tasks(),[],'Vor dem Sichern entsteht keine Erinnerung');
+ await saveSheet(page);assert.deepEqual(await tasks(),[['persimilis','spiderMites','pest',4,false]]);assert.equal(await page.locator('[data-planned-warning]').count(),0);
+ await page.evaluate(()=>putFormItems([{...all('task')[0],due:addDays(ymd(),1)}]));await page.evaluate(()=>render());
+ assert.match(await page.locator('[data-planned-warning=residue]').innerText(),/persimilis am .* geplant[\s\S]*Erst ab/);await page.locator('[data-planned-warning]').click();
+ await page.locator('[data-move-due]').click();assert.equal(await page.locator('.overlay [name=due]').inputValue(),await day(4));assert.equal(await page.locator('[data-task-compat]').innerText(),'');assert.equal((await tasks())[0][3],1,'Das Datum ändert erst „Sichern“');await saveSheet(page);assert.equal((await tasks())[0][3],4);
+ await page.evaluate(()=>{toggleTask(all('task')[0].id)});await page.locator('[data-release-later]').click();await saveSheet(page);assert.equal((await tasks()).length,1,'Eine vorhandene Erinnerung wird verschoben, nicht verdoppelt');
+}));
+test('Combinations: the suggested day is free even if treatments repeat',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await flowerDay(page,2);const task=(id,due,extra)=>page.evaluate(([id,due,extra])=>putFormItems([{id,type:'task',title:id,act:'pest',envId:'bz',due:addDays(ymd(),due),repeat:0,done:false,...extra}]),[id,due,extra]);
+ await page.evaluate(()=>putFormItems([['kn','Knoblauchsud'],['ni','Nikotin'],['ne','Neemöl'],['sw','Netzschwefel']].map(([id,name])=>({id,type:'pestp',name,method:'Sprühen'}))));
+ const release=(key,day)=>page.evaluate(([key,day])=>{const warnings=releaseWarnings(get('bz'),beneficial(key),addDays(ymd(),day)),from=possibleFrom(warnings);return[warnings.map(w=>w.title).join('|'),warnings.map(w=>w.text).join('|'),from?dayDiff(ymd(),from):0]},[key,day]);
+ /* Zwischen dem letzten Spritzen und dem freien Tag liegt schon das nächste */
+ await addPest(page,'k',5,'Knoblauchsud');assert.equal((await release('persimilis',0))[2],2);await task('t',1,{pestId:'kn',repeat:14});
+ const [title,text,free]=await release('persimilis',0);assert.equal(free,8);assert.match(title,/^Besser erst ab/);assert.match(text,/ist am .* geplant\. Danach vorsichtshalber 1 Woche warten oder die Erinnerung verschieben\./);assert.deepEqual((await release('persimilis',8)).slice(0,1),[''],'Bis zum übernächsten Mal ist Platz');
+ /* Öfter als der Abstand: kein Datum versprechen */
+ await task('t',1,{pestId:'ni',repeat:14});const [none,why,never]=await release('persimilis',2);assert.deepEqual([none,never],['Zu wenig Abstand geplant',0]);assert.match(why,/Nikotin steht so oft an, dass kein freier Tag/);
+ await page.evaluate(()=>{editRelease('bz',{key:'persimilis'});const date=$('.overlay [name=date]');date.value=addDays(ymd(),2)+'T10:00';date.dispatchEvent(new Event('change',{bubbles:true}))});assert.match(await page.locator('[data-release-compat]').innerText(),/Zu wenig Abstand geplant/);assert.equal(await page.locator('[data-release-later]').count(),0);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>go({v:'compat',id:'bz'}));assert.match(await page.locator('[data-compat-state]').innerText(),/Nikotin/);
+ /* Zwei geplante Mittel: Die spätere Erinnerung kennt auch die frühere */
+ const move=async id=>{await page.evaluate(id=>editTask(get(id)),id);const button=page.locator('[data-move-due]');const text=await page.locator('[data-task-compat]').innerText();let due=null;if(await button.count()){await button.click();due=await page.evaluate(()=>dayDiff(ymd(),$('.overlay [name=due]').value))}const rest=await page.locator('[data-task-compat]').innerText();await page.locator('.overlay [data-x]').click();return[text,due,rest]};
+ await task('t',1,{pestId:'ne'});await task('s',5,{pestId:'sw'});let [message,due,rest]=await move('s');assert.match(message,/Neemöl ist am .* geplant[\s\S]*verbrennen[\s\S]*2 Wochen Abstand/);assert.deepEqual([due,rest],[15,'']);
+ await task('t',1,{pestId:'ne',repeat:7});[message,due]=await move('s');assert.match(message,/Neemöl ist am .* geplant/);assert.equal(due,null,'Zwischen wöchentlichen Terminen gibt es keine 2 Wochen Abstand');
+ /* Nützlinge arbeiten noch: danach ist das Mittel möglich */
+ await page.evaluate(()=>{del('t');del('s');del('k')});await addRelease(page,'r',3,'californicus');await task('t',1,{pestId:'kn'});[message,due,rest]=await move('t');assert.match(message,/Nützlinge im Einsatz/);assert.deepEqual([due,rest],[4,'']);
+}));
+test('Combinations: treatments warn about working beneficials, burnt leaves and planned releases',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);assert.deepEqual(await sprayKinds(page,'Spruzit'),[]);await addRelease(page,'r',3,'californicus');
+ for(const [name,want,method,day] of [['Spruzit',['harm:stop']],['Kaliseife',['harm:warn']],['Knoblauchsud',['harm:warn']],['Purolyte',['harm:warn','info:note']],['Wundermittel',['harm:warn','unknown:note']],['Neudomück BTI',[]],['Gelbtafeln',[]],['Spruzit',[],'Gießen'],['Spruzit',[],'Sprühen',4]])
+  assert.deepEqual(await sprayKinds(page,name,method,{day}),want,`${name} ${method||''} ${day||0}`);
+ const texts=await page.evaluate(()=>['Spruzit','Kaliseife','Wundermittel'].map(name=>sprayWarnings(get('bz'),{name,method:'Sprühen'})[0].text));assert.ok(texts[0].includes(await page.evaluate(()=>'Neu einsetzen geht erst ab '+fmtShort(addDays(ymd(),7)))));assert.match(texts[1],/Nur befallene Stellen/);assert.match(texts[2],/Zu Wundermittel fehlen Angaben/);assert.ok(texts.every(text=>!text.includes('..')));
+ /* Nur einzelne Pflanzen behandelt: die Tiere auf den anderen arbeiten weiter */
+ const card=page.locator('[data-pest-card]'),loss=async()=>{await openTent(page);await page.locator('[data-prevention]').evaluate(node=>{node.open=true});return[await card.locator('[data-release-loss]').count(),/1 im Einsatz/.test(await card.innerText())]};
+ await addPest(page,'s',1,'Spruzit','Sprühen',{plantIds:['b1']});assert.deepEqual(await loss(),[0,true]);
+ await addPest(page,'s',1,'Spruzit');assert.deepEqual(await loss(),[1,false]);assert.match(await card.locator('[data-release-loss]').innerText(),/Nach Spruzit am .* wohl nicht mehr wirksam\. Neu einsetzen ab/);
+ assert.deepEqual(await sprayKinds(page,'Kaliseife'),[],'Ein beendeter Einsatz warnt nicht mehr');assert.deepEqual(await sprayKinds(page,'Spruzit','Sprühen',{day:-1,ignoreId:'s'}),['harm:stop'],'Beim Bearbeiten zählt der eigene Eintrag nicht');
+ await page.evaluate(()=>del('s'));await page.evaluate(()=>del('r'));await addRelease(page,'w',1,'encarsia');assert.deepEqual(await sprayKinds(page,'Blautafeln','Gelbtafeln'),['traps:warn']);await page.evaluate(()=>del('w'));
+ /* Schwefel und Öl: 14 Tage in beide Richtungen, aber nur auf den Blättern */
+ for(const [first,then,ago,method,want] of [['Netzschwefel','Neemöl',13,'Sprühen',['mix:stop']],['Netzschwefel','Neemöl',14,'Sprühen',[]],['Netzschwefel','Neemöl',5,'Gießen',[]],['Neemöl','Netzschwefel',5,'Sprühen',['mix:stop']],['Spruzit','Kaliseife',0,'Sprühen',['mix:warn']],['Spruzit','Kaliseife',1,'Sprühen',[]]]){
+  await addPest(page,'m',ago,first);assert.deepEqual(await sprayKinds(page,then,method),want,`${then} ${ago} Tage nach ${first} (${method})`)}
+ await page.evaluate(()=>del('m'));const plan=(due,extra)=>page.evaluate(([due,extra])=>putFormItems([{id:'sw',type:'pestp',name:'Netzschwefel',method:'Sprühen'},{id:'st',type:'task',title:'Geplant',act:'pest',envId:'bz',due:addDays(ymd(),due),done:false,...extra}]),[due,extra]);
+ await plan(13,{pestId:'sw'});assert.deepEqual(await sprayKinds(page,'Neemöl'),['mix:stop']);await plan(14,{pestId:'sw'});assert.deepEqual(await sprayKinds(page,'Neemöl'),[]);
+ await plan(6,{beneficial:'persimilis',pestId:null});assert.deepEqual(await sprayKinds(page,'Netzschwefel'),['release:warn']);await plan(7,{beneficial:'persimilis',pestId:null});assert.deepEqual(await sprayKinds(page,'Netzschwefel'),[]);
+ /* Nützlinge untereinander */
+ await addRelease(page,'r',2,'swirskii');const pairs=key=>page.evaluate(key=>releaseWarnings(get('bz'),beneficial(key)).map(w=>w.kind),key);assert.deepEqual([await pairs('aphidoletes'),await pairs('persimilis'),await pairs('scimitus')],[['pair'],[],[]]);
+}));
+test('Combinations: the third use in a row and missing effect suggest another mode of action',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);const reset=async list=>{await page.evaluate(()=>{for(const log of all('log'))if(log.pest||log.finding)del(log.id)});for(const [index,[ago,name]] of list.entries())await addPest(page,'p'+index,ago,name)};
+ for(const [name,list,want,options] of [
+  ['Spruzit',[[10,'Spruzit']],[]],['Spruzit',[[10,'Spruzit'],[20,'Spruzit']],['resist:warn']],['Spruzit',[[0,'Spruzit'],[10,'Spruzit']],[]],['Spruzit',[[10,'Spruzit'],[61,'Spruzit']],[]],
+  ['Spruzit',[[5,'Kaliseife'],[10,'Spruzit'],[20,'Spruzit']],[]],['Spruzit',[[5,'Gelbtafeln'],[10,'Spruzit'],[20,'Spruzit']],['resist:warn']],
+  ['Netzschwefel',[[10,'Netzschwefel'],[20,'Netzschwefel']],[]],['Hausmittel',[[10,'Hausmittel'],[20,'hausmittel']],['resist:warn','unknown:note']],
+  ['Knoblauchsud',[[14,'Knoblauchsud']],['rhythm:note'],{repeat:14}],['Netzschwefel',[],[],{repeat:14}]]){
+  await reset(list);assert.deepEqual(await sprayKinds(page,name,'Sprühen',options),want,`${name} nach ${JSON.stringify(list)}`)}
+ await reset([[10,'Spruzit'],[20,'Spruzit']]);await addRelease(page,'r',15,'californicus');assert.deepEqual(await sprayKinds(page,'Spruzit'),[],'Ein Nützling unterbricht die Reihe');
+ await reset([[15,'Spruzit'],[8,'Spruzit']]);const title=()=>page.evaluate(()=>sprayWarnings(get('bz'),{name:'Spruzit',method:'Sprühen'})[0].title);
+ await addLog(page,{id:'f1',ago:20,finding:{result:'sure',pests:['thrips'],level:'spots'}});await addLog(page,{id:'f2',ago:2,finding:{result:'sure',pests:['thrips'],level:'spots'}});assert.equal(await title(),'Wirkt offenbar nicht');
+ await addLog(page,{id:'f2',ago:2,finding:{result:'sure',pests:['thrips'],level:'single'}});assert.equal(await title(),'Das 3. Mal hintereinander');
+}));
+test('Combinations: reminders show the problem, single taps ask and old entries stay quiet',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await flowerDay(page,30);await page.evaluate(()=>putFormItems([{id:'kn',type:'pestp',name:'Knoblauchsud',dose:10,unit:'ml/L',method:'Sprühen'},{id:'st',type:'task',title:'Spritzen',act:'pest',pestId:'kn',envId:'bz',due:ymd(),repeat:14,done:false}]));
+ const saved=()=>page.evaluate(()=>JSON.stringify([...all('log'),...all('task')].sort((a,b)=>a.id.localeCompare(b.id)))),before=await saved();
+ await page.evaluate(()=>go({v:'today'}));assert.match(await page.locator('[data-task-warning]').innerText(),/! Nicht in die Blüten sprühen/);
+ await page.evaluate(()=>go({v:'plant',id:'b1'}));assert.equal(await page.locator('.dayacts [data-task-warning]').count(),1);await openTent(page);assert.equal(await page.locator('[data-planned-warning=flower]').count(),1);await page.evaluate(()=>go({v:'compat',id:'bz'}));assert.equal(await saved(),before,'Ansehen schreibt nichts');
+ await page.evaluate(()=>editTask(get('st')));assert.match(await page.locator('[data-task-compat]').innerText(),/Nicht in die Blüten sprühen[\s\S]*Besser nach Bedarf/);await page.locator('.overlay [name=rep]').selectOption('0');assert.doesNotMatch(await page.locator('[data-task-compat]').innerText(),/Besser nach Bedarf/);await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>{quickAct('pest','bz')});assert.equal(await page.locator('.overlay').count(),1,'Beim ersten Mal öffnet sich das Formular');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>toggleTask('st'));assert.equal(await page.locator('.dlgbg').count(),0,'Der Hinweis stand schon an der Erinnerung');await page.waitForFunction(()=>get('st').done);assert.equal(await page.evaluate(()=>all('log').filter(l=>l.pest).length),1);
+ await page.evaluate(()=>{quickAct('pest','bz')});assert.match(await page.locator('.dlg').innerText(),/Nicht in die Blüten sprühen/);await answerDialog(page,'no');assert.equal(await page.evaluate(()=>all('log').filter(l=>l.pest).length),1);
+ await addRelease(page,'r',1,'californicus');await page.evaluate(()=>{toggleTask(get('st').nextId)});assert.match(await page.locator('.dlg').innerText(),/Nützlinge im Einsatz/);assert.doesNotMatch(await page.locator('.dlg').innerText(),/Blüten/);await answerDialog(page,'no');
+ await page.evaluate(()=>editLog(get(all('log').find(l=>l.pest?.name==='Knoblauchsud').id)));assert.equal(await page.locator('[data-pest-compat]').innerText(),'');await page.locator('[data-single=pmethod] [data-v="Gießen"]').click();assert.equal(await page.locator('[data-pest-compat]').innerText(),'','Gegossen trifft das Mittel keine Tiere auf den Blättern');
+ await page.locator('[data-single=pmethod] [data-v="Sprühen"]').click();assert.match(await page.locator('[data-pest-compat]').innerText(),/Nützlinge im Einsatz[\s\S]*Nicht in die Blüten/);await page.locator('[name=p_name]').fill('Hausm');assert.doesNotMatch(await page.locator('[data-pest-compat]').innerText(),/Wirkstoff unbekannt/);await page.locator('[name=p_name]').blur();assert.match(await page.locator('[data-pest-compat]').innerText(),/Wirkstoff unbekannt/);
+}));
+test('Combinations: the page shows each tent, compares two things and fits every screen',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await page.evaluate(()=>putFormItems([{...get('bz'),name:'Zelt <i>9'},...[['sw','Netzschwefel'],['ne','Neemöl'],['hm','Haus<b>mittel']].map(([id,name])=>({id,type:'pestp',name,method:'Sprühen'}))]));await addPest(page,'l',3,'Netzschwefel');
+ await page.evaluate(()=>go({v:'pests'}));await page.locator('.lrow').filter({hasText:'Kombinationen prüfen'}).click();assert.equal(await page.locator('h1').innerText(),'Kombinationen prüfen');
+ assert.deepEqual((await page.locator('.compat-page [data-env]').allInnerTexts()).sort(),['Zelt <i>9','Zelt A','Zelt B'],'Trockenzelte stehen nicht zur Wahl');await page.locator('[data-env=bz]').click();assert.equal(await page.locator('[data-env=bz]').getAttribute('aria-pressed'),'true');
+ assert.match(await page.locator('[data-compat-state]').innerText(),/Zuletzt\s*Netzschwefel \(.*\)[\s\S]*Keine Nützlinge/);assert.deepEqual(await page.locator('[data-product]').evaluateAll(rows=>rows.map(row=>[row.querySelector('b').textContent,row.dataset.level])),[['Haus<b>mittel','ok'],['Neemöl','stop'],['Netzschwefel','ok']]);
+ assert.match(await page.locator('[data-species-group]').filter({hasText:'Phytoseiulus persimilis'}).innerText(),/Erst ab/);assert.match(await page.locator('[data-species-group]').filter({hasText:'Orius'}).innerText(),/Ruht bei 12 Stunden Licht/);
+ for(const [first,second,want] of [['product:sw','product:ne',/2 Wochen Abstand[\s\S]*verbrennen/],['agent:pyrethrum','species:californicus',/Tötet die meisten Tiere[\s\S]*1 Woche warten/],['species:swirskii','species:aphidoletes',/Besser nicht zusammen/],['species:persimilis','species:californicus',/Ergänzt sich gut/],['product:hm','species:orius',/Wirkstoff unbekannt/],['agent:traps','species:encarsia',/fangen Schlupfwespen/],['product:ne','product:ne',/Dieselbe Wirkung/]]){
+  await page.locator('[data-compare] [name=first]').selectOption(first);await page.locator('[data-compare] [name=second]').selectOption(second);assert.match(await page.locator('[data-compare-result]').innerText(),want,first+' × '+second)}
+ await page.evaluate(()=>render());assert.equal(await page.locator('[data-compare] [name=first]').inputValue(),'product:ne','Der Vergleich bleibt beim Neuaufbau');assert.ok(await page.locator('.compat-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))));
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);render();document.querySelectorAll('.compat-page details').forEach(node=>{node.open=true})},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}: kein horizontaler Überlauf`);assert.deepEqual(await page.locator('.compat-page :is(button,select,summary)').evaluateAll(list=>list.filter(node=>node.getBoundingClientRect().height<43.5).map(node=>node.textContent)),[],`${theme} ${width}: Bedienflächen mindestens 44 px`)}
+ await page.setViewportSize({width:390,height:844});await page.evaluate(async()=>{await putFormItems([...plantsIn('bz').map(plant=>({...plant,envId:''})),{id:'bf',type:'log',envId:'bz',plantIds:['b1'],date:addDays(ymd(),-9)+'T10:00',acts:['inspect'],finding:{result:'sure',pests:['thrips'],level:'single'},photos:[]}]);go({v:'compat',id:'bz'})});
+ assert.match(await page.locator('[data-compat-state]').innerText(),/Hier stehen gerade keine Pflanzen[\s\S]*Im letzten Durchgang gefunden: Thripse/);assert.equal(await page.locator('[data-product],[data-species-group]').count(),0,'Im leeren Zelt gibt es nichts zu behandeln');
+ await page.evaluate(()=>{for(const env of envs())mem.items.delete(env.id);go({v:'compat'})});assert.equal(await page.locator('[data-compat-state]').count(),0);assert.equal(await page.locator('[data-compare]').count(),1,'Auch ohne Zelt lässt sich vergleichen');
+}));
+test('Combinations: the ingredient is recognized by name or chosen in the product form',()=>isolated(async page=>{
+ await page.evaluate(()=>{go({v:'pests'});editPest()});const field=page.locator('[data-agent-field]'),first=()=>page.locator('[name=agent] option').first().innerText();
+ await page.locator('.overlay [name=name]').fill('Neemöl');assert.equal(await first(),'Am Namen erkannt: Neem');assert.match(await page.locator('[data-agent-info]').innerText(),/Azadirachtin.*Resistenzen möglich/);
+ await page.locator('.overlay [name=name]').fill('Geheim');assert.equal(await first(),'Am Namen nicht erkannt');await page.locator('.overlay [data-m="Nützlinge"]').click();assert.equal(await field.isVisible(),false,'Nützlinge haben keinen Wirkstoff');await page.locator('.overlay [data-m="Sprühen"]').click();assert.equal(await field.isVisible(),true);
+ await saveSheet(page);assert.equal(await page.locator('[data-agent-missing]').count(),1);await page.locator('.entry').filter({hasText:'Geheim'}).click();await page.locator('[name=agent]').selectOption('oil');await saveSheet(page);assert.equal(await page.locator('[data-agent-missing]').count(),0);
+ assert.deepEqual(await page.evaluate(()=>all('pestp').map(p=>[p.name,p.agent,agentOf(p).key])),[['Geheim','oil','oil']]);
+}));
+
 test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
  const before=await page.evaluate(()=>all('log').length+plans().length);
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
- assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen']);
  for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
   if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}

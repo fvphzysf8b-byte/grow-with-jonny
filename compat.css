@@ -1,0 +1,39 @@
+/* Warnings before combining products and beneficial insects, and the page "Kombinationen prüfen". */
+
+/* Boxes in the forms: red harms clearly, yellow needs care, grey is good to know */
+.pest-note > div {min-width:0;overflow-wrap:anywhere}
+.pest-note[data-level=stop],.pest-alert[data-level=stop] {border-left-color:var(--danger)}
+.pest-note[data-level=note] {border-left-color:var(--muted)}
+.pest-note [data-warning] + [data-warning] {margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+:is([data-task-compat],[data-release-compat]) .btn.block {min-height:44px;margin-bottom:14px}
+.dlg [data-warnings] p {margin-bottom:12px;line-height:1.5;text-align:left}
+
+/* Short text behind a reminder */
+.task-warning {color:var(--warn);font-weight:650}
+
+/* Ingredient in the product form */
+[data-agent-field] {margin-top:16px}
+[data-agent-info] {margin:6px 2px 0}
+
+/* Page */
+.compat-page .chips {margin-bottom:12px}
+.compat-page .chip {min-height:44px}
+.compat-state {display:grid;gap:8px;margin:0;font-size:15px;line-height:1.5}
+.compat-state > div {display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px}
+.compat-state dt {color:var(--muted);font-weight:650}
+.compat-state dd {margin:0;overflow-wrap:anywhere}
+.compat-page .pest-alert .grow1 {min-width:0;overflow-wrap:anywhere}
+.compat-page .pest-alert .grow1 > * {display:block}
+.compat-row {display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line);line-height:1.5}
+.compat-row:first-child {padding-top:2px;border-top:0}
+.compat-row:last-child {padding-bottom:2px}
+.compat-row .grow1 {min-width:0;overflow-wrap:anywhere}
+.compat-row .small,.compat-row .small > span {display:block}
+.compat-row .small > * + * {margin-top:4px}
+.compat-sign {display:grid;flex:none;width:26px;height:26px;place-items:center;border:2px solid currentColor;border-radius:50%;font-size:14px;font-weight:800;line-height:1;color:var(--accent)}
+.compat-sign[data-level=warn] {color:var(--warn)}
+.compat-sign[data-level=stop] {color:var(--danger)}
+[data-compare] .field {display:block}
+[data-compare] .field + .field {margin-top:14px}
+[data-compare-result] {margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+@media (max-width:360px) {.compat-state > div {grid-template-columns:1fr;gap:0}}

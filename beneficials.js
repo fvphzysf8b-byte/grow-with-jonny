@@ -1,6 +1,6 @@
 /* Pest findings, beneficial insects, prevention and powdery mildew.
    Suggestions are derived from saved entries. Nothing is written until the user saves a form.
-   Pests, species and tips: pest-data.js. Sources: docs/nuetzlinge.md */
+   Pests, species and tips: pest-data.js. Combinations and waiting times: compat.js. Sources: docs/nuetzlinge.md */
 const FINDING_DAYS = 21;
 const FINDING_SNOOZE_DAYS = 14;
 const CLIMATE_AVERAGE_DAYS = 7;
@@ -17,7 +17,6 @@ const TRAP_DAYS = 28;
 
 const beneficial = key => BENEFICIALS.find(species => species.key === key);
 const releaseUnits = [...new Set(BENEFICIALS.map(species => species.unit)), 'Tütchen'];
-const agentRule = name => AGENT_RULES.find(rule => rule.match.test(name || ''));
 
 /* ---------- Findings ---------- */
 
@@ -152,15 +151,19 @@ function speciesFit(species, conditions, level) {
   return {blocks, cautions, facts, late};
 }
 
+/* A species that can start now beats one that has to wait longer than this. */
+const SHORT_WAIT_DAYS = 3;
+
 /* Soil mites only support against thrips and root aphids, so they never lead there. */
 const supportsOnly = (species, pest) => species.key === 'scimitus' && pest !== 'fungusGnats';
 
 function speciesFor(env, pest, level) {
-  const conditions = tentConditions(env);
+  const conditions = tentConditions(env), soon = addDays(ymd(), SHORT_WAIT_DAYS);
+  const waits = ({warnings}) => warnings.some(({kind, from}) => kind === 'residue' && !(from <= soon));
   return BENEFICIALS.filter(species => species.pests.includes(pest))
-    .map(species => ({species, fit: speciesFit(species, conditions, level), support: supportsOnly(species, pest)}))
+    .map(species => ({species, fit: speciesFit(species, conditions, level), support: supportsOnly(species, pest), warnings: releaseWarnings(env, species)}))
     .sort((a, b) => (a.fit.blocks.length > 0) - (b.fit.blocks.length > 0) || a.fit.late - b.fit.late || a.support - b.support ||
-      a.fit.cautions.length - b.fit.cautions.length);
+      waits(a) - waits(b) || a.fit.cautions.length - b.fit.cautions.length);
 }
 
 function roundAmount(value) {
@@ -185,7 +188,10 @@ function releasePlan(env, species, against, level) {
 
 const amountText = species => `${fmtN(species.amount[0], 2)}–${fmtN(species.amount[1], 2)} ${species.unit} pro m²`;
 
-/* ---------- Releases and compatibility ---------- */
+/* ---------- Releases and reminders ---------- */
+
+/* Releases that no product has ended early. */
+const workingReleases = env => activeReleases(env).filter(log => !releaseLoss(env, log));
 
 const releaseDays = log => log.pest.unit === 'Tütchen' ? SACHET_DAYS : beneficial(log.pest.key).repeat;
 
@@ -206,44 +212,9 @@ const releaseTask = (envId, key) => openTasks(envId, 'pest').find(task => task.b
 function plannedTreatment(task) {
   if (task.beneficial) return null;
   if (task.pestId) return get(task.pestId) || null;
-  return logsOfEnv(task.envId).find(log => log.pest?.name && !isRelease(log))?.pest || null;
+  return logsOfEnv(task.envId).find(log => log.pest?.name && !releasedSpecies(log))?.pest || null;
 }
 const plannedAgent = task => plannedTreatment(task)?.name || '';
-
-const affects = (rule, species) => rule && (!rule.waspsOnly || species.wasp);
-
-/* Warnings before releasing: products used recently or planned soon. */
-function releaseConflicts(env, species, date) {
-  const conflicts = [];
-  const seen = new Set();
-  for (const log of currentTentLogs(env)) {
-    const rule = !isRelease(log) && agentRule(log.pest?.name);
-    const day = log.date.slice(0, 10);
-    if (!affects(rule, species) || day > date || seen.has(rule)) continue;
-    seen.add(rule);
-    if (dayDiff(day, date) < rule.days) conflicts.push(`${rule.l} (zuletzt ${fmtShort(day)}): ${rule.text}.`);
-  }
-  for (const task of openTasks(env.id, 'pest')) {
-    const rule = agentRule(plannedAgent(task));
-    if (affects(rule, species) && task.due && task.due <= addDays(date, species.repeat)) {
-      conflicts.push(`${rule.l} ist für den ${fmtShort(task.due)} geplant: ${rule.text}.`);
-    }
-  }
-  return conflicts;
-}
-
-/* Warning before spraying while beneficials are at work. */
-function sprayConflict(envId, name, date = ymd()) {
-  const env = get(envId);
-  const rule = agentRule(name);
-  if (!env || env.type !== 'env' || !rule) return '';
-  const active = activeReleases(env, date).filter(log => affects(rule, beneficial(log.pest.key)));
-  if (!active.length) return '';
-  return `In ${env.name} sind Nützlinge im Einsatz (${active.map(log => log.pest.name).join(', ')}). ${rule.l}: ${rule.text}.`;
-}
-
-const compatHTML = lines => lines.length
-  ? `<div class="pest-note" role="status">${picsartIcon('defense', '🐞')}<div><b>Verträglichkeit</b>${lines.map(line => `<p>${esc(line)}</p>`).join('')}</div></div>` : '';
 
 /* ---------- Identification by signs (entry form and catalogue page) ---------- */
 
@@ -538,9 +509,19 @@ function editRelease(envId, seed = {}) {
   const control = name => $(`[name=${name}]`, form);
   form.insertAdjacentHTML('afterbegin', `<p class="muted small" data-user-text>${esc(env.name)} · ${plants.length} ${plants.length === 1 ? 'Pflanze' : 'Pflanzen'}${area ? ` · ${fmtN(area, 1)} m²` : ''}</p>`);
   control('unit').closest('.grid2').insertAdjacentHTML('afterend', '<div class="small pest-release-info" data-release-info></div>');
-  control('check').closest('.grid2').insertAdjacentHTML('afterend', `${nextCheck() ? `<p class="muted small">Am ${fmtShort(nextCheck())} steht schon eine Kontrolle an.</p>` : ''}<div data-release-compat></div>`);
+  control('date').closest('.field').insertAdjacentHTML('afterend', '<div data-release-compat></div>');
+  if (nextCheck()) control('check').closest('.grid2').insertAdjacentHTML('afterend', `<p class="muted small">Am ${fmtShort(nextCheck())} steht schon eine Kontrolle an.</p>`);
+  /* Too early: the form offers a reminder for the first possible day instead. */
   const drawCompat = () => {
-    $('[data-release-compat]', form).innerHTML = compatHTML(releaseConflicts(get(envId) || env, beneficial(control('key').value), control('date').value.slice(0, 10) || ymd()));
+    const warnings = releaseWarnings(get(envId) || env, beneficial(control('key').value), control('date').value.slice(0, 10) || ymd(), {taskId: seed.taskId});
+    const from = possibleFrom(warnings), box = $('[data-release-compat]', form);
+    box.innerHTML = warningsHTML(warnings) + (from > ymd() ? `<button type="button" class="btn block" data-color="reminder" data-release-later>${picsartIcon('reminder', '🔔')} Für den ${fmtShort(from)} vormerken</button>` : '');
+    const later = $('[data-release-later]', box);
+    if (later) later.onclick = () => {
+      const {key, against} = Object.fromEntries(new FormData(form));
+      closeOverlay(sheet);
+      planRelease(envId, {key, against, due: from, taskId: seed.taskId});
+    };
   };
   /* The suggested amount follows species and target until the user types an own value. */
   let typed = false;
@@ -650,7 +631,7 @@ function firstSteps(env, pest) {
   return [...(week && info.flower || info.now), ...(week >= LATE_FLOWER_WEEK && info.harvest ? [info.harvest] : [])];
 }
 
-const reasons = ({fit, support}) => [support && 'Nur als Ergänzung im Substrat', ...fit.blocks, fit.late && 'Zu kurz vor der Ernte', ...fit.cautions].filter(Boolean).join('. ');
+const reasons = ({fit, support, warnings}) => [support && 'Nur als Ergänzung im Substrat', ...fit.blocks, fit.late && 'Zu kurz vor der Ernte', delayText(warnings), ...fit.cautions].filter(Boolean).join('. ').replaceAll('..', '.');
 
 function otherSpeciesHTML(env, options, pest) {
   return options.map(option => `<div class="pest-other"><div class="grow1">${speciesName(option.species)}<span class="small">${reasons(option)}</span></div>${option.fit.blocks.length ? '' : releaseButton(env, option.species, pest)}</div>`).join('');
@@ -663,6 +644,8 @@ function tooLateHTML(options, best, harvest) {
   const leaf = late.some(({species}) => !species.soil);
   return `<p class="small" data-too-late>${leaf ? `Auf den Blättern brauchen Nützlinge 2 bis 3 Wochen und sollten 4 Wochen vor der Ernte fertig sein. Hier wäre das der ${fmtShort(addDays(harvest, -LEAF_DEADLINE_DAYS))} gewesen.` : 'Bis zur Ernte bleibt zu wenig Zeit, bis sie wirken.'} Plane sie im nächsten Durchgang früh ein.</p>`;
 }
+
+const checksHTML = cautions => cautions.length ? `<ul class="pest-checks small">${cautions.map(caution => `<li class="warn">! ${caution}</li>`).join('')}</ul>` : '';
 
 /* One line says whether a beneficial makes sense, everything about it is folded. */
 function suggestionHTML(env, finding) {
@@ -679,7 +662,7 @@ function suggestionHTML(env, finding) {
     ${tooLate}
     ${best ? `<div class="pest-species">${speciesName(best.species)}</div>
       <p class="small">${plan.amount ? `Etwa <b>${fmtN(plan.amount, 2)} ${plan.unit}</b> für ${fmtN(area, 1)} m².` : `${amountText(best.species)}.`} ${packText(best.species, plan)}</p>
-      ${best.fit.cautions.length ? `<ul class="pest-checks small">${best.fit.cautions.map(caution => `<li class="warn">! ${caution}</li>`).join('')}</ul>` : ''}
+      ${checksHTML([...importantWarnings(best.warnings).map(({title, text}) => `<span data-user-text>${esc(title)}: ${esc(text)}</span>`), ...best.fit.cautions])}
       <div class="pest-actions">${releaseButton(env, best.species, pest)}${buyControl(env.id, best.species, plan)}</div>
       <details><summary>Anleitung</summary><p class="small">${best.species.use}</p>${best.fit.facts.length ? `<ul class="pest-checks small">${best.fit.facts.map(fact => `<li class="ok">✓ ${fact}</li>`).join('')}</ul>` : ''}${guideHTML(best.species, flowerWeek > 0)}${PEST_INFO[pest].extra ? `<p class="small muted">${PEST_INFO[pest].extra}</p>` : ''}</details>
       ${others.length ? `<details><summary>Weitere Arten · ${others.length}</summary>${otherSpeciesHTML(env, others, pest)}</details>` : ''}`
@@ -708,8 +691,9 @@ function releaseProgress(env, finding) {
   const effect = addDays(first.date.slice(0, 10), beneficial(first.pest.key).days);
   const waiting = ymd() < effect;
   const outcome = releaseOutcome(env, finding, first);
-  const active = activeReleases(env).some(log => log.pest.against === finding.pest);
-  const text = outcome === 1 ? 'Weniger als vor dem Einsatz. Weiter kontrollieren und wie geplant erneuern.'
+  const active = workingReleases(env).some(log => log.pest.against === finding.pest);
+  const text = !active && releaseLoss(env, releases[0]) ? 'Der letzte Einsatz ist durch ein Mittel gestört. Erst nach dem Abstand neu einsetzen.'
+    : outcome === 1 ? 'Weniger als vor dem Einsatz. Weiter kontrollieren und wie geplant erneuern.'
     : outcome === -1 ? 'Mehr als vor dem Einsatz. Nicht abwarten: Schritte oben wiederholen und eine andere Art prüfen.'
     : waiting ? `Wirkung erst ab etwa ${fmtShort(effect)} zu erwarten.`
     : outcome === 0 ? 'Bisher keine Besserung. Menge und Klima prüfen oder eine andere Art wählen.'
@@ -722,10 +706,13 @@ function releaseRow(env, log) {
   const renew = task?.due || addDays(log.date.slice(0, 10), releaseDays(log));
   const last = lastInspection(env);
   const clean = last?.finding?.result === 'none' && last.date > log.date;
-  return `<button class="pest-row" onclick="editLog(get(${esc(JSON.stringify(log.id))}))"><span class="grow1"><b><i>${esc(log.pest.name)}</i></b><span class="small muted">seit ${fmtShort(log.date)} · erneuern ab ${fmtShort(renew)}${clean ? ' · zuletzt nichts gefunden' : ''}</span></span><span aria-hidden="true">›</span></button>`;
+  const loss = releaseLoss(env, log);
+  const status = loss ? `<span class="small st bad" data-release-loss data-user-text>Nach ${esc(loss.name)} am ${fmtShort(loss.day)} wohl nicht mehr wirksam. ${sentence(`Neu einsetzen ab ${fmtShort(loss.from)}`)}</span>`
+    : `<span class="small muted">seit ${fmtShort(log.date)} · erneuern ab ${fmtShort(renew)}${clean ? ' · zuletzt nichts gefunden' : ''}</span>`;
+  return `<button class="pest-row" onclick="editLog(get(${esc(JSON.stringify(log.id))}))"><span class="grow1"><b><i>${esc(log.pest.name)}</i></b>${status}</span><span aria-hidden="true">›</span></button>`;
 }
 
-const releasesHTML = (env, releases) => releases.length ? `<div class="pest-active"><div class="small muted">Im Einsatz</div>${releases.map(log => releaseRow(env, log)).join('')}</div>` : '';
+const releasesHTML = (env, releases) => releases.length ? `<div class="pest-active"><div class="small muted">Eingesetzt</div>${releases.map(log => releaseRow(env, log)).join('')}</div>` : '';
 
 function surePanel(env, finding, open) {
   const progress = releaseProgress(env, finding);
@@ -746,18 +733,11 @@ function suspicionPanel(env, suspicions, open) {
       <p class="small muted">Bis dahin befallene Blätter entfernen und dieses Zelt zuletzt versorgen.</p>`}, open);
 }
 
-/* Sprays that are planned although the buds are already growing. */
-function lateSprayHTML(env) {
-  if (tentConditions(env).flowerWeek < NO_SPRAY_WEEK) return '';
-  return openTasks(env.id, 'pest').filter(task => task.due && plannedTreatment(task)?.method === 'Sprühen').map(task =>
-    `<button class="pest-row pest-alert" data-late-spray data-user-text onclick="editTask(get(${esc(JSON.stringify(task.id))}))"><span class="grow1"><b>${esc(plannedAgent(task))} am ${fmtShort(task.due)} geplant</b><span class="small">Ab Blütewoche ${NO_SPRAY_WEEK} nicht mehr in die Blüten sprühen. <u class="nowrap">Ändern</u></span></span></button>`).join('');
-}
-
 function checkStatusHTML(env) {
   const last = lastInspection(env);
   const due = openTasks(env.id, 'inspect').map(task => task.due).filter(Boolean).sort()[0];
   const today = last?.date.slice(0, 10) === ymd();
-  const next = !due || today && due <= ymd() ? '' : due <= ymd() ? ' Kontrolle ist fällig.' : ` Nächste am ${fmtShort(due).replace(/\.?$/, '.')}`;
+  const next = !due || today && due <= ymd() ? '' : due <= ymd() ? ' Kontrolle ist fällig.' : ` ${sentence(`Nächste am ${fmtShort(due)}`)}`;
   return `<p class="small muted" data-check-status>${last ? `Letzte Kontrolle ${ago(last.date)}${last.finding?.result === 'none' ? ', nichts gefunden' : ''}.` : 'Noch nicht kontrolliert.'}${next}${due ? '' : ` <button class="pest-inline" data-plan-check onclick="${invCall('planInspection', env.id)}">${last ? 'Nächste' : 'Kontrolle'} planen</button>`}</p>`;
 }
 
@@ -797,16 +777,20 @@ const tipsHTML = tips => `<ul class="pest-tips">${tips.map(tip => `<li>${tip}</l
 /* Everything without a deadline: active species, tips for the phase, the free release form and the catalogue. */
 function preventionHTML(env, releases) {
   const stage = preventionStage(env);
-  const active = new Set(activeReleases(env).map(log => log.pest.key));
-  return `<details data-prevention ${foldState(`${env.id}:prevention`, false)}><summary>Nützlinge & Vorbeugen${releases.length ? ` · ${releases.length} im Einsatz` : ''}</summary>${releasesHTML(env, releases)}
+  const active = new Set(workingReleases(env).map(log => log.pest.key));
+  const working = releases.filter(log => active.has(log.pest.key)).length;
+  return `<details data-prevention ${foldState(`${env.id}:prevention`, false)}><summary>Nützlinge & Vorbeugen${working ? ` · ${working} im Einsatz` : ''}</summary>${releasesHTML(env, releases)}
     <div class="lbl">${PREVENTION[stage].l}</div>${tipsHTML(preventionTips(env, stage))}
     ${PREVENTION[stage].species.map(beneficial).map(species => {
       const plan = releasePlan(env, species, '', '');
-      return `<details data-prevent="${species.key}" ${foldState(`${env.id}:prevent:${species.key}`, false)}><summary>${species.kind} gegen ${PEST_INFO[species.pests[0]].l}${active.has(species.key) ? ' <span class="st ok small">✓ im Einsatz</span>' : ''}</summary>
+      const warnings = active.has(species.key) ? [] : importantWarnings(releaseWarnings(env, species)), delay = delayText(warnings);
+      return `<details data-prevent="${species.key}" ${foldState(`${env.id}:prevent:${species.key}`, false)}><summary>${species.kind} gegen ${PEST_INFO[species.pests[0]].l}${active.has(species.key) ? ' <span class="st ok small">✓ im Einsatz</span>' : delay ? ` <span class="st bad small">${delay}</span>` : ''}</summary>
         <div class="pest-species">${speciesName(species)}</div><p class="small">${plan.amount ? `<b>${fmtN(plan.amount, 2)} ${plan.unit}</b>` : amountText(species)} gegen ${pestNames(species.pests)}.</p>
+        ${checksHTML(warnings.map(({title, text}) => `<span data-user-text>${esc(title)}: ${esc(text)}</span>`))}
         <div class="pest-actions">${releaseButton(env, species, '')}${buyControl(env.id, species, plan)}</div></details>`;
     }).join('')}
     ${growingPlants(env.id).length ? `<button class="btn block" data-color="pest" data-release-any onclick="${invCall('editRelease', env.id)}">Nützling eintragen</button>` : ''}
+    <button class="btn block" data-compat-page onclick="${invCall('go', {v: 'compat', id: env.id})}">Kombinationen prüfen</button>
     <button class="btn block" onclick="go({v:'beneficials'})">Alle Schädlinge und Nützlinge</button>
     ${openFindings(env).some(finding => finding.sure && pestHintHidden(env, finding)) ? `<button class="pest-link muted small" data-restore-hints onclick="${invCall('restorePestHints', env.id)}">Ausgeblendeten Vorschlag zeigen</button>` : ''}</details>`;
 }
@@ -834,7 +818,7 @@ function pestCard(env) {
     ${affected.length ? `<p class="small st bad" data-tent-order data-user-text>Befund oder Verdacht in ${affected.map(esc).join(' und ')}. Hier immer zuerst arbeiten, danach dort.</p>` : ''}
     ${panels.map((panel, index) => panel.html(!index)).join('')}
     ${check ? `<button class="btn block" data-color="pest" data-inspect onclick="${invCall('inspectTent', env.id)}">${picsartIcon('inspect', '🔍')} Kontrolle eintragen</button>` : ''}
-    ${lateSprayHTML(env)}
+    ${plannedWarningsHTML(env)}
     ${preventionHTML(env, otherReleases)}</section>`;
 }
 
@@ -871,8 +855,7 @@ function vBeneficials() {
     <div class="h2">Vorbeugen und kontrollieren</div>
     <div class="card">${Object.values(PREVENTION).map(stage => `<details><summary>${stage.l}</summary>${tipsHTML(stage.tips)}${stage.species.length ? `<p class="small"><b>Passende Arten:</b> ${stage.species.map(key => `<i>${beneficial(key).name}</i>`).join(', ')}</p>` : ''}</details>`).join('')}
       <details><summary>So kontrollierst du gründlich</summary>${stepsHTML(INSPECTION_STEPS)}</details></div>
-    <div class="h2">Verträglichkeit mit Mitteln</div>
-    <div class="card"><details><summary>Abstand zwischen Mittel und Nützling</summary>${AGENT_RULES.map(rule => `<p class="small"><b>${rule.l}:</b> ${rule.text}.</p>`).join('')}</details></div>
+    <button class="card pest-summary" onclick="go({v:'compat'})">${picsartIcon('inspect', '🔍')}<span class="grow1">Kombinationen prüfen<span class="small muted">Abstände, Resistenz und was zusammenpasst</span></span><span class="muted" aria-hidden="true">›</span></button>
     <p class="muted small">Nützlinge wirken am besten vorbeugend ab der Anzucht. Viele Mengen stammen aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es wenige Versuche. Die Angabe auf der Packung geht vor. Die Bilder sind Zeichnungen, die Größen stimmen nicht überein.</p></div>`;
 }
 
@@ -918,6 +901,6 @@ function vMildew() {
     <div class="h2">Vorgehen bei Befall</div><div class="card">${Object.values(MILDEW_STEPS).map(stage => `<details><summary>${stage.l}</summary>${stepsHTML(stage.steps)}</details>`).join('')}</div>
     <div class="h2">Mittel im Vergleich</div><div class="card">${MILDEW_TREATMENTS.map(({l, when, text}) => `<div class="pest-guide" data-treatment><b>${l}</b><span class="small st">${when}</span><span class="small">${text}</span></div>`).join('')}</div>
     <div class="h2">Vorbeugen</div><div class="card">${tipsHTML(['Temperatur gleichmäßig halten, auch bei Licht aus möglichst über 21 °C.', 'Luft im Bestand bewegen und dichte Stellen auslichten.', 'Neue Pflanzen vor dem Einzug prüfen und jede Woche kontrollieren.', 'Bei jeder Sorte notieren, wie robust sie ist. Das geht in der Sorten-Bibliothek.'])}${prone.length ? `<p class="small" data-user-text><b>Bei dir anfällig:</b> ${prone.map(esc).join(', ')}</p>` : ''}</div>
-    <div class="h2">Zusammen mit Nützlingen</div><div class="card small"><p>Schwefel schadet Raubmilben bis zu 6 Wochen. Entscheide dich je Zelt für einen Weg.</p><p>Kaliumhydrogencarbonat passt besser. Vor dem Freilassen vollständig trocknen lassen.</p></div>
+    <div class="h2">Zusammen mit Nützlingen</div><div class="card small"><p>Kaliumhydrogencarbonat passt am besten. Vor dem Freilassen vollständig trocknen lassen.</p><p>Nach Schwefel je nach Art bis zu 4 Wochen warten.</p><button class="btn block" onclick="go({v:'compat'})">Kombinationen prüfen</button></div>
     <p class="muted small">Ob ein Mittel in Deutschland für Hanf zugelassen ist, steht auf dem Etikett. Bitte vor dem Kauf prüfen.</p></div>`;
 }
