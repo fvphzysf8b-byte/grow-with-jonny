@@ -3788,6 +3788,13 @@ test('Plan 1.0.70: the strength rises in small steps from the last feed',()=>iso
  await saveFeeds(page,{...planFeed('zwei',1,'e',55),water:{ec:870,rec:1500}});assert.equal(await kind(),null,'Bei hohem Drain-EC nicht erhöhen');assert.equal(await page.locator('[data-drain=raised]').count(),1);
 }));
 
+test('Release 1.0.72: every module is precached under the address the page asks for',async()=>{
+ const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}}),build=appSource.match(/const APP_BUILD=(\d+)/)[1];
+ const modules=[...appSource.matchAll(/<(?:script src|link rel="stylesheet" href)="([^":]+)"/g)].map(match=>match[1]);assert.ok(modules.length>20);
+ for(const module of modules){assert.ok(shell.includes('./'+module),module+' fehlt im Offline-Paket');const version=module.split('?v=')[1];assert.ok(!version||version===build,module+' trägt eine alte Build-Nummer')}
+ assert.equal(new Set(shell.map(file=>file.split('?')[0])).size,shell.length,'Keine Datei doppelt');assert.ok(modules.includes('mixing.js?v='+build)&&modules.includes('mixing.css?v='+build));
+});
+
 test('Flush 1.0.72: the mix follows products, tank and stage of the plan',()=>isolated(async page=>{
  const mix=(extra,stage)=>page.evaluate(([plan,stage])=>{const {items,...rest}=flushMix(plan,stage);return {...rest,items:items.map(item=>`${item.name} ${item.dose}`)}},[mixPlan(extra),stage]);
  const both={tank:40,ec:900,open:false,items:['Bittersalz 4','Athena Core 12']};
