@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -1673,7 +1673,7 @@ test('Anzuchtdome: compact cutting dome stays attached until selected cuttings r
  const state=await page.evaluate(({dome,snapshots})=>{
    const plants=snapshots.map(p=>get(p.id));
    return {where:plants.map(p=>p.envId),phases:plants.map(p=>p.phases),type:plants.map(p=>p.ptype),
-     rooted:plants.map(p=>p.rootedAt??null),today:ymd(),
+     rooted:plants.map(p=>lastLog(p,'domeRooted')?.date.slice(0,10)??null),today:ymd(),
      moves:logsOfEnv(dome).filter(l=>l.acts.includes('domeRooted')),
      origin:logsOfPlant(plants[1].id).some(l=>l.acts.includes('domeCutting'))};
  },{dome,snapshots});
@@ -1696,10 +1696,8 @@ test('Anzuchtdome: controls, multiple destinations and changed selection',()=>is
   go({v:'env',id:'dome'});
  });
  for(const [button,act] of [['Befeuchten','domeMoisten'],['Lüften','domeAir']]){
-  await page.getByRole('button',{name:'Weitere Aktionen'}).click();
-  await page.getByRole('button',{name:new RegExp(button)}).click();
-  assert.ok(await page.locator('.overlay [data-act='+act+']').evaluate(el=>el.classList.contains('on')));
-  await saveSheet(page);
+  await page.locator('.dome-quick').getByRole('button',{name:new RegExp(button)}).click();
+  await page.waitForFunction(act=>all('log').some(l=>l.acts.includes(act)),act);assert.equal(await page.locator('.overlay').count(),0,'Ein Tipp genügt');
   assert.equal(await page.evaluate(act=>all('log').filter(l=>l.envId==='dome'&&l.acts.includes(act)).length,act),1);
  }
  await page.getByRole('button',{name:'Ins Anzuchtzelt umziehen'}).click();
@@ -1711,6 +1709,80 @@ test('Anzuchtdome: controls, multiple destinations and changed selection',()=>is
  await page.getByText('Die Pflanzenauswahl hat sich geändert. Bitte neu öffnen',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>get('dome-seed').envId),'nursery-a');
  assert.equal(await page.evaluate(()=>all('log').filter(l=>l.move).length),0);
+}));
+
+test('Domes: Klimaziele und Licht folgen Bewurzelungstag und Keimung, ohne VPD',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ const targets=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n),out={};
+  await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt',schedule:'18/6',lightOn:'06:00',lightOff:'00:00'},{id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},{id:'seed',type:'env',kind:'dome',name:'Anzuchtdome'},
+   {id:'c1',type:'plant',name:'C1',envId:'cut',phases:{seedling:ymd()}},{id:'s1',type:'plant',name:'S1',envId:'seed',phases:{germination:d(-3)}}]);
+  const pick=c=>[c.l,...c.t,...c.h];
+  for(const day of [1,4,5,8,9,20]){await putFormItems([{...get('c1'),phases:{seedling:d(1-day)}}]);out['T'+day]=pick(climateTarget(get('cut')))}
+  await putFormItems([{id:'c2',type:'plant',name:'C2',envId:'cut',phases:{seedling:ymd()}}]);out.jung=pick(climateTarget(get('cut')));
+  out.samen=pick(climateTarget(get('seed')));out.samenLicht=domeCare(get('seed')).light;
+  await putFormItems([{...get('s1'),phases:{germination:d(-3),seedling:ymd()}}]);out.keimling=pick(climateTarget(get('seed')));out.gestern=pick(climateTarget(get('seed'),d(-1)));
+  out.ok=climateCheck(24,90,climateTarget(get('cut')));return out});
+ const fresh=['Stecklinge Tag 1–4',22,26,85,95],rooting=['Stecklinge Tag 5–8',22,26,75,85],weaning=['Stecklinge ab Tag 9',22,26,60,75];
+ assert.deepEqual([targets.T1,targets.T4,targets.T5,targets.T8,targets.T9,targets.T20],[fresh,fresh,rooting,rooting,weaning,weaning]);
+ assert.deepEqual(targets.jung,fresh,'Jüngster Steckling bestimmt das Ziel');
+ assert.deepEqual(targets.samen,['Samen',22,28,70,80]);assert.match(targets.samenLicht,/Noch keins/);
+ assert.deepEqual(targets.keimling,['Keimlinge',22,26,65,80]);assert.deepEqual(targets.gestern,targets.samen,'Vergangene Messung nutzt das damalige Ziel');
+ await page.evaluate(async()=>{await putFormItems([{id:'k1',type:'log',envId:'cut',date:nowLocal(),acts:['env'],env:{temp:24,rh:90},photos:[]}]);go({v:'env',id:'cut',tab:'plants'})});
+ const card=await page.locator('.dome-climate').innerText();assert.match(card,/90 %/);assert.match(card,/85–95 %/);assert.match(card,/Ab Tag 1 schwach/);assert.doesNotMatch(card,/VPD|PPFD|zu hoch/);
+ await page.getByRole('button',{name:'Verlauf',exact:true}).click();assert.doesNotMatch(await page.locator('.chart-view').innerText(),/VPD/);
+}));
+test('Domes: Menüs passen zum Dome, Phasendaten bleiben, vorgewachsene Pflanzen können umziehen',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt'},{id:'seed',type:'env',kind:'dome',name:'Anzuchtdome'},
+  {id:'s1',type:'plant',name:'S1',envId:'seed',phases:{germination:addDays(ymd(),-12),seedling:addDays(ymd(),-9),veg:addDays(ymd(),-1)}},
+  {id:'t1',type:'task',title:'Haube wischen',envId:'seed',due:ymd(),done:false}]);go({v:'env',id:'seed',tab:'plants'})});
+ assert.match(await page.locator('.dome-view').innerText(),/Haube wischen/,'Erinnerung steht auf der Dome-Seite');
+ assert.match(await page.locator('#app').innerText(),/1\s*gekeimt/);
+ await page.getByRole('button',{name:'Weitere Aktionen'}).click();
+ const menu=await page.locator('.dlgbg').innerText();assert.match(menu,/Befeuchten/);assert.doesNotMatch(menu,/Düngen|Ernten|Licht|Phase|Beschneiden/);
+ await page.keyboard.press('Escape');await page.locator('.dlgbg').waitFor({state:'detached'});
+ await page.evaluate(()=>editLog({acts:['env'],envId:'seed'}));assert.equal(await page.locator('.overlay [data-act=phase],.overlay [data-act=feed]').count(),0);await page.locator('.overlay [data-x]').click();
+ await page.getByRole('button',{name:'Ins Anzuchtzelt umziehen',exact:true}).click();await page.locator('.overlay [name=plant]').check();
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-2)));await saveSheet(page);
+ const moved=await page.evaluate(()=>({env:get('s1').envId,phases:get('s1').phases,date:all('log').find(l=>l.move)?.date.slice(0,10),want:[addDays(ymd(),-12),addDays(ymd(),-9),addDays(ymd(),-1),addDays(ymd(),-2)]}));
+ assert.equal(moved.env,'nur');assert.deepEqual([moved.phases.germination,moved.phases.seedling,moved.phases.veg,moved.date],moved.want);
+}));
+test('Domes: eigene Symbole, Farbe des Anzuchtzelts und Lichtmarker für Stecklinge',()=>isolated(async page=>{
+ const state=await page.evaluate(async()=>{await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt',schedule:'18/6',lightOn:'06:00',lightOff:'00:00'},{id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},{id:'seed',type:'env',kind:'dome',name:'Anzuchtdome'},
+   {id:'c1',type:'plant',name:'C1',envId:'cut',phases:{seedling:addDays(ymd(),-2)}},{id:'s1',type:'plant',name:'S1',envId:'seed',phases:{germination:addDays(ymd(),-2)}},{id:'v1',type:'plant',name:'V1',envId:'nur',phases:{veg:addDays(ymd(),-2)}}]);
+  return {icons:['nur','cut','seed'].map(id=>envIcon(get(id))),tone:envTone(get('cut'))===envTone(get('nur')),light:plantsAtLightingDate(get('nur'),nowLocal()).sort()}});
+ assert.deepEqual(state.icons,['⛺','🌱','🫘']);assert.equal(state.tone,true);assert.deepEqual(state.light,['c1','v1'],'Stecklinge unter der Zeltlampe zählen mit, Samendome nicht');
+}));
+test('Bestellliste und Lager: Mengen umrechnen, keine Doppeleinträge, Gruppen und Suche',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{const c=n=>new Date(Date.now()-n*1000).toISOString();await putFormItems([
+  {id:'core',type:'stockProduct',name:'Core',unit:'g',minStock:500,created:c(9)},{id:'coco',type:'stockProduct',name:'Coco',unit:'L',created:c(9)},{id:'alt',type:'stockProduct',name:'Alt',unit:'L',archived:true,created:c(9)},
+  {id:'m1',type:'stockMove',productId:'core',amount:800,unit:'g',place:'',reason:'in',created:c(9)},
+  {id:'b1',type:'shopping',name:' core',quantity:1,unit:'kg',bought:true,created:c(8)},{id:'b2',type:'shopping',name:'Coco',productId:'coco',quantity:2,unit:'Säcke',bought:true,created:c(7)},
+  {id:'b3',type:'shopping',name:'Reiniger',quantity:1,unit:'Kanister',bought:true,archived:true,created:c(6)},{id:'b4',type:'shopping',name:'Core',productId:'core',quantity:1,unit:'kg',created:c(5)}]);go({v:'inventory'})});
+ const amount=page.locator('.overlay [name=amount]');
+ await page.evaluate(()=>receivePurchase('b1'));assert.equal(await page.locator('.overlay [name=product]').inputValue(),'core');assert.equal(await amount.inputValue(),'1000');
+ await page.locator('.overlay [name=product]').selectOption('');assert.equal(await amount.inputValue(),'1');await page.locator('.overlay [name=product]').selectOption('core');await amount.fill('950');
+ await page.locator('.overlay [name=product]').selectOption('');assert.equal(await amount.inputValue(),'950','Eigene Eingabe bleibt stehen');await page.locator('.overlay [data-x]').click();
+ await page.locator('[data-buy-group=bought] summary').click();await page.locator('[data-buy-id=b2] [data-receive]').click();
+ assert.equal(await amount.inputValue(),'','Säcke werden nicht in Liter geraten');assert.match(await page.locator('[data-receive-unit]').innerText(),/Von „Säcke“ kann die App nicht/);
+ await amount.fill('100');await saveSheet(page);assert.equal(await page.evaluate(()=>stockBalance('coco')),100);
+ assert.equal(await page.locator('[data-buy-group=bought]').evaluate(el=>el.open),true,'Gruppe bleibt nach dem Buchen offen');
+ await page.locator('[data-inventory-search]').fill('kanister');await page.locator('[data-buy-group=archived] [data-buy-id=b3]').waitFor();assert.equal(await page.locator('[data-buy-group=archived] summary').innerText(),'Archiv · 1');assert.equal(await page.locator('[data-buy-group=bought]').count(),0);
+ await page.getByRole('button',{name:'Wiederherstellen',exact:true}).click();await page.waitForFunction(()=>!get('b3').archived);assert.deepEqual(await page.evaluate(()=>[get('b3').archived,openBuyItems().map(x=>x.id)]),[false,['b4']]);
+ assert.match(await page.evaluate(()=>shoppingText(shopGroups(openBuyItems()))),/fehlen für 1 Position$/);
+ await page.evaluate(()=>inventoryTab('stock'));const core=page.locator('[data-product-id=core]');await core.locator('[data-stock-listed]').waitFor();
+ await core.locator('[data-stock-list]').click();assert.equal(await page.locator('.overlay [name=quantity]').inputValue(),'1');await saveSheet(page);assert.equal(await page.evaluate(()=>openBuyItems().length),1,'Vorhandener Einkauf wird geöffnet, nicht verdoppelt');
+ await page.evaluate(()=>{R.stockArchived=true;render()});assert.doesNotMatch(await page.locator('[data-product-id=alt]').evaluate(el=>el.textContent),/Bestand korrigieren/);
+ assert.equal(await page.evaluate(()=>{const n=stack.length;openReorderList();return stack.length-n}),0,'Kein zusätzlicher Zurück-Schritt');
+}));
+test('Formulare: unlesbare Zahl löscht keinen gespeicherten Wert, Sorten zählen ohne Groß/Klein',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await putFormItems([{id:'core',type:'stockProduct',name:'Core',unit:'g',minStock:500}]);go({v:'inventory',tab:'stock'});editStockProduct('core')});
+ const min=page.locator('.overlay [name=minStock]');await min.fill('');await min.pressSequentially('5e');await page.locator('.overlay [data-s]').click();
+ await page.getByText(/Bitte eine gültige Zahl eintragen: Mindestbestand/).waitFor();assert.equal(await page.evaluate(()=>get('core').minStock),500);
+ await min.fill('');await saveSheet(page);assert.equal(await page.evaluate(()=>get('core').minStock),null,'Bewusst geleert bleibt möglich');
+ const list=await page.evaluate(async()=>{await putFormItems([{id:'x1',type:'plant',name:'A',strain:'WB',archived:true,phases:{done:ymd()}},{id:'x2',type:'plant',name:'B',strain:'wb ',archived:true,phases:{done:ymd()}},{id:'h',type:'log',date:nowLocal(),plantIds:['x1','x2'],acts:['harvest','phase'],phase:'curing',harvest:{dry:100,n:2},photos:[]}]);return strainYield(['x1','x2'].map(get)).map(([k,v])=>[k,v.n,v.g])});
+ assert.deepEqual(list,[['WB',2,100]]);
 }));
 
 test('Code-Prüfung 09.12: Bearbeiten erhält alte Plan-/Phasendaten, Löschen fragt nach, Licht-Erinnerung und Pflanzenreste',()=>isolated(async page=>{
@@ -2222,7 +2294,7 @@ test('Lager 13.12: Mindestbestand schlägt Nachkaufen vor, verknüpft den Einkau
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-stock-reminder]').count(),1);
  await page.locator('[data-stock-reminder] .grow1').click();assert.deepEqual(await page.evaluate(()=>[R.v,R.tab,R.lowOnly]),['inventory','stock',true]);
  await page.locator('[data-reorder]').click();
- assert.deepEqual(await page.evaluate(()=>['name','quantity','unit'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Enzyme','100','ml']);
+ assert.deepEqual(await page.evaluate(()=>['name','quantity','unit'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Enzyme','1800','ml'],'Dreifacher Mindestbestand');
  await saveSheet(page);
  const buy=await page.evaluate(()=>openBuyItems()[0]);assert.equal(buy.productId,'stock');
  assert.equal(await page.evaluate(()=>stockReorder().length),0);assert.ok(await page.locator('[data-stock-listed]').isVisible());assert.equal(await page.locator('[data-reorder]').count(),0);
