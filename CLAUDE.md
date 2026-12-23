@@ -358,10 +358,17 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzer wählte „Paket 1 aber mit Vorbeugetipps, Mehltau extra“ (`beneficials.js`, `beneficials.css`, Quellen in `docs/nuetzlinge.md`). Nicht gewählt: Vorbeugeplan als zuordenbare Vorlage und Auszählung der Klebetafeln.
 - Schädlingskontrollen speichern einen Befund am Log (`finding:{result:'none'|'suspect'|'sure',pests,level}`). Abhaken einer Kontroll-Erinnerung fragt „Nichts gefunden“ oder „Befund eintragen“. Ältere Problem-Einträge mit Schädlingsnamen zählen als Verdacht; bestehende Einträge nicht umschreiben.
 - Offene Befunde werden aus den Einträgen der Pflanzen im Zelt berechnet und laufen nach 21 Tagen ab. „Nichts gefunden“ schließt sie nur für die kontrollierten Pflanzen, ein neuer Befund ersetzt ältere Vermutungen.
-- Nützlinge nur bei bestätigtem Befund vorschlagen, bei Verdacht erst „Befund bestätigen“. Klima (Ø 7 Tage), Lichtstunden, Zeltgröße und Blütewoche prüfen. Bestellung, Einsatz und Erinnerungen erst nach „Sichern“; „Ausblenden“ gilt 14 Tage (`roomHint`). Nützlinge gehören nicht in den Lagerbestand.
+- Nützlinge nur bei bestätigtem Befund vorschlagen, bei Verdacht erst „Jetzt bestimmen“. Klima (Ø 7 Tage), Lichtstunden, Zeltgröße und Blütewoche prüfen. Bestellung, Einsatz und Erinnerungen erst nach „Sichern“; „Ausblenden“ gilt 14 Tage (`roomHint`). Nützlinge gehören nicht in den Lagerbestand.
 - Ein Einsatz ist ein Abwehrmittel-Eintrag mit `pest.key` und `pest.against`. „Erneut einsetzen“ ist eine Erinnerung mit `beneficial`, die beim Abhaken das Einsatz-Formular öffnet. „Abwehrmittel wie zuletzt“ wiederholt nie einen Nützling.
 - Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Fehlende Daten (Knoblauchsud, Purolyte) als fehlend benennen.
 - Mehltau ist ein Pilz und führt nie zu Nützlingen: eigene Seite und Schritte je Phase. Ab Blütewoche 4 nicht mehr in die Blüten sprühen. An der Sorte lässt sich „Robust/Anfällig“ vermerken (`strain.mildew`).
+- Ausgebaut mit 1.0.69 (Nutzer: „noch detaillierter ausarbeiten und optimieren“). Daten und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. `assets/pests/*.svg` sind eigene Zeichnungen zum Bestimmen, keine Symbole, und gehören in den Offline-Shell.
+- Bestimmen: Stehen mehrere Schädlinge im Verdacht, vergleicht das Formular sie mit Bild und Prüftipp. Andere Schädlinge und die Suche nach Anzeichen (`PEST_SIGNS`) sind eingeklappt. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
+- Am Zelt steht nur der nächste Schritt mit **einem** Knopf (Nutzer wählte „Kürzer und klarer“): Verdacht → „Jetzt bestimmen“, bestätigter Befund → „Jetzt tun“ und „Kontrolle eintragen“, ohne Befund → „Kontrolle eintragen“. Bestätigte Befunde stehen vor Verdacht, nur der erste Block ist offen.
+- Alles Weitere ist eingeklappt: Vorschlag samt Begründung, laufende vorbeugende Einsätze, Vorbeugetipps, „Nützling eintragen“ und der Katalog. Sofortschritte kurz halten, am Handy höchstens zwei Zeilen.
+- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung. Danach steht am Zelt „Für Nützlinge ist es jetzt zu spät“, „Trotzdem möglich“ sperrt nichts.
+- Vorbeugend ein Tütchen je Pflanze (4 Wochen), bei Befall Tiere pro m². Nach einem Einsatz vergleicht die App die Stärke vor dem Einsatz mit der letzten Kontrolle.
+- Ab Blütewoche 4 weist die App auf geplante Spritzungen hin. Erinnerungen ändert nur der Nutzer.
 - Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
 
 ## Wissen (23.12.2026)
