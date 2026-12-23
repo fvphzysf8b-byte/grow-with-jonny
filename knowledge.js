@@ -74,7 +74,7 @@ function fertilizerArticle() {
     <div class="h2">Einordnung</div><div class="card">${knowledgeList([
     '<b>Dünger ist nicht der große Kostenblock.</b> Eine 720-W-Lampe braucht in 60 Tagen Blüte etwa 520 kWh. Bei 33 Cent sind das rund 170 €.',
     '<b>Wichtiger ist der Drain-EC.</b> Liegt er 500 bis 1500 über der Gabe, die Stärke am Zelt um 10 % senken. Liegt er mehr als 1500 darüber, spülen, wie es im Düngeplan steht.',
-    '<b>Nach jeder Umstellung mit 85 % starten.</b> Die Stärke am Zelt ändert alle Pulver gemeinsam. Das pH-Minus nicht mitkürzen, sondern nach Messung zugeben.',
+    `<b>Nach einer Umstellung vorsichtig anfangen.</b> Höchstens ${CHANGEOVER_PCT} % und nur so stark, dass der EC etwa ${EC_STEP} über der letzten Gabe liegt. Die Stärke am Zelt ändert alle Pulver gemeinsam. Das pH-Minus nicht mitkürzen, sondern nach Messung zugeben.`,
     '<b>Neue Mengen zuerst an zwei bis drei Pflanzen testen.</b> Die Rezepte mit Peters und Hakaphos sind gerechnet, nicht erprobt.',
   ])}</div>
 

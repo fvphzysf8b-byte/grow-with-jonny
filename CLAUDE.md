@@ -367,9 +367,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Bestimmen: Stehen mehrere Schädlinge im Verdacht, vergleicht das Formular sie mit Bild und Prüftipp. Andere Schädlinge und die Suche nach Anzeichen (`PEST_SIGNS`) sind eingeklappt. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
 - Am Zelt steht nur der nächste Schritt mit **einem** Knopf (Nutzer wählte „Kürzer und klarer“): Verdacht → „Jetzt bestimmen“, bestätigter Befund → „Jetzt tun“ und „Kontrolle eintragen“, ohne Befund → „Kontrolle eintragen“. Bestätigte Befunde stehen vor Verdacht, nur der erste Block ist offen.
 - Alles Weitere ist eingeklappt: Vorschlag samt Begründung, laufende vorbeugende Einsätze, Vorbeugetipps, „Nützling eintragen“ und der Katalog. Sofortschritte kurz halten, am Handy höchstens zwei Zeilen.
-- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung. Danach steht am Zelt „Für Nützlinge ist es jetzt zu spät“, „Trotzdem möglich“ sperrt nichts.
+- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung plus eine Woche. Danach steht am Zelt „Für Nützlinge ist es jetzt zu spät“, „Trotzdem möglich“ sperrt nichts.
 - Vorbeugend ein Tütchen je Pflanze (4 Wochen), bei Befall Tiere pro m². Nach einem Einsatz vergleicht die App die Stärke vor dem Einsatz mit der letzten Kontrolle.
 - Ab Blütewoche 4 weist die App auf geplante Spritzungen hin. Erinnerungen ändert nur der Nutzer.
+- „Jetzt bestimmen“ beantwortet den Verdacht für alle betroffenen Pflanzen (`finding.checked`), auch wenn nur einzelne als befallen gewählt werden. Kontrollen einzelner Pflanzen schließen einen Befund Pflanze für Pflanze.
 - Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
 
 ## Wissen (23.12.2026)
@@ -388,3 +389,6 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die Spülmenge ist geschätzt und steht als Spanne da. Entscheidend ist der gemessene Drain-EC.
 - Sanfter Einstieg (`planPace`): nach einer Umstellung höchstens 85 % und nur etwa 100 µS/cm über der letzten Gabe, größere Sprünge findet der Nutzer zu hoch. Nach zwei Gaben mit dieser Stärke schlägt das Zelt den nächsten Schritt vor (höchstens 150 mehr), ab 85 % entscheidet der Nutzer. Kein Vorschlag zum Erhöhen bei hohem Drain-EC, nach eigenem Absenken oder wo der Plan selbst schwächer wird.
 - Plan, Stufe und Stärke stellt nur der Nutzer ein, die App schlägt höchstens vor.
+
+## Pflanzenauswahl im Eintrag (23.12.2026)
+- Ab sieben Pflanzen zeigt ein neuer Eintrag nur „Alle N Pflanzen · Auswahl ändern“, solange alle gewählt sind. Bei einem Befund steht die Auswahl immer offen. In Kontrollen kommt erst der Befund, dann die Pflanzen.

@@ -20,7 +20,7 @@ Vorbeugend gilt für californicus, swirskii und cucumeris ein Tütchen je Pflanz
 
 ## Zeitpunkt vor der Ernte
 
-Koppert nennt für Cannabis bei den meisten Produkten 2 bis 4 Wochen vor der Ernte als Grenze: 4 Wochen für Florfliegen, Schlupfwespen und Raubwanzen, spätestens Blütewoche 4 für Phytoseiulus persimilis, Tütchen vor Blütewoche 2. Spätere Einsätze gelten dort nur noch als Schadensbegrenzung. Die App rechnet auf den Blättern einheitlich mit 28 Tagen vor dem Blüteziel. Im Substrat zählt nur, ob die Art bis zur Ernte noch wirken kann.
+Koppert nennt für Cannabis bei den meisten Produkten 2 bis 4 Wochen vor der Ernte als Grenze: 4 Wochen für Florfliegen, Schlupfwespen und Raubwanzen, spätestens Blütewoche 4 für Phytoseiulus persimilis, Tütchen vor Blütewoche 2. Spätere Einsätze gelten dort nur noch als Schadensbegrenzung. Die App rechnet auf den Blättern einheitlich mit 28 Tagen vor dem Blüteziel. Im Substrat zählt, ob die Art bis zur Ernte noch wirken kann: Wirkzeit plus eine Woche Nutzen. Kurz vor der Ernte bleiben so gegen Trauermücken nur noch SF-Nematoden.
 
 ## Bestimmen
 
@@ -32,7 +32,7 @@ Die Anzeichen in `PEST_SIGNS` ordnen die Schädlinge: Der erste ist typisch und 
 - Wirkung ab 3 Wochen bei californicus, swirskii, cucumeris, Stratiolaelaps und Encarsia. Für die übrigen Arten nennen die Quellen Zeiträume.
 - Reihenfolge der Schädlinge je Anzeichen, Kontrolle alle 3 Tage nach einem Befund, Hinweis auf Salz ab dem 1,5-fachen EC im Runoff.
 - 21 Tage Gültigkeit eines Befunds, 42 Tage Rückblick beim Vergleich vor und nach einem Einsatz, 60 Tage Rückblick auf den letzten Durchgang im leeren Zelt, 28 Tage für Klebetafeln.
-- Eine einheitliche Grenze von 28 Tagen für alle Arten auf den Blättern und keine Grenze außer der Wirkungszeit im Substrat.
+- Eine einheitliche Grenze von 28 Tagen für alle Arten auf den Blättern und im Substrat die Wirkungszeit plus 7 Tage (`SOIL_USE_DAYS`).
 - Keine Spritzung in die Blüten ab Blütewoche 4 und mehr als 5 °C Unterschied zwischen Licht an und aus als Hinweis bei Mehltau.
 - Eine Woche Abstand bei Knoblauchsud und Purolyte. Zu beiden Mitteln wurden keine verlässlichen Verträglichkeitsdaten gefunden.
 - Der Schwefelabstand von 1 bis 6 Wochen stammt aus einer schlecht lesbaren Tabelle. Die App rechnet mit dem längeren Wert.

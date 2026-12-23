@@ -6,6 +6,8 @@ const FINDING_SNOOZE_DAYS = 14;
 const CLIMATE_AVERAGE_DAYS = 7;
 /* Releases on leaves should be finished this long before the harvest. */
 const LEAF_DEADLINE_DAYS = 28;
+/* In the substrate a release should work at least this long before the harvest. */
+const SOIL_USE_DAYS = 7;
 /* From this week on nothing is sprayed into the buds. */
 const NO_SPRAY_WEEK = 4;
 /* From this week on the plants are prepared for the harvest. */
@@ -45,7 +47,8 @@ function currentTentLogs(env) {
 }
 
 /* Open findings, one per pest. "Nothing found" closes older findings on the checked plants;
-   a new finding also replaces older suspicions there. */
+   a new finding also replaces older suspicions there. "checked" names all plants of an identified suspicion,
+   because the entry itself only lists the affected ones. */
 function openFindings(env) {
   const plants = plantsIn(env.id).map(plant => plant.id);
   if (!plants.length) return [];
@@ -57,15 +60,14 @@ function openFindings(env) {
     if (log.date.slice(0, 10) < since) break;
     const finding = findingOf(log);
     if (!finding) continue;
-    const ids = affected(log);
-    const closed = later.some(check => (check.result === 'none' || finding.result === 'suspect') && ids.every(id => check.ids.has(id)));
-    if (!closed) for (const pest of (finding.pests || []).filter(key => PEST_INFO[key])) {
+    const ids = affected(log).filter(id => !later.some(check => (check.result === 'none' || finding.result === 'suspect') && check.ids.has(id)));
+    if (ids.length) for (const pest of (finding.pests || []).filter(key => PEST_INFO[key])) {
       const known = open.get(pest);
       if (!known || !known.sure && finding.result === 'sure') {
         open.set(pest, {pest, sure: finding.result === 'sure', level: finding.level || '', at: log.date, date: log.date.slice(0, 10), logId: log.id, ids});
       }
     }
-    if (log.finding) later.push({result: finding.result, ids: new Set(ids)});
+    if (log.finding) later.push({result: finding.result, ids: new Set([...affected(log), ...(finding.checked || [])])});
   }
   return [...open.values()].sort((a, b) => b.sure - a.sure);
 }
@@ -107,8 +109,8 @@ const growingPlants = envId => plantsIn(envId).filter(plant => !['drying', 'curi
 /* Earliest expected harvest. Empty without plants in flower. */
 const expectedHarvest = env => plantsIn(env.id).map(plant => flowerTarget(plant)?.date).filter(Boolean).sort()[0] || '';
 
-/* Leaves have to be clean again before the harvest. In the substrate only the time until it works counts. */
-const lastUsefulDay = (species, harvest) => harvest && addDays(harvest, -(species.soil ? species.days : LEAF_DEADLINE_DAYS));
+/* Leaves have to be clean again before the harvest. In the substrate the time until it works counts, plus a week of use. */
+const lastUsefulDay = (species, harvest) => harvest && addDays(harvest, -(species.soil ? species.days + SOIL_USE_DAYS : LEAF_DEADLINE_DAYS));
 
 function tentConditions(env) {
   const flowering = plantsIn(env.id).map(plant => ageAt(plant)).filter(age => age.ph.k === 'flower');
@@ -350,6 +352,8 @@ function findingSection(finding) {
     <details class="pest-help"><summary>So kontrollierst du gründlich</summary>${stepsHTML(INSPECTION_STEPS)}</details>`;
 }
 
+const findsPest = sheet => ['suspect', 'sure'].includes(readFinding(sheet)?.result);
+
 /* The plant selection of a check means different things with and without a finding. */
 function plantsLabel(sheet) {
   if (!$('[data-sec=inspect].on', sheet)) return 'Pflanzen';
@@ -357,7 +361,7 @@ function plantsLabel(sheet) {
   return !result || result === 'none' ? 'Kontrollierte Pflanzen' : 'Befallene Pflanzen (nur diese auswählen)';
 }
 
-function bindFinding(sheet) {
+function bindFinding(sheet, onChange) {
   const section = $('[data-sec=inspect]', sheet);
   const single = name => $$(`[data-finding-${name}]`, section).forEach(button => button.onclick = () => {
     const on = !button.classList.contains('on');
@@ -374,6 +378,7 @@ function bindFinding(sheet) {
     const label = $('[data-plants-label]', sheet);
     if (label) label.textContent = plantsLabel(sheet);
     showTakenPests(sheet);
+    onChange?.();
   };
   single('result');
   single('level');
@@ -384,14 +389,14 @@ function bindFinding(sheet) {
   draw();
 }
 
-function readFinding(sheet) {
+function readFinding(sheet, checked) {
   const chosen = name => $(`[data-finding-${name}].on`, sheet)?.dataset['finding' + name[0].toUpperCase() + name.slice(1)];
   const result = chosen('result');
   if (!result) return null;
   if (result === 'none') return {result};
   const pests = $$('[data-finding-pest].on', sheet).map(button => button.dataset.findingPest);
   const level = result === 'sure' && chosen('level');
-  return {result, pests, ...(level ? {level} : {})};
+  return {result, pests, ...(level ? {level} : {}), ...(checked?.length ? {checked} : {})};
 }
 
 /* An empty string means the finding can be saved. */
@@ -415,8 +420,11 @@ function editInspection(seed, task) {
   })});
 }
 
+const NO_PLANTS_TO_CHECK = 'Keine wachsenden Pflanzen in diesem Zelt. Du kannst die Erinnerung ändern oder löschen.';
+
 /* Completing the reminder books the check. Without a result nothing is saved. */
 async function completeInspection(task) {
+  if (!growingPlants(task.envId).length) return toast(NO_PLANTS_TO_CHECK);
   const choice = await askFinding();
   const current = get(task.id);
   if (!choice || !current || current.done) return;
@@ -450,7 +458,7 @@ async function inspectTent(envId) {
 
 /* One suspect is preselected, several are compared in the form. */
 function confirmFinding(envId, suspects, plantIds) {
-  return editInspection({envId, plantIds, finding: {result: 'sure', pests: suspects.length === 1 ? suspects : [], suspects}}, dueInspection(envId));
+  return editInspection({envId, plantIds, finding: {result: 'sure', pests: suspects.length === 1 ? suspects : [], suspects, checked: plantIds}}, dueInspection(envId));
 }
 
 /* A dated reminder for the next check, saved only from the form. */
