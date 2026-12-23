@@ -377,3 +377,12 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter **plus Eisenchelat** ersetzen. Core enthält Eisen und Spurenelemente, Kalksalpeter nicht; diesen Hinweis nie weglassen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
 - Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
 - Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.
+
+## Mischanleitung und Drain-EC (23.12.2026)
+- Nutzerwunsch: „Anleitung zum mischen in die App einfügen“ und die Kurskorrektur (hoher Drain-EC, Umstellung auf den Plan) in die App einarbeiten. Alles in `mixing.js`/`mixing.css`, Quellen und Rechenweg in `docs/mischanleitung.md`.
+- Schritte, Gramm und Ziel-EC kommen aus dem Düngeplan samt Stärke des Zelts, nie eigene Mengen in der Anleitung pflegen. Reihenfolge: Wasser, pH-Minus bis etwa pH 6, Grunddünger, Bittersalz, Calcium (Core/Kalksalpeter) zuletzt, auffüllen, EC, Zusätze, pH. Häkchen liegen nur auf dem Gerät und gelten 12 Stunden.
+- Drain-EC gegen den EC der letzten normalen Gabe: 500–1500 darüber „etwas hoch“, mehr als 1500 „spülen“ (Richtwerte aus den Plänen, `DRAIN_RAISED`, `DRAIN_FLUSH`). Nur Einträge der letzten 14 Tage, Umtopfen setzt zurück, bei Umzug folgt der Wert der Pflanze.
+- Am Zelt steht nur der nächste Schritt mit höchstens **einem** Knopf (`drainBox`). Ist Spülen nötig, rücken die Planmengen als „Nach dem Spülen laut Plan“ in den Hintergrund und der Knopf „Mischanleitung“ entfällt. Auf der Übersichtskarte nur „Spülen nötig“.
+- Spülen ist ein Dünge-Eintrag mit `mixName` „Spülmischung“ (4 g Bittersalz, 12 g Core auf 40 L), ohne Planstufe und unabhängig vom Prozentregler. „Wie zuletzt“ wiederholt nie eine Spülung. Solange gespült werden muss, öffnet eine Dünge-Erinnerung das Formular mit dem Hinweis, statt die normale Gabe still zu buchen.
+- Die Spülmenge ist geschätzt und steht als Spanne da. Entscheidend ist der gemessene Drain-EC.
+- „Plan wählen“ bietet die Stärke 85 % für die erste Woche nach einer Umstellung an. Plan und Stärke stellt nur der Nutzer ein.

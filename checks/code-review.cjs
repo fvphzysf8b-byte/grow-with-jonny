@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','storage.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -3602,9 +3602,10 @@ test('Beneficials 1.0.69: checks can be planned, clean tents come first and earl
 test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
  const before=await page.evaluate(()=>all('log').length+plans().length);
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
- assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
- for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Düngervergleich','Düngervergleich']]){
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
+ for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
+  if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4 g Bittersalz und 12 g Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
   if(name!=='Düngervergleich')await page.evaluate(()=>back());
  }
  assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter \+ Eisen[\s\S]*Empfehlung[\s\S]*2,80 €/);
@@ -3618,6 +3619,80 @@ test('Knowledge: articles are reachable, link to existing pages and stay read-on
  await page.evaluate(()=>go({v:'plans'}));await page.locator('.lrow').filter({hasText:'Düngervergleich'}).click();assert.equal(await page.locator('[data-article]').getAttribute('data-article'),'duengervergleich');
  await page.evaluate(()=>go({v:'knowledge',id:'gibt-es-nicht'}));assert.equal(await page.locator('h1').innerText(),'Wissen');
  assert.equal(await page.evaluate(()=>all('log').length+plans().length),before+1);
+}));
+
+/* Plan wie in der App: Mengen je 40 L, Core als Calciumdünger zuletzt, eine Phase ohne Bittersalz. */
+const mixPlan=(extra={})=>({id:'mp',type:'plan',name:'Peters <Test>',tank:40,baseEc:500,products:['Blossom Booster','Grow Mix','Athena Core','Bittersalz'],stages:[{key:'v',name:'Normale Vegetation',phases:['veg'],from:3,amounts:{'Blossom Booster':[5,5],'Grow Mix':[11,11],'Athena Core':[15,15],Bittersalz:[8,8]},ec:[1300,1450],ph:[5.8,6]},{key:'f',name:'Blüte',phases:['flower'],amounts:{'Blossom Booster':[8,8],'Grow Mix':[10,12],'Athena Core':[18,18]},ec:[1500,1650],ph:[5.8,6]}],steps:['Tank mit etwa 32–35 L Wasser befüllen.','Den größten Teil des pH-Minus zugeben, bis etwa pH 6.','Blossom Booster und Grow Mix zusammen lösen.','Bittersalz lösen.','Athena Core zuletzt lösen, je 40 L Tank.','Auf genau 40 L auffüllen, Gesamt-EC messen.','Zusätze aus Zusatzplänen zugeben.','pH einstellen.'],rules:['Regel <1>'],...extra});
+const feedLog=(id,days,water,extra={})=>({id,type:'log',envId:'a',plantIds:['plant'],days,acts:['water','feed'],water,nutrients:[{name:'Grow Mix',dose:40,unit:'%'}],mixName:'Peters Bloom',photos:[],...extra});
+const saveFeeds=(page,...logs)=>page.evaluate(async logs=>{await putFormItems(logs.map(({days,...log})=>({...log,date:addDays(ymd(),-days)+'T00:0'+(log.minute||1)})));render()},logs);
+const drainOf=(page,id='a')=>page.evaluate(id=>drainState(get(id))?.state??null,id);
+
+test('Mixing 1.0.70: the guide shows the plan amounts for strength, liters and stage',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.evaluate(async plan=>{await putFormItems([plan,{id:'enz',type:'addon',name:'Enzyme',interval:7,options:[{name:'CANNAZYM',dose:5},{name:'PowerZyme',dose:2}]},{...get('a'),planId:'mp',planPct:85}]);go({v:'env',id:'a',tab:'plants'})},mixPlan());
+ const guide=page.locator('.overlay').last(),steps=()=>guide.locator('[data-mix-step]').allInnerTexts(),plain=text=>text.replace(/\s+/g,' ').trim();
+ await page.locator('[data-mixing]').click();
+ let list=(await steps()).map(plain);assert.equal(list.length,7,'Ohne fälligen Zusatz entfällt sein Schritt');
+ assert.match(list[2],/4,3 g Blossom Booster 9,4 g Grow Mix/);assert.match(list[3],/6,8 g Bittersalz/);assert.match(list[4],/12,8 g Athena Core/);assert.match(list[1],/nie umgekehrt/);
+ assert.match(list[5],/Ziel-EC 1\.180–1\.310 µS/);assert.match(plain(await guide.locator('[data-mix-lead]').innerText()),/Zelt A · Normale Vegetation · Stärke 85 %/);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await guide.locator('[data-mix-step="1"]').click();await guide.locator('[data-x]').click();await page.locator('[data-mixing]').click();
+ assert.equal(await guide.locator('[data-mix-step="1"]').getAttribute('aria-pressed'),'true');assert.equal(await guide.locator('[aria-pressed=true]').count(),1);
+ await guide.locator('[data-mix-reset]').click();assert.equal(await guide.locator('[aria-pressed=true]').count(),0);assert.equal(await guide.locator('[data-mix-reset]').isVisible(),false);
+ await guide.locator('[name=mixliters]').fill('20');list=(await steps()).map(plain);assert.match(list[0],/16–17,5 L/);assert.match(list[2],/2,2 g Blossom Booster 4,7 g Grow Mix/);assert.match(list[4],/6,4 g Athena Core.*je 40 L/);assert.match(list[5],/genau 20 L/);
+ await guide.locator('[name=mixliters]').fill('0');assert.match(plain((await steps())[0]),/16–17,5 L/,'Ungültige Menge ändert nichts');
+ await guide.locator('[data-mix-action]').click();
+ assert.deepEqual(await page.locator('.nrow [name=ndose]').evaluateAll(fields=>fields.map(field=>field.value)),['4.3','9.4','12.8','6.8'],'Eintrag und Anleitung nennen dieselben Gramm');
+ await page.locator('[name=note]').fill('bleibt');await page.locator('.overlay [data-mixing]').click();assert.equal(await page.locator('.overlay').count(),2);await guide.locator('[data-mix-action]').click();
+ assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.locator('[name=note]').inputValue(),'bleibt');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>putFormItems([{...get('a'),addonIds:['enz']}]));await page.evaluate(()=>openMixing('a'));list=(await steps()).map(plain);assert.equal(list.length,8);assert.match(list[6],/200 ml CANNAZYM oder 80 ml PowerZyme/);await guide.locator('[data-x]').click();
+ await page.evaluate(()=>go({v:'plan',id:'mp'}));await page.locator('[data-mixing]').click();
+ assert.deepEqual(await guide.locator('option').allInnerTexts(),['Zelt A','Normale Vegetation','Blüte']);await guide.locator('select').selectOption('stage:f');list=(await steps()).map(plain);
+ assert.ok(!list.some(text=>/Bittersalz/.test(text)),'Die Blütestufe hat kein Bittersalz');assert.match(list[2],/8 g Blossom Booster 11 g Grow Mix \(10–12 g\)/);assert.match(await guide.innerText(),/EC 1\.500–1\.650/);
+ await guide.locator('summary').last().click();assert.match(await guide.innerText(),/Regel <1>/);await guide.locator('[data-x]').click();
+ const order=await page.evaluate(plan=>{const make=extra=>mixSteps({plan:{...plan,...extra},stage:plan.stages[0],liters:40});return{own:make({steps:[]}).map(step=>step.doses.flat().map(dose=>dose.name).join('+')),missing:make({steps:['Wasser.','Grow Mix lösen.','pH.']}).map(step=>step.doses.flat().map(dose=>dose.name).join('+'))}},mixPlan());
+ assert.deepEqual(order.own.filter(Boolean),['Blossom Booster','Grow Mix','Bittersalz','Athena Core'],'Ohne eigene Schritte kommt Calcium zuletzt');
+ assert.deepEqual(order.missing,['','Grow Mix','Blossom Booster+Athena Core+Bittersalz',''],'Kein Produkt fehlt in der Anleitung');
+}));
+
+test('Drain 1.0.70: a high reading leads through flushing back to feeding',()=>isolated(async page=>{
+ await page.evaluate(async plan=>{await putFormItems([plan,{...get('a'),planId:'mp'},{...get('plant'),pot:'11L'}])},mixPlan());
+ await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:4400}));
+ const box=()=>page.locator('[data-drain]'),open=()=>page.evaluate(()=>go({v:'env',id:'a',tab:'plants'})),form=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),names=()=>page.locator('.nrow [name=nname]').evaluateAll(fields=>fields.map(field=>field.value));
+ await page.evaluate(()=>go({v:'today'}));assert.match(await page.locator('[data-drain-line]').innerText(),/Spülen nötig: Drain-EC 4\.400 µS/);assert.equal(await page.locator('[data-drain-line]').count(),1);
+ await open();assert.match(await box().innerText(),/Nächste Gabe: spülen[\s\S]*4\.400 µS[\s\S]*1\.200/);assert.equal(await box().locator('button').count(),1);assert.equal(await page.locator('[data-mixing]').count(),0,'Erst spülen, dann mischen');assert.match(await page.locator('.card.tent-surface').innerText(),/Nach dem Spülen laut Plan/);
+ await page.evaluate(async()=>{await putFormItems([{id:'r',type:'task',title:'Düngen',act:'feed',envId:'a',due:ymd()}]);toggleTask('r')});await page.locator('[data-flush]').waitFor();assert.deepEqual(await page.evaluate(()=>[!!get('r').done,all('log').filter(log=>log.acts.includes('feed')).length]),[false,1],'Die Erinnerung bucht nicht still die normale Gabe');
+ assert.deepEqual(await names(),['Blossom Booster','Grow Mix','Athena Core','Bittersalz']);assert.equal(await page.locator('.overlay [data-mixing]').count(),0);await page.locator('[data-flush]').click();
+ const guide=page.locator('.overlay').last();assert.match(await guide.innerText(),/etwa 7–11 L für einen Topf, also 1 Tank\.[\s\S]*4 g Bittersalz[\s\S]*12 g Athena Core[\s\S]*Drain-EC unter 2\.700 µS/);
+ await guide.locator('[data-mix-action]').click();assert.deepEqual(await names(),['Bittersalz','Athena Core']);await page.locator('[name=w_ec]').fill('900');await saveSheet(page);
+ const saved=await page.evaluate(()=>logsOfEnv('a').find(isFlush));assert.deepEqual([saved.mixName,saved.planStage,saved.water.ec,saved.acts.includes('feed')],['Spülmischung',undefined,900,true],'Spülen gehört zu keiner Planstufe');assert.deepEqual(await page.evaluate(()=>[get('r').done,get('r').logId===logsOfEnv('a').find(isFlush).id]),[true,true]);
+ assert.match(await box().innerText(),/Drain-EC nachtragen/);await box().locator('button').click();assert.deepEqual(await names(),['Bittersalz','Athena Core']);await page.locator('[name=w_rec]').fill('3000');await saveSheet(page);
+ assert.match(await box().innerText(),/Noch einmal spülen[\s\S]*3\.000 µS[\s\S]*unter 2\.700/);
+ await page.evaluate(()=>editLog(logsOfEnv('a').find(isFlush)));await page.locator('[name=w_rec]').fill('2500');await saveSheet(page);
+ assert.match(await box().innerText(),/Gespült, jetzt wieder düngen[\s\S]*85 % Stärke/);assert.equal(await page.locator('[data-mixing]').count(),1);await box().locator('button').click();assert.equal(await page.evaluate(()=>get('a').planPct),85);assert.equal(await box().locator('button').count(),0);
+ await page.evaluate(()=>putFormItems([{...get('a'),planId:null,planPct:null}]));
+ assert.equal(await page.evaluate(()=>buildQuick('feed','a',[]).l.mixName),'Peters Bloom','Mit einem Tipp wird nie eine Spülung wiederholt');
+ await form();await page.locator('[data-mix]').selectOption('last');assert.deepEqual(await names(),['Grow Mix']);assert.equal(await page.locator('.overlay [data-mixing]').count(),1);await page.locator('.overlay [data-x]').click();
+}));
+
+test('Drain 1.0.70: limits, repotting, moves, age and pot sizes',()=>isolated(async page=>{
+ const flush={mixName:'Spülmischung',nutrients:[{name:'Athena Core',dose:12,unit:'g/Tank'}]};
+ assert.equal(await drainOf(page),null);await saveFeeds(page,feedLog('l',1,{ec:1200,rec:1699}));assert.equal(await drainOf(page),'fine');
+ for(const [rec,state] of [[1700,'raised'],[2700,'raised'],[2701,'flush']]){await saveFeeds(page,feedLog('l',1,{ec:1200,rec}));assert.equal(await drainOf(page),state,`Drain ${rec}`)}
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ await saveFeeds(page,feedLog('s',0,{ec:900},flush));assert.equal(await drainOf(page),'missing');
+ await saveFeeds(page,feedLog('n',0,{ec:1200},{minute:2}));assert.equal(await drainOf(page),'unmeasured');assert.match(await page.locator('[data-drain]').innerText(),/Drain-EC messen/);
+ await saveFeeds(page,feedLog('s',0,{ec:900,rec:2500},flush));assert.equal(await drainOf(page),'fine','Nach der nächsten Gabe ist der Hinweis weg');
+ await page.evaluate(async()=>{for(const id of ['s','n'])await del(id)});assert.equal(await drainOf(page),'flush');
+ await page.evaluate(()=>putFormItems([{...get('plant'),envId:'b'}]));assert.equal(await drainOf(page,'b'),'flush','Der Wert folgt der Pflanze');assert.equal(await drainOf(page),null);
+ await saveFeeds(page,{id:'t',type:'log',envId:'b',plantIds:['plant'],days:0,acts:['transplant'],photos:[]});assert.equal(await drainOf(page,'b'),null,'Neues Substrat, neuer Vergleich');
+ await page.evaluate(()=>del('t'));await saveFeeds(page,feedLog('l',15,{ec:1200,rec:4400}));assert.equal(await drainOf(page,'b'),null,'Nach 14 Tagen veraltet');
+ await saveFeeds(page,feedLog('l',1,{rec:4400}));assert.equal(await drainOf(page,'b'),null,'Ohne EC der Gabe kein Vergleich');
+ assert.deepEqual(await page.evaluate(()=>['11L','11','11-L-Topf','18 L Stofftopf','7,5 Liter','30 cm','',null].map(potLiters)),[11,11,11,18,7.5,null,null,null]);
+ assert.deepEqual(await page.evaluate(()=>[flushVolume(get('b')),scaleLiters('32–35 L, je 40 L, 5 ml/L, 10 Liter',.5)]),[null,'16–17,5 L, je 40 L, 5 ml/L, 5 Liter']);
+ assert.equal(await page.evaluate(()=>drainState(get('dry'))),null);
+ await page.evaluate(plan=>putFormItems([plan]),mixPlan());await page.evaluate(()=>planPicker('b'));assert.equal(await page.locator('[data-pct]').count(),0,'Stärke erst mit Plan');await page.locator('[data-p=mp]').click();await page.locator('[data-pct="85"]').click();
+ assert.deepEqual(await page.evaluate(()=>[get('b').planId,get('b').planPct,document.querySelector('[data-pct].on').textContent]),['mp',85,'85 %']);
 }));
 
 (async () => {

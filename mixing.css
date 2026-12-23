@@ -1,0 +1,43 @@
+/* Mixing guide, flushing and drain check */
+.mix p {margin:0 0 4px;line-height:1.5}
+.mix-side {width:78px}
+.mix-stage {margin-bottom:12px}
+.mix-amount {display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-weight:650}
+.mix-amount input {width:96px;text-align:right}
+.mix-steps {margin:0;padding:0;list-style:none}
+.mix-steps li {border-top:1px solid var(--line)}
+.mix-steps li:last-child {border-bottom:1px solid var(--line)}
+.mix-step {display:flex;align-items:flex-start;gap:12px;width:100%;min-height:56px;padding:12px 0;text-align:left}
+.mix-mark {flex:none;display:grid;place-items:center;width:32px;height:32px;border:2px solid var(--muted);border-radius:50%;font-size:15px;font-weight:700}
+.mix-step[aria-pressed=true] .mix-mark {border-color:var(--accent);background:var(--accent);color:var(--accentInk)}
+.mix-step[aria-pressed=true] .mix-body {color:var(--muted)}
+.mix-body {flex:1;min-width:0;overflow-wrap:anywhere}
+.mix-body > span {display:block}
+.mix-dose {margin-bottom:2px;font-size:18px;line-height:1.45}
+.mix-dose b {font-variant-numeric:tabular-nums;white-space:nowrap}
+.mix-dose small {font-size:14px;color:var(--muted)}
+.mix-text {padding-top:4px;font-size:16px;line-height:1.5}
+.mix-hint {margin-top:4px;font-size:14px;line-height:1.45;color:var(--warn)}
+.mix-link {display:block;min-height:44px;padding:8px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.mix-link[hidden] {display:none}
+.mix > .btn.block {margin-top:12px;min-height:48px}
+.mix-more {margin-top:10px;border-top:1px solid var(--line)}
+.mix-more + .mix-more {margin-top:0}
+.mix-more summary {min-height:48px;padding:13px 0;font-weight:650;cursor:pointer}
+.mix-more ul {margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.5}
+.mix-more li + li {margin-top:8px}
+
+/* Drain check on the tent, on the overview card and in the entry form */
+.drain-box {margin-top:10px;padding:12px;border-left:4px solid var(--warn)}
+.drain-box[data-drain=flushed] {border-left-color:var(--accent)}
+.drain-box > b {display:flex;align-items:center;gap:7px}
+.drain-box p {margin:4px 0 0;line-height:1.5}
+.drain-box .btn {margin-top:10px;min-height:44px}
+.drain-line {display:flex;align-items:center;gap:6px;margin-top:6px}
+.drain-line > span {min-width:0;overflow-wrap:anywhere}
+.drain-line .ui-symbol,.drain-box .ui-symbol {flex:none;width:22px;height:22px}
+.drain-hint {margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;line-height:1.5}
+.drain-hint p {margin:0}
+.drain-hint .btn {margin-top:8px;min-height:44px}
+.plan-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.card > p + .know-list {margin-top:10px}
