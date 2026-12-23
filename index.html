@@ -2112,7 +2112,8 @@ async function toggleTask(id){let t=get(id);if(!t)return;
  if(conflict&&!await confirmDlg(esc(conflict),'Trotzdem eintragen'))return;
  /* Eintrag und erledigte Erinnerung gemeinsam speichern */
  const current=get(id);if(!current||current.done)return;
- if(await completeTask(current,r.l.id,[r.l]))toast(r.label+' · geloggt',[['Bearbeiten',()=>editLog(get(r.l.id))]])}
+ const due=t.act==='feed'&&drainDue(get(t.envId));
+ if(await completeTask(current,r.l.id,[r.l]))toast(r.label+' · geloggt'+(due?'. Runoff EC fehlt noch.':''),[[due?'Eintragen':'Bearbeiten',()=>editLog(get(r.l.id))]])}
 
 function editTask(t,envId,due){
  if(t?.curingReminder)return editCuringReminder(null,t);

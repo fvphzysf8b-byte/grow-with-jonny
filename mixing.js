@@ -6,6 +6,8 @@
 const DRAIN_RAISED = 500;
 const DRAIN_FLUSH = 1500;
 const DRAIN_DAYS = 14;
+/* After so many days without a drain reading a new feed asks for one. */
+const DRAIN_REMIND = 7;
 
 /* A weak feed with its own name, so the diary needs no extra field. The strength of the tent does not change it. */
 const FLUSH_NAME = 'Spülmischung';
@@ -72,6 +74,17 @@ function drainState(env, logs) {
 }
 const needsFlush = env => drainState(env)?.state === 'flush';
 
+/* What a new feed says about a missing drain reading, empty while the last one is recent enough. Repotting starts over. */
+function drainDue(env) {
+  if (!env || env.kind === 'dry' || isDomeEnv(env) || needsFlush(env)) return '';
+  const drain = drainState(env), day = date => `<span class="nowrap">${fmtShort(date)}</span>`;
+  if (['missing', 'unmeasured'].includes(drain?.state)) return `Seit dem Spülen am ${day(drain.log.date)} fehlt er.`;
+  const logs = recentLogs(env), repotted = logs.find(log => (log.acts || []).includes('transplant'))?.date || '', feeds = logs.filter(log => isFeed(log) && log.date >= repotted);
+  const reading = feeds.find(log => log.water?.rec != null), since = (reading || feeds.at(-1))?.date;
+  if (!since || dayDiff(since.slice(0, 10), ymd()) < DRAIN_REMIND) return '';
+  return reading ? `Zuletzt am ${day(since)} eingetragen.` : `Seit dem ${day(since)} ist keiner eingetragen.`;
+}
+
 /* One line on the overview card, only while the pots have to be flushed. */
 function drainLine(env) {
   const drain = drainState(env);
@@ -105,7 +118,9 @@ function drainHint(env, flushing) {
   const drain = drainState(env);
   if (flushing) return `<p class="small drain-hint">Zum Schluss den Drain-EC unten bei „Runoff EC“ eintragen.${drain?.limit ? ` Ziel ist unter ${ecText(drain.limit)}.` : ''}</p>`;
   if (drain?.state === 'flush') return `<div class="drain-hint"><p class="small"><b>Diesmal spülen statt düngen.</b> ${drainReading(drain)}</p><button type="button" class="btn" data-flush>Spülanleitung</button></div>`;
-  return drain?.state === 'raised' ? `<p class="small drain-hint">${drainReading(drain)} Heute 15–20 % unten ablaufen lassen und 10 % schwächer mischen.</p>` : '';
+  const due = drainDue(env);
+  return (drain?.state === 'raised' ? `<p class="small drain-hint">${drainReading(drain)} Heute 15–20 % unten ablaufen lassen und 10 % schwächer mischen.</p>` : '')
+    + (due ? `<p class="small drain-hint" data-drain-due><b>Runoff EC mitmessen.</b> ${due} Ablauf auffangen, messen und unten eintragen.</p>` : '');
 }
 
 const drainOver = drain => `${fmtN(drain.ec - drain.base, 0)} über der ${drain.own ? '' : 'letzten '}Gabe`;

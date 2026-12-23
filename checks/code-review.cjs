@@ -3950,6 +3950,22 @@ test('Flush 1.0.72: a typed drain EC is judged at once',()=>isolated(async page=
  await page.evaluate(()=>editLog({envId:'a',acts:['train']}));assert.ok(!(await chips()).includes('Spülen'),'Spülen wird als Düngen eingetragen');await close();await page.evaluate(()=>editLog(get('tr')));assert.ok((await chips()).includes('Spülen'));await saveSheet(page);assert.deepEqual(await page.evaluate(()=>get('tr').training.sort()),['LST','Spülen'],'Alte Einträge bleiben erhalten');
 }));
 
+test('Drain 1.0.73: a new feed asks for a drain reading that has been missing for a week',()=>isolated(async page=>{
+ const hint=async(id='a')=>{await page.evaluate(id=>editLog({envId:id,acts:['feed']}),id);const box=page.locator('.overlay [data-drain-due]'),text=await box.count()?(await box.innerText()).replace(/\s+/g,' '):'';await page.locator('.overlay [data-x]').last().click();return text};
+ assert.equal(await hint(),'','Ohne Düngung kein Hinweis');
+ await saveFeeds(page,feedLog('alt',6,{ec:1200}));assert.equal(await hint(),'');
+ await saveFeeds(page,feedLog('alt',7,{ec:1200}));assert.match(await hint(),/^Runoff EC mitmessen\. Seit dem .* ist keiner eingetragen\. Ablauf auffangen/);
+ await saveFeeds(page,feedLog('mess',6,{ec:1200,rec:1300}));assert.equal(await hint(),'','Vor sechs Tagen gemessen reicht');
+ await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:1300}),feedLog('neu',2,{ec:1200}));assert.match(await hint(),/Zuletzt am .* eingetragen\./);
+ await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:2000}));assert.match(await hint(),/Runoff EC mitmessen/);await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:4400}));assert.equal(await hint(),'','Erst spülen');
+ await saveFeeds(page,feedLog('mess',7,{ec:1200,rec:1300}));
+ await page.evaluate(()=>putFormItems([{id:'erinnern',type:'task',title:'Düngen',act:'feed',envId:'a',plantIds:['plant'],due:ymd(),done:false}]));await page.evaluate(()=>toggleTask('erinnern'));
+ const toast=page.locator('.toast').last();assert.match(await toast.innerText(),/Runoff EC fehlt noch/);await toast.getByRole('button',{name:'Eintragen'}).click();assert.equal(await page.locator('.overlay [data-drain-due]').count(),0,'Gespeicherte Einträge ohne Hinweis');await page.locator('.overlay [name=w_rec]').fill('1300');await saveSheet(page);assert.equal(await hint(),'','Nachgetragen');
+ await page.evaluate(async()=>{const id=get('erinnern').logId;await del(id)});assert.match(await hint(),/Zuletzt am/);
+ await saveFeeds(page,{id:'t',type:'log',envId:'a',plantIds:['plant'],days:1,acts:['transplant'],photos:[]});assert.equal(await hint(),'','Umtopfen beginnt neu');await page.evaluate(()=>del('t'));
+ await saveFeeds(page,feedLog('s',1,{ec:900},{mixName:'Spülmischung'}));assert.match(await hint(),/Seit dem Spülen am .* fehlt er\./);assert.equal(await hint('dry'),'');
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

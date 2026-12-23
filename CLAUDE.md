@@ -394,6 +394,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch (23.12.2026): „Empfehlung zum spülen einbauen wenn der Wert zu hoch ist mit Anleitung je düngeplan“. Jeder Plan hat eine eigene Spülmischung und Spülanleitung, Abschnitt „Spülen bei hohem Drain-EC“ auf der Planseite. Am Zelt gilt die Mischung seines Plans, ohne Plan 4 g Bittersalz und 12 g Core auf 40 L.
 - Die Mischung leitet `flushMix` aus den Produkten des Plans ab (Calciumprodukt und Bittersalz, sonst der verdünnte Dünger der Stufe). Gespeichert werden nur eigene Werte: `plan.flush` mit `amounts` (g je Tank), `ec` und `over` (Grenze über der Gabe). Leere Felder behalten den Vorschlag, 0 lässt ein Produkt weg. Einen unbekannten EC nicht erfinden.
 - Beim Eintragen bewertet die App einen getippten Runoff EC sofort (`drainCheck`). Beim Öffnen eines alten Eintrags erscheint keine Bewertung.
+- Nutzerwunsch (23.12.2026): Fehlt der Runoff EC seit 7 Tagen (`DRAIN_REMIND`) oder nach einer Spülung, erinnert ein neuer Dünge-Eintrag ans Mitmessen (`drainDue`). Beim Abhaken einer Dünge-Erinnerung steht es in der Meldung. Es ist nur ein Hinweis: nichts sperren, nicht nachfragen, keine eigene Aufgabe anlegen. Umtopfen beginnt neu.
 - „Spülen“ steht nicht mehr unter Training, weil es als Düngen eingetragen wird. Alte Trainings-Einträge mit „Spülen“ behalten den Wert.
 
 ## Pflanzenauswahl im Eintrag (23.12.2026)
