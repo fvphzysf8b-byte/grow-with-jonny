@@ -111,6 +111,7 @@ function vDome(e) {
   return title+`<div class="wrap dome-view">${navigation}
     ${parent?`<button class="dome-attachment dome-parent" onclick="${invCall('go',{v:'env',id:parent.id,tab:'plants'})}">${picsartIcon('tent','⛺')} <span class="muted">Steht in</span><b class="grow1" data-user-text>${esc(parent.name)}</b><span class="small">${parentLight(parent)}</span></button>`:''}
     <section class="card dome-climate"><div class="tent-info">${climLine(e)}</div>${domeGuide(e)}${domeQuick(e)}</section>
+    ${aiTentTips(e)}
     <div class="dome-actions">
      ${ps.length?domeMoveAction(e):''}
      ${!cutting&&ps.some(p=>!hasSprouted(p))?domeAction('Keimung erfassen','seedling','phase',invCall('editDomeSelection',e.id,'germinate')):''}

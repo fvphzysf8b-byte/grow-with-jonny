@@ -4155,7 +4155,7 @@ test('AI share 1.0.76: package holds diary, checks of the app and newest photos,
 test('AI share 1.0.76: one readable PDF goes to the share menu and nothing is stored',()=>isolated(async page=>{
  await aiSeed(page);await page.evaluate(()=>{window.shared=null;navigator.canShare=x=>x.files.length===1;navigator.share=async x=>{window.shared=x};go({v:'more'})});
  const count=()=>page.evaluate(async()=>[(await req('items','readonly',s=>s.getAll())).length,outbox.size]),before=await count(),ready=page.locator('[data-ai-share]:not([disabled])'),status=page.locator('[data-ai-status]');
- await page.locator('[data-ai-link]').click();await ready.waitFor();assert.match(await status.innerText(),/^Bereit: 13 Einträge und 9 Fotos/);
+ await page.locator('[data-ai-link]').click();await page.locator('[data-ai-start]').click();await ready.waitFor();assert.match(await status.innerText(),/^Bereit: 13 Einträge und 9 Fotos/);await page.locator('.ai-fold').first().locator('summary').click();
  await page.locator('[data-ai-choice=photos][data-value="6"]').click();await page.getByText('Bereit: 13 Einträge und 6 Fotos').waitFor();
  for(const width of [320,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(t=>setTheme(t),theme);assert.ok(await page.evaluate(()=>{const o=document.querySelector('.overlay .sbody');return o.scrollWidth<=o.clientWidth}))}
  await ready.click();await page.getByText('Schreib in Claude „Bitte auswerten“').waitFor();
@@ -4204,6 +4204,69 @@ test('AI share 1.0.78: a photo from the harvest day still shows the plants in fl
   return Object.fromEntries(aiPackage({envId:'',days:30,photos:12}).photos.map(({id,stage})=>[id,stage]));
  });
  assert.deepEqual(labels,{davor:'Blüte Tag 55',erntetag:'Blüte Tag 56',haengt:'Trocknung Tag 1',danach:'Trocknung Tag 2'});
+}));
+
+test('AI share 1.0.80: topic and own question shape the task, only fitting topics are offered',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),-n),log=(id,envId,n,x)=>({id,type:'log',envId,date:day(n)+'T18:00',acts:[],plantIds:[],photos:[],...x});
+  await putFormItems([{id:'dome',type:'env',kind:'dome',name:'Dome'},{id:'blume',type:'plant',name:'blume',envId:'a',strain:'Kush',phases:{veg:day(50),flower:day(20)}},{id:'alt',type:'plant',name:'alt',envId:null,strain:'Kush',archived:true,phases:{veg:day(200),flower:day(170),drying:day(110),curing:day(100)}},
+   log('ernte','a',110,{acts:['harvest','phase'],phase:'drying',plantIds:['alt'],harvest:{n:1}}),{id:'run:a:1',type:'tentRun',sequence:1,envId:'a',envName:'Zelt A',logId:'ernte',date:day(110)+'T18:00',plantIds:['alt'],harvestLogIds:['ernte']},
+   log('w1','a',160,{acts:['env'],env:{temp:24,rh:50}}),log('w2','a',150,{acts:['env'],env:{temp:26,rh:60}}),log('w3','a',150,{acts:['water','feed'],water:{ec:1400,rec:2000}}),log('spaeter','a',50,{acts:['env'],env:{temp:40,rh:90}}),
+   log('neu','a',1,{photos:['neu']}),{id:'mikro',type:'microscopy',envId:'a',plantIds:['blume'],strain:'Kush',captured:day(3)+'T18:00',note:'',original:'trichome',thumb:'klein'}]);
+ });
+ const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'a',days:30,photos:1,...choice});return{...p,text:p.lines.join('\n')}},choice);
+ const [plain,problem,harvest,run]=[await pack({}),await pack({topic:'problem',question:'Warum\nkrallen die Blätter?'}),await pack({topic:'harvest'}),await pack({topic:'run',days:0})];
+ assert.match(plain.text,/Die nächsten zwei bis drei Wochen/);assert.match(plain.text,/Steht im Chat eine eigene Frage/);assert.doesNotMatch(plain.text,/Bau auf früheren Auswertungen auf|ersetzt a1b2/,'Ohne Vorgeschichte keine Regeln dazu');
+ assert.match(problem.text,/Thema Problem klären/);assert.match(problem.text,/Eigene Frage des Nutzers: „Warum \/ krallen die Blätter\?“/);assert.match(problem.text,/Mögliche Ursachen: höchstens drei/);assert.doesNotMatch(problem.text,/zwei bis drei Wochen: je Zelt/);
+ assert.deepEqual([plain.photos[0].id,harvest.photos[0].id],['neu','trichome'],'Bei der Ernte zählt zuerst das Mikroskop');
+ assert.match(run.text,/Run 1.*Mittel in der Blüte: 25 °C \(2×\), 55 % \(2×\), EC der Gaben 1\.400 \(1×\), Runoff EC 2\.000 \(1×\)/);
+ for(const {text}of[plain,problem,harvest,run]){assert.match(text,/Erinnerung \| JJJJ-MM-TT \| Zelt \| Schritt/);assert.doesNotMatch(text,/undefined|NaN|null|\[object|\\n/)}
+ await page.evaluate(()=>{window.shared=null;navigator.canShare=()=>true;navigator.share=async x=>{window.shared=x};openAiShare('a')});
+ const ready=page.locator('[data-ai-share]:not([disabled])'),shown=()=>page.locator('[data-ai-choice=topic]').evaluateAll(chips=>chips.filter(chip=>chip.offsetParent).map(chip=>chip.dataset.value+(chip.classList.contains('on')?'*':'')));
+ await ready.waitFor();assert.deepEqual(await shown(),['overview*','problem','feeding','harvest','run']);
+ await page.locator('[data-value=run]').click();await ready.waitFor();assert.equal(await page.locator('[data-ai-scope]').innerText(),'Alles · 12 Fotos');
+ await page.locator('[data-ai-env]').selectOption('dome');await ready.waitFor();assert.deepEqual(await shown(),['overview*','problem'],'Im Dome weder Düngung noch Ernte');assert.match(await page.locator('[data-ai-scope]').innerText(),/^30 Tage/);
+ await page.locator('[data-ai-question]').fill('Wann lüften?');assert.ok(await page.locator('[data-ai-share]').isDisabled(),'Beim Tippen geht kein alter Stand hinaus');await ready.click();
+ const data=await page.evaluate(async()=>{const bytes=new Uint8Array(await shared.files[0].arrayBuffer());let text='';for(const byte of bytes)text+=String.fromCharCode(byte);return btoa(text)});
+ assert.match(readPdf(Buffer.from(data,'base64')).rows.map(row=>row.text).join(' '),/Eigene Frage des Nutzers: „Wann lüften\?“/);
+}));
+
+test('AI tips 1.0.80: lines of an answer are read tolerantly and checked with the rules of the app',()=>isolated(async page=>{
+ const read=await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),n),german=date=>date.split('-').reverse().join('.');
+  await putFormItems([{id:'blume',type:'plant',name:'blume',envId:'a',strain:'Kush',phases:{veg:day(-80),flower:day(-40)}},{id:'da',type:'task',title:'Netz spannen',envId:'a',due:day(3),done:false},{id:'fakt-a1b2',type:'aiNote',kind:'fact',text:'Alt',envId:'a',created:'2026-01-01'}]);
+  return aiReadAnswer(['Kurzfazit | alles gut','Erinnerung | JJJJ-MM-TT | Zelt | Schritt','```',`- **Erinnerung** | ${german(day(2))} | zelt a | \`Runoff EC\` messen`,`Erinnerung|${day(-5)}|Zelt A|Netz  spannen`,`2. Erinnerung: | morgen | Zelt Z | Lüfter <b>prüfen</b>`,`| Erinnerung | 2026-02-31 | Allgemein | Mit Neemöl sprühen |`,
+   `Erinnerung | ${day(1)} | Zelt A | Mit Neemöl sprühen`,`Erinnerung | ${day(1)} | Zelt A | Kein Neemöl mehr sprühen`,`Tipp | ${day(0)} bis ${day(9)} | Zelt A | Text eins`,`Tipp | ${day(0)} bis ${day(9)} | Zelt A | Text eins`,`Tipp | ${day(4)} | Allgemein | Ohne Ende`,`Tipp | ${day(-20)} bis ${day(-9)} | Zelt A | Vorbei`,
+   'Gelernt | Zelt A | Neu | ersetzt (A1B2)','Gelernt | Zelt B | alt','Gelernt | Zelt A | ALT','Gelernt | Zelt | Text','Tipp | leer','```'].join('\r\n')).map(({kind,text,envId,due,from,until,known,hint,old})=>[kind,text,envId,due&&dayDiff(ymd(),due),from&&dayDiff(ymd(),from),until&&dayDiff(ymd(),until),known||'',hint?1:0,old?.id||''].map(value=>value??'-').join('|'));
+ });
+ assert.deepEqual(read,['task|Runoff EC messen|a|2|-|-||0|','task|Netz spannen|a|0|-|-|schon als Erinnerung eingetragen|0|','task|Zelt Z: Lüfter <b>prüfen</b>|-|-|-|-||0|','task|Mit Neemöl sprühen|-|-|-|-||0|','task|Mit Neemöl sprühen|a|1|-|-||1|','task|Kein Neemöl mehr sprühen|a|1|-|-||0|',
+  'tip|Text eins|a|-|0|9||0|','tip|Ohne Ende|-|-|4|18||0|','tip|Vorbei|a|-|-20|-9|schon vorbei|0|','fact|Neu|a|-|-|-||0|fakt-a1b2','fact|alt|b|-|-|-||0|','fact|ALT|a|-|-|-|schon übernommen|0|']);
+}));
+
+test('AI tips 1.0.80: taken over tips show in the tent, ratings and facts shape the next evaluation',()=>isolated(async page=>{
+ const day=n=>page.evaluate(n=>addDays(ymd(),n),n),records=type=>page.evaluate(async type=>(await req('items','readonly',s=>s.getAll())).filter(item=>item.type===type),type),pack=(envId='a')=>page.evaluate(envId=>aiPackage({envId,days:30,photos:0}).lines.join('\n'),envId);
+ const answer=[`Erinnerung | ${await day(1)} | Zelt A | Runoff EC messen`,`Tipp | ${await day(0)} bis ${await day(5)} | Zelt A | Erst <b>spülen</b>, dann düngen.`,`Tipp | ${await day(0)} bis ${await day(5)} | Zelt A | Mehr Umluft unten.`,`Tipp | ${await day(6)} bis ${await day(9)} | Zelt A | Netz bereitlegen.`,'Gelernt | Zelt A | Nachts wird es feucht.','Gelernt | Zelt B | Trocknet schnell.'].join('\n');
+ await page.evaluate(()=>go({v:'more'}));await page.locator('[data-ai-link]').click();assert.match(await page.locator('.ai-page').innerText(),/Noch keine Tipps/);await page.locator('[data-ai-answer]').click();
+ const save=page.locator('.overlay [data-s]');assert.ok(await save.isDisabled());await page.locator('[data-ai-text]').fill('Alles gut');assert.match(await page.locator('[data-ai-found]').innerText(),/keine Zeilen für die App/);assert.ok(await save.isDisabled());
+ await page.evaluate(text=>Object.defineProperty(navigator,'clipboard',{value:{readText:async()=>text},configurable:true}),answer);await page.locator('[data-ai-paste]').click();assert.equal(await page.locator('[data-ai-entry]').count(),6);assert.equal(await page.locator('[data-ai-entry] b b').count(),0,'Text bleibt Text');
+ for(const width of [320,390,1280]){await page.setViewportSize({width,height:800});assert.ok(await page.evaluate(()=>{const o=document.querySelector('.overlay .sbody');return o.scrollWidth<=o.clientWidth}),width+' px')}
+ await page.locator('[data-ai-entry=fact] input').last().uncheck();await save.click();await page.locator('.overlay').waitFor({state:'detached'});
+ const [task]=await records('task');assert.deepEqual([task.title,task.envId,task.act,task.ai,task.done],['Runoff EC messen','a',null,await day(0),false]);assert.equal((await records('aiNote')).length,4);
+ for(const width of [320,1280]){await page.setViewportSize({width,height:800});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+' px')}
+ assert.equal(await page.locator('[data-ai-list=now] [data-ai-tip]').count(),2);assert.equal(await page.locator('[data-ai-list=coming] [data-ai-tip]').count(),1);
+ await page.evaluate(()=>go({v:'env',id:'b'}));assert.equal(await page.locator('[data-ai-tent]').count(),0);await page.evaluate(()=>go({v:'env',id:'a'}));const tent=page.locator('[data-ai-tent]');assert.equal(await tent.getAttribute('open'),null,'Am Zelt eingeklappt');await tent.locator('summary').click();
+ await tent.locator('[data-ai-rate=helped]').first().click();await page.waitForFunction(()=>all('aiNote').some(note=>note.rating==='helped'));assert.equal(await page.locator('[data-ai-tent] [aria-pressed=true]').count(),1);assert.notEqual(await tent.getAttribute('open'),null,'Bleibt nach der Bewertung offen');
+ await tent.locator('[data-ai-rate=wrong]').last().click();await page.waitForFunction(()=>all('aiNote').some(note=>note.rating==='wrong'));assert.equal(await tent.locator('[data-ai-tip]').count(),1,'Was nicht passt, verschwindet');
+ await page.evaluate(id=>toggleTask(id),task.id);await page.waitForFunction(id=>get(id).done,task.id);
+ const text=await pack();assert.match(text,/Bau auf früheren Auswertungen auf/);assert.match(text,/- \(\w{4}\) Zelt A: Nachts wird es feucht\./);assert.match(text,/Erst <b>spülen<\/b>, dann düngen\. · hat geholfen/);assert.match(text,/Mehr Umluft unten\. · passt nicht/);assert.match(text,/Netz bereitlegen\. · nicht bewertet/);assert.match(text,/Schritt erledigt am \d\d\.\d\d\.\d{4} · Zelt A: Runoff EC messen/);
+ assert.doesNotMatch(await pack('b'),/Nachts wird es feucht|Runoff EC messen|Umluft unten/,'Nur zum gewählten Zelt');
+ const fact=(await records('aiNote')).find(note=>note.kind==='fact');await page.evaluate(sign=>{go({v:'ai'});openAiAnswer();const input=document.querySelector('[data-ai-text]');input.value='Gelernt | Zelt A | Nachts bis 65 %. | ersetzt '+sign;input.oninput()},fact.id.slice(-4));
+ assert.match(await page.locator('[data-ai-entry]').innerText(),/Ersetzt: Nachts wird es feucht\./);await save.click();await page.locator('.overlay').waitFor({state:'detached'});const facts=(await records('aiNote')).filter(note=>note.kind==='fact');assert.deepEqual(facts.map(note=>[note.id,note.text]),[[fact.id,'Nachts bis 65 %.']]);
+ await page.locator('[data-ai-add]').click();await page.locator('.overlay [name=text]').fill('Gegossen wird abends');await saveSheet(page);assert.match(await page.locator('[data-ai-list=facts]').innerText(),/Gegossen wird abends\s+Allgemein · von dir/);assert.match(await pack('b'),/Allgemein: Gegossen wird abends/);
+ await page.locator('[data-ai-fact]').first().click();await page.locator('.overlay [data-del]').click();await answerDialog(page,'ok');await page.waitForFunction(()=>all('aiNote').filter(note=>note.kind==='fact').length===1);
+ await page.evaluate(async()=>{await putFormItems(all('aiNote').filter(note=>note.kind==='tip').map(note=>({...note,from:addDays(ymd(),-120),until:addDays(ymd(),-100)})));go({v:'ai'})});assert.equal(await page.locator('[data-ai-list=past] [data-ai-tip]').count(),3);assert.doesNotMatch(await pack(),/Umluft unten/,'Alte Tipps fallen weg');
+ assert.doesNotMatch(await page.locator('#app').innerText(),/undefined|NaN|null/);
+ assert.deepEqual(await page.evaluate(()=>[{kind:'tip',text:'x',from:'2026-01-01',until:'2026-01-02'},{kind:'fact',text:'x'},{kind:'tip',text:'x',from:'2026-01-01'},{kind:'fact'}].map(note=>usableRecord({id:'n',type:'aiNote',...note}))),[true,true,false,false],'Unvollständige Tipps brechen keine Ansicht ab');
 }));
 
 (async () => {
