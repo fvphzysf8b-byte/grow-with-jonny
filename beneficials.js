@@ -466,10 +466,11 @@ function planInspection(envId) {
 
 const flowering = env => !!env && tentConditions(env).flowerWeek > 0;
 
-/* Storage, release and what success looks like. */
+/* Storage, release and what success looks like. Without a tent (inFlower undefined) both ways of releasing are shown. */
 function guideHTML(species, inFlower) {
   const row = (title, text) => `<div><dt>${title}</dt><dd>${text}</dd></div>`;
-  return `<dl class="pest-guide-list">${row('Lagern', species.keep)}${row('Ausbringen', species.place + (inFlower && !species.soil ? ' ' + FLOWER_PLACE : ''))}${row('Wirkung', `Frühestens nach etwa ${species.days / 7} Wochen.`)}${row('Erfolg', species.success)}</dl>`;
+  const place = [species.scatter && (inFlower ? FLOWER_PLACE : species.scatter), species.sachet && PLACE_SACHET, species.place].filter(Boolean).join(' ');
+  return `<dl class="pest-guide-list">${row('Lagern', species.keep)}${row('Ausbringen', place)}${species.scatter && inFlower === undefined ? row('In der Blüte', FLOWER_PLACE) : ''}${row('Wirkung', `Frühestens nach etwa ${species.days / 7} Wochen.`)}${row('Erfolg', species.success)}</dl>`;
 }
 
 const packText = (species, plan) => !plan.sachets && species.pack && plan.amount && plan.amount < species.pack
@@ -830,7 +831,7 @@ function pestGuideHTML(key, pest) {
     <p class="small"><b>Zuerst tun</b>${pest.flower ? ', in der Vegetation' : ''}</p>${stepsHTML(pest.now)}
     ${pest.flower ? `<p class="small"><b>Zuerst tun</b>, in der Blüte</p>${stepsHTML([...pest.flower, ...(pest.harvest ? [pest.harvest] : [])])}` : ''}
     ${BENEFICIALS.filter(species => species.pests.includes(key)).map(species => `<div class="pest-guide">${speciesName(species)}<span class="small">${speciesNeeds(species)}</span><span class="small">${species.use}</span>
-      <details><summary>Anleitung</summary>${guideHTML(species, false)}</details>${buyControl(null, species)}</div>`).join('')}
+      <details><summary>Anleitung</summary>${guideHTML(species)}</details>${buyControl(null, species)}</div>`).join('')}
     ${pest.extra ? `<p class="small muted">${pest.extra}</p>` : ''}</details>`;
 }
 

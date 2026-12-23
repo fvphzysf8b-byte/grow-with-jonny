@@ -124,27 +124,31 @@ const RARE_PESTS = [
 /* ---------- Beneficial insects ---------- */
 
 /* amount: per m² and release [single, all]. pack: smallest usual package. days: earliest visible effect.
-   sachet: also sold as sachets for prevention, one per plant. soil: works in the substrate, so harvest does not limit it.
+   sachet: also sold as sachets for prevention, one per plant. soil: works in the substrate, so only its time until it works counts before harvest.
+   scatter: loose material on the leaves, replaced by FLOWER_PLACE in flower. place: any other way to release.
    Order = first choice first. */
 const SACHET_DAYS = 28;
+const SCATTER = 'Lose Ware auf die Blätter streuen und ein paar Stunden in Ruhe lassen.';
+/* In flower no carrier material may fall onto the buds. */
+const FLOWER_PLACE = 'Nichts über die Blüten streuen. Lose Ware auf mehrere offene Kaffee- oder Teefilter verteilen und diese an Blätter hängen.';
 const PLACE_SACHET = 'Tütchen am Streifen anfassen und schattig an ein Blatt hängen. Nicht drücken, ein Ausgangsloch ist meist schon drin.';
 const KEEP_MITES = 'Dunkel und liegend bei 8 bis 10 °C, höchstens 1 bis 2 Tage.';
 const BENEFICIALS = [
   {key: 'persimilis', name: 'Phytoseiulus persimilis', kind: 'Raubmilbe', pests: ['spiderMites'], temp: [13, 27], rh: 60, amount: [2, 100], unit: 'Tiere', pack: 1000, repeat: 7, days: 14, visibleOnly: true,
     use: 'Etwa zwei Drittel direkt auf die Herde geben. Verhungert ohne Spinnmilben.',
-    keep: KEEP_MITES, place: 'Flasche langsam drehen, auf die befallenen Blätter streuen und ein paar Stunden in Ruhe lassen.',
+    keep: KEEP_MITES, scatter: 'Flasche langsam drehen, auf die befallenen Blätter streuen und ein paar Stunden in Ruhe lassen.',
     success: 'Leuchtend orangerote, tropfenförmige Milben laufen zwischen den Spinnmilben.'},
   {key: 'californicus', name: 'Neoseiulus californicus', kind: 'Raubmilbe', pests: ['spiderMites', 'broadMites'], temp: [13, 32], rh: 60, rhMin: 40, amount: [25, 125], unit: 'Tiere', pack: 1000, repeat: 7, days: 21, sachet: true,
     use: 'Wöchentlich, mindestens fünfmal. Wirkt langsamer als persimilis, hält aber länger durch.',
-    keep: KEEP_MITES, place: 'Lose Ware auf die Blätter streuen und ein paar Stunden in Ruhe lassen. ' + PLACE_SACHET,
+    keep: KEEP_MITES, scatter: SCATTER,
     success: 'Kleine helle Milben laufen deutlich schneller als Spinnmilben.'},
   {key: 'swirskii', name: 'Amblyseius swirskii', kind: 'Raubmilbe', pests: ['thrips', 'whitefly', 'broadMites'], temp: [20, 32], rh: 60, amount: [50, 300], unit: 'Tiere', pack: 1000, repeat: 28, days: 21, sachet: true,
     use: 'Früh in der Blüte einsetzen, bevor die Pflanzen klebrig werden. Unter 18 °C wirkungslos.',
-    keep: 'Dunkel und luftig bei 12 bis 14 °C, nicht im Kühlschrank.', place: PLACE_SACHET,
+    keep: 'Dunkel und luftig bei 12 bis 14 °C, nicht im Kühlschrank.', scatter: SCATTER,
     success: 'Hellbraune, flinke Milben an den Blattadern. Langsame weiße Milben sind nur ihr Futter.'},
   {key: 'cucumeris', name: 'Neoseiulus cucumeris', kind: 'Raubmilbe', pests: ['thrips'], temp: [12, 30], rh: 65, amount: [50, 100], unit: 'Tiere', pack: 1000, repeat: 28, days: 21, sachet: true, rests: {hours: 12, below: 21},
     use: 'Passt vor allem ins Anzuchtzelt.',
-    keep: 'Dunkel und luftig bei etwa 14 °C, nicht im Kühlschrank.', place: PLACE_SACHET,
+    keep: 'Dunkel und luftig bei etwa 14 °C, nicht im Kühlschrank.', scatter: SCATTER,
     success: 'Hellbraune, flinke Milben an den Blattadern. Langsame weiße Milben sind nur ihr Futter.'},
   {key: 'scimitus', name: 'Stratiolaelaps scimitus', kind: 'Bodenraubmilbe', trade: 'Hypoaspis miles', pests: ['fungusGnats', 'thrips', 'rootAphids'], temp: [15, 30], soil: true, amount: [100, 300], unit: 'Tiere', pack: 1000, repeat: 42, days: 21,
     use: 'Wirkt langsam, aber wochenlang. Alle 6 bis 8 Wochen erneuern.',
@@ -156,7 +160,7 @@ const BENEFICIALS = [
     success: 'Unter einer Kartoffelscheibe sitzen nach 10 bis 12 Tagen kaum noch Larven.'},
   {key: 'chrysoperla', name: 'Chrysoperla carnea', kind: 'Florfliegenlarven', pests: ['aphids'], temp: [13, 35], amount: [5, 50], unit: 'Larven', pack: 350, repeat: 14, days: 14,
     use: 'Siedelt sich nicht an, daher nach 1 bis 2 Wochen nachsetzen.',
-    keep: 'Bei 8 bis 10 °C, höchstens 1 bis 2 Tage.', place: 'Weit verteilt auf befallene Blätter geben, sonst fressen sich die Larven gegenseitig.',
+    keep: 'Bei 8 bis 10 °C, höchstens 1 bis 2 Tage.', scatter: 'Weit verteilt auf befallene Blätter geben, sonst fressen sich die Larven gegenseitig.',
     success: 'Graubraune Larven mit Zangen und ausgesaugte Läuse auf den Blättern.'},
   {key: 'matricariae', name: 'Aphidius matricariae', kind: 'Schlupfwespe', pests: ['aphids'], temp: [15, 30], amount: [.5, 2], unit: 'Tiere', repeat: 7, days: 14, wasp: true, preventive: true,
     use: 'Vorbeugend in der Vegetation, nicht als Rettung. Beim Kauf auf genau diese Art achten.',
@@ -172,12 +176,9 @@ const BENEFICIALS = [
     success: 'Parasitierte Larven der Weißen Fliege werden schwarz.'},
   {key: 'orius', name: 'Orius', kind: 'Raubwanze', pests: ['thrips'], temp: [15, 35], amount: [.5, 1], unit: 'Tiere', repeat: 14, days: 56, minHours: 16,
     use: 'Nur bei langen Tagen sinnvoll, ruht in der Blüte. Braucht 8 bis 10 Wochen zum Aufbau.',
-    keep: 'Bei 10 bis 15 °C, höchstens 1 bis 2 Tage.', place: 'Auf die Blätter streuen und ein paar Stunden in Ruhe lassen.',
+    keep: 'Bei 10 bis 15 °C, höchstens 1 bis 2 Tage.', scatter: SCATTER,
     success: 'Braune, flinke Wanzen an den Triebspitzen.'}
 ];
-
-/* In flower no carrier material may fall onto the buds. */
-const FLOWER_PLACE = 'In der Blüte nichts über die Blüten streuen. Lose Ware in einen offenen Kaffee- oder Teefilter geben und den an ein Blatt hängen.';
 
 /* days: how long product and beneficials should stay apart. waspsOnly: harmless for mites and nematodes. */
 const AGENT_RULES = [
