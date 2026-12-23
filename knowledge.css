@@ -1,0 +1,36 @@
+/* Knowledge articles: readable text, compact tables, collapsible variants. */
+.know-page p {margin:10px 0 0;line-height:1.55}
+.know-page .card > :first-child {margin-top:0}
+.know-page > details.card {margin-bottom:10px;padding-block:2px}
+.know-page summary {display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 0;font-weight:650;cursor:pointer;list-style:none}
+.know-page summary::-webkit-details-marker {display:none}
+.know-page summary::after {content:'›';flex:none;font-size:20px;color:var(--muted);transition:transform .15s}
+.know-page details[open] > summary::after {transform:rotate(90deg)}
+.know-page details[open] {padding-bottom:14px}
+.know-page .btn.block {margin-top:14px;min-height:44px}
+.know-page a {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.know-teaser {display:block;margin-top:2px;font-size:14px;font-weight:400;line-height:1.4;color:var(--muted)}
+.know-lead {margin-top:14px;border-left:4px solid var(--accent);font-size:16px}
+.know-list {margin:0;padding-left:20px;font-size:16px;line-height:1.55}
+.know-list li + li {margin-top:10px}
+.know-page > .know-sources {margin-top:10px}
+.know-sources .know-list {font-size:15px}
+.know-table {margin-top:8px;font-size:15px}
+.know-table th[scope=col]:first-child {padding-left:0}
+.know-table th[scope=row] {padding:8px 6px 8px 0;border-top:1px solid var(--line);font-size:15px;font-weight:600;color:var(--text);text-align:left;overflow-wrap:break-word;hyphens:manual}
+.know-table th[scope=col] {padding-inline:4px;overflow-wrap:break-word}
+.know-table td {padding:8px 4px}
+.know-table .best > * {font-weight:750;color:var(--accent)}
+.know-variant b {display:block}
+.know-variant .grow1 {min-width:0}
+.know-badge {display:inline-block;margin-top:4px;padding:2px 9px;border:1px solid currentColor;border-radius:99px;font-size:12px;font-weight:700;color:var(--muted)}
+.know-variant[data-best] {border-color:var(--accent)}
+.know-variant[data-best] .know-badge {color:var(--accent)}
+.know-price {flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.know-price small {display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.know-page dl {margin:4px 0 0;font-size:16px;line-height:1.55}
+.know-page dt {margin-top:10px;font-size:13px;font-weight:700;color:var(--muted)}
+.know-page dd {margin:0}
+.know-date {text-align:center}
+@media (max-width:360px) {.know-table,.know-table th[scope=row] {font-size:13px}.know-table th[scope=col] {padding-inline:2px;font-size:12px}.know-table td {padding:8px 2px}}
+@media (prefers-reduced-motion:reduce) {.know-page summary::after {transition:none}}
