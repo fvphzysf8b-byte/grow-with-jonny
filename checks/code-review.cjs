@@ -4196,6 +4196,16 @@ test('AI share 1.0.77: trends, plan rules, harvests and gaps are named, a dome g
  assert.doesNotMatch(dome.text,/kleinen Schritten|Testmix|Testplan|Neemöl|Licht aus/);for(const {text} of [tent,dome,all])assert.doesNotMatch(text,/Geheim|undefined|null|NaN|Infinity|\[object/);
 }));
 
+test('AI share 1.0.78: a photo from the harvest day still shows the plants in flower while they hang in the grow tent',()=>isolated(async page=>{
+ const labels=await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),-n),photo=(id,envId,n)=>({id,type:'log',envId,plantIds:['reif'],date:day(n)+'T12:00',acts:[],photos:[id]});
+  await putFormItems([{id:'dry',type:'env',kind:'dry',name:'Trockenzelt'},{id:'reif',type:'plant',name:'Reif',strain:'Kush',envId:'dry',phases:{veg:day(90),flower:day(60),drying:day(5)}},
+   photo('davor','a',6),photo('erntetag','a',5),photo('haengt','dry',5),photo('danach','dry',4)]);
+  return Object.fromEntries(aiPackage({envId:'',days:30,photos:12}).photos.map(({id,stage})=>[id,stage]));
+ });
+ assert.deepEqual(labels,{davor:'Blüte Tag 55',erntetag:'Blüte Tag 56',haengt:'Trocknung Tag 1',danach:'Trocknung Tag 2'});
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
