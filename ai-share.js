@@ -1,20 +1,62 @@
 /* Evaluation by Claude without an API: the app packs diary data and photos into one PDF, the user shares it with the Claude app.
-   Nothing is stored and nothing is sent from here. One file, because the share menu passes a single PDF on most reliably
-   and Claude reads text and pictures of a PDF up to 100 pages. */
+   Nothing is sent from here. One file, because the share menu passes a single PDF on most reliably
+   and Claude reads text and pictures of a PDF up to 100 pages. What the user takes over from the answer is in ai-tips.js. */
 
 const AI_PERIODS = [[14, '14 Tage'], [30, '30 Tage'], [0, 'Alles']];
 const AI_PHOTOS = [[12, '12'], [6, '6'], [0, 'Keine']];
 const AI_PHOTO_EDGE = 1568;
 const AI_RUNS = 6;
 
+const AI_NOW = 'Jetzt tun: höchstens fünf Schritte, der dringendste zuerst, jeweils mit Zelt, Tag und Begründung.';
+/* What the evaluation is about. Each topic has its own questions, outline and period. fits: only where the tents have data for it. */
+const AI_TOPICS = [
+  {key: 'overview', label: 'Überblick', days: 30, fits: () => true, ask: 'Es geht um den Stand aller gezeigten Zelte und um Tipps für die nächsten Wochen.', outline: [
+    'Kurzfazit: zwei bis vier Sätze zum Zustand insgesamt, auch was gut läuft und so bleiben soll.', AI_NOW,
+    'Probleme: woran man sie erkennt, wahrscheinliche Ursache, wie sicher du bist, was hilft.',
+    'Zelte im Einzelnen: Klima, Licht, Düngung und was die Fotos zeigen, soweit vorhanden.',
+    'Die nächsten zwei bis drei Wochen: je Zelt, was ansteht und worauf es bei dieser Sorte und Phase ankommt.',
+    'Beobachten: was in den nächsten Tagen gemessen oder fotografiert werden sollte.']},
+  {key: 'problem', label: 'Problem klären', days: 30, fits: () => true, ask: 'Es geht um ein Problem an den Pflanzen und seine Ursache. Geh von den neuesten Fotos, offenen Befunden und auffälligen Messwerten aus.', outline: [
+    'Kurzfazit: was am wahrscheinlichsten los ist und wie sicher du bist. Ist nichts Auffälliges zu sehen, sag das.',
+    'Was zu sehen ist: Anzeichen mit Fotonummer und Stelle an der Pflanze, etwa alte oder junge Blätter, Ränder, Blattunterseite.',
+    'Mögliche Ursachen: höchstens drei, die wahrscheinlichste zuerst, jeweils was dafür und was dagegen spricht.',
+    'Jetzt prüfen: die eine Messung, Kontrolle oder Nahaufnahme, die diese Ursachen am besten unterscheidet.', AI_NOW,
+    'Noch nicht tun: was erst nach dieser Prüfung sinnvoll ist.']},
+  {key: 'feeding', label: 'Düngung', days: 30, fits: env => env.kind !== 'dry' && !isDomeEnv(env) && growingPlants(env.id).length, ask: 'Es geht um Düngung, EC, pH und Runoff. Anderes nur, wenn es die Düngung beeinflusst.', outline: [
+    'Kurzfazit: Passt die Düngung, oder ist sie zu stark oder zu schwach?',
+    'Verlauf: EC der Gaben, Runoff EC und pH im Vergleich zum Düngeplan.',
+    'Blätter: was die Fotos zur Versorgung zeigen.',
+    'Nächste Gabe: je Zelt Ziel-EC, pH, Stärke in Prozent und die Mengen laut Plan. Ist Spülen nötig, kommt das zuerst.', AI_NOW,
+    'Beobachten: was bei der nächsten Gabe gemessen werden sollte.']},
+  {key: 'harvest', label: 'Ernte', days: 30, fits: env => plantsIn(env.id).some(plant => ['flower', 'drying'].includes(curPhase(plant).k)), ask: 'Es geht um den Erntezeitpunkt, die Zeit bis dahin und die Trocknung. Das Blüteziel der App ist nur eine Planungshilfe.', outline: [
+    'Kurzfazit: je Sorte ein Zeitfenster für die Ernte mit Datum und wie sicher es ist.',
+    'Reife: was Blütetag, Fotos und Mikroskop-Aufnahmen je Sorte zeigen. Ob Trichome klar, milchig oder bernsteinfarben sind, lässt sich nur auf scharfen Mikroskop-Aufnahmen beurteilen. Fehlen sie, sag das.',
+    'Bis zur Ernte: Düngung und Klima, und was jetzt besser unterbleibt.',
+    'Ernte und Trocknung: was vorher fertig sein muss und worauf es beim Trocknen ankommt.', AI_NOW,
+    'Beobachten: wann und an welcher Stelle die nächsten Aufnahmen helfen.']},
+  {key: 'run', label: 'Nächster Run', days: 0, fits: env => env.kind !== 'dry' && !isDomeEnv(env) && !isNurseryEnv(env), ask: 'Es geht um den nächsten Durchgang. Leite aus den bisherigen Durchgängen und dem laufenden Stand ab, was bleibt und was sich ändert.', outline: [
+    'Kurzfazit: die eine Änderung, die am meisten bringt.',
+    'Beibehalten: was nachweislich gut lief.',
+    'Ändern: höchstens drei Punkte, nach erwarteter Wirkung geordnet, jeweils mit dem Beleg aus den Daten. Je Zelt nur eine größere Änderung, damit sich Durchgänge vergleichen lassen.',
+    'Ablauf: Vorbereitung und die ersten vier Wochen mit ungefähren Tagen, passend zu Düngeplan und Ausrüstung.', AI_NOW,
+    'Lücken: welche Messungen beim nächsten Mal nicht fehlen sollten.']},
+];
+const aiTopic = key => AI_TOPICS.find(topic => topic.key === key) || AI_TOPICS[0];
+const aiTents = envId => envs().filter(env => !envId || env.id === envId);
+const aiTopicsFor = envId => withViewCache(() => AI_TOPICS.filter(topic => aiTents(envId).some(topic.fits) || topic === AI_TOPICS[0]));
+
 /* Rules on feeding would mislead in a dome, where seeds and cuttings get none */
-const aiTask = ({grows, domes}) => `# Auftrag: Grow-Auswertung
-Werte dieses Tagebuch eines Indoor-Grows aus. Zuerst kommen die Daten, danach die Fotos. Jedes Foto hat eine eigene Seite mit Nummer, Zelt und Datum. Steht im Chat eine eigene Frage, beantworte sie zuerst.
+const aiTask = ({topic, question, grows, domes, history}) => `# Auftrag: Grow-Auswertung${topic === AI_TOPICS[0] ? '' : ', Thema ' + topic.label}
+Werte dieses Tagebuch eines Indoor-Grows aus. ${topic.ask} Zuerst kommen die Daten, danach die Fotos. Jedes Foto hat eine eigene Seite mit Nummer, Zelt und Datum.
+${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.` : 'Steht im Chat eine eigene Frage, beantworte sie zuerst.'}
 ## So gehst du vor
 - Beginne mit „Zelte heute“. Dort hat die App die Messwerte zusammengefasst, das Tagebuch liefert die Einzelheiten.
 - Verbinde Klima, Licht, Pflege, Fotos und, soweit vorhanden, Düngung, Drain-EC und Schädlinge eines Zelts. Such zuerst nach einer gemeinsamen Ursache, bevor du mehrere nennst.
 - Vergleiche ältere mit neueren Fotos und den Stand mit früheren Durchgängen, soweit vorhanden.
 - Achte auf Phase und Alter der Pflanzen. Kurz vor der Ernte lohnen sich nur noch wenige Änderungen.
+- Gib nur Tipps, die genau zu diesem Grow passen: zu Zelt, Sorte, Phase, Ausrüstung, Messwerten und Gewohnheiten. Allgemeine Ratschläge, die überall gelten, lass weg.${history ? `
+- Bau auf früheren Auswertungen auf. „Gelernt“ gilt, bis neue Daten widersprechen. Führe weiter, was laut „Bisherige Tipps“ geholfen hat, und schlag nicht noch einmal vor, was nicht passte.
+- Sag kurz, ob erledigte Schritte und Tipps in den Daten eine Wirkung zeigen.` : ''}
 ## Regeln
 - Schreib auf Deutsch, kurz und in klarer Alltagssprache. Kein Schönreden. Die Antwort wird am Handy gelesen, also keine Tabellen.
 - Trenne, was du in Daten oder Fotos siehst, von dem, was du vermutest. Nenne dazu Datum, Messwert oder Fotonummer.
@@ -31,12 +73,20 @@ Werte dieses Tagebuch eines Indoor-Grows aus. Zuerst kommen die Daten, danach di
 - Ab Blütewoche ${NO_SPRAY_WEEK} nicht mehr in die Blüten sprühen.` : ''}${domes ? `
 - In Domes wird nur befeuchtet, nicht gedüngt. Dort zählen Temperatur, Luftfeuchte, Lüften und der Stand von Samen oder Stecklingen.` : ''}
 ## Gliederung der Antwort
-- Kurzfazit: zwei bis vier Sätze zum Zustand insgesamt, auch was gut läuft und so bleiben soll.
-- Jetzt tun: höchstens fünf Schritte, der dringendste zuerst, jeweils mit Zelt, Tag und Begründung. So lassen sie sich als Erinnerung eintragen.
-- Probleme: woran man sie erkennt, wahrscheinliche Ursache, wie sicher du bist, was hilft.
-- Zelte im Einzelnen: Klima, Licht, Düngung und was die Fotos zeigen, soweit vorhanden.
-- Beobachten: was in den nächsten Tagen gemessen oder fotografiert werden sollte.
-- Nächster Durchgang: ein bis zwei Punkte, nur wenn die Daten sie hergeben.`;
+${topic.outline.map(point => '- ' + point).join('\n')}
+- Zeilen für die App: siehe nächster Abschnitt.
+## Zeilen für die App
+Setze ganz ans Ende einen Codeblock, den der Nutzer in die App kopiert. Jede Zeile hat genau eine dieser Formen:
+- ${AI_LINES.task}
+- ${AI_LINES.tip}
+- ${AI_LINES.fact}
+Dabei gilt:
+- Erinnerung: die Schritte aus „Jetzt tun“ in höchstens 80 Zeichen. Nichts, was schon unter „Offene Erinnerungen“ steht.
+- Tipp: drei bis sechs, vorbereitet für jetzt und die nächsten Wochen. Der Zeitraum sagt, wann der Tipp in der App erscheinen soll. Ein bis zwei Sätze mit Zahl oder Anzeichen und dem Grund.
+- Gelernt: höchstens drei dauerhafte Eigenheiten dieses Grows, die mehrere Einträge belegen, etwa wie ein Zelt nachts reagiert oder was eine Sorte verträgt. Keine Einzelmessung. Reichen die Daten nicht, lass es weg.${history ? `
+- Wiederhole nichts, was schon unter „Gelernt“ steht oder als Tipp noch läuft. Stimmt eine Zeile unter „Gelernt“ nicht mehr, schreib die neue Fassung und häng das Kürzel der alten an, zum Beispiel: | ersetzt a1b2` : ''}
+- Schreib das Zelt wie in den Daten, sonst „Allgemein“. Kein Datum vor heute. Das Zeichen | nur als Trenner.
+- Antworte direkt im Chat, nicht als Datei oder Artefakt.`;
 
 /* ---------- Data as text ---------- */
 
@@ -195,6 +245,19 @@ function aiStrainText(strain, memo) {
     {robust: 'robust gegen Mehltau', prone: 'anfällig für Mehltau'}[strain.mildew], aiLine(strain.notes)].filter(Boolean).join(' · ');
 }
 
+/* Climate and feeding in flower, so that runs can be compared */
+function aiRunValues(run, plants) {
+  const start = plants.map(plant => plant.phases?.flower).filter(Boolean).sort()[0], day = log => log.date.slice(0, 10);
+  if (!start || !run.envId) return '';
+  const logs = all('log').filter(log => log.envId === run.envId && day(log) >= start && day(log) <= run.date.slice(0, 10));
+  const mean = (label, value, digits, unit) => {
+    const values = logs.map(value).filter(number => number != null);
+    return values.length && `${label}${fmtN(values.reduce((sum, number) => sum + number, 0) / values.length, digits)}${unit} (${values.length}×)`;
+  };
+  const values = [mean('', log => log.env?.temp, 1, ' °C'), mean('', log => log.env?.rh, 0, ' %'), mean('EC der Gaben ', log => isFeed(log) && !isFlush(log) ? log.water?.ec : null, 0, ''), mean('Runoff EC ', log => log.water?.rec, 0, '')].filter(Boolean);
+  return values.length ? 'Mittel in der Blüte: ' + values.join(', ') : '';
+}
+
 function aiRunText(run, memo) {
   const logs = runHarvestLogs(run), plants = runPlantIds(run, logs).map(get).filter(plant => plant?.type === 'plant'), names = plants.map(plant => plant.strain?.trim() || 'Sorte unbekannt');
   const days = (from, to) => {
@@ -203,12 +266,12 @@ function aiRunText(run, memo) {
   };
   const dry = batchWeight(plants, 'dry'), weighed = plants.filter(plant => plantShare(plant, 'dry')).length, gpw = yieldPerWatt(plants, memo);
   return '- ' + [`${run.envName || get(run.envId)?.name || 'Früheres Zelt'}, Run ${run.sequence}, geerntet ${aiDate(run.date.slice(0, 10))}`, [...new Set(names)].map(name => `${names.filter(other => other === name).length}× ${name}`).join(', '),
-    days('veg', 'flower'), days('flower', 'drying'), days('drying', 'curing'), dry == null ? 'Trockengewicht noch nicht erfasst' : `trocken ${fmtN(dry, 0)} g, Ø ${fmtN(dry / weighed)} g je Pflanze${gpw ? ', ' + gpwText(gpw) : ''}`].filter(Boolean).join(' · ');
+    days('veg', 'flower'), days('flower', 'drying'), days('drying', 'curing'), dry == null ? 'Trockengewicht noch nicht erfasst' : `trocken ${fmtN(dry, 0)} g, Ø ${fmtN(dry / weighed)} g je Pflanze${gpw ? ', ' + gpwText(gpw) : ''}`, aiRunValues(run, plants)].filter(Boolean).join(' · ');
 }
 
 function aiTaskText(task) {
   const warnings = importantWarnings(taskWarnings(task));
-  return `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[task.title, get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`].filter(Boolean).join(' · ')}${warnings.length ? ' · Hinweis der App: ' + warnings.map(({title, text}) => `${sentence(title)} ${text}`).join(' ') : ''}`;
+  return `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[task.title, get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`, task.ai && 'aus der Auswertung vom ' + aiDate(task.ai)].filter(Boolean).join(' · ')}${warnings.length ? ' · Hinweis der App: ' + warnings.map(({title, text}) => `${sentence(title)} ${text}`).join(' ') : ''}`;
 }
 
 /* Phase day of the plants on a photo, so that growth can be compared. On the day of the harvest a photo
@@ -230,8 +293,8 @@ const aiMicroscopy = envId => sortMicroscopy(all('microscopy')).map(entry => {
 
 /* Takes turns between the tents, so that one does not crowd out the others. Within a tent the newest day comes first,
    but earlier days get a photo too: enough to judge today and to compare. A photo of a finding moves up by one day.
-   Microscope pictures count as a tent of their own and only while the plants are in flower. */
-function aiPickPhotos(logs, microscopy, count, memo) {
+   Microscope pictures count as a tent of their own and only while the plants are in flower. They lead when it is about the harvest. */
+function aiPickPhotos(logs, microscopy, count, memo, microscopeFirst = false) {
   const groups = new Map(), seen = new Set(), picked = [];
   const add = (key, id, entry, up) => {
     if (!id || seen.has(id)) return;
@@ -242,8 +305,10 @@ function aiPickPhotos(logs, microscopy, count, memo) {
   };
   for (const log of logs) for (const id of log.photos || []) add(log.envId, id, log, log.problems?.length || ['suspect', 'sure'].includes(findingOf(log)?.result));
   for (const entry of microscopy) if (entry.plants.some(plant => curPhase(plant).k === 'flower')) add('microscope:' + entry.envId, entry.original, entry, false);
-  for (const {photos} of groups.values()) photos.sort((a, b) => a.rank - b.rank);
-  for (let round = 0; picked.length < Math.min(count, seen.size); round++) for (const {photos} of groups.values()) if (photos[round] && picked.length < count) picked.push(photos[round]);
+  const microscope = ([key]) => String(key).startsWith('microscope:'), turns = [...groups];
+  if (microscopeFirst) turns.sort((a, b) => microscope(b) - microscope(a));
+  for (const [, {photos}] of turns) photos.sort((a, b) => a.rank - b.rank);
+  for (let round = 0; picked.length < Math.min(count, seen.size); round++) for (const [, {photos}] of turns) if (photos[round] && picked.length < count) picked.push(photos[round]);
   return picked.map(({id, entry}) => ({id, date: entry.date, note: entry.note, tent: get(entry.envId)?.name || entry.envName || 'Ohne Zelt', stage: entry.type === 'microscopy' ? 'Mikroskop, ' + entry.strain : aiPhotoStage(entry, memo)}))
     .sort((a, b) => a.tent.localeCompare(b.tent, 'de') || b.date.localeCompare(a.date));
 }
@@ -252,15 +317,17 @@ const aiPhotoLabel = (photo, index) => `Foto ${index + 1}: ${[photo.tent, aiDate
 /* Everything Claude gets. Prices, shopping list and stock stay out. Only what belongs to the selected tents:
    no feeding plans for a dome, no work in the room for a single tent. */
 const aiPackage = choice => withViewCache(() => {
-  const {envId, days, photos: count} = choice, memo = gpwMemo(), today = ymd(), since = days ? addDays(today, 1 - days) : '';
+  const {envId, days, photos: count} = choice, topic = aiTopic(choice.topic), memo = gpwMemo(), today = ymd(), since = days ? addDays(today, 1 - days) : '';
   const recent = ({date}) => typeof date === 'string' && date.slice(0, 10) >= since && date.slice(0, 10) <= today;
-  const tents = envs().filter(env => !envId || env.id === envId), jars = envId ? [] : jarPlants(), grows = tents.filter(env => env.kind !== 'dry' && !isDomeEnv(env)), used = list => [...new Set(grows.flatMap(list).filter(Boolean))];
-  const logs = (envId ? logsOfEnv(envId, true) : all('log')).filter(recent).sort(byDate), microscopy = aiMicroscopy(envId).filter(recent), photos = aiPickPhotos(logs, microscopy, count, memo);
+  const tents = aiTents(envId), jars = envId ? [] : jarPlants(), grows = tents.filter(env => env.kind !== 'dry' && !isDomeEnv(env)), used = list => [...new Set(grows.flatMap(list).filter(Boolean))];
+  const logs = (envId ? logsOfEnv(envId, true) : all('log')).filter(recent).sort(byDate), microscopy = aiMicroscopy(envId).filter(recent), photos = aiPickPhotos(logs, microscopy, count, memo, topic.key === 'harvest');
   const strainNames = new Set([...tents.flatMap(env => plantsIn(env.id)), ...jars].map(plant => (plant.strain || '').trim().toLowerCase()));
   const runs = allHarvestRuns().filter(run => run.date && run.date.slice(0, 10) <= today && (!envId || run.envId === envId || runPlantIds(run, runHarvestLogs(run)).some(id => get(id)?.envId === envId))).sort(byDate).slice(0, AI_RUNS);
   const section = (title, rows) => rows.length ? ['## ' + title, ...rows] : [];
-  const lines = [...aiTask({grows: grows.length, domes: tents.some(isDomeEnv)}).split('\n'), '# Daten',
-    `Stand: ${aiDate(nowLocal())} · Zeitraum: ${days ? `letzte ${days} Tage` : 'alle Einträge'} · ${envId ? 'nur ' + tents[0]?.name : 'alle Zelte'}`,
+  const learned = aiLearnedLines(envId), advice = aiAdviceLines(envId);
+  const lines = [...aiTask({topic, question: aiLine(choice.question), grows: grows.length, domes: tents.some(isDomeEnv), history: learned.length || advice.length}).split('\n'), '# Daten',
+    `Stand: ${new Date().toLocaleDateString('de-DE', {weekday: 'long'})}, ${aiDate(nowLocal())} · Zeitraum: ${days ? `letzte ${days} Tage` : 'alle Einträge'} · ${envId ? 'nur ' + tents[0]?.name : 'alle Zelte'}`,
+    ...section('Gelernt über diesen Grow (in Klammern das Kürzel)', learned),
     '## Zelte heute', ...tents.flatMap(env => aiTentText(env, logs, memo)),
     ...jars.length ? ['### Gläser (Curing)', ...aiPlantGroups(jars)] : [],
     ...section('Zugeordnete Düngepläne', used(planOf).flatMap(aiPlanText)),
@@ -270,6 +337,7 @@ const aiPackage = choice => withViewCache(() => {
     ...section('Sorten', strains().filter(strain => strainNames.has(strain.name.trim().toLowerCase())).map(strain => aiStrainText(strain, memo))),
     ...section('Frühere Durchgänge', runs.map(run => aiRunText(run, memo))),
     ...section('Mikroskopie', [...new Set(microscopy.filter(entry => entry.note).map(entry => `- ${aiDate(entry.date)} · ${get(entry.envId)?.name || 'Ohne Zelt'} · ${entry.strain}: ${aiLine(entry.note)}`))]),
+    ...section('Bisherige Tipps und erledigte Schritte aus früheren Auswertungen', advice),
     ...section('Offene Erinnerungen', all('task').filter(task => !task.done && (!envId || task.envId === envId)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(aiTaskText)),
     ...section('Offene Arbeiten im Raum', envId ? [] : roomTodos().filter(todo => !todo.done && !todo.archived).map(todo => `- ${todo.due ? aiDate(todo.due) : 'ohne Datum'}: ${todo.title}${todo.note ? ' · ' + aiLine(todo.note) : ''}`)),
     ...section('Erledigte Arbeiten im Raum', envId ? [] : roomLogEntries().filter(entry => !entry.archived && !entry.cancelled && recent(entry)).map(entry => `- ${aiDate(entry.date)}: ${entry.title}${entry.note ? ' · ' + aiLine(entry.note) : ''}`)),
@@ -395,12 +463,15 @@ async function aiPhotoCopy(id) {
   }
 }
 
-/* onPhoto reports the progress and stops the work by returning false */
-async function aiPdf(pack, onPhoto = () => true) {
+/* onPhoto reports the progress and stops the work by returning false. copies keeps finished photos while the sheet is open. */
+async function aiPdf(pack, onPhoto = () => true, copies = new Map()) {
   const photoPages = [], missing = [];
   for (const [index, photo] of pack.photos.entries()) {
     if (!onPhoto(index + 1)) return null;
-    try { photoPages.push(pdfPhotoPage(aiPhotoLabel(photo, index), await aiPhotoCopy(photo.id))); }
+    try {
+      if (!copies.has(photo.id)) copies.set(photo.id, await aiPhotoCopy(photo.id));
+      photoPages.push(pdfPhotoPage(aiPhotoLabel(photo, index), copies.get(photo.id)));
+    }
     catch (error) { console.warn('KI-Auswertung', error); missing.push(index + 1); }
   }
   const note = missing.length ? [`Hinweis: ${missing.length === 1 ? 'Foto' : 'Die Fotos'} ${missing.join(', ')} ${missing.length === 1 ? 'fehlt' : 'fehlen'} im PDF.`] : [];
@@ -410,30 +481,45 @@ async function aiPdf(pack, onPhoto = () => true) {
 /* ---------- Sheet ---------- */
 
 function openAiShare(envId = '') {
-  const choice = {envId, days: 30, photos: 12};
+  const choice = {envId, topic: AI_TOPICS[0].key, question: '', days: AI_TOPICS[0].days, photos: 12}, copies = new Map();
   const chips = (key, label, options) => `<div class="lbl">${label}</div><div class="chips" role="group" aria-label="${label}">${options.map(([value, text]) => `<button type="button" class="chip" data-ai-choice="${key}" data-value="${value}">${text}</button>`).join('')}</div>`;
-  const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>KI-Auswertung</b><span style="width:70px"></span></div><div class="sbody"><div class="in ai-share">
+  const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Auswertung starten</b><span style="width:70px"></span></div><div class="sbody"><div class="in ai-share">
     <label class="field"><span>Zelt</span><select data-ai-env><option value="">Alle Zelte</option>${envs().map(env => `<option value="${esc(env.id)}" ${env.id === envId ? 'selected' : ''}>${esc(env.name)}</option>`).join('')}</select></label>
-    ${chips('days', 'Zeitraum', AI_PERIODS)}${chips('photos', 'Fotos', AI_PHOTOS)}
+    ${chips('topic', 'Worum geht es?', AI_TOPICS.map(topic => [topic.key, topic.label]))}
+    <label class="field"><span>Eigene Frage (optional)</span><input data-ai-question maxlength="300" autocomplete="off" placeholder="z. B. Warum rollen sich die Blätter ein?"></label>
+    <details class="ai-fold"><summary>Zeitraum und Fotos <span class="muted" data-ai-scope></span></summary>${chips('days', 'Zeitraum', AI_PERIODS)}${chips('photos', 'Fotos', AI_PHOTOS)}</details>
     <p class="small" data-ai-status role="status"></p>
     <button type="button" class="btn primary block" data-ai-share disabled>An Claude teilen</button>
     <button type="button" class="btn block" data-ai-save disabled>PDF sichern</button>
-    <ol class="ai-steps"><li>Auf „An Claude teilen“ tippen und <b>Claude</b> auswählen.</li><li>In Claude <b>„Bitte auswerten“</b> oder deine eigene Frage schreiben und absenden.</li></ol>
-    <p class="muted small">Scharfe Nahaufnahmen bei weißem Licht helfen am meisten. Bei einem Dome vorher die beschlagene Haube abnehmen.</p>
-    <p class="muted small">Claude fehlt in der Auswahl? Dann das PDF sichern und in Claude über „+“ anhängen.</p>
-    <p class="muted small">Das PDF enthält Zelte, Pflanzen, Düngepläne, Tagebuch, Ernten und die gewählten Fotos, keine Preise und keinen Lagerbestand. Die Einschätzung kann falsch sein. Prüfe sie an der Pflanze, bevor du etwas änderst.</p></div></div>`);
+    <ol class="ai-steps"><li>„An Claude teilen“ antippen und <b>Claude</b> auswählen.</li><li>In Claude <b>„Bitte auswerten“</b> schreiben und absenden.</li><li>Den Kasten am Ende der Antwort kopieren und hier übernehmen.</li></ol>
+    <button type="button" class="btn block" data-ai-take>Antwort übernehmen</button>
+    <details class="ai-fold"><summary>Gut zu wissen</summary>
+      <p class="muted small">Scharfe Nahaufnahmen bei weißem Licht helfen am meisten. Bei einem Dome vorher die beschlagene Haube abnehmen.</p>
+      <p class="muted small">Claude fehlt in der Auswahl? Dann das PDF sichern und in Claude über „+“ anhängen.</p>
+      <p class="muted small">Das PDF enthält Zelte, Pflanzen, Düngepläne, Tagebuch, Ernten, bisherige Tipps und die gewählten Fotos, keine Preise und keinen Lagerbestand.</p></details>
+    <p class="muted small">Die Einschätzung kann falsch sein. Prüfe sie an der Pflanze, bevor du etwas änderst.</p></div></div>`);
   const status = $('[data-ai-status]', sheet), share = $('[data-ai-share]', sheet), save = $('[data-ai-save]', sheet);
-  let run = 0, file = null;
+  let run = 0, file = null, typing = 0;
+  const pickTopic = key => { choice.topic = key; choice.days = aiTopic(key).days; };
   /* Ready before the tap: Safari opens the share menu only directly after it */
   const prepare = async () => {
     const mine = ++run, current = () => mine === run && sheet.isConnected;
+    clearTimeout(typing);
     file = null;
     share.disabled = save.disabled = true;
-    $$('[data-ai-choice]', sheet).forEach(chip => { const on = Number(chip.dataset.value) === choice[chip.dataset.aiChoice]; chip.classList.toggle('on', on); chip.setAttribute('aria-pressed', on); });
+    const topics = aiTopicsFor(choice.envId).map(topic => topic.key);
+    if (!topics.includes(choice.topic)) pickTopic(AI_TOPICS[0].key);
+    $$('[data-ai-choice]', sheet).forEach(chip => {
+      const {aiChoice: key, value} = chip.dataset, on = value === String(choice[key]);
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', on);
+      chip.hidden = key === 'topic' && !topics.includes(value);
+    });
+    $('[data-ai-scope]', sheet).textContent = `${AI_PERIODS.find(([days]) => days === choice.days)[1]} · ${choice.photos ? `${choice.photos} Fotos` : 'keine Fotos'}`;
     try {
       const pack = aiPackage(choice), content = `${aiCount(pack.entries, 'Eintrag', 'Einträge')} und ${aiCount(pack.photos.length, 'Foto', 'Fotos')}`;
       status.textContent = content + ' werden vorbereitet …';
-      const pdf = await aiPdf(pack, number => { if (current()) status.textContent = `Foto ${number} von ${pack.photos.length} wird vorbereitet …`; return current(); });
+      const pdf = await aiPdf(pack, number => { if (current()) status.textContent = `Foto ${number} von ${pack.photos.length} wird vorbereitet …`; return current(); }, copies);
       if (!pdf || !current()) return;
       file = pdf.file;
       save.disabled = false;
@@ -445,9 +531,23 @@ function openAiShare(envId = '') {
     }
   };
   $('[data-ai-env]', sheet).onchange = event => { choice.envId = event.target.value; prepare(); };
-  $$('[data-ai-choice]', sheet).forEach(chip => chip.onclick = () => { choice[chip.dataset.aiChoice] = Number(chip.dataset.value); prepare(); });
+  $$('[data-ai-choice]', sheet).forEach(chip => chip.onclick = () => {
+    const {aiChoice: key, value} = chip.dataset;
+    if (key === 'topic') pickTopic(value);
+    else choice[key] = Number(value);
+    prepare();
+  });
+  /* The old file must not go out while the question is being typed */
+  $('[data-ai-question]', sheet).oninput = event => {
+    choice.question = event.target.value.trim();
+    run++;
+    share.disabled = save.disabled = true;
+    clearTimeout(typing);
+    typing = setTimeout(prepare, 350);
+  };
+  $('[data-ai-take]', sheet).onclick = () => openAiAnswer(sheet);
   share.onclick = async () => {
-    try { await navigator.share({files: [file]}); status.textContent = 'Geteilt. Schreib in Claude „Bitte auswerten“ und sende es ab.'; }
+    try { await navigator.share({files: [file]}); status.textContent = 'Geteilt. Schreib in Claude „Bitte auswerten“ und sende es ab. Danach hier die Antwort übernehmen.'; }
     catch (error) { if (error?.name !== 'AbortError') status.textContent = 'Teilen hat nicht geklappt. Nimm „PDF sichern“.'; }
   };
   save.onclick = () => {

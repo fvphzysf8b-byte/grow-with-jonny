@@ -1048,41 +1048,42 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=167">
-<link rel="stylesheet" href="microscopy.css?v=167">
-<link rel="stylesheet" href="dome.css?v=167">
-<link rel="stylesheet" href="beneficials.css?v=167">
-<link rel="stylesheet" href="compat.css?v=167">
-<link rel="stylesheet" href="knowledge.css?v=167">
-<link rel="stylesheet" href="mixing.css?v=167">
-<link rel="stylesheet" href="ai-share.css?v=167">
+<link rel="stylesheet" href="inventory.css?v=168">
+<link rel="stylesheet" href="microscopy.css?v=168">
+<link rel="stylesheet" href="dome.css?v=168">
+<link rel="stylesheet" href="beneficials.css?v=168">
+<link rel="stylesheet" href="compat.css?v=168">
+<link rel="stylesheet" href="knowledge.css?v=168">
+<link rel="stylesheet" href="mixing.css?v=168">
+<link rel="stylesheet" href="ai-share.css?v=168">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=167"></script>
-<script src="stock-editor.js?v=167"></script>
-<script src="microscopy.js?v=167"></script>
-<script src="product-icons.js?v=167"></script>
-<script src="prices.js?v=167"></script>
-<script src="maintenance.js?v=167"></script>
-<script src="harvest-runs.js?v=167"></script>
-<script src="room-todos.js?v=167"></script>
-<script src="room-log.js?v=167"></script>
-<script src="room-hints.js?v=167"></script>
-<script src="room-equipment.js?v=167"></script>
-<script src="room-climate.js?v=167"></script>
-<script src="dome.js?v=167"></script>
-<script src="pest-data.js?v=167"></script>
-<script src="compat.js?v=167"></script>
-<script src="beneficials.js?v=167"></script>
-<script src="mixing.js?v=167"></script>
-<script src="coco.js?v=167"></script>
-<script src="knowledge.js?v=167"></script>
-<script src="ai-share.js?v=167"></script>
+<script src="inventory.js?v=168"></script>
+<script src="stock-editor.js?v=168"></script>
+<script src="microscopy.js?v=168"></script>
+<script src="product-icons.js?v=168"></script>
+<script src="prices.js?v=168"></script>
+<script src="maintenance.js?v=168"></script>
+<script src="harvest-runs.js?v=168"></script>
+<script src="room-todos.js?v=168"></script>
+<script src="room-log.js?v=168"></script>
+<script src="room-hints.js?v=168"></script>
+<script src="room-equipment.js?v=168"></script>
+<script src="room-climate.js?v=168"></script>
+<script src="dome.js?v=168"></script>
+<script src="pest-data.js?v=168"></script>
+<script src="compat.js?v=168"></script>
+<script src="beneficials.js?v=168"></script>
+<script src="mixing.js?v=168"></script>
+<script src="coco.js?v=168"></script>
+<script src="knowledge.js?v=168"></script>
+<script src="ai-share.js?v=168"></script>
+<script src="ai-tips.js?v=168"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.82';
-const APP_BUILD=167;
+const APP_VERSION='1.0.83';
+const APP_BUILD=168;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1165,8 +1166,8 @@ async function initStore(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  }catch(e){idb=null;storeOK=false}
 }
-/* Ein Eintrag ohne Datum oder eine Sorte ohne Namen würde ganze Ansichten abbrechen lassen */
-const usableRecord=o=>!!o&&typeof o==='object'&&!!o.id&&!!o.type&&(!['log','entry'].includes(o.type)||typeof o.date==='string'&&/^\d{4}-\d\d-\d\d/.test(o.date))&&(o.type!=='strain'||typeof o.name==='string'&&!!o.name);
+/* Ein Eintrag ohne Datum, eine Sorte ohne Namen oder ein Tipp ohne Zeitraum würde ganze Ansichten abbrechen lassen */
+const usableRecord=o=>!!o&&typeof o==='object'&&!!o.id&&!!o.type&&(!['log','entry'].includes(o.type)||typeof o.date==='string'&&/^\d{4}-\d\d-\d\d/.test(o.date))&&(o.type!=='strain'||typeof o.name==='string'&&!!o.name)&&(o.type!=='aiNote'||typeof o.text==='string'&&!!o.text&&(o.kind!=='tip'||[o.from,o.until].every(day=>/^\d{4}-\d\d-\d\d$/.test(day||''))));
 const saveErr=e=>toast('Speichern fehlgeschlagen'+(e&&e.name==='QuotaExceededError'?': Speicher voll':''));
 function localPut(o){if(!o||!o.id)return;viewCache=null;mem.items.set(o.id,o);return req('items','readwrite',s=>s.put(o)).catch(saveErr)}
 /* Datensatz und Warteschlange gemeinsam schreiben: sonst könnte eine Änderung nur lokal bleiben */
@@ -1344,7 +1345,7 @@ function render(){
  cloudRenderWaiting=false;const focused=focusKey(document.activeElement);ensureEnvColors();shownState=clockState();
  charts.splice(0).forEach(c=>{try{c.destroy()}catch(e){}});window._cd=null;
  while(['env','plant','plan','addon'].includes(R.v)&&!get(R.id))R=stack.pop()||{v:'today'};
- const V={runs:vRuns,curing:vCuring,roomClimate:vRoomClimate,roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,beneficials:vBeneficials,mildew:vMildew,compat:vCompat,knowledge:vKnowledge,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
+ const V={runs:vRuns,curing:vCuring,roomClimate:vRoomClimate,roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,beneficials:vBeneficials,mildew:vMildew,compat:vCompat,knowledge:vKnowledge,ai:vAi,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
  const app=$('#app');app.dataset.view=R.v;const colorEnv=R.v==='env'?get(R.id):R.v==='plant'?get((get(R.id)||{}).envId):null;app.dataset.tone=colorEnv?envTone(colorEnv):'steel';
  let html;viewCache=new Map();try{html=V()+tabbar()}finally{viewCache=null}
  stopLazyPhotos(app);
@@ -1559,7 +1560,7 @@ function vEnv(){
  `+weekStrip(null,e)+`<div class="card tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}" style="margin-top:12px"><div class="muted small">${[e.size,e.medium].filter(Boolean).map(esc).join(' · ')||'Größe & Medium über ⋯ → Bearbeiten'}</div><div class="pills">${phasePills(ps)}</div>${dry&&!ps.length?'':`<div class="tent-info">${empty?emptyTentLight:climLine(e)}${ph?`<div class="muted tiny" style="margin-top:4px">${targetText(climateTarget(e))}${dry?' · Dauer meist 7–14 Tage':''}</div>`:''}${empty?'':lampSummary(e)}</div>`}${dry?dryTotals(e):''}${dry?'':`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" style="padding:4px 10px;font-size:12px;min-height:0;border-radius:9px" onclick="planPicker('${e.id}')">📋 Plan wählen</button></div>`}${drainBox(e)}${planBox(e,true)}${addonBox(e)}${dry?dryTentQuick(e):`<div class="eqa"><button data-action="action" onclick="editLog({envId:'${e.id}'})">⚡ Aktion</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button><button data-action="reminder" onclick="editTask(null,'${e.id}')">🔔 Erinnern</button></div>`}</div>`;
  if(!dry&&ps.length)h+=sofort(`'${e.id}'`,'null','Sofortmaßnahmen · alle Pflanzen im Zelt');
  h+=dayActionsEnv(e);
- if(t!=='micro')h+=pestCard(e);
+ if(t!=='micro')h+=pestCard(e)+aiTentTips(e);
  if(t!=='equip'&&filterState(e.id).due&&!dry&&!isNurseryEnv(e))h+=`<button class="btn block" data-color="reminder" onclick="tabTo('equip')">${picsartIcon('filter','🔧')} Aktivkohle-Granulat wechseln · ${filterState(e.id).count}/3 Runs</button>`;
  if(!dry&&!isNurseryEnv(e))h+=`<button class="btn block" style="margin-top:10px" onclick="go({v:'runs',runEnv:'${e.id}'})">🌾 Run-Zusammenfassungen</button>`;
  if(hasMicroscopy)h+=`<button class="btn block micro-entry" onclick="tabTo('${t==='micro'?'plants':'micro'}')">${t==='micro'?'Zurück zu den Pflanzen':picsartIcon('microscope','🔬')+' Mikroskopie nach Sorte'}</button>`;
@@ -2165,7 +2166,7 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  return bighead('Mehr')+`<div class="wrap">
  <button class="lrow" data-room-link onclick="go({v:'roomTodos'})"><span class="ico">${picsartIcon('roomTodo','📝')}</span><span class="grow1">Growraum</span><span class="muted">${roomTodos().filter(t=>!t.done&&!t.archived).length} offen ›</span></button>
  <button class="lrow" data-inventory-link onclick="go({v:'inventory'})"><span class="ico">${picsartIcon('shopping','🛒')}</span><span class="grow1">Inventar & Bestellliste</span><span class="muted">${buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length} offen ›</span></button>
- <button class="lrow" data-ai-link onclick="openAiShare()"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
+ <button class="lrow" data-ai-link onclick="go({v:'ai'})"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
  <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('note')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
  <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
  <div class="card small muted" style="margin-top:10px">${signedIn()?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>
@@ -3394,7 +3395,7 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nod
  .observe(document.body,{childList:true,subtree:true});
 
 const HEADER_ICON='icon-192.png?v=41';
-const HEADER_LABELS={runs:'Runs',curing:'Curing',roomClimate:'Growraum-Klima',roomTodos:'Growraum',inventory:'Inventar & Bestellliste',today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',beneficials:'Nützlinge & Vorbeugen',mildew:'Mehltau',compat:'Pflanzenschutz',knowledge:'Wissen',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};
+const HEADER_LABELS={runs:'Runs',curing:'Curing',roomClimate:'Growraum-Klima',roomTodos:'Growraum',inventory:'Inventar & Bestellliste',today:'Übersicht',garden:'Dein Garten',gallery:'Deine Momente',more:'Deine App',env:'Zeltübersicht',plant:'Pflanzentagebuch',cal:'Planung',plans:'Düngepläne',plan:'Düngeplan',addon:'Zusatzplan',mixes:'Nährstoff-Mixe',pests:'Pflanzenschutz',beneficials:'Nützlinge & Vorbeugen',mildew:'Mehltau',compat:'Pflanzenschutz',knowledge:'Wissen',ai:'KI-Auswertung',archive:'Archiv',strains:'Sorten-Bibliothek',iconPreview:'Appsymbol'};
 const headerButton=(label,icon,onclick,primary=false)=>`<button class="btn ${primary?'primary':''}" onclick="${onclick}" aria-label="${esc(label)}">${icon}<span class="action-label">${esc(label)}</span></button>`;
 function headerFlowerGroups(ps){const groups=new Map();for(const p of ps){const e=get(p.envId),target=flowerTarget(p);if(!e||e.kind==='dry'||!target)continue;const key=e.id+':'+target.start+':'+target.days;if(!groups.has(key))groups.set(key,{envId:e.id,envName:e.name,count:0,target});groups.get(key).count++}return [...groups.values()].sort((a,b)=>a.target.date.localeCompare(b.target.date)||a.envName.localeCompare(b.envName)||a.target.days-b.target.days)}
 function headerPhaseDay(ps,phase){const days=ps.map(p=>ageAt(p)).filter(a=>a.ph.k===phase&&Number.isFinite(a.pday)).map(a=>a.pday);if(!days.length)return'—';const lo=Math.min(...days),hi=Math.max(...days);return 'T'+lo+(hi!==lo?'–'+hi:'')}
@@ -3454,13 +3455,13 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
   }
  }else if(view==='plant'&&p){const a=ageAt(p);subtitle=[p.strain,p.archived?'Archiv':env?env.name:'Gläser (Curing)'].filter(Boolean).join(' · ');facts=[fact(a.age,'Tage gesamt'),fact(a.ph.l,'aktuelle Phase',true),fact(a.pday,'Tag dieser Phase')];
  }else if(view==='cal'){subtitle='Ernteplanung, Phasen, Einträge und Erinnerungen.';facts=[fact(all('task').filter(t=>!t.done).length+roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben')];
- } else {const subtitles={runs:'Erträge, Dauer und Archivstatus.',curing:'Chargen und Erinnerungen.',roomClimate:'Messwerte im Raum außerhalb der Zelte.',plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',beneficials:'Vorbeugen, erkennen und gezielt einsetzen.',mildew:'Erkennen, vorbeugen und eindämmen.',compat:'Nützlinge und Mittel, Abstände und Resistenz.',knowledge:'Vergleiche und Anleitungen zum Nachlesen.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
+ } else {const subtitles={runs:'Erträge, Dauer und Archivstatus.',curing:'Chargen und Erinnerungen.',roomClimate:'Messwerte im Raum außerhalb der Zelte.',plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',beneficials:'Vorbeugen, erkennen und gezielt einsetzen.',mildew:'Erkennen, vorbeugen und eindämmen.',compat:'Nützlinge und Mittel, Abstände und Resistenz.',knowledge:'Vergleiche und Anleitungen zum Nachlesen.',ai:'Tipps von Claude, passend zu deinem Grow.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
  if(menu)actions+=headerButton('Menü',IC.more,menu);
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(view==='env'&&isDomeEnv(env)?'Domeübersicht':HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
  if(view==='inventory')facts=facts.map((f,i)=>({...f,icon:['shopping','stock','reorder'][i]}));
  if(view==='roomTodos')facts=facts.map(f=>({...f,icon:R.todoFilter==='equipment'?'tools':'roomTodo'}));
  const pageIcon=view==='inventory'?({stock:'stock',places:'stock',prices:'prices'}[R.tab]||'shopping'):view==='roomTodos'?({equipment:'tools',log:'note'}[R.todoFilter]||'roomTodo'):view==='env'&&env?(isCuttingDome(env)?'seedling':isDomeEnv(env)?'germination':env.kind==='dry'?'dryingTent':'tent'):view==='plant'&&p?ageAt(p).ph.k:
-  ({today:'today',garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:'enzyme',mixes:'feed',pests:'defense',beneficials:'defense',mildew:'problem',compat:'inspect',knowledge:knowledgeArticle(R.id)?.icon||'note',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
+  ({today:'today',garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:'enzyme',mixes:'feed',pests:'defense',beneficials:'defense',mildew:'problem',compat:'inspect',knowledge:knowledgeArticle(R.id)?.icon||'note',ai:'inspect',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
  const cover=view==='env'?envCover(R.id):view==='plant'?plantCover(R.id):null;
  const taskHeader=view==='today'&&(envs().length>0||roomTodos().some(t=>!t.done&&!t.archived&&t.due));
  return `<header class="page-header" data-page="${view}" ${taskHeader?'data-task-header="true"':''} data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${taskHeader?picsartIcon('today'):''}${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title ${taskHeader?'sr-only':''}">${pageIcon&&!taskHeader?picsartIcon(pageIcon):''}${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}${taskHeader?todayHeaderTasks():''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(renderHeaderFact).join('')}</div>`:''}</div></div></header>`;
