@@ -3466,6 +3466,75 @@ async function twoDevices(run){
 }
 const harvestOn=page=>page.evaluate(async()=>{const p=get('p1');await putFormItems([{...p,envId:'d1',phases:{...p.phases,drying:ymd()}}])});
 
+test('Sync 1.0.81: ticking the same reminder on two devices books one diary entry',()=>twoDevices(async(A,B)=>{
+ await A.evaluate(()=>putFormItems([{id:'t2',type:'task',title:'Beschneiden',act:'prune',envId:'e1',due:ymd(),repeat:7,done:false},{id:'t3',type:'task',title:'Reinigen',act:'clean',envId:'e1',due:ymd(),repeat:7,done:false}]));
+ await A.sync();await B.sync();await A.offline(true);await B.offline(true);
+ for(const page of [A,B])await page.evaluate(async()=>{await toggleTask('t2');await toggleTask('t3')});
+ await A.offline(false);await B.offline(false);await A.sync();await B.sync();await A.sync();
+ const read=page=>page.evaluate(()=>({logs:all('log').map(l=>l.acts.join()).sort(),open:all('task').filter(t=>!t.done&&t.act).map(t=>t.act+dayDiff(ymd(),t.due)).sort()}));
+ const once={logs:['clean','train'],open:['clean7','prune7']};assert.deepEqual(await read(A),once);assert.deepEqual(await read(B),once);
+ // Behaltene Einträge werden beim erneuten Abhaken nicht überschrieben
+ const reopen=A.evaluate(()=>toggleTask('t2'));await answerDialog(A,'keep');await reopen;await A.evaluate(()=>toggleTask('t2'));
+ assert.equal(await A.evaluate(()=>all('log').filter(l=>l.acts.includes('train')).length),2);
+}));
+
+test('Sync 1.0.81: a photo that became a cover elsewhere survives deleting its diary entry',()=>twoDevices(async(A,B,cloud)=>{
+ await A.evaluate(async()=>{const c=document.createElement('canvas');c.width=c.height=8;const blob=await new Promise(r=>c.toBlob(r,'image/jpeg'));await putFormItems([{id:'foto-log',type:'log',envId:'e1',plantIds:['p1'],date:nowLocal(),acts:['photo'],photos:['titel','rest']}],[['titel',blob],['rest',blob]])});
+ await A.sync();await B.sync();await A.offline(true);
+ await B.evaluate(()=>putFormItems([{...get('p1'),cover:'titel'}]));await B.sync();await A.evaluate(()=>deleteDiaryEntry(get('foto-log')));
+ await A.offline(false);await A.sync();
+ assert.deepEqual([...cloud.photos.keys()],['u/titel.jpg']);assert.equal(await A.evaluate(()=>[...outbox.keys()].length),0);
+ assert.equal(await A.evaluate(async()=>!!await photoURL('titel')),true);
+}));
+
+test('Anmeldung 1.0.81: Abmelden gilt nur für dieses Gerät und klappt auch ohne Netz',()=>isolated(async page=>{
+ await withCloud(page,[]);
+ const signOutWith=async online=>{await page.evaluate(online=>{window.calls=[];Object.defineProperty(navigator,'onLine',{get:()=>online,configurable:true});session={user:{id:'u1',email:'a@b.c'}};ls.set('gwj-auth','x');ls.set('gwj.syncedUser','u1');sb.auth.signOut=async o=>{calls.push(o);return{error:{message:'Failed to fetch'}}};signOut()},online);
+  await answerDialog(page,'ok');return page.evaluate(()=>({calls,stored:ls.get('gwj-auth'),session,text:syncText(),user:ls.get('gwj.syncedUser')}))};
+ assert.deepEqual(await signOutWith(true),{calls:[{scope:'local'}],stored:null,session:null,text:'☁️ Nicht angemeldet',user:'u1'});
+ assert.deepEqual(await signOutWith(false),{calls:[],stored:null,session:null,text:'☁️ Nicht angemeldet',user:'u1'});
+}));
+
+test('Anmeldung 1.0.81: ohne Antwort der Cloud und beim Abbrechen wird nichts vermischt',()=>isolated(async page=>{
+ await withCloud(page,[{id:'fremd',data:{id:'fremd',type:'env',kind:'grow',name:'Cloudzelt',colorTone:'teal',updated:1}}]);
+ const state=()=>page.evaluate(()=>({session:!!session,wartend:outbox.size,hoch:cloud.log.upserts.length,cloudzelt:!!get('fremd'),toast:$('.toast')?.textContent}));
+ await page.evaluate(async()=>{sb.auth.signOut=async()=>({});window.from=sb.from;sb.from=()=>({select(){return this},eq:async()=>({count:null,error:{message:'offline'}})});await afterLogin()});
+ assert.deepEqual(await state(),{session:false,wartend:0,hoch:0,cloudzelt:false,toast:'Cloud nicht erreichbar. Bitte später noch einmal anmelden.'});
+ await page.evaluate(()=>{sb.from=from;session={user:{id:'u1'}};window.done=afterLogin()});await page.locator('.dlgbg').waitFor();
+ await page.evaluate(()=>syncNow());assert.equal((await state()).cloudzelt,false,'Während der Rückfrage ruht der Abgleich');
+ await answerDialog(page,'no');await page.evaluate(()=>done);
+ assert.deepEqual(await state(),{session:false,wartend:0,hoch:0,cloudzelt:false,toast:'Nicht angemeldet. Es wurde nichts geändert.'});
+}));
+
+test('Anmeldung 1.0.81: abgelaufene Anmeldung ohne Netz zählt weiter als angemeldet und verbindet sich von selbst',()=>isolated(async page=>{
+ await withCloud(page,[{id:'neu',data:{id:'neu',type:'env',kind:'grow',name:'Neu aus der Cloud',colorTone:'teal',updated:1}}]);
+ const offline=await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{get:()=>window.online,configurable:true});window.online=false;session=null;ls.set('gwj-auth','x');ls.set('gwj.syncedUser','u1');ls.set('gwj.email','a@b.c');tab('more');return{text:syncText(),mail:$('#app').innerText.includes('a@b.c'),login:$('#app').innerText.includes('Konto erstellen')}});
+ assert.deepEqual(offline,{text:'📴 Offline · 0 Änderungen warten',mail:true,login:false});
+ await page.evaluate(()=>{sb.auth.getSession=async()=>({data:{session:{user:{id:'u1',email:'a@b.c'}}}});window.online=true;return syncNow()});
+ await page.waitForFunction(()=>!!get('neu'));assert.equal(await page.evaluate(()=>!!session),true);
+}));
+
+test('Bedienung 1.0.81: jedes Eingabefeld hat einen Namen für Vorlesefunktion und Fehlermeldung',async()=>{
+ const missing=[];
+ for(const file of ['index.html',...fs.readdirSync(root).filter(name=>name.endsWith('.js')&&name!=='sw.js')]){
+  const source=fs.readFileSync(path.join(root,file),'utf8');
+  for(const m of source.matchAll(/<(?:select|textarea|input)\b[^>]*>/g)){
+   if(/aria-label|placeholder|hidden|readonly|type="(?:checkbox|radio|file)"/.test(m[0]))continue;
+   const before=source.slice(Math.max(0,m.index-600),m.index);if(before.lastIndexOf('<label')<=before.lastIndexOf('</label'))missing.push(`${file}: ${m[0].slice(0,90)}`);
+  }
+ }
+ assert.deepEqual(missing,[]);
+});
+
+test('Bedienung 1.0.81: nach Seitenaufbau und Formular bleibt der Tastaturfokus auf demselben Knopf',()=>isolated(async page=>{
+ const focused=()=>page.evaluate(()=>(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent).trim());
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ await page.locator('.tab[data-tab=log]').press('Enter');assert.equal(await focused(),'Tagebuch');assert.equal(await page.locator('.tab.on').getAttribute('data-tab'),'log');
+ await page.evaluate(()=>tabTo('plants'));await page.locator('[aria-label="Woche zurück"]').press('Enter');assert.equal(await focused(),'Woche zurück');
+ await page.evaluate(()=>tab('today'));await page.locator('.header-task-heading button').press('Enter');await page.locator('.overlay [name=title]').fill('Lüfter prüfen');await saveSheet(page);
+ assert.equal(await focused(),'+ Erinnerung');
+}));
+
 test('Sync 1.0.61: offline edits and a harvest on another device are both kept',()=>twoDevices(async(A,B,cloud)=>{
  await A.offline(true);await harvestOn(B);await B.sync();
  await A.waitForTimeout(20);await A.evaluate(async()=>{await putFormItems([{...get('p1'),notes:'riecht gut',name:'A'}])});

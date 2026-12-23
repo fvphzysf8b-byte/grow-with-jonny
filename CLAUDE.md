@@ -349,6 +349,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Bleibt die App offen, aktualisiert sie sich bei Tageswechsel und Lichtwechsel selbst (`refreshClock`), nie während einer Eingabe.
 - Unbrauchbare Datensätze (Eintrag ohne Datum, Sorte ohne Namen) werden beim Start, Import und Sync übersprungen (`usableRecord`), nicht gelöscht.
 - Zwei-Geräte-Tests nutzen die nachgebaute Cloud in `checks/cloud-sim.cjs`.
+- Abmelden gilt nur für dieses Gerät (`scope:'local'`) und muss auch ohne Netz klappen. Ohne Netz zählt eine abgelaufene Anmeldung weiter als angemeldet (`signedIn()`). Solange beim Anmelden offen ist, welcher Datenstand gilt, ruht der Abgleich.
+- Einträge, die beim Abhaken mit einem Tipp entstehen, haben die feste ID `task-log-<Erinnerung>` (`taskLogId`). Fotos werden erst nach dem Abruf aus der Cloud gelöscht (`flushPhotoRemovals`).
+- Jedes Eingabefeld braucht ein Label oder `aria-label` (Test prüft das). Nach einem Seitenaufbau bleibt der Fokus auf demselben Knopf (`refocus`).
 
 ## Growraum: passende Vorschläge und Aktionen eintragen (23.12.2026)
 - Nutzer hat bestätigt: Die App schlägt Growraum-Aufgaben aus vorhandenen Daten vor („Passt gerade“ im Reiter „Offen“, `room-hints.js`). Vorschläge werden bei jeder Anzeige berechnet; gespeichert wird erst nach „Sichern“ im Aufgaben- oder Logbuch-Formular. Nicht in Heute, Kalender oder den Kennzahlen zeigen, solange sie nur Vorschläge sind.
