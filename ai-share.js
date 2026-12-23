@@ -46,7 +46,7 @@ const aiTents = envId => envs().filter(env => !envId || env.id === envId);
 const aiTopicsFor = envId => withViewCache(() => AI_TOPICS.filter(topic => aiTents(envId).some(topic.fits) || topic === AI_TOPICS[0]));
 
 /* Rules on feeding would mislead in a dome, where seeds and cuttings get none */
-const aiTask = ({topic, question, grows, domes, history}) => `# Auftrag: Grow-Auswertung${topic === AI_TOPICS[0] ? '' : ', Thema ' + topic.label}
+const aiTask = ({topic, question, grows, domes, history, followUp}) => `# Auftrag: Grow-Auswertung${topic === AI_TOPICS[0] ? '' : ', Thema ' + topic.label}
 Werte dieses Tagebuch eines Indoor-Grows aus. ${topic.ask} Zuerst kommen die Daten, danach die Fotos. Jedes Foto hat eine eigene Seite mit Nummer, Zelt und Datum.
 ${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.` : 'Steht im Chat eine eigene Frage, beantworte sie zuerst.'}
 ## So gehst du vor
@@ -55,8 +55,9 @@ ${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.
 - Vergleiche ältere mit neueren Fotos und den Stand mit früheren Durchgängen, soweit vorhanden.
 - Achte auf Phase und Alter der Pflanzen. Kurz vor der Ernte lohnen sich nur noch wenige Änderungen.
 - Gib nur Tipps, die genau zu diesem Grow passen: zu Zelt, Sorte, Phase, Ausrüstung, Messwerten und Gewohnheiten. Allgemeine Ratschläge, die überall gelten, lass weg.${history ? `
-- Bau auf früheren Auswertungen auf. „Gelernt“ gilt, bis neue Daten widersprechen. Führe weiter, was laut „Bisherige Tipps“ geholfen hat, und schlag nicht noch einmal vor, was nicht passte.
-- Sag kurz, ob erledigte Schritte und Tipps in den Daten eine Wirkung zeigen.` : ''}
+- „Gelernt“ gilt, bis neue Daten widersprechen.` : ''}${followUp ? `
+- Geh danach „Frühere Auswertungen“ durch und bau darauf auf: Was ist erledigt, welches Ergebnis steht dabei, und was zeigen Messwerte und Fotos seitdem? Führe weiter, was geholfen hat. Schlag nicht noch einmal vor, was verworfen wurde oder nicht passte.
+- Offene Schritte sind noch nicht umgesetzt, rechne also nicht mit ihrer Wirkung. Ist einer überfällig, prüf, ob er noch nötig ist, und gib ihm dann eine einfachere Fassung oder einen neuen Tag.` : ''}
 ## Regeln
 - Schreib auf Deutsch, kurz und in klarer Alltagssprache. Kein Schönreden. Die Antwort wird am Handy gelesen, also keine Tabellen.
 - Trenne, was du in Daten oder Fotos siehst, von dem, was du vermutest. Nenne dazu Datum, Messwert oder Fotonummer.
@@ -73,7 +74,7 @@ ${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.
 - Ab Blütewoche ${NO_SPRAY_WEEK} nicht mehr in die Blüten sprühen.` : ''}${domes ? `
 - In Domes wird nur befeuchtet, nicht gedüngt. Dort zählen Temperatur, Luftfeuchte, Lüften und der Stand von Samen oder Stecklingen.` : ''}
 ## Gliederung der Antwort
-${topic.outline.map(point => '- ' + point).join('\n')}
+${[topic.outline[0], ...followUp ? ['Seit der letzten Auswertung: in wenigen Sätzen, was erledigt ist, was es gebracht hat und was noch offen ist.'] : [], ...topic.outline.slice(1)].map(point => '- ' + point).join('\n')}
 - Zeilen für die App: siehe nächster Abschnitt.
 ## Zeilen für die App
 Setze ganz ans Ende einen Codeblock, den der Nutzer in die App kopiert. Jede Zeile hat genau eine dieser Formen:
@@ -84,7 +85,7 @@ Dabei gilt:
 - Erinnerung: die Schritte aus „Jetzt tun“ in höchstens 80 Zeichen. Nichts, was schon unter „Offene Erinnerungen“ steht.
 - Tipp: drei bis sechs, vorbereitet für jetzt und die nächsten Wochen. Der Zeitraum sagt, wann der Tipp in der App erscheinen soll. Ein bis zwei Sätze mit Zahl oder Anzeichen und dem Grund.
 - Gelernt: höchstens drei dauerhafte Eigenheiten dieses Grows, die mehrere Einträge belegen, etwa wie ein Zelt nachts reagiert oder was eine Sorte verträgt. Keine Einzelmessung. Reichen die Daten nicht, lass es weg.${history ? `
-- Wiederhole nichts, was schon unter „Gelernt“ steht oder als Tipp noch läuft. Stimmt eine Zeile unter „Gelernt“ nicht mehr, schreib die neue Fassung und häng das Kürzel der alten an, zum Beispiel: | ersetzt a1b2` : ''}
+- Wiederhole nichts, was schon unter „Gelernt“ steht, als Tipp noch gilt oder als Schritt offen ist. Soll eine solche Zeile anders lauten oder einen neuen Tag bekommen, schreib die neue Fassung und häng das Kürzel der alten an, zum Beispiel: | ersetzt a1b2` : ''}
 - Schreib das Zelt wie in den Daten, sonst „Allgemein“. Kein Datum vor heute. Das Zeichen | nur als Trenner.
 - Antworte direkt im Chat, nicht als Datei oder Artefakt.`;
 
@@ -269,10 +270,11 @@ function aiRunText(run, memo) {
     days('veg', 'flower'), days('flower', 'drying'), days('drying', 'curing'), dry == null ? 'Trockengewicht noch nicht erfasst' : `trocken ${fmtN(dry, 0)} g, Ø ${fmtN(dry / weighed)} g je Pflanze${gpw ? ', ' + gpwText(gpw) : ''}`, aiRunValues(run, plants)].filter(Boolean).join(' · ');
 }
 
-function aiTaskText(task) {
+function aiTaskHints(task) {
   const warnings = importantWarnings(taskWarnings(task));
-  return `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[task.title, get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`, task.ai && 'aus der Auswertung vom ' + aiDate(task.ai)].filter(Boolean).join(' · ')}${warnings.length ? ' · Hinweis der App: ' + warnings.map(({title, text}) => `${sentence(title)} ${text}`).join(' ') : ''}`;
+  return warnings.length ? ' · Hinweis der App: ' + warnings.map(({title, text}) => `${sentence(title)} ${text}`).join(' ') : '';
 }
+const aiTaskText = task => `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[aiLine(task.title), get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`].filter(Boolean).join(' · ')}${aiTaskHints(task)}`;
 
 /* Phase day of the plants on a photo, so that growth can be compared. On the day of the harvest a photo
    from the grow tent still shows them in flower, because the phase dates have no time. */
@@ -324,8 +326,8 @@ const aiPackage = choice => withViewCache(() => {
   const strainNames = new Set([...tents.flatMap(env => plantsIn(env.id)), ...jars].map(plant => (plant.strain || '').trim().toLowerCase()));
   const runs = allHarvestRuns().filter(run => run.date && run.date.slice(0, 10) <= today && (!envId || run.envId === envId || runPlantIds(run, runHarvestLogs(run)).some(id => get(id)?.envId === envId))).sort(byDate).slice(0, AI_RUNS);
   const section = (title, rows) => rows.length ? ['## ' + title, ...rows] : [];
-  const learned = aiLearnedLines(envId), advice = aiAdviceLines(envId);
-  const lines = [...aiTask({topic, question: aiLine(choice.question), grows: grows.length, domes: tents.some(isDomeEnv), history: learned.length || advice.length}).split('\n'), '# Daten',
+  const learned = aiLearnedLines(envId), history = aiHistory(envId), reminders = all('task').filter(task => !task.ai && (!envId || task.envId === envId));
+  const lines = [...aiTask({topic, question: aiLine(choice.question), grows: grows.length, domes: tents.some(isDomeEnv), history: learned.length || history.lines.length, followUp: history.lines.length}).split('\n'), '# Daten',
     `Stand: ${new Date().toLocaleDateString('de-DE', {weekday: 'long'})}, ${aiDate(nowLocal())} · Zeitraum: ${days ? `letzte ${days} Tage` : 'alle Einträge'} · ${envId ? 'nur ' + tents[0]?.name : 'alle Zelte'}`,
     ...section('Gelernt über diesen Grow (in Klammern das Kürzel)', learned),
     '## Zelte heute', ...tents.flatMap(env => aiTentText(env, logs, memo)),
@@ -337,15 +339,16 @@ const aiPackage = choice => withViewCache(() => {
     ...section('Sorten', strains().filter(strain => strainNames.has(strain.name.trim().toLowerCase())).map(strain => aiStrainText(strain, memo))),
     ...section('Frühere Durchgänge', runs.map(run => aiRunText(run, memo))),
     ...section('Mikroskopie', [...new Set(microscopy.filter(entry => entry.note).map(entry => `- ${aiDate(entry.date)} · ${get(entry.envId)?.name || 'Ohne Zelt'} · ${entry.strain}: ${aiLine(entry.note)}`))]),
-    ...section('Bisherige Tipps und erledigte Schritte aus früheren Auswertungen', advice),
-    ...section('Offene Erinnerungen', all('task').filter(task => !task.done && (!envId || task.envId === envId)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(aiTaskText)),
+    ...section('Frühere Auswertungen (in Klammern das Kürzel)', history.lines),
+    ...section('Offene Erinnerungen', reminders.filter(task => !task.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(aiTaskText)),
+    ...section('Erledigte Erinnerungen ohne Tagebucheintrag', reminders.filter(task => task.done && !task.logId && recent({date: aiDoneDay(task)})).sort((a, b) => aiDoneDay(b).localeCompare(aiDoneDay(a))).map(task => `- ${aiDate(aiDoneDay(task))}: ${[aiLine(task.title), get(task.envId)?.name].filter(Boolean).join(' · ')}`)),
     ...section('Offene Arbeiten im Raum', envId ? [] : roomTodos().filter(todo => !todo.done && !todo.archived).map(todo => `- ${todo.due ? aiDate(todo.due) : 'ohne Datum'}: ${todo.title}${todo.note ? ' · ' + aiLine(todo.note) : ''}`)),
     ...section('Erledigte Arbeiten im Raum', envId ? [] : roomLogEntries().filter(entry => !entry.archived && !entry.cancelled && recent(entry)).map(entry => `- ${aiDate(entry.date)}: ${entry.title}${entry.note ? ' · ' + aiLine(entry.note) : ''}`)),
     ...section('Geräte im Raum', roomEquipment().map(device => '- ' + [device.name, ROOM_EQUIPMENT_TYPES.get(device.category) || EQ[device.category]?.l, aiLine(device.note)].filter(Boolean).join(' · '))),
     ...section('Raumklima außerhalb der Zelte', roomMeasurements().filter(recent).map(entry => `- ${aiDate(entry.date)}: ${fmtN(entry.temp)} °C, ${fmtN(entry.rh, 0)} %${entry.note ? ' · ' + aiLine(entry.note) : ''}`)),
     ...section('Tagebuch, neueste Einträge zuerst (reine Klimamessungen stehen beim Zelt)', logs.filter(log => !isPlainClimate(log) || !tents.some(env => env.id === log.envId)).map(log => `- ${aiDate(log.date)} · ${get(log.envId)?.name || log.envName || 'Ohne Zelt'}${aiPlantsText(log)}: ${aiLogText(log)}`)),
     ...section('Fotos auf den nächsten Seiten', photos.map((photo, index) => `- ${aiPhotoLabel(photo, index)}${photo.note ? ' · ' + aiLine(photo.note) : ''}`))];
-  return {lines, photos, entries: logs.length};
+  return {lines, photos, entries: logs.length, earlier: history};
 });
 
 /* ---------- PDF ---------- */
@@ -496,7 +499,7 @@ function openAiShare(envId = '') {
     <details class="ai-fold"><summary>Gut zu wissen</summary>
       <p class="muted small">Scharfe Nahaufnahmen bei weißem Licht helfen am meisten. Bei einem Dome vorher die beschlagene Haube abnehmen.</p>
       <p class="muted small">Claude fehlt in der Auswahl? Dann das PDF sichern und in Claude über „+“ anhängen.</p>
-      <p class="muted small">Das PDF enthält Zelte, Pflanzen, Düngepläne, Tagebuch, Ernten, bisherige Tipps und die gewählten Fotos, keine Preise und keinen Lagerbestand.</p></details>
+      <p class="muted small">Das PDF enthält Zelte, Pflanzen, Düngepläne, Tagebuch, Ernten, frühere Auswertungen und die gewählten Fotos, keine Preise und keinen Lagerbestand.</p></details>
     <p class="muted small">Die Einschätzung kann falsch sein. Prüfe sie an der Pflanze, bevor du etwas änderst.</p></div></div>`);
   const status = $('[data-ai-status]', sheet), share = $('[data-ai-share]', sheet), save = $('[data-ai-save]', sheet);
   let run = 0, file = null, typing = 0;
@@ -518,13 +521,14 @@ function openAiShare(envId = '') {
     $('[data-ai-scope]', sheet).textContent = `${AI_PERIODS.find(([days]) => days === choice.days)[1]} · ${choice.photos ? `${choice.photos} Fotos` : 'keine Fotos'}`;
     try {
       const pack = aiPackage(choice), content = `${aiCount(pack.entries, 'Eintrag', 'Einträge')} und ${aiCount(pack.photos.length, 'Foto', 'Fotos')}`;
+      const earlier = [[pack.earlier.steps, 'Erinnerung', 'Erinnerungen'], [pack.earlier.tips, 'Tipp', 'Tipps']].filter(([count]) => count).map(words => aiCount(...words)).join(' und ');
       status.textContent = content + ' werden vorbereitet …';
       const pdf = await aiPdf(pack, number => { if (current()) status.textContent = `Foto ${number} von ${pack.photos.length} wird vorbereitet …`; return current(); }, copies);
       if (!pdf || !current()) return;
       file = pdf.file;
       save.disabled = false;
       share.disabled = !aiCanShare(file);
-      status.textContent = `Bereit: ${content}, ${fmtN(file.size / 1048576)} MB.${pdf.missing ? ` ${aiCount(pdf.missing, 'Foto war', 'Fotos waren')} nicht verfügbar.` : ''}${share.disabled ? ' Dieser Browser kann nicht teilen, nimm „PDF sichern“.' : ''}`;
+      status.textContent = `Bereit: ${content}, ${fmtN(file.size / 1048576)} MB.${earlier ? ` Dazu ${earlier} aus früheren Auswertungen.` : ''}${pdf.missing ? ` ${aiCount(pdf.missing, 'Foto war', 'Fotos waren')} nicht verfügbar.` : ''}${share.disabled ? ' Dieser Browser kann nicht teilen, nimm „PDF sichern“.' : ''}`;
     } catch (error) {
       console.warn('KI-Auswertung', error);
       if (current()) status.textContent = 'Das PDF konnte nicht erstellt werden. Schließ das Fenster und versuch es noch einmal.';
@@ -546,8 +550,10 @@ function openAiShare(envId = '') {
     typing = setTimeout(prepare, 350);
   };
   $('[data-ai-take]', sheet).onclick = () => openAiAnswer(sheet);
+  /* From now on the page asks for the answer */
+  const sent = () => { ls.set('gwj.aiShared', nowLocal()); if (R.v === 'ai') render(); };
   share.onclick = async () => {
-    try { await navigator.share({files: [file]}); status.textContent = 'Geteilt. Schreib in Claude „Bitte auswerten“ und sende es ab. Danach hier die Antwort übernehmen.'; }
+    try { await navigator.share({files: [file]}); sent(); status.textContent = 'Geteilt. Schreib in Claude „Bitte auswerten“ und sende es ab. Danach hier die Antwort übernehmen.'; }
     catch (error) { if (error?.name !== 'AbortError') status.textContent = 'Teilen hat nicht geklappt. Nimm „PDF sichern“.'; }
   };
   save.onclick = () => {
@@ -556,6 +562,7 @@ function openAiShare(envId = '') {
     link.download = file.name;
     document.body.appendChild(link);
     link.click();
+    sent();
     setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 60000);
   };
   prepare();

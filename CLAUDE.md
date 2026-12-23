@@ -430,9 +430,15 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch (23.12.2026): „Ausbau k.i“ und „Ja sie soll mir auch spezialisierte tips vorbereiten und im Verlauf personalisieren“. Seit 1.0.82 wählt der Nutzer ein Thema (`AI_TOPICS`: Überblick, Problem klären, Düngung, Ernte, Nächster Run) und kann eine Frage dazuschreiben. Themen, die zum gewählten Zelt nicht passen, erscheinen nicht. Zeitraum und Fotos sind eingeklappt.
 - Rückweg in `ai-tips.js`: Claude endet mit Zeilen für die App (`AI_LINES`: Erinnerung, Tipp, Gelernt). „Antwort übernehmen“ liest nur diese Zeilen. Gespeichert wird nur, was angehakt ist und erst nach „Sichern“, nie der Text der Antwort. Der Rückweg ist freiwillig, die Auswertung geht auch ohne ihn.
 - Datensätze: `aiNote` (`kind:'tip'` mit `from`/`until` und `rating` helped/wrong, `kind:'fact'` für „Gelernt“), Erinnerungen tragen in `task.ai` den Tag der Auswertung. Eine Aktion oder ein Mittel wird daraus nie automatisch gebucht. Ein neuer Stand von „Gelernt“ ersetzt den alten über sein Kürzel (letzte vier Zeichen der ID).
-- Persönlich wird es dadurch, dass „Gelernt“, bewertete Tipps und erledigte Schritte der letzten 90 Tage im nächsten PDF stehen. Jeweils nur zum gewählten Zelt, dazu das Allgemeine.
+- Persönlich wird es dadurch, dass „Gelernt“ und alles aus früheren Auswertungen im nächsten PDF stehen: Offenes immer, Abgeschlossenes 90 Tage lang. Jeweils nur zum gewählten Zelt, dazu das Allgemeine.
 - Schritte und Tipps aus der Antwort, die vom Sprühen sprechen, prüft die App mit ihren eigenen Regeln (`sprayWarnings`) und zeigt den Hinweis vor dem Sichern. Sie sperrt nichts.
-- Am Zelt und am Dome steht nur eine eingeklappte Zeile „Tipps von Claude“, solange dort Tipps gelten. Nicht in Heute anzeigen, dort stehen schon die übernommenen Erinnerungen.
+- Am Zelt und am Dome steht nur eine eingeklappte Zeile „Von Claude“ mit offenen Erinnerungen, laufenden und kommenden Tipps. In Heute keine Tipps anzeigen, dort stehen nur die übernommenen Erinnerungen („von Claude“).
+- Nutzerwunsch (23.12.2026): Tipps nach Zelt sortiert mit Datum, „die Erinnerungen zugeordnet werden können und zur nächsten Frage mitwirken können“ und „Optimiere den ganzen Ablauf sodass alles mehr übersicht erhält“. Seit 1.0.84 hat die Seite je Zelt eine Karte („Allgemein“ zuletzt), darin je Auswertung mit Datum erst Offenes, dann Erledigtes. Die neueste Auswertung und alles mit Offenem bleiben sichtbar, der Rest steht unter „Frühere Auswertungen“.
+- Aus jeder Erinnerung lernt die nächste Auswertung: offen, überfällig, erledigt (`doneAt`), Bewertung (`rating`), Ergebnis (`result`) oder verworfen (`skipped`). Bewertung und Ergebnis sind freiwillig, nie nachfragen. Beim Wieder-Öffnen und beim Folgetermin einer Wiederholung beginnt der Stand neu.
+- Eigene Erinnerungen ohne Tagebucheintrag stehen ebenfalls im PDF, offene und im Zeitraum erledigte.
+- Mit „ersetzt <Kürzel>“ ändert Claude auch offene Schritte und laufende Tipps, statt sie zu verdoppeln. Erinnerungen mit Aktion oder Wiederholung hat der Nutzer selbst angepasst, sie bekommen kein Kürzel.
+- Erkennt die App das Zelt einer Zeile nicht, wählt es der Nutzer im Fenster „Übernehmen“. Nichts raten.
+- Nach dem Teilen hebt die Seite „Antwort übernehmen“ zwei Tage lang hervor (`gwj.aiShared`, nur auf dem Gerät).
 - Geänderte Zeilenformate immer in `AI_LINES`, `aiReadAnswer` und `aiTask` gemeinsam anpassen. Alte Schreibweisen weiter annehmen.
 
 ## Mikroskopie bei Curing und im Archiv (23.12.2026)
