@@ -600,11 +600,15 @@ function buyControl(envId, species, plan = {}) {
 const speciesName = species => `<b><i>${species.name}</i></b><span class="small muted">${species.kind}${species.trade ? ` · oft als ${species.trade} verkauft` : ''}</span>`;
 const releaseButton = (env, species, against) => `<button class="btn" data-color="pest" data-release onclick="${invCall('editRelease', env.id, {key: species.key, against})}">Einsetzen</button>`;
 
-/* Foldable block for one finding. The state is kept while the app stays open. */
+/* Foldable block for one finding. A state chosen by the user is kept while the app stays open. */
 const pestPanels = new Map();
-function panelHTML(env, key, {title, status, sure, body}, open = true) {
+function keepPanel(panel, id, rendered) {
+  if (pestPanels.has(id) || panel.open !== rendered) pestPanels.set(id, panel.open);
+}
+function panelHTML(env, key, {title, status, sure, body}, openByDefault = true) {
   const id = env.id + ':' + key;
-  return `<details class="pest-panel" data-finding="${key}" ${pestPanels.get(id) ?? open ? 'open' : ''} ontoggle="${esc(`pestPanels.set(${JSON.stringify(id)},this.open)`)}">
+  const open = pestPanels.get(id) ?? openByDefault;
+  return `<details class="pest-panel" data-finding="${key}" ${open ? 'open' : ''} ontoggle="${esc(`keepPanel(this,${JSON.stringify(id)},${open})`)}">
     <summary>${picsartIcon('problem', '🐛')}<span class="grow1"><b>${title}</b><span class="small ${sure ? 'st bad' : 'muted'}">${status}</span></span></summary>${body}</details>`;
 }
 
@@ -711,7 +715,7 @@ function surePanel(env, finding, open) {
   const hidden = pestHintHidden(env, finding);
   const releases = activeReleases(env).filter(log => log.pest.against === finding.pest);
   return panelHTML(env, finding.pest, {title: PEST_INFO[finding.pest].l, status: findingStatus(env, finding), sure: true,
-    body: `<div class="pest-now"><b>Jetzt tun</b>${stepsHTML(firstSteps(env, finding.pest), hangingTraps(env))}</div>
+    body: `<div><b>Jetzt tun</b>${stepsHTML(firstSteps(env, finding.pest), hangingTraps(env))}</div>
       ${releasesHTML(env, releases)}
       ${progress ? `<p class="small ${progress.good ? 'st ok' : ''}" data-progress>${progress.text}</p>` : ''}
       ${hidden || progress && !progress.suggest ? '' : suggestionHTML(env, finding)}`}, open);
@@ -729,7 +733,7 @@ function suspicionPanel(env, suspicions) {
 function lateSprayHTML(env) {
   if (tentConditions(env).flowerWeek < NO_SPRAY_WEEK) return '';
   return openTasks(env.id, 'pest').filter(task => task.due && plannedTreatment(task)?.method === 'Sprühen').map(task =>
-    `<button class="pest-row pest-alert" data-late-spray onclick="editTask(get(${esc(JSON.stringify(task.id))}))"><span class="grow1"><b>${esc(plannedAgent(task))} ist für ${fmtShort(task.due)} geplant</b><span class="small">Ab Blütewoche ${NO_SPRAY_WEEK} nicht mehr in die Blüten sprühen. Tippe hier, um die Erinnerung zu ändern.</span></span><span aria-hidden="true">›</span></button>`).join('');
+    `<button class="pest-row pest-alert" data-late-spray data-user-text onclick="editTask(get(${esc(JSON.stringify(task.id))}))"><span class="grow1"><b>${esc(plannedAgent(task))} ist für ${fmtShort(task.due)} geplant</b><span class="small">Ab Blütewoche ${NO_SPRAY_WEEK} nicht mehr in die Blüten sprühen. Tippe hier, um die Erinnerung zu ändern.</span></span><span aria-hidden="true">›</span></button>`).join('');
 }
 
 function checkStatusHTML(env) {
@@ -766,7 +770,7 @@ function preventionTips(env, stage) {
   const previous = stage === 'empty' ? previousPests(env) : [];
   return [
     ...(previous.length ? [`Im letzten Durchgang gefunden: ${pestNames(previous)}. Beim nächsten Mal ab dem ersten Tag vorbeugen.`] : []),
-    ...(prone.length ? [`${prone.map(esc).join(' und ')}: anfällig für Mehltau. Blätter mitkontrollieren und Luft im Bestand bewegen.`] : []),
+    ...(prone.length ? [`<span data-user-text>${prone.map(esc).join(' und ')}</span>: anfällig für Mehltau. Blätter mitkontrollieren und Luft im Bestand bewegen.`] : []),
     ...PREVENTION[stage].tips
   ];
 }
@@ -797,7 +801,7 @@ function pestCard(env) {
   const otherReleases = activeReleases(env).filter(log => !sure.some(({pest}) => pest === log.pest.against));
   return `<section class="card pest-card" data-pest-card aria-label="Schädlinge und Nützlinge"><h5>${picsartIcon('defense', '🐞')} Schädlinge & Nützlinge</h5>
     ${growing ? checkStatusHTML(env) : ''}
-    ${affected.length ? `<p class="small st bad" data-tent-order>Befund oder Verdacht in ${affected.map(esc).join(' und ')}. Hier immer zuerst arbeiten, danach dort.</p>` : ''}
+    ${affected.length ? `<p class="small st bad" data-tent-order data-user-text>Befund oder Verdacht in ${affected.map(esc).join(' und ')}. Hier immer zuerst arbeiten, danach dort.</p>` : ''}
     ${sure.map((finding, index) => surePanel(env, finding, !index)).join('')}
     ${sure.some(finding => pestHintHidden(env, finding)) ? `<button class="pest-link muted small" data-restore-hints onclick="${invCall('restorePestHints', env.id)}">Ausgeblendeten Vorschlag zeigen</button>` : ''}
     ${suspicions.length ? suspicionPanel(env, suspicions) : ''}
@@ -871,7 +875,7 @@ function mildewClimateHTML(env) {
 function mildewPanel(env, finding) {
   const stage = MILDEW_STEPS[mildewStage(env)];
   return panelHTML(env, 'mildew', {title: PEST_INFO.mildew.l, status: findingStatus(env, finding), sure: finding.sure,
-    body: `<div data-mildew>${finding.sure ? `<div class="pest-now"><b>Jetzt tun</b> <span class="small muted">${stage.l}</span>${stepsHTML(stage.steps)}</div>${mildewClimateHTML(env)}`
+    body: `<div data-mildew>${finding.sure ? `<div><b>Jetzt tun</b> <span class="small muted">${stage.l}</span>${stepsHTML(stage.steps)}</div>${mildewClimateHTML(env)}`
       : `<p class="small">${PEST_INFO.mildew.look} ${PEST_INFO.mildew.test}</p><button class="btn block" data-color="pest" data-confirm-mildew onclick="${invCall('confirmFinding', env.id, ['mildew'], finding.ids)}">Befund bestätigen</button>`}
       <button class="btn block" onclick="go({v:'mildew'})">Mittel vergleichen</button></div>`});
 }
