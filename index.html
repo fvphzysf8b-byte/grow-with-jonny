@@ -1048,39 +1048,41 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=160">
-<link rel="stylesheet" href="microscopy.css?v=160">
-<link rel="stylesheet" href="dome.css?v=160">
-<link rel="stylesheet" href="beneficials.css?v=160">
-<link rel="stylesheet" href="compat.css?v=160">
-<link rel="stylesheet" href="knowledge.css?v=160">
-<link rel="stylesheet" href="mixing.css?v=160">
+<link rel="stylesheet" href="inventory.css?v=161">
+<link rel="stylesheet" href="microscopy.css?v=161">
+<link rel="stylesheet" href="dome.css?v=161">
+<link rel="stylesheet" href="beneficials.css?v=161">
+<link rel="stylesheet" href="compat.css?v=161">
+<link rel="stylesheet" href="knowledge.css?v=161">
+<link rel="stylesheet" href="mixing.css?v=161">
+<link rel="stylesheet" href="ai-share.css?v=161">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=160"></script>
-<script src="stock-editor.js?v=160"></script>
-<script src="microscopy.js?v=160"></script>
-<script src="product-icons.js?v=160"></script>
-<script src="prices.js?v=160"></script>
-<script src="maintenance.js?v=160"></script>
-<script src="harvest-runs.js?v=160"></script>
-<script src="room-todos.js?v=160"></script>
-<script src="room-log.js?v=160"></script>
-<script src="room-hints.js?v=160"></script>
-<script src="room-equipment.js?v=160"></script>
-<script src="room-climate.js?v=160"></script>
-<script src="dome.js?v=160"></script>
-<script src="pest-data.js?v=160"></script>
-<script src="compat.js?v=160"></script>
-<script src="beneficials.js?v=160"></script>
-<script src="mixing.js?v=160"></script>
-<script src="coco.js?v=160"></script>
-<script src="knowledge.js?v=160"></script>
+<script src="inventory.js?v=161"></script>
+<script src="stock-editor.js?v=161"></script>
+<script src="microscopy.js?v=161"></script>
+<script src="product-icons.js?v=161"></script>
+<script src="prices.js?v=161"></script>
+<script src="maintenance.js?v=161"></script>
+<script src="harvest-runs.js?v=161"></script>
+<script src="room-todos.js?v=161"></script>
+<script src="room-log.js?v=161"></script>
+<script src="room-hints.js?v=161"></script>
+<script src="room-equipment.js?v=161"></script>
+<script src="room-climate.js?v=161"></script>
+<script src="dome.js?v=161"></script>
+<script src="pest-data.js?v=161"></script>
+<script src="compat.js?v=161"></script>
+<script src="beneficials.js?v=161"></script>
+<script src="mixing.js?v=161"></script>
+<script src="coco.js?v=161"></script>
+<script src="knowledge.js?v=161"></script>
+<script src="ai-share.js?v=161"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.75';
-const APP_BUILD=160;
+const APP_VERSION='1.0.76';
+const APP_BUILD=161;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1577,8 +1579,9 @@ function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.fin
  $('[data-s]',o).onclick=saveAction(o,async()=>{const v={type,name:$('[name=name]',o).value.trim(),note:$('[name=note]',o).value.trim()};
   const cur=get(eid),now=cur?.equipment||[];if(!cur||x&&!now.some(y=>y.id===xid)){toast('Diese Ausrüstung wurde inzwischen entfernt');return}
   await putFormItems([{...cur,equipment:x?now.map(y=>y.id===xid?{...y,...v}:y):[...now,{id:uid(),...v}]}]);closeOverlay(o);render();toast('Gespeichert')})}
-async function envMenu(){const e=get(R.id),dome=isDomeEnv(e),label=dome?domeLabel(e):'Zelt';const k=await sheetMenu([['edit',label+' bearbeiten'],...(!dome?[['cover','Titelbild ändern']]:[]),['del',label+' löschen','danger']]);
+async function envMenu(){const e=get(R.id),dome=isDomeEnv(e),label=dome?domeLabel(e):'Zelt';const k=await sheetMenu([['edit',label+' bearbeiten'],['ai','Mit Claude auswerten'],...(!dome?[['cover','Titelbild ändern']]:[]),['del',label+' löschen','danger']]);
  if(k==='edit'){if(dome)editDome(e);else editEnv(e)}
+ if(k==='ai')openAiShare(e.id);
  if(k==='cover')coverDialog(e,photosOf(logsOfEnv(e.id)));
  if(k==='del'){if(cuttingDomesIn(e.id).length){toast('Bitte den angehängten Stecklingsdome zuerst entfernen oder neu zuordnen');return}if(plantsIn(e.id).length){toast(`Verschiebe oder ernte zuerst die Pflanzen in diesem ${dome?'Dome':'Zelt'}`);return}
   if(!await confirmDlg(`„${esc(e.name)}“ löschen? Klima-Einträge und Fotos dieses ${dome?'Domes':'Zelts'} werden mitgelöscht.`,'Löschen',true))return;
@@ -2154,6 +2157,7 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  return bighead('Mehr')+`<div class="wrap">
  <button class="lrow" data-room-link onclick="go({v:'roomTodos'})"><span class="ico">${picsartIcon('roomTodo','📝')}</span><span class="grow1">Growraum</span><span class="muted">${roomTodos().filter(t=>!t.done&&!t.archived).length} offen ›</span></button>
  <button class="lrow" data-inventory-link onclick="go({v:'inventory'})"><span class="ico">${picsartIcon('shopping','🛒')}</span><span class="grow1">Inventar & Bestellliste</span><span class="muted">${buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length} offen ›</span></button>
+ <button class="lrow" data-ai-link onclick="openAiShare()"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
  <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('note')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
  <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
  <div class="card small muted" style="margin-top:10px">${session?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>

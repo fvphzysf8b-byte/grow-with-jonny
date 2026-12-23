@@ -413,3 +413,11 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Pflanzenauswahl im Eintrag (23.12.2026)
 - Ab sieben Pflanzen zeigt ein neuer Eintrag nur „Alle N Pflanzen · Auswahl ändern“, solange alle gewählt sind. Bei einem Befund steht die Auswahl immer offen. In Kontrollen kommt erst der Befund, dann die Pflanzen.
+
+## KI-Auswertung (23.12.2026)
+- Nutzerwunsch: „Ohne viel Aufwand“ und „Ohne api am besten“. Deshalb kein API-Schlüssel, kein Server und kein Startschlüssel: Die App packt Tagebuch und Fotos in **ein PDF**, der Nutzer teilt es mit der Claude-App, die Antwort steht dort. Alles in `ai-share.js`/`ai-share.css`. Antworten nicht in der App speichern und keinen automatischen Weg bauen, ohne ihn zu fragen (der ältere Entwurf dazu ist PR #60).
+- Einstieg: Mehr → „KI-Auswertung“ und Zelt-Menü „Mit Claude auswerten“. Es öffnet sich nur ein Fenster, Datensätze entstehen nicht.
+- Eine einzige Datei, weil Teilen-Menüs mehrere Bilder plus Text nicht zuverlässig annehmen. Claude liest Bilder in PDFs bis 100 Seiten. Der Auftrag (`AI_TASK`) steht auf der ersten Seite, jedes Foto auf einer eigenen Seite mit Nummer, Zelt und Datum. Das PDF wird ohne Bibliothek geschrieben, Fotos sind verkleinerte Kopien ohne Ortsangaben.
+- Fotos reihum aus allen Zelten, höchstens 12. Preise, Bestellliste und Lager gehören nicht hinein.
+- Bewertungen der App (Drain-EC, Zielbereiche, offene Befunde) stehen als Text beim Zelt, damit Claude ihnen nicht widerspricht. Neue Prüfungen dort ergänzen (`aiTentText`).
+- Das PDF ist fertig, bevor der Knopf aktiv wird: Safari öffnet das Teilen-Menü nur direkt nach dem Antippen.
