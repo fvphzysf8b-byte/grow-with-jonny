@@ -404,7 +404,7 @@ async function completeInspection(task) {
   if (choice === 'finding') {
     return editInspection({envId: quick.l.envId, plantIds: quick.l.plantIds}, task);
   }
-  const log = {...quick.l, finding: {result: 'none'}};
+  const log = {...quick.l, id: taskLogId(current), finding: {result: 'none'}};
   if (await completeTask(current, log.id, [log])) toast('Kontrolle ohne Befund eingetragen', [['Bearbeiten', () => editLog(get(log.id))]]);
 }
 

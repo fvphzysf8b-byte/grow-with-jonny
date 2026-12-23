@@ -23,7 +23,7 @@ const init=()=>{window.__online=true;window.__hang=false;
  window.supabase={createClient:()=>fake}};
 async function device(b,cloud,{on=true,opts={}}={}){const ctx=await b.newContext({serviceWorkers:'block',acceptDownloads:true,timezoneId:'Europe/Berlin',viewport:{width:390,height:844},...opts});
  await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(['data:','blob:'].includes(u.protocol))return r.continue();if(u.origin!=='http://jonny.test')return r.abort();if(u.pathname==='/assets/vendor/supabase.js')return r.fulfill({status:404});const l=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(l))return r.fulfill({status:404});return r.fulfill({contentType:T[path.extname(l)]||'image/webp',body:fs.readFileSync(l)})});
- await ctx.exposeFunction('__cloud',q=>cloud.call(q));await ctx.addInitScript(init);if(on)await ctx.addInitScript(()=>{localStorage.__on='1'});
+ await ctx.exposeFunction('__cloud',q=>cloud.call(q));await ctx.addInitScript(init);if(on)await ctx.addInitScript(()=>{localStorage.__on='1';localStorage['gwj.syncedUser']??='u'});
  ctx.tab=async()=>{const p=await ctx.newPage();p.setDefaultTimeout(6000);p.errs=[];p.on('pageerror',e=>{p.errs.push(e.message)});await p.goto('http://jonny.test/');await p.locator('.tabbar').waitFor();
   p.sync=async()=>{await p.evaluate(async()=>{while(syncing)await new Promise(r=>setTimeout(r,20));await syncNow()})};p.offline=v=>p.evaluate(v=>{window.__online=!v},v);if(on)await p.sync();return p};
  return ctx}
