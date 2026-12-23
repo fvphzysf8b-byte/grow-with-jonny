@@ -49,7 +49,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - GitHub Pages veröffentlicht vom Branch `claude/growlogs-app-clone-doqfj1`.
 - Sichtbare Produktversion `APP_VERSION` als String führen, ab jetzt ausgehend von **1.0**. Die bisherige technische Build-Zählung nicht mehr als App-Version anzeigen.
 - Bei jeder Änderung `APP_BUILD` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen; diese internen Nummern getrennt von der Produktversion weiterführen, damit bestehende Installationen aktualisiert werden.
-- Alle eigenen Skripte und Stylesheets in `index.html` tragen dieselbe Nummer (`datei.js?v=N`), auch neue Dateien. Beim Hochzählen immer mitändern: Sonst läuft nach einem Update die neue Seite mit alten Modulen und die App kann leer bleiben (so geschehen bei 1.0.68 auf 1.0.69). Ein Test prüft das.
+- Alle eigenen Skripte und Stylesheets tragen in `index.html` **und** in der `SHELL` von `sw.js` dieselbe Nummer (`datei.js?v=N`), auch neue Dateien. Beim Hochzählen immer mitändern: Sonst läuft nach einem Update die neue Seite mit alten Modulen und die App kann leer bleiben (so geschehen bei 1.0.68 auf 1.0.69). Ein Test prüft das.
 - Foto-Verarbeitung im Eintrag abwarten, bevor gespeichert wird. Cloud-Daten unterbrechen kein Tippen (`renderCloud`).
 - Daten liegen in Supabase (Tabelle `items`, Soft-Delete über `deleted=true`).
 - Supabase-JS 2.45.4 liegt lokal unter `assets/vendor/supabase.js` (MIT-Lizenz daneben) und ist im Offline-Shell; nicht wieder vom CDN laden. Tests laden die Bibliothek nur mit `isolated(…, {cloudLib:true})`.
