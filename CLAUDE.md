@@ -253,7 +253,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Mindestbestand, Filter-Vorwarnung und Bestellliste nach Shop (13.12.2026)
 - Nutzer wählte aus den Lager-Vorschlägen nur diese drei Punkte; wiederkehrende Growraum-To-dos und Haltbarkeitsdaten vorerst nicht bauen.
-- Lagerartikel haben einen optionalen Mindestbestand (`minStock`, in der Bestandseinheit, leer = keine Erinnerung). Bei Bestand ≤ Mindestbestand erscheint „Nachkaufen“ im Lager und als eine Zeile in den Heute-Aufgaben, solange der Artikel nicht offen auf der Bestellliste steht. „Nachkaufen“ öffnet nur das Bestelllisten-Formular (Name, Einheit, Fehlmenge, letzter Shop vorbelegt, `productId` verknüpft). Nichts wird automatisch bestellt oder abgebucht.
+- Lagerartikel haben einen optionalen Mindestbestand (`minStock`, in der Bestandseinheit, leer = keine Erinnerung). Bei Bestand ≤ Mindestbestand erscheint „Nachkaufen“ im Lager und als eine Zeile in den Heute-Aufgaben, solange der Artikel nicht offen auf der Bestellliste steht. „Nachkaufen“ öffnet nur das Bestelllisten-Formular (Name, Einheit, dreifacher Mindestbestand als Menge, letzter Shop vorbelegt, `productId` verknüpft). Nichts wird automatisch bestellt oder abgebucht.
 - Aktivkohlefilter: Der Nutzer wechselt **das Granulat, nicht den Filter**. Alle Texte sprechen deshalb von Granulat/Granulatwechsel (interne Typen `filterService`, `mode:'replace'` bleiben). Bei 2 von 3 Runs Hinweis „Aktivkohle-Granulat besorgen“ im Filterbereich und unter „Demnächst“ in Heute, aber nur wenn kein Granulat im Lager (Name enthält Aktivkohle/Kohlegranulat/Kohlefilter/Carbon) und keins offen auf der Bestellliste steht. Beim Bestätigen des Granulatwechsels kann ein Lagerartikel mit frei eingetragener verbrauchter Menge (Bestandseinheit, vorbelegt mit der letzten Menge dieses Zelts) gewählt werden; die Buchung (`stockMove` `filter-stock:<filterService.id>`) wird atomar mit dem Wechsel gespeichert. „Nicht abbuchen“ bleibt möglich.
 - Offene Bestellliste nach dem freien Shop-Feld gruppiert (gleiche Schreibweise ohne Groß/Klein, „Ohne Shop“ zuletzt; ohne Shopangaben keine Gruppenköpfe). „Liste teilen“ und „Teilen“ je Shop erzeugen Text über das Teilen-Menü, sonst Zwischenablage, sonst ein Textfeld zum Kopieren.
 - Icons für Lager, Bestellliste und Growraum-To-dos erstellt der Nutzer mit ChatGPT. Auftrag und Einbauschritte: `design-review/icon-briefing-lager-20261213/README.md`. Bis dahin bleiben die bisherigen Symbole; 📋/🔧/📥 nicht global umdeuten.
@@ -321,6 +321,21 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Fällige Zusatzpläne (z. B. Enzyme) sind beim Düngen **nicht vorgewählt**. Ist beim Sichern nichts ausgewählt, fragt die App nach; erst die Antwort bucht den Zusatz. „Nein“ lässt ihn fällig, „Zurück zum Eintrag“ speichert nichts. Zusätze „bei jeder Gabe“ (`interval:1`) bleiben vorgewählt.
 - Trockenzelt-Kopf: Beschriftung „Startdatum“. Bei langen Pflanzennamen in der Pflanzenleiste bleibt die Nummer immer sichtbar (`miniName`).
 - Zeltnamen und Phasen-Pillen brauchen in beiden Farbmodi mindestens 4,5:1 Kontrast. `color-scheme` folgt dem gewählten Farbmodus.
+
+## Domes (22.12.2026)
+- Zwei Arten: eigenständiger Anzuchtdome für Samen und Stecklingsdome (`domeMode:'cutting'`), der an einem Anzuchtzelt hängt (`parentEnvId`). Farbe und Lichtzustand des Stecklingsdomes kommen vom Anzuchtzelt; Lichtänderungen dort erfassen auch seine Stecklinge.
+- Klimaziele und Lichthinweise stehen in `DOME_CARE` (`dome.js`), Quellen in `docs/dome-klimaziele.md`. Stecklinge nach Tagen im Dome (1–4, 5–8, ab 9), der jüngste zählt; Samen bis zum ersten Keimling, danach Keimlinge. Vergangene Messungen mit dem damaligen Ziel bewerten.
+- Lichtbeginn: Stecklinge ab Tag 1 schwach, 18–24 Stunden; Samen ab Durchbruch, 18 Stunden. Nur in Worten und Stunden, kein PPFD/DLI.
+- In Domes kein VPD, kein Düngen, Ernten, Beschneiden, Licht einstellen und keine Phase-Aktion. Klima, Befeuchten und Lüften liegen als Knöpfe auf Karte und Seite; Befeuchten/Lüften bucht mit einem Tipp.
+- Umzug aus dem Dome ist in jeder Phase und mit eigenem Datum möglich und ändert keine Phasendaten. „Bewurzelt am“ steht nur im Eintrag (`domeRooted`), nicht zusätzlich an der Pflanze.
+
+## Bestellliste und Lager, Ergänzung (22.12.2026)
+- „Ins Lager übernehmen“ schlägt die Menge in der Lagereinheit vor: kg/g und L/ml umgerechnet, sonst leeres Feld. Selbst eingetippte Mengen nie überschreiben.
+- Steht ein Lagerartikel offen auf der Bestellliste, öffnet die Lagerkarte diesen Einkauf („Einkauf ansehen“), statt einen zweiten anzulegen.
+- „Nachkaufen“ schlägt immer das Dreifache des Mindestbestands als Kaufmenge vor (Wunsch des Nutzers, 23.12.2026), zuzüglich einer offenen Fehlmenge. Die Menge bleibt änderbar.
+- „Gekauft“ und „Archiv“ bleiben nach Buchungen aufgeklappt; die Suche zeigt Treffer beider Gruppen mit passender Anzahl.
+- Unlesbare Zahleneingaben stoppen das Speichern mit Hinweis (`unreadableNumber` in `saveAction`), statt den alten Wert still zu löschen.
+- Ertrag nach Sorte zählt gleiche Sorten unabhängig von Groß-/Kleinschreibung zusammen.
 
 ## Sync und Datensicherheit (22.12.2026)
 - Zelte und Pflanzen werden bei gleichzeitigen Änderungen **feldweise** zusammengeführt (`mergeRecord`, gemeinsamer Ausgangsstand `base` in der Warteschlange): Hat nur ein Gerät ein Feld geändert, bleibt dessen Wert; haben es beide geändert, gilt der neuere. Phasen zählen einzeln. Alle anderen Datensätze bleiben als Ganzes beim neueren Stand, weil ihre Felder zusammengehören.
