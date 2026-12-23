@@ -3466,6 +3466,75 @@ async function twoDevices(run){
 }
 const harvestOn=page=>page.evaluate(async()=>{const p=get('p1');await putFormItems([{...p,envId:'d1',phases:{...p.phases,drying:ymd()}}])});
 
+test('Sync 1.0.81: ticking the same reminder on two devices books one diary entry',()=>twoDevices(async(A,B)=>{
+ await A.evaluate(()=>putFormItems([{id:'t2',type:'task',title:'Beschneiden',act:'prune',envId:'e1',due:ymd(),repeat:7,done:false},{id:'t3',type:'task',title:'Reinigen',act:'clean',envId:'e1',due:ymd(),repeat:7,done:false}]));
+ await A.sync();await B.sync();await A.offline(true);await B.offline(true);
+ for(const page of [A,B])await page.evaluate(async()=>{await toggleTask('t2');await toggleTask('t3')});
+ await A.offline(false);await B.offline(false);await A.sync();await B.sync();await A.sync();
+ const read=page=>page.evaluate(()=>({logs:all('log').map(l=>l.acts.join()).sort(),open:all('task').filter(t=>!t.done&&t.act).map(t=>t.act+dayDiff(ymd(),t.due)).sort()}));
+ const once={logs:['clean','train'],open:['clean7','prune7']};assert.deepEqual(await read(A),once);assert.deepEqual(await read(B),once);
+ // Behaltene Einträge werden beim erneuten Abhaken nicht überschrieben
+ const reopen=A.evaluate(()=>toggleTask('t2'));await answerDialog(A,'keep');await reopen;await A.evaluate(()=>toggleTask('t2'));
+ assert.equal(await A.evaluate(()=>all('log').filter(l=>l.acts.includes('train')).length),2);
+}));
+
+test('Sync 1.0.81: a photo that became a cover elsewhere survives deleting its diary entry',()=>twoDevices(async(A,B,cloud)=>{
+ await A.evaluate(async()=>{const c=document.createElement('canvas');c.width=c.height=8;const blob=await new Promise(r=>c.toBlob(r,'image/jpeg'));await putFormItems([{id:'foto-log',type:'log',envId:'e1',plantIds:['p1'],date:nowLocal(),acts:['photo'],photos:['titel','rest']}],[['titel',blob],['rest',blob]])});
+ await A.sync();await B.sync();await A.offline(true);
+ await B.evaluate(()=>putFormItems([{...get('p1'),cover:'titel'}]));await B.sync();await A.evaluate(()=>deleteDiaryEntry(get('foto-log')));
+ await A.offline(false);await A.sync();
+ assert.deepEqual([...cloud.photos.keys()],['u/titel.jpg']);assert.equal(await A.evaluate(()=>[...outbox.keys()].length),0);
+ assert.equal(await A.evaluate(async()=>!!await photoURL('titel')),true);
+}));
+
+test('Anmeldung 1.0.81: Abmelden gilt nur für dieses Gerät und klappt auch ohne Netz',()=>isolated(async page=>{
+ await withCloud(page,[]);
+ const signOutWith=async online=>{await page.evaluate(online=>{window.calls=[];Object.defineProperty(navigator,'onLine',{get:()=>online,configurable:true});session={user:{id:'u1',email:'a@b.c'}};ls.set('gwj-auth','x');ls.set('gwj.syncedUser','u1');sb.auth.signOut=async o=>{calls.push(o);return{error:{message:'Failed to fetch'}}};signOut()},online);
+  await answerDialog(page,'ok');return page.evaluate(()=>({calls,stored:ls.get('gwj-auth'),session,text:syncText(),user:ls.get('gwj.syncedUser')}))};
+ assert.deepEqual(await signOutWith(true),{calls:[{scope:'local'}],stored:null,session:null,text:'☁️ Nicht angemeldet',user:'u1'});
+ assert.deepEqual(await signOutWith(false),{calls:[],stored:null,session:null,text:'☁️ Nicht angemeldet',user:'u1'});
+}));
+
+test('Anmeldung 1.0.81: ohne Antwort der Cloud und beim Abbrechen wird nichts vermischt',()=>isolated(async page=>{
+ await withCloud(page,[{id:'fremd',data:{id:'fremd',type:'env',kind:'grow',name:'Cloudzelt',colorTone:'teal',updated:1}}]);
+ const state=()=>page.evaluate(()=>({session:!!session,wartend:outbox.size,hoch:cloud.log.upserts.length,cloudzelt:!!get('fremd'),toast:$('.toast')?.textContent}));
+ await page.evaluate(async()=>{sb.auth.signOut=async()=>({});window.from=sb.from;sb.from=()=>({select(){return this},eq:async()=>({count:null,error:{message:'offline'}})});await afterLogin()});
+ assert.deepEqual(await state(),{session:false,wartend:0,hoch:0,cloudzelt:false,toast:'Cloud nicht erreichbar. Bitte später noch einmal anmelden.'});
+ await page.evaluate(()=>{sb.from=from;session={user:{id:'u1'}};window.done=afterLogin()});await page.locator('.dlgbg').waitFor();
+ await page.evaluate(()=>syncNow());assert.equal((await state()).cloudzelt,false,'Während der Rückfrage ruht der Abgleich');
+ await answerDialog(page,'no');await page.evaluate(()=>done);
+ assert.deepEqual(await state(),{session:false,wartend:0,hoch:0,cloudzelt:false,toast:'Nicht angemeldet. Es wurde nichts geändert.'});
+}));
+
+test('Anmeldung 1.0.81: abgelaufene Anmeldung ohne Netz zählt weiter als angemeldet und verbindet sich von selbst',()=>isolated(async page=>{
+ await withCloud(page,[{id:'neu',data:{id:'neu',type:'env',kind:'grow',name:'Neu aus der Cloud',colorTone:'teal',updated:1}}]);
+ const offline=await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{get:()=>window.online,configurable:true});window.online=false;session=null;ls.set('gwj-auth','x');ls.set('gwj.syncedUser','u1');ls.set('gwj.email','a@b.c');tab('more');return{text:syncText(),mail:$('#app').innerText.includes('a@b.c'),login:$('#app').innerText.includes('Konto erstellen')}});
+ assert.deepEqual(offline,{text:'📴 Offline · 0 Änderungen warten',mail:true,login:false});
+ await page.evaluate(()=>{sb.auth.getSession=async()=>({data:{session:{user:{id:'u1',email:'a@b.c'}}}});window.online=true;return syncNow()});
+ await page.waitForFunction(()=>!!get('neu'));assert.equal(await page.evaluate(()=>!!session),true);
+}));
+
+test('Bedienung 1.0.81: jedes Eingabefeld hat einen Namen für Vorlesefunktion und Fehlermeldung',async()=>{
+ const missing=[];
+ for(const file of ['index.html',...fs.readdirSync(root).filter(name=>name.endsWith('.js')&&name!=='sw.js')]){
+  const source=fs.readFileSync(path.join(root,file),'utf8');
+  for(const m of source.matchAll(/<(?:select|textarea|input)\b[^>]*>/g)){
+   if(/aria-label|placeholder|hidden|readonly|type="(?:checkbox|radio|file)"/.test(m[0]))continue;
+   const before=source.slice(Math.max(0,m.index-600),m.index);if(before.lastIndexOf('<label')<=before.lastIndexOf('</label'))missing.push(`${file}: ${m[0].slice(0,90)}`);
+  }
+ }
+ assert.deepEqual(missing,[]);
+});
+
+test('Bedienung 1.0.81: nach Seitenaufbau und Formular bleibt der Tastaturfokus auf demselben Knopf',()=>isolated(async page=>{
+ const focused=()=>page.evaluate(()=>(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent).trim());
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ await page.locator('.tab[data-tab=log]').press('Enter');assert.equal(await focused(),'Tagebuch');assert.equal(await page.locator('.tab.on').getAttribute('data-tab'),'log');
+ await page.evaluate(()=>tabTo('plants'));await page.locator('[aria-label="Woche zurück"]').press('Enter');assert.equal(await focused(),'Woche zurück');
+ await page.evaluate(()=>tab('today'));await page.locator('.header-task-heading button').press('Enter');await page.locator('.overlay [name=title]').fill('Lüfter prüfen');await saveSheet(page);
+ assert.equal(await focused(),'+ Erinnerung');
+}));
+
 test('Sync 1.0.61: offline edits and a harvest on another device are both kept',()=>twoDevices(async(A,B,cloud)=>{
  await A.offline(true);await harvestOn(B);await B.sync();
  await A.waitForTimeout(20);await A.evaluate(async()=>{await putFormItems([{...get('p1'),notes:'riecht gut',name:'A'}])});
@@ -4206,7 +4275,7 @@ test('AI share 1.0.78: a photo from the harvest day still shows the plants in fl
  assert.deepEqual(labels,{davor:'Blüte Tag 55',erntetag:'Blüte Tag 56',haengt:'Trocknung Tag 1',danach:'Trocknung Tag 2'});
 }));
 
-test('AI share 1.0.80: topic and own question shape the task, only fitting topics are offered',()=>isolated(async page=>{
+test('AI share 1.0.82: topic and own question shape the task, only fitting topics are offered',()=>isolated(async page=>{
  await page.evaluate(async()=>{
   const day=n=>addDays(ymd(),-n),log=(id,envId,n,x)=>({id,type:'log',envId,date:day(n)+'T18:00',acts:[],plantIds:[],photos:[],...x});
   await putFormItems([{id:'dome',type:'env',kind:'dome',name:'Dome'},{id:'blume',type:'plant',name:'blume',envId:'a',strain:'Kush',phases:{veg:day(50),flower:day(20)}},{id:'alt',type:'plant',name:'alt',envId:null,strain:'Kush',archived:true,phases:{veg:day(200),flower:day(170),drying:day(110),curing:day(100)}},
@@ -4231,7 +4300,7 @@ test('AI share 1.0.80: topic and own question shape the task, only fitting topic
  assert.match(readPdf(Buffer.from(data,'base64')).rows.map(row=>row.text).join(' '),/Eigene Frage des Nutzers: „Wann lüften\?“/);
 }));
 
-test('AI tips 1.0.80: lines of an answer are read tolerantly and checked with the rules of the app',()=>isolated(async page=>{
+test('AI tips 1.0.82: lines of an answer are read tolerantly and checked with the rules of the app',()=>isolated(async page=>{
  const read=await page.evaluate(async()=>{
   const day=n=>addDays(ymd(),n),german=date=>date.split('-').reverse().join('.');
   await putFormItems([{id:'blume',type:'plant',name:'blume',envId:'a',strain:'Kush',phases:{veg:day(-80),flower:day(-40)}},{id:'da',type:'task',title:'Netz spannen',envId:'a',due:day(3),done:false},{id:'fakt-a1b2',type:'aiNote',kind:'fact',text:'Alt',envId:'a',created:'2026-01-01'}]);
@@ -4243,7 +4312,7 @@ test('AI tips 1.0.80: lines of an answer are read tolerantly and checked with th
   'tip|Text eins|a|-|0|9||0|','tip|Ohne Ende|-|-|4|18||0|','tip|Vorbei|a|-|-20|-9|schon vorbei|0|','fact|Neu|a|-|-|-||0|fakt-a1b2','fact|alt|b|-|-|-||0|','fact|ALT|a|-|-|-|schon übernommen|0|']);
 }));
 
-test('AI tips 1.0.80: taken over tips show in the tent, ratings and facts shape the next evaluation',()=>isolated(async page=>{
+test('AI tips 1.0.82: taken over tips show in the tent, ratings and facts shape the next evaluation',()=>isolated(async page=>{
  const day=n=>page.evaluate(n=>addDays(ymd(),n),n),records=type=>page.evaluate(async type=>(await req('items','readonly',s=>s.getAll())).filter(item=>item.type===type),type),pack=(envId='a')=>page.evaluate(envId=>aiPackage({envId,days:30,photos:0}).lines.join('\n'),envId);
  const answer=[`Erinnerung | ${await day(1)} | Zelt A | Runoff EC messen`,`Tipp | ${await day(0)} bis ${await day(5)} | Zelt A | Erst <b>spülen</b>, dann düngen.`,`Tipp | ${await day(0)} bis ${await day(5)} | Zelt A | Mehr Umluft unten.`,`Tipp | ${await day(6)} bis ${await day(9)} | Zelt A | Netz bereitlegen.`,'Gelernt | Zelt A | Nachts wird es feucht.','Gelernt | Zelt B | Trocknet schnell.'].join('\n');
  await page.evaluate(()=>go({v:'more'}));await page.locator('[data-ai-link]').click();assert.match(await page.locator('.ai-page').innerText(),/Noch keine Tipps/);await page.locator('[data-ai-answer]').click();

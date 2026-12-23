@@ -294,7 +294,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .wkd b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:500;color:var(--text)}
 .wkd.today b{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .wkd.sel b{background:var(--sel);color:#1e2a21;box-shadow:none}
-.wkd.future{opacity:.45}
+.wkd.future b{color:var(--muted);font-weight:400}
 .wkd .dots{display:flex;gap:2px;height:7px}.wkd .dots i{width:7px;height:7px;border-radius:50%}
 .qa4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 4px 10px;margin-top:10px}
 .qa4 h5{grid-column:1/-1;margin:0 10px 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -1048,42 +1048,42 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=165">
-<link rel="stylesheet" href="microscopy.css?v=165">
-<link rel="stylesheet" href="dome.css?v=165">
-<link rel="stylesheet" href="beneficials.css?v=165">
-<link rel="stylesheet" href="compat.css?v=165">
-<link rel="stylesheet" href="knowledge.css?v=165">
-<link rel="stylesheet" href="mixing.css?v=165">
-<link rel="stylesheet" href="ai-share.css?v=165">
+<link rel="stylesheet" href="inventory.css?v=167">
+<link rel="stylesheet" href="microscopy.css?v=167">
+<link rel="stylesheet" href="dome.css?v=167">
+<link rel="stylesheet" href="beneficials.css?v=167">
+<link rel="stylesheet" href="compat.css?v=167">
+<link rel="stylesheet" href="knowledge.css?v=167">
+<link rel="stylesheet" href="mixing.css?v=167">
+<link rel="stylesheet" href="ai-share.css?v=167">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=165"></script>
-<script src="stock-editor.js?v=165"></script>
-<script src="microscopy.js?v=165"></script>
-<script src="product-icons.js?v=165"></script>
-<script src="prices.js?v=165"></script>
-<script src="maintenance.js?v=165"></script>
-<script src="harvest-runs.js?v=165"></script>
-<script src="room-todos.js?v=165"></script>
-<script src="room-log.js?v=165"></script>
-<script src="room-hints.js?v=165"></script>
-<script src="room-equipment.js?v=165"></script>
-<script src="room-climate.js?v=165"></script>
-<script src="dome.js?v=165"></script>
-<script src="pest-data.js?v=165"></script>
-<script src="compat.js?v=165"></script>
-<script src="beneficials.js?v=165"></script>
-<script src="mixing.js?v=165"></script>
-<script src="coco.js?v=165"></script>
-<script src="knowledge.js?v=165"></script>
-<script src="ai-share.js?v=165"></script>
-<script src="ai-tips.js?v=165"></script>
+<script src="inventory.js?v=167"></script>
+<script src="stock-editor.js?v=167"></script>
+<script src="microscopy.js?v=167"></script>
+<script src="product-icons.js?v=167"></script>
+<script src="prices.js?v=167"></script>
+<script src="maintenance.js?v=167"></script>
+<script src="harvest-runs.js?v=167"></script>
+<script src="room-todos.js?v=167"></script>
+<script src="room-log.js?v=167"></script>
+<script src="room-hints.js?v=167"></script>
+<script src="room-equipment.js?v=167"></script>
+<script src="room-climate.js?v=167"></script>
+<script src="dome.js?v=167"></script>
+<script src="pest-data.js?v=167"></script>
+<script src="compat.js?v=167"></script>
+<script src="beneficials.js?v=167"></script>
+<script src="mixing.js?v=167"></script>
+<script src="coco.js?v=167"></script>
+<script src="knowledge.js?v=167"></script>
+<script src="ai-share.js?v=167"></script>
+<script src="ai-tips.js?v=167"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.80';
-const APP_BUILD=165;
+const APP_VERSION='1.0.82';
+const APP_BUILD=167;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1336,8 +1336,13 @@ function refreshClock(){if(document.visibilityState!=='visible'||clockState()===
 let cloudRenderWaiting=false;
 function renderCloud(){if(typingInView())cloudRenderWaiting=true;else render()}
 document.addEventListener('focusout',()=>{if(cloudRenderWaiting)setTimeout(()=>{if(cloudRenderWaiting)renderCloud()},400)});
+/* Ein Seitenaufbau ersetzt alle Knöpfe. Wer mit Tastatur oder VoiceOver bedient, soll danach auf demselben Knopf stehen. */
+const REFOCUS='#app :is(button,summary,a[href])';
+const focusKey=el=>el?.matches?.(REFOCUS)?{own:el.tagName+(el.getAttribute('onclick')||JSON.stringify({...el.dataset,color:'',tone:''})+el.textContent.trim()),label:el.getAttribute('aria-label')}:null;
+function refocus(key){if(!key)return;const all=$$(REFOCUS).map(el=>({el,...focusKey(el)}));
+ const hit=all.find(x=>x.own===key.own&&x.label===key.label)||all.find(x=>key.label?x.label===key.label:x.own===key.own);hit?.el.focus({preventScroll:true})}
 function render(){
- cloudRenderWaiting=false;ensureEnvColors();shownState=clockState();
+ cloudRenderWaiting=false;const focused=focusKey(document.activeElement);ensureEnvColors();shownState=clockState();
  charts.splice(0).forEach(c=>{try{c.destroy()}catch(e){}});window._cd=null;
  while(['env','plant','plan','addon'].includes(R.v)&&!get(R.id))R=stack.pop()||{v:'today'};
  const V={runs:vRuns,curing:vCuring,roomClimate:vRoomClimate,roomTodos:vRoomTodos,inventory:vInventory,today:vToday,garden:vGarden,cal:vCal,more:vMore,env:vEnv,plant:vPlant,mixes:vMixes,archive:vArchive,strains:vStrains,gallery:vGallery,pests:vPests,beneficials:vBeneficials,mildew:vMildew,compat:vCompat,knowledge:vKnowledge,ai:vAi,plans:vPlans,plan:vPlan,addon:vAddon}[R.v]||vToday;
@@ -1347,6 +1352,7 @@ function render(){
  app.innerHTML=html;hydrate(app);
  if(R.after){const f=R.after;R.after=null;f()}
  if(window._cd)drawCharts();applyColorRoles();showActiveTab();if(R.v==='today')restoreTentCols();
+ refocus(focused);
 }
 // Reiterleisten beginnen nach jedem Aufbau links; den gewählten Reiter auf schmalen Displays sichtbar machen
 function showActiveTab(){document.querySelectorAll('#app .tabs').forEach(bar=>{const on=bar.querySelector('.tab.on');if(!on||bar.scrollWidth<=bar.clientWidth)return;const b=bar.getBoundingClientRect(),t=on.getBoundingClientRect();bar.scrollLeft+=t.left-b.left-(b.width-t.width)/2})}
@@ -1378,7 +1384,7 @@ function vToday(){
  const recentLimit=Math.max(RECENT_INITIAL_LIMIT,R.recentLimit||0),shown=Math.min(recentLimit,recent.length);
  let h=bighead('Heute',new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),`<button class="ib" onclick="go({v:'cal'})" aria-label="Kalender">${IC.cal}</button>`)+`<div class="wrap">`;
  if(!storeOK)h+=`<div class="banner">Speichern ist in dieser Ansicht nicht möglich. Öffne die App in Safari und lege sie auf den Home-Bildschirm.</div>`;
- if(sb&&!session&&ls.get('gwj.hideSync')!=='1')h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:26px">☁️</span><div class="grow1 small"><b>Cloud-Sync ist aus.</b> Melde dich an, damit iPhone und Mac dieselben Daten haben.<div class="row" style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="authSheet()">Anmelden</button><button class="btn" style="padding:8px 14px" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div></div></div>`;
+ if(sb&&!signedIn()&&ls.get('gwj.hideSync')!=='1')h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:26px">☁️</span><div class="grow1 small"><b>Cloud-Sync ist aus.</b> Melde dich an, damit iPhone und Mac dieselben Daten haben.<div class="row" style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="authSheet()">Anmelden</button><button class="btn" style="padding:8px 14px" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div></div></div>`;
  if(!es.length)return h+`<section class="welcome-art"><div class="eyebrow">Grow with Jonny</div><h2>Dein Garten. Dein Rhythmus.</h2><p>Beobachtungen sammeln. Fortschritte sehen. Alles an einem Ort.</p></section>`+setupCard()+`</div>`;
  h+=`<div class="h2">${standaloneEnvironments(es).some(isDomeEnv)?'Deine Umgebungen':'Deine Zelte'}</div><div class="egrid">`+standaloneEnvironments(es).map(e=>envCard(e,false)).join('')+`</div>`;
  const jars=activePlants().filter(activeCuringPlant);if(jars.length)h+=`<button class="btn block" onclick="go({v:'curing'})">🫙 Curing · ${jars.length} ${jars.length===1?'Pflanze':'Pflanzen'} ›</button>`;
@@ -1408,7 +1414,7 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
  const groups=[...envs().map(e=>({key:e.id,name:envIcon(e)+' '+e.name,ps:plantsIn(e.id)})),{key:'jar',name:'🫙 Gläser',ps:jarPlants()}]
   .filter(g=>!fenv||g.key===fenv).map(g=>({...g,ps:g.ps.filter(p=>!fph||curPhase(p).k===fph)})).filter(g=>g.ps.length);
  const total=groups.reduce((a,g)=>a+g.ps.length,0);
- let h=`<div class="filters"><select onchange="R.fph=this.value;render()"><option value="">Alle Phasen</option>${PHASES.map(x=>`<option value="${x.k}" ${fph===x.k?'selected':''}>${x.i} ${x.l}</option>`).join('')}</select><select onchange="R.fenv=this.value;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${fenv===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}<option value="jar" ${fenv==='jar'?'selected':''}>Gläser</option></select></div><div class="muted small" style="margin:0 2px 4px">${total} Pflanze${total==1?'':'n'}</div>`;
+ let h=`<div class="filters"><select aria-label="Nach Phase filtern" onchange="R.fph=this.value;render()"><option value="">Alle Phasen</option>${PHASES.map(x=>`<option value="${x.k}" ${fph===x.k?'selected':''}>${x.i} ${x.l}</option>`).join('')}</select><select aria-label="Nach Zelt filtern" onchange="R.fenv=this.value;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${fenv===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}<option value="jar" ${fenv==='jar'?'selected':''}>Gläser</option></select></div><div class="muted small" style="margin:0 2px 4px">${total} Pflanze${total==1?'':'n'}</div>`;
  if(!total)h+=`<div class="empty"><div class="big">🌱</div>${fph||fenv?'Keine Pflanzen für diesen Filter.':'Noch keine Pflanzen.'}</div>`;
  groups.forEach(g=>{const c=collapsed.has(g.key);h+=`<button class="ghead" data-env-group="${g.key}" onclick="collapsed.has('${g.key}')?collapsed.delete('${g.key}'):collapsed.add('${g.key}');render()"><span>${esc(g.name)}</span><span class="cnt">${g.ps.length}</span><span class="grow1"></span><span class="muted">${c?'⌄':'⌃'}</span></button>`;
   if(!c)h+=`<div class="cards2">`+g.ps.map(p=>{const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water');return `<button class="prow" data-tone="${get(p.envId)?envTone(get(p.envId)):'steel'}" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="grow1"><div class="pn">${esc(p.name)}${p.strain?` <span class="muted" style="font-weight:400;font-size:13px">· ${esc(p.strain)}</span>`:''}</div><div class="ps"><span style="color:${a.ph.c}">${a.ph.i}</span> ${a.ph.l} · Tag ${a.pday} (Woche ${a.pweek})</div></div>${lw?`<span class="tiny muted">💧 ${ago(lw.date)}</span>`:''}</button>`}).join('')+`</div>`});
@@ -1533,7 +1539,7 @@ function lampSelectionHTML(e,date){
 }
 function plantsAtLightingDate(e,date){return all('plant').filter(p=>{if(!lightingPlantEligible(p,date))return false;let envId=p.envId;const moves=all('log').filter(l=>l.move&&(l.plantIds||[]).includes(p.id)&&l.date>date).sort(byMoveDate);for(const l of moves)envId=l.move.from;return envId===e.id||domeParent(get(envId))?.id===e.id}).map(p=>p.id)}
 function editLighting(eid,onSave){let env=get(eid)||envs().find(e=>e.kind!=='dry'&&!isDomeEnv(e));if(!env||env.kind==='dry'||isDomeEnv(env)){toast('Bitte ein Grow- oder Anzuchtzelt auswählen');return}
- const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>💡 Licht einstellen</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in"><label class="field"><span>Zelt</span><select data-light-env>${envs().filter(e=>e.kind!=='dry'&&!isDomeEnv(e)).map(e=>`<option value="${e.id}" ${e.id===env.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><div class="lbl">Datum & Uhrzeit</div><input type="datetime-local" data-light-date value="${nowLocal()}"><div class="lbl">Lampen und Einstellung</div><div data-light-editor></div><div class="lbl">Betroffene Pflanzen</div><div data-light-plants></div><div class="lbl">Notiz</div><textarea data-light-note placeholder="z. B. zweite Lampe zugeschaltet"></textarea></div></div>`);
+ const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>💡 Licht einstellen</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in"><label class="field"><span>Zelt</span><select data-light-env>${envs().filter(e=>e.kind!=='dry'&&!isDomeEnv(e)).map(e=>`<option value="${e.id}" ${e.id===env.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><div class="lbl">Datum & Uhrzeit</div><input aria-label="Datum & Uhrzeit" type="datetime-local" data-light-date value="${nowLocal()}"><div class="lbl">Lampen und Einstellung</div><div data-light-editor></div><div class="lbl">Betroffene Pflanzen</div><div data-light-plants></div><div class="lbl">Notiz</div><textarea aria-label="Notiz" data-light-note placeholder="z. B. zweite Lampe zugeschaltet"></textarea></div></div>`);
  let editor,revision,shownLamps;const draw=()=>{revision=lightingRevision(env);editor=mountLampEditor($('[data-light-editor]',o),effectiveLamps(env,$('[data-light-date]',o).value||nowLocal()));shownLamps=lampFingerprint(editor.read());$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};draw();
  $('[data-light-env]',o).onchange=ev=>{env=get(ev.target.value);draw()};/* Anderes Datum: den damaligen Stand zeigen, solange noch nichts geändert wurde. Sonst würde der heutige Wert unbemerkt zurückdatiert. */
  $('[data-light-date]',o).onchange=()=>{if(lampFingerprint(editor.read())===shownLamps)return draw();$('[data-light-plants]',o).innerHTML=lampSelectionHTML(env,$('[data-light-date]',o).value||nowLocal())};
@@ -1572,8 +1578,8 @@ function equipView(e){const it=e.equipment||[];
 function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.find(y=>y.id===xid):null;let type=x?x.type:'fan';
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Ausrüstung':'Neue Ausrüstung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Art</div><div class="chips">${EQUIP.map(([k,i,l])=>`<button class="chip ${k===type?'on':''}" data-t="${k}">${i} ${l}</button>`).join('')}</div>
- <div class="lbl">Bezeichnung</div><input name="name" placeholder="z. B. AC Infinity Cloudline T6" value="${esc(x?x.name||'':'')}">
- <div class="lbl">Notiz</div><input name="note" placeholder="z. B. Stufe 5, 300 m³/h" value="${esc(x?x.note||'':'')}">
+ <div class="lbl">Bezeichnung</div><input aria-label="Bezeichnung" name="name" placeholder="z. B. AC Infinity Cloudline T6" value="${esc(x?x.name||'':'')}">
+ <div class="lbl">Notiz</div><input aria-label="Notiz" name="note" placeholder="z. B. Stufe 5, 300 m³/h" value="${esc(x?x.note||'':'')}">
  ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Entfernen</button>`:''}</div></div>`);
  $$('[data-t]',o).forEach(b=>b.onclick=()=>{type=b.dataset.t;$$('[data-t]',o).forEach(y=>y.classList.toggle('on',y===b))});
  const d=$('[data-del]',o);if(d)d.onclick=saveAction(o,async()=>{if(!await confirmDlg(`„${esc(x.name||(EQ[x.type]||EQ.other).l)}“ aus der Ausrüstung entfernen?`,'Entfernen',true))return;const cur=get(eid);if(cur)await putFormItems([{...cur,equipment:(cur.equipment||[]).filter(y=>y.id!==xid)}]);closeOverlay(o);render()});
@@ -1626,7 +1632,7 @@ function vPlant(){
  if(t==='log')h+=logFilterBar(ls)+timeline(filterLogs(ls),'plant',p);
  if(t==='gallery')h+=gallery(photosOf(ls),p);
  if(t==='info')h+=`<div class="card" style="margin-top:14px"><div class="kv"><span class="k">Sorte</span><span>${esc(p.strain||'–')}</span><span class="k">Breeder</span><span>${esc(p.breeder||'–')}</span><span class="k">Typ</span><span>${esc(p.ptype||'–')}</span><span class="k">Topf</span><span>${esc(p.pot||'–')}</span><span class="k">Ort</span><span>${where}</span>${rootedRow(p)}${(()=>{const x=plantShare(p,'wet');return x?`<span class="k">Nass</span><span>${x.avg?'Ø ':''}${fmtN(x.v,0)} g</span>`:''})()}${(()=>{const x=plantShare(p,'dry');return x?`<span class="k">Trocken</span><span>${x.avg?'Ø ':''}${fmtN(x.v,0)} g</span>`:''})()}</div>${p.notes?`<div class="enote" style="margin-top:12px">${esc(p.notes)}</div>`:''}</div>
- <div class="h2">Phasen</div><div class="card"><div class="muted small" style="margin-bottom:10px">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div>${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}" onchange="setPhaseDate('${p.id}','${x.k}',this.value)"></div>`).join('')}</div>`;
+ <div class="h2">Phasen</div><div class="card"><div class="muted small" style="margin-bottom:10px">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div>${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" aria-label="Startdatum ${x.l}" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}" onchange="setPhaseDate('${p.id}','${x.k}',this.value)"></div>`).join('')}</div>`;
  return h+`</div>`}
 const WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
 const dayStamp=()=>R.day&&R.day!==ymd()?R.day+'T12:00':nowLocal();
@@ -1637,7 +1643,7 @@ function weekStrip(p,env){const d=R.day||ymd(),ws=addDays(d,-((new Date(d+'T12:0
  let right='';if(env){const k=envPhase(env);if(k&&PH[k]){let pd=0,pw=0;plantsIn(env.id).forEach(x=>{const a=ageAt(x,d);if(a.ph.k===k&&a.pday>pd){pd=a.pday;pw=a.pweek}});if(pd)right=`<span class="phase-summary">${PH[k].i} TAG ${pd} (WOCHE ${pw})</span>`}}
  else if(d>=plantStart(p)){const a=ageAt(p,d);right=`<span class="phase-summary">${a.ph.i} TAG ${a.pday} (WOCHE ${a.pweek})</span>`}
  return `<div class="week"><div class="wkhead"><span>${mon}</span>${right}</div><div class="wkdays"><button class="wkarr" onclick="R.day='${addDays(d,-7)}';render()" aria-label="Woche zurück">‹</button>${days.map((x,i)=>{const cols=[...new Set((by[x]||[]).flatMap(logColors))].slice(0,4);
-  return `<button class="wkd ${x===d?'sel':''} ${x===ymd()?'today':''} ${x>ymd()?'future':''}" onclick="R.day='${x}';render()"><span>${WD[i]}</span><b>${Number(x.slice(8))}</b><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`}).join('')}<button class="wkarr" onclick="R.day='${addDays(d,7)}';render()" aria-label="Woche vor">›</button></div></div>`}
+  return `<button class="wkd ${x===d?'sel':''} ${x===ymd()?'today':''} ${x>ymd()?'future':''}" onclick="R.day='${x}';render()" aria-pressed="${x===d}"><span>${WD[i]}</span><b>${Number(x.slice(8))}</b><span class="dots">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`}).join('')}<button class="wkarr" onclick="R.day='${addDays(d,7)}';render()" aria-label="Woche vor">›</button></div></div>`}
 function sofort(envArg,plantsArg,title){return `<div class="qa4" style="grid-template-columns:repeat(3,1fr)"><h5>${title}</h5><button data-action="feed" onclick="quickAct('feed',${envArg},${plantsArg})"><span>🧪</span>Düngen</button><button data-action="pest" onclick="quickAct('pest',${envArg},${plantsArg})"><span>🐞</span>Abwehrmittel</button><button data-action="prune" onclick="quickAct('prune',${envArg},${plantsArg})"><span>✂️</span>Beschneiden</button></div>`}
 function buildQuick(kind,envId,plantIds,opts={}){
  plantIds=(plantIds||[]).filter(id=>get(id)?.type==='plant');plantIds=plantIds.length?plantIds:plantsIn(envId).filter(p=>!['drying','curing'].includes(curPhase(p).k)).map(p=>p.id);
@@ -2012,7 +2018,7 @@ function vGallery(){const f=R.gf||(R.gf={env:'',plant:'',ph:''});
  const seen=new Set();let list=logs.flatMap(l=>l.photos.filter(id=>!seen.has(id)&&seen.add(id)).map(id=>({id,l})));
  const glim=R.glim||PAGE,total=list.length;list=list.slice(0,glim);
  window._lb=list.map(({id,l})=>{const e=get(l.envId),ps=(l.plantIds||[]).map(get).filter(Boolean);return{id,cap:fmtDay(l.date)+(e?' · '+e.name:'')+(ps.length&&ps.length<=3?' · '+ps.map(p=>p.name).join(', '):'')}});
- let h=bighead('Galerie',`${total} Foto${total==1?'':'s'}`)+`<div class="wrap"><div class="filters"><select onchange="R.gf.env=this.value;R.gf.plant='';R.glim=0;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${f.env===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select><select onchange="R.gf.plant=this.value;R.glim=0;render()"><option value="">Alle Pflanzen</option>${plants.map(p=>`<option value="${p.id}" ${f.plant===p.id?'selected':''}>${esc(p.name)}${p.archived?' (Archiv)':''}</option>`).join('')}</select></div>
+ let h=bighead('Galerie',`${total} Foto${total==1?'':'s'}`)+`<div class="wrap"><div class="filters"><select aria-label="Fotos nach Zelt filtern" onchange="R.gf.env=this.value;R.gf.plant='';R.glim=0;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${f.env===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select><select aria-label="Fotos nach Pflanze filtern" onchange="R.gf.plant=this.value;R.glim=0;render()"><option value="">Alle Pflanzen</option>${plants.map(p=>`<option value="${p.id}" ${f.plant===p.id?'selected':''}>${esc(p.name)}${p.archived?' (Archiv)':''}</option>`).join('')}</select></div>
  <div class="chips" style="margin-bottom:4px"><button class="chip ${!f.ph?'on':''}" onclick="R.gf.ph='';R.glim=0;render()">Alle Phasen</button>${PHASES.map(x=>`<button class="chip ${f.ph===x.k?'on':''}" onclick="R.gf.ph='${x.k}';R.glim=0;render()">${x.i} ${x.l}</button>`).join('')}</div>`;
  if(!list.length)return h+`<div class="empty"><div class="big">📷</div>${f.env||f.plant||f.ph?'Keine Fotos für diesen Filter.':'Noch keine Fotos. Tippe auf ＋ → Foto.'}</div></div>`;
  let last='';h+=`<div class="gallery">`;
@@ -2073,6 +2079,8 @@ async function completeTask(t,logId,extra=[]){
   else{next={...done,id:known?uid():series+'~'+nd,seriesId:series,done:false,due:nd};delete next.nextId;delete next.logId;done.nextId=next.id;writes.unshift(next)}}
  try{await putFormItems(writes)}catch(e){saveErr(e);return false}
  render();if(next)toast('Erledigt · nächste am '+fmtShort(next.due));return true}
+/* Ein Tipp zum Abhaken bucht mit fester ID: Haken zwei Geräte dieselbe Erinnerung ab, steht der Eintrag nur einmal im Tagebuch */
+const taskLogId=t=>get('task-log-'+t.id)?uid():'task-log-'+t.id;
 function reopenReminder(t,removeIds){
  const next=t.nextId&&get(t.nextId);if(next&&!next.done)removeIds.add(next.id);
  return {...t,done:false,logId:null,nextId:next?.done?next.id:null};
@@ -2103,9 +2111,8 @@ async function toggleTask(id){let t=get(id);if(!t)return;
  if(t.act==='clean'){
   if(cleaningInProgress.has(id))return;
   cleaningInProgress.add(id);
-  const log={id:uid(),type:'log',envId:t.envId,plantIds:[],date:nowLocal(),acts:['clean'],photos:[]};
-  try{await putFormItems([log,{...t,done:true,logId:log.id}]);render();toast('Reinigung im Zelt-Tagebuch gespeichert')}
-  catch(e){saveErr(e)}finally{cleaningInProgress.delete(id)}
+  const log={id:taskLogId(t),type:'log',envId:t.envId,plantIds:[],date:nowLocal(),acts:['clean'],photos:[]};
+  try{if(await completeTask(t,log.id,[log]))toast('Reinigung im Zelt-Tagebuch gespeichert')}finally{cleaningInProgress.delete(id)}
   return;
  }
  if(t.act==='inspect')return completeInspection(t);
@@ -2121,6 +2128,7 @@ async function toggleTask(id){let t=get(id);if(!t)return;
  /* Eintrag und erledigte Erinnerung gemeinsam speichern */
  const current=get(id);if(!current||current.done)return;
  const due=t.act==='feed'&&drainDue(get(t.envId));
+ r.l.id=taskLogId(current);
  if(await completeTask(current,r.l.id,[r.l]))toast(r.label+' · geloggt'+(due?'. Runoff EC fehlt noch.':''),[[due?'Eintragen':'Bearbeiten',()=>editLog(get(r.l.id))]])}
 
 function editTask(t,envId,due){
@@ -2128,12 +2136,12 @@ function editTask(t,envId,due){
  const taskActs=[...TASK_ACTS,...(envs().some(isDomeEnv)||DOME_ACTIONS[t?.act]?DOME_TASK_ACTS:[]),...LEGACY_TASK_ACTS.filter(([k])=>k===t?.act)];
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${t?'Erinnerung':'Neue Erinnerung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Was ist zu tun?</div><div class="chips" id="tact">${taskActs.map(([k,l])=>`<button class="chip ${(t?t.act||'':'')===k?'on':''}" data-a="${k}">${l}</button>`).join('')}</div>
- <div id="tpest" style="margin-top:8px;display:none"><select name="pestp"><option value="">${beneficial(t?.beneficial)?'Nützling: '+beneficial(t.beneficial).name:'Wie zuletzt im Zelt'}</option>${pestProducts().map(x=>`<option value="${x.id}" ${t&&t.pestId===x.id?'selected':''}>Mittel: ${esc(x.name)}</option>`).join('')}</select><div data-task-compat></div></div>
- <div id="tmix" style="margin-top:8px;display:none"><select name="mix"><option value="">Laut Düngeplan des Zelts, sonst wie zuletzt</option>${mixes().map(m=>`<option value="${m.id}" ${t&&t.mixId===m.id?'selected':''}>Mix: ${esc(m.name)}</option>`).join('')}</select></div>
+ <div id="tpest" style="margin-top:8px;display:none"><select name="pestp" aria-label="Mittel"><option value="">${beneficial(t?.beneficial)?'Nützling: '+beneficial(t.beneficial).name:'Wie zuletzt im Zelt'}</option>${pestProducts().map(x=>`<option value="${x.id}" ${t&&t.pestId===x.id?'selected':''}>Mittel: ${esc(x.name)}</option>`).join('')}</select><div data-task-compat></div></div>
+ <div id="tmix" style="margin-top:8px;display:none"><select name="mix" aria-label="Nährstoff-Mix"><option value="">Laut Düngeplan des Zelts, sonst wie zuletzt</option>${mixes().map(m=>`<option value="${m.id}" ${t&&t.mixId===m.id?'selected':''}>Mix: ${esc(m.name)}</option>`).join('')}</select></div>
  <div class="muted tiny" style="margin-top:6px">Mit Aktion wird beim Abhaken automatisch ein Eintrag im Tagebuch angelegt.</div>
- <div class="lbl">Titel</div><input name="title" value="${esc(t?t.title:'')}" placeholder="z. B. Netz spannen">
+ <div class="lbl">Titel</div><input aria-label="Titel" name="title" value="${esc(t?t.title:'')}" placeholder="z. B. Netz spannen">
  <div class="chips" style="margin-top:8px">${['✂️ Entlauben','🔍 Schädlingskontrolle','🪴 Umtopfen','🕸️ Netz spannen'].map(s=>`<button class="chip" data-sug="${s}">${s}</button>`).join('')}</div>
- <div class="lbl">Zelt</div><select name="env"><option value="">Kein bestimmtes Zelt</option>${envs().map(e=>`<option value="${e.id}" ${(t?t.envId:envId||ctx().envId)===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+ <div class="lbl">Zelt</div><select aria-label="Zelt" name="env"><option value="">Kein bestimmtes Zelt</option>${envs().map(e=>`<option value="${e.id}" ${(t?t.envId:envId||ctx().envId)===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
  <div class="grid2" style="margin-top:12px"><label class="field"><span>Datum</span><input type="date" name="due" value="${t?t.due||'':due||ymd()}"></label><label class="field"><span>Wiederholen</span><select name="rep">${REPEATS.map(([v,l])=>`<option value="${v}" ${(t?t.repeat||0:0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
  ${t?`<button class="btn danger block" style="margin-top:20px" data-del>Erinnerung löschen</button>`:''}</div></div>`);
  const ti=$('[name=title]',o);let act=t?t.act||'':'';const tm=$('#tmix',o);
@@ -2161,9 +2169,9 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <button class="lrow" data-ai-link onclick="go({v:'ai'})"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
  <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('note')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
  <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
- <div class="card small muted" style="margin-top:10px">${session?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>
+ <div class="card small muted" style="margin-top:10px">${signedIn()?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>
  <div class="h2">Installieren</div><div class="card small"><b>iPhone:</b> In Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br><b>Mac:</b> In Safari öffnen → Menü <b>Ablage → Zum Dock hinzufügen</b> (macOS 14 Sonoma oder neuer). In Chrome: Symbol „Installieren“ rechts in der Adressleiste.</div>
- <div class="h2">Cloud-Sync</div>${session?`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>${esc(session.user.email)}</b><div class="muted small" data-sync>${syncText()}</div></div></div><div class="row" style="margin-top:12px"><button class="btn grow1" onclick="syncNow()">Jetzt abgleichen</button><button class="btn" onclick="signOut()">Abmelden</button></div></div>`
+ <div class="h2">Cloud-Sync</div>${signedIn()?`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>${esc(session?.user.email||ls.get('gwj.email')||'Dein Konto')}</b><div class="muted small" data-sync>${syncText()}</div></div></div><div class="row" style="margin-top:12px"><button class="btn grow1" onclick="syncNow()">Jetzt abgleichen</button><button class="btn" onclick="signOut()">Abmelden</button></div></div>`
   :`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>iPhone & Mac abgleichen</b><div class="muted small">${sb?'Mit demselben Konto auf beiden Geräten anmelden – Einträge und Fotos erscheinen dann überall.':'Cloud gerade nicht erreichbar (offline?). Die App funktioniert trotzdem.'}</div></div></div>${sb?`<button class="btn primary block" style="margin-top:12px" onclick="authSheet()">Anmelden / Konto erstellen</button>`:''}</div>`}
  <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','Hell','lightOn'],['dark','Dunkel','lightOff'],['auto','Wie iPhone/Mac','device']].map(([k,l,icon])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${picsartIcon(icon)} ${l}</button>`).join('')}</div></div>
  <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${environmentCount()} · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
@@ -2196,11 +2204,11 @@ function vPests(){const ps=pestProducts();
  `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
 function editPest(x){let method=x?x.method||'':'';const revision=x?.updated;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Mittel bearbeiten':'Neues Mittel'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div data-product-preview>${pestPreview(x)}</div><div class="lbl">Name</div><input name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
- <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(x&&x.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div>
+ <div data-product-preview>${pestPreview(x)}</div><div class="lbl">Name</div><input aria-label="Name" name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
+ <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit" aria-label="Einheit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(x&&x.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div>
  <div class="lbl">Methode</div><div class="chips">${PEST_METHODS.map(m=>`<button class="chip ${method===m?'on':''}" data-m="${m}">${m}</button>`).join('')}</div>
  ${agentFieldHTML(x)}
- <div class="lbl">Notiz</div><input name="notes" value="${esc(x?x.notes||'':'')}" placeholder="z. B. nur bis Blüte-Woche 2, abends sprühen">
+ <div class="lbl">Notiz</div><input aria-label="Notiz" name="notes" value="${esc(x?x.notes||'':'')}" placeholder="z. B. nur bis Blüte-Woche 2, abends sprühen">
  <datalist id="pestlist2">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Mittel löschen</button>`:''}</div></div>`);
  $('[name=name]',o).addEventListener('input',()=>{$('[data-product-preview]',o).innerHTML=pestPreview({name:$('[name=name]',o).value.trim()})});
@@ -2241,7 +2249,7 @@ function amountTable(pl,st,L,drain){const f=pl.tank?L/pl.tank:null,two=f&&L!==pl
  const rows=(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>{const r=st.amounts[n];
   return `<tr><td>${esc(n)}</td><td>${rng(r,' g')}</td>${two?`<td class="calc">${rng([r[0]*f,r[1]*f],' g')}</td>`:''}</tr>`}).join('');
  return `<table class="atab"><tr><th></th><th>${pl.tank?fmtN(pl.tank,0)+' L':'Tank'}</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${rows}${addRows(pl,st,L,two)}<tr><td>Ziel-EC</td><td colspan="${two?2:1}">${rng(st.ec,' µS',0)}</td></tr><tr><td>pH</td><td colspan="${two?2:1}">${rng(st.ph,'',1)}</td></tr>${drain&&st.ec?`<tr data-flush-from><td>Spülen ab Drain-EC</td><td colspan="${two?2:1}">${fmtN(Math.round((middle(st.ec)+flushLimit(pl))/50)*50,0)} µS</td></tr>`:''}</table>`}
-const calcInput=()=>`<div class="calcrow"><span class="small muted grow1">Zweite Spalte umrechnen auf</span><input type="number" inputmode="decimal" step="any" value="${calcL()}" onchange="setCalcL(this.value)"><span class="small">Liter</span></div>`;
+const calcInput=()=>`<div class="calcrow"><span class="small muted grow1">Zweite Spalte umrechnen auf</span><input type="number" aria-label="Umrechnen auf Liter" inputmode="decimal" step="any" value="${calcL()}" onchange="setCalcL(this.value)"><span class="small">Liter</span></div>`;
 const stageAmounts=(pl,st)=>(pl.products||[]).filter(n=>st.amounts&&st.amounts[n]&&st.amounts[n][0]!=null).map(n=>`${n} ${rng(st.amounts[n],' g')}${pl.tank&&calcL()!==pl.tank?` (${rng([st.amounts[n][0]*calcL()/pl.tank,st.amounts[n][1]*calcL()/pl.tank],' g')}/${fmtN(calcL(),1)} L)`:''}`).join(' · ');
 const stageLine=(pl,st,long)=>`${esc(st.name)}${long&&stageAmounts(pl,st)?' · '+esc(stageAmounts(pl,st)):''} · EC ${rng(st.ec,'',0)} µS · pH ${rng(st.ph,'',1)}`;
 const mid=r=>r[0]===r[1]?Math.round(r[0]*10)/10:Math.round((r[0]+r[1])/2*2)/2;
@@ -2305,12 +2313,12 @@ async function addonMenu(){const a=get(R.id);const k=await sheetMenu([['edit','Z
  if(k==='del'&&await confirmDlg(`„${esc(a.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true)){envs().forEach(e=>{if((e.addonIds||[]).includes(a.id)){e.addonIds=e.addonIds.filter(x=>x!==a.id);put(e)}});del(a.id);back()}}
 function editAddon(a){let opts=a?JSON.parse(JSON.stringify(a.options||[])):[{name:'',dose:null}],phs=new Set(a?a.phases||[]:['seedling','veg','flower']);
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${a?'Zusatzplan':'Neuer Zusatzplan'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div class="lbl">Name</div><input name="aname" value="${esc(a?a.name:'')}" placeholder="z. B. Enzyme oder Wurzelbooster">
+ <div class="lbl">Name</div><input aria-label="Name" name="aname" value="${esc(a?a.name:'')}" placeholder="z. B. Enzyme oder Wurzelbooster">
  <div class="grid2" style="margin-top:10px"><label class="field"><span>Rhythmus</span><select name="aint">${[[7,'1× pro Woche'],[14,'alle 2 Wochen'],[3,'alle 3 Tage'],[1,'bei jeder Gabe']].map(([v,l])=>`<option value="${v}" ${(a?a.interval||7:7)==v?'selected':''}>${l}</option>`).join('')}</select></label>${nf('atank','Bezugstank (L)',a?a.tank||40:40)}</div>
  <div class="lbl">In diesen Phasen</div><div class="chips">${ADD_PH.map(([k,l])=>`<button class="chip ${phs.has(k)?'on':''}" data-ph="${k}">${l}</button>`).join('')}</div>
  <div class="grid2" style="margin-top:10px">${nf('amaxfw','Bis Blütewoche (optional)',a?a.maxFlowerWeek:null,'z. B. 2')}</div>
  <div class="lbl">Produkte · mehrere = entweder–oder · Dosis in ml pro Liter</div><div id="aopts"></div><button class="btn" data-addo>+ Produkt</button>
- <div class="lbl">Notizen</div><textarea name="anotes">${esc(a?a.notes||'':'')}</textarea></div></div>`);
+ <div class="lbl">Notizen</div><textarea aria-label="Notizen" name="anotes">${esc(a?a.notes||'':'')}</textarea></div></div>`);
  const box=$('#aopts',o);
  const read=()=>{opts=$$('.aorow',box).map(r=>({name:$('[name=oname]',r).value.trim(),dose:num($('[name=odose]',r).value)}))};
  const draw=()=>{box.innerHTML=opts.map(x=>`<div class="nrow aorow" style="grid-template-columns:1fr 96px 28px"><input name="oname" value="${esc(x.name||'')}" placeholder="Produkt"><input name="odose" type="number" inputmode="decimal" step="any" placeholder="ml/L" value="${x.dose??''}"><button type="button" class="ib" style="font-size:15px;width:28px" aria-label="Produkt entfernen" data-rmo>✕</button></div>`).join('');
@@ -2358,15 +2366,15 @@ async function planMenu(){const pl=get(R.id);const k=await sheetMenu([['edit','P
 function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{key:'s'+uid(),name:'Wachstum',phases:['veg'],from:1,to:null,amounts:{},ec:null,ph:[5.8,6]}];
  let products=pl?[...(pl.products||[])]:['Dünger A','Dünger B'],adds=pl?[...(pl.additives||[])]:[];
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${pl?'Plan bearbeiten':'Neuer Düngeplan'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div class="lbl">Name</div><input name="pname" value="${esc(pl?pl.name:'')}" placeholder="z. B. Athena Pro · Coco · 40 L">
+ <div class="lbl">Name</div><input aria-label="Name" name="pname" value="${esc(pl?pl.name:'')}" placeholder="z. B. Athena Pro · Coco · 40 L">
  <div class="grid3" style="margin-top:10px">${nf('ptank','Tank (L)',pl?pl.tank:null)}<label class="field"><span>Substrat</span><input name="psub" value="${esc(pl?pl.substrate||'':'')}"></label>${nf('pbase','Ausgangs-EC µS',pl?pl.baseEc:null)}</div>
- <div class="lbl">Produkte (mit Komma getrennt)</div><input name="pprod" value="${esc(products.join(', '))}">
- <div class="lbl">Feste Zusätze bei <u>jeder</u> Gabe (optional, ml pro Liter) – für Wöchentliches lieber einen Zusatzplan anlegen</div><input name="padds" value="${esc(adds.join(', '))}" placeholder="z. B. CANNAZYM, Rhizotonic">
+ <div class="lbl">Produkte (mit Komma getrennt)</div><input aria-label="Produkte" name="pprod" value="${esc(products.join(', '))}">
+ <div class="lbl">Feste Zusätze bei <u>jeder</u> Gabe (optional, ml pro Liter) – für Wöchentliches lieber einen Zusatzplan anlegen</div><input aria-label="Feste Zusätze bei jeder Gabe" name="padds" value="${esc(adds.join(', '))}" placeholder="z. B. CANNAZYM, Rhizotonic">
  <div class="lbl">Stufen</div><div id="stgs"></div><button type="button" class="btn" data-addst>+ Stufe</button>
  <details class="card plan-flush" ${pl?.flush?'open':''}><summary><span class="grow1">Spülen bei hohem Drain-EC</span><span class="muted small" data-flush-state></span></summary><p class="muted small">Leere Felder nutzen den grauen Vorschlag. 0 lässt ein Produkt weg. Mengen für einen vollen Tank.</p><div data-flush-fields></div></details>
- <div class="lbl">Anmisch-Schritte (eine Zeile pro Schritt)</div><textarea name="psteps">${esc((pl&&pl.steps||[]).join('\n'))}</textarea>
- <div class="lbl">Regeln (eine Zeile pro Regel)</div><textarea name="prules">${esc((pl&&pl.rules||[]).join('\n'))}</textarea>
- <div class="lbl">Notizen</div><textarea name="pnotes">${esc(pl?pl.notes||'':'')}</textarea></div></div>`);
+ <div class="lbl">Anmisch-Schritte (eine Zeile pro Schritt)</div><textarea aria-label="Anmisch-Schritte" name="psteps">${esc((pl&&pl.steps||[]).join('\n'))}</textarea>
+ <div class="lbl">Regeln (eine Zeile pro Regel)</div><textarea aria-label="Regeln" name="prules">${esc((pl&&pl.rules||[]).join('\n'))}</textarea>
+ <div class="lbl">Notizen</div><textarea aria-label="Notizen" name="pnotes">${esc(pl?pl.notes||'':'')}</textarea></div></div>`);
  const box=$('#stgs',o),R2=(st,f,i)=>st[f]&&st[f][i]!=null?st[f][i]:'';
  const collect=()=>{stages=$$('.stg',box).map(c=>{const g=k=>num($(`[data-f="${k}"]`,c).value),am={};
    $$('[data-prod]',c).forEach(x=>{const n=x.dataset.prod;am[n]=am[n]||[null,null];am[n][+x.dataset.m]=num(x.value)});
@@ -2375,12 +2383,12 @@ function editPlan(pl){let stages=pl?JSON.parse(JSON.stringify(pl.stages||[])):[{
    Object.keys(ad).forEach(n=>{if(ad[n][0]==null&&ad[n][1]==null)delete ad[n];else{if(ad[n][0]==null)ad[n][0]=ad[n][1];if(ad[n][1]==null)ad[n][1]=ad[n][0]}});
    const pr=(a,b)=>a==null&&b==null?null:[a??b,b??a];
    return{key:c.dataset.key,adds:ad,name:$('[data-f=name]',c).value.trim()||'Stufe',phases:$('[data-f=grp]',c).value.split(','),from:g('from'),to:g('to'),amounts:am,ec:pr(g('ecmin'),g('ecmax')),ph:pr(g('phmin'),g('phmax'))}})};
- const draw=()=>{box.innerHTML=stages.map(st=>`<div class="card stg" data-key="${st.key}" style="margin-bottom:8px;padding:12px"><div class="row"><input data-f="name" value="${esc(st.name)}" class="grow1"><button type="button" class="ib" data-rmst aria-label="Planphase entfernen" style="font-size:15px">✕</button></div>
+ const draw=()=>{box.innerHTML=stages.map(st=>`<div class="card stg" data-key="${st.key}" style="margin-bottom:8px;padding:12px"><div class="row"><input data-f="name" aria-label="Name der Stufe" value="${esc(st.name)}" class="grow1"><button type="button" class="ib" data-rmst aria-label="Planphase entfernen" style="font-size:15px">✕</button></div>
   <div class="grid3" style="margin-top:8px"><label class="field"><span>Phase</span><select data-f="grp">${PGROUPS.map(([k,l])=>`<option value="${k}" ${(st.phases||[]).join(',')===k?'selected':''}>${l}</option>`).join('')}</select></label><label class="field"><span>ab Woche</span><input data-f="from" type="number" inputmode="numeric" value="${st.from??''}" placeholder="1"></label><label class="field"><span>bis Woche</span><input data-f="to" type="number" inputmode="numeric" value="${st.to??''}" placeholder="offen"></label></div>
-  ${products.map(n=>`<div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>${esc(n)}</b> (g)</span><input data-prod="${esc(n)}" data-m="0" type="number" inputmode="decimal" step="any" placeholder="von" value="${R2(st.amounts||{},n,0)}"><input data-prod="${esc(n)}" data-m="1" type="number" inputmode="decimal" step="any" placeholder="bis" value="${R2(st.amounts||{},n,1)}"></div>`).join('')}
-  ${adds.map(n=>`<div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>${esc(n)}</b> (ml/L)</span><input data-add="${esc(n)}" data-m="0" type="number" inputmode="decimal" step="any" placeholder="von" value="${R2(st.adds||{},n,0)}"><input data-add="${esc(n)}" data-m="1" type="number" inputmode="decimal" step="any" placeholder="bis" value="${R2(st.adds||{},n,1)}"></div>`).join('')}
-  <div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>Ziel-EC</b> µS</span><input data-f="ecmin" type="number" inputmode="decimal" value="${R2(st,'ec',0)}" placeholder="von"><input data-f="ecmax" type="number" inputmode="decimal" value="${R2(st,'ec',1)}" placeholder="bis"></div>
-  <div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>pH</b></span><input data-f="phmin" type="number" inputmode="decimal" step="any" value="${R2(st,'ph',0)}" placeholder="von"><input data-f="phmax" type="number" inputmode="decimal" step="any" value="${R2(st,'ph',1)}" placeholder="bis"></div></div>`).join('');
+  ${products.map(n=>`<div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>${esc(n)}</b> (g)</span><input data-prod="${esc(n)}" data-m="0" aria-label="${esc(n)} von" type="number" inputmode="decimal" step="any" placeholder="von" value="${R2(st.amounts||{},n,0)}"><input data-prod="${esc(n)}" data-m="1" aria-label="${esc(n)} bis" type="number" inputmode="decimal" step="any" placeholder="bis" value="${R2(st.amounts||{},n,1)}"></div>`).join('')}
+  ${adds.map(n=>`<div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>${esc(n)}</b> (ml/L)</span><input data-add="${esc(n)}" data-m="0" aria-label="${esc(n)} von" type="number" inputmode="decimal" step="any" placeholder="von" value="${R2(st.adds||{},n,0)}"><input data-add="${esc(n)}" data-m="1" aria-label="${esc(n)} bis" type="number" inputmode="decimal" step="any" placeholder="bis" value="${R2(st.adds||{},n,1)}"></div>`).join('')}
+  <div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>Ziel-EC</b> µS</span><input data-f="ecmin" aria-label="Ziel-EC von" type="number" inputmode="decimal" value="${R2(st,'ec',0)}" placeholder="von"><input data-f="ecmax" aria-label="Ziel-EC bis" type="number" inputmode="decimal" value="${R2(st,'ec',1)}" placeholder="bis"></div>
+  <div class="grid3" style="margin-top:6px;align-items:end"><span class="small" style="padding-bottom:12px"><b>pH</b></span><input data-f="phmin" aria-label="pH von" type="number" inputmode="decimal" step="any" value="${R2(st,'ph',0)}" placeholder="von"><input data-f="phmax" aria-label="pH bis" type="number" inputmode="decimal" step="any" value="${R2(st,'ph',1)}" placeholder="bis"></div></div>`).join('');
   $$('[data-rmst]',box).forEach(b=>b.onclick=()=>{collect();stages=stages.filter(x=>x.key!==b.closest('.stg').dataset.key);draw()})};
  draw();
  $('[name=padds]',o).onchange=ev=>{collect();adds=ev.target.value.split(',').map(x=>x.trim()).filter(Boolean);draw()};
@@ -2399,12 +2407,12 @@ function vMixes(){const ms=mixes();
  return head('Nährstoff-Mixe')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Düngerschemata einmal an, zum Beispiel „Blüte W3“. Beim Düngen wählst du den Mix dann mit einem Tipp.</p>`+
  (ms.length?ms.map(m=>`<button data-color="feed" class="entry" onclick="editMix(get('${m.id}'))"><div class="pname">${picsartIcon('feed','🧪')} ${esc(m.name)}</div><div class="eline muted">${(m.items||[]).map(n=>esc(n.name)+(n.dose!=null?' '+fmtN(n.dose,2)+' '+(n.unit||'ml/L'):'')).join(' · ')||'Leer'}${m.ph!=null?' · pH '+fmtN(m.ph,2):''}</div></button>`).join(''):`<div class="empty"><div class="big">🧪</div>Noch keine Mixe.</div>`)+
  `<button data-color="feed" class="btn primary block" onclick="editMix()">+ Neuer Mix</button></div>`}
-function nrow(n={}){return `<div class="nrow" data-product-symbol="${validProductSymbol(n.iconKey)}"><button type="button" class="nutrient-symbol" data-nsymbol aria-label="Produktsymbol wählen">${productIcon(n,'feed')}</button><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit">${['ml/L','g/L','%','g/Tank','ml/Tank'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="font-size:15px;width:30px" aria-label="Produkt entfernen" data-rm>✕</button></div>`}
+function nrow(n={}){return `<div class="nrow" data-product-symbol="${validProductSymbol(n.iconKey)}"><button type="button" class="nutrient-symbol" data-nsymbol aria-label="Produktsymbol wählen">${productIcon(n,'feed')}</button><input name="nname" list="nutlist" placeholder="Produkt" value="${esc(n.name||'')}"><input name="ndose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${n.dose??''}"><select name="nunit" aria-label="Einheit">${['ml/L','g/L','%','g/Tank','ml/Tank'].map(u=>`<option ${(n.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select><button type="button" class="ib" style="font-size:15px;width:30px" aria-label="Produkt entfernen" data-rm>✕</button></div>`}
 const readRows=root=>$$('.nrow',root).map(r=>({name:$('[name=nname]',r).value.trim(),dose:num($('[name=ndose]',r).value),unit:$('[name=nunit]',r).value,...(validProductSymbol(r.dataset.productSymbol)?{iconKey:r.dataset.productSymbol}:{})})).filter(n=>n.name);
 function bindRows(box){$$('[data-rm]',box).forEach(b=>b.onclick=()=>b.parentElement.remove());bindNutrientSymbols(box)}
 function editMix(m){
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${m?'Mix bearbeiten':'Neuer Mix'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div class="lbl">Name</div><input name="name" value="${esc(m?m.name:'')}" placeholder="z. B. Blüte Woche 3">
+ <div class="lbl">Name</div><input aria-label="Name" name="name" value="${esc(m?m.name:'')}" placeholder="z. B. Blüte Woche 3">
  <div class="lbl">Produkte (pro Liter)</div><div id="mrows">${(m&&m.items&&m.items.length?m.items:[{},{}]).map(nrow).join('')}</div><button class="btn" data-addn>+ Produkt</button>
  <div class="grid2" style="margin-top:12px">${nf('mph','pH-Wert',m?m.ph:null,'z. B. 6,2')}</div>
  <datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -2630,7 +2638,7 @@ function editEnv(e){
  {const on=$('[name=lightOn]',fo),off=$('[name=lightOff]',fo),sc=$('[name=schedule]',fo);let auto=!off.value;
   const fill=()=>{const h=parseInt((sc.value||'').split('/')[0]);if(auto&&on.value&&h>=0&&h<24){const[a,b]=on.value.split(':').map(Number),m=(a*60+b+h*60)%1440;off.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}};
   on.addEventListener('input',fill);sc.addEventListener('change',fill);off.addEventListener('input',()=>{auto=!off.value})}
- if(eps.length){const form=$('form',fo);form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen für alle ${eps.length} Pflanzen im Zelt</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}${common[x.k]===null?' <span class="muted tiny">(unterschiedlich)</span>':''}</span><input type="date" name="ph_${x.k}" style="width:168px" value="${common[x.k]||''}"></div>`).join('')}<div class="muted tiny">Ein Datum hier setzt diese Phase bei allen Pflanzen im Zelt. Felder, die du nicht änderst, bleiben unangetastet.</div></div>`)}}
+ if(eps.length){const form=$('form',fo);form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen für alle ${eps.length} Pflanzen im Zelt</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}${common[x.k]===null?' <span class="muted tiny">(unterschiedlich)</span>':''}</span><input type="date" name="ph_${x.k}" aria-label="Startdatum ${x.l}" style="width:168px" value="${common[x.k]||''}"></div>`).join('')}<div class="muted tiny">Ein Datum hier setzt diese Phase bei allen Pflanzen im Zelt. Felder, die du nicht änderst, bleiben unangetastet.</div></div>`)}}
 function editPlant(p,envId){
  const isNew=!p,revision=p?.updated,eid=p?p.envId:envId||envs().find(e=>e.kind!=='dry')?.id;
  if(isNew&&isDomeEnv(get(eid)))return sowDome(eid);
@@ -2654,7 +2662,7 @@ function editPlant(p,envId){
    for(let i=0;i<c;i++){const o={id:uid(),type:'plant',created:new Date().toISOString(),archived:false,phases:{[startPhase||'germination']:startDate||ymd()},...rest};if(c>1||m)o.name=base+(start+i);writes.push(o)}
    await putFormItems(writes);
    toast(c>1?c+' Pflanzen angelegt':'Pflanze angelegt');render()});
- const form=$('form',fo);if(!isNew)form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" name="ph_${x.k}" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}"></div>`).join('')}<div class="muted tiny">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div></div>`);
+ const form=$('form',fo);if(!isNew)form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}</span><input type="date" name="ph_${x.k}" aria-label="Startdatum ${x.l}" style="width:168px" value="${(p.phases&&p.phases[x.k])||''}"></div>`).join('')}<div class="muted tiny">Startdatum jeder Phase. Tage und Wochen werden daraus berechnet.</div></div>`);
  if(!isNew)for(const phase of ['drying','curing']){const booking=bookingForPlant(p,phase);if((booking?.plantIds||[]).length>1){const input=$('[name=ph_'+phase+']',fo);input.disabled=true;input.hidden=true;input.insertAdjacentHTML('afterend',`<button type="button" class="btn" style="width:168px;max-width:48%" aria-label="Charge bearbeiten" onclick="${invCall('editHarvestBooking',booking.id)}">${esc(p.phases?.[phase]?fmtShort(p.phases[phase]):'Datum')} · Charge</button>`)}}
  form.insertAdjacentHTML('beforeend',`<datalist id="strainlist">${strains().map(x=>`<option value="${esc(x.name)}">${esc(x.breeder||'')}</option>`).join('')}</datalist>`);
  $('[name=strain]',fo).addEventListener('input',ev=>{const st=strainByName(ev.target.value);if(!st)return;const b=$('[name=breeder]',fo),t=$('[name=ptype]',fo);if(st.breeder&&!b.value)b.value=st.breeder;if(st.ptype&&!t.value)t.value=st.ptype})}
@@ -2737,7 +2745,7 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
  <div class="lbl">Zelt</div><div class="chips" id="qenv">${es.map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${envIcon(e)} ${esc(e.name)}</button>`).join('')}</div>
  <div class="grid2" style="margin-top:14px">${nf('t','Temperatur °C')}${nf('h','Luftfeuchte %')}</div>
  <div class="vpd" id="qv"></div>
- <div class="lbl">Notiz</div><input name="note" placeholder="optional">
+ <div class="lbl">Notiz</div><input aria-label="Notiz" name="note" placeholder="optional">
  <button class="btn block" style="margin-top:16px" data-next></button></div></div>`);
  const T=$('[name=t]',o),H=$('[name=h]',o),qv=$('#qv',o),nx=$('[data-next]',o);
  const upd=()=>{const e=get(eid),target=climateTarget(e),t=num(T.value),h=num(H.value),v=vpd(t,h);
@@ -2766,23 +2774,23 @@ function editLog(seed={}){
  const photos=[...(e0.photos||[])],removed=[],added=[];const W=e0.water||{},V=e0.env||{};
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${ex?'Eintrag':seed.inspection?'Kontrolle':'Neuer Eintrag'}</b>${ex?`<button class="ib" data-del-top aria-label="Eintrag löschen" title="Eintrag löschen" style="font-size:21px">🗑️</button>`:''}<button class="btn primary" data-s>Sichern</button></div>
  <div class="sbody"><div class="in">
-  <div class="lbl">Datum & Uhrzeit</div><input type="datetime-local" name="date" value="${esc(e0.date)}">
+  <div class="lbl">Datum & Uhrzeit</div><input aria-label="Datum & Uhrzeit" type="datetime-local" name="date" value="${esc(e0.date)}">
   <div class="lbl">Zelt</div><div class="chips">${envs().map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${envIcon(e)} ${esc(e.name)}</button>`).join('')}</div>
   ${seed.inspection?'':'<div id="pwrap"></div>'}
   <div class="lbl" ${seed.inspection?'hidden':''}>Was hast du gemacht?</div><div class="acts" data-actions ${seed.inspection?'hidden':''}></div>
   <div class="sec" data-sec="inspect">${findingSection(e0.finding)}</div>${seed.inspection?'<div id="pwrap"></div>':''}
   ${e0.lighting?`<div class="sec" data-sec="light"><h4>💡 Gespeicherte Lichteinstellung</h4><div class="small">${lightingLogLines(e0)}</div><p class="muted small">Für eine neue Einstellung „Licht einstellen“ am Zelt verwenden. Dieser Eintrag bewahrt die damaligen Werte.</p></div>`:''}<div class="sec" data-sec="water"><h4>💧 Wasser</h4><div class="grid2">${nf('w_amount','L je Pflanze',W.amount)}</div></div>
-  <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><div id="drainhint"></div><div id="planbox"></div><div id="addonbox"></div><select data-mix style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ecin','Ausgangs-EC µS/cm',W.ecin,'Leitungswasser')}</div><div class="grid2" style="margin-top:8px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC µS/cm',W.ec,'z. B. 1400')}</div><div class="vpd" id="ecchk"></div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC µS/cm',W.rec)}</div><div data-drain-check aria-live="polite"></div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="sec" data-sec="feed"><h4>🧪 Düngen</h4><div id="drainhint"></div><div id="planbox"></div><div id="addonbox"></div><select data-mix aria-label="Gespeicherten Mix laden" style="margin-bottom:8px"><option value="">Mix laden …</option>${mixes().map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}<option value="last">Wie zuletzt in diesem Zelt</option></select><div id="nrows">${(e0.nutrients&&e0.nutrients.length?e0.nutrients:[{}]).map(nrow).join('')}</div><button type="button" class="btn" data-addn>+ Produkt</button><div class="grid2" style="margin-top:12px">${nf('w_ecin','Ausgangs-EC µS/cm',W.ecin,'Leitungswasser')}</div><div class="grid2" style="margin-top:8px">${nf('w_ph','pH',W.ph)}${nf('w_ec','EC µS/cm',W.ec,'z. B. 1400')}</div><div class="vpd" id="ecchk"></div><div class="grid2" style="margin-top:8px">${nf('w_rph','Runoff pH',W.rph)}${nf('w_rec','Runoff EC µS/cm',W.rec)}</div><div data-drain-check aria-live="polite"></div><datalist id="nutlist">${nutrientNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="sec" data-sec="env"><h4>🌡️ Klima</h4><div class="grid2">${nf('v_temp','Temperatur °C',V.temp)}${nf('v_rh','Luftfeuchte %',V.rh)}</div><div class="vpd" id="vpdout"></div></div>
   <div class="sec" data-sec="train"><h4>✂️ Training</h4><div class="chips" data-multi="training">${[...new Set([...TRAININGS,...(e0.training||[])])].map(t=>`<button class="chip ${(e0.training||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
   <div class="sec" data-sec="problem"><h4>🐛 Problem</h4><div class="chips" data-multi="problems">${PROBLEMS.map(t=>`<button class="chip ${(e0.problems||[]).includes(t)?'on':''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
-  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel</h4>${pestProducts().length?`<select data-pestp style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):''}</option>`).join('')}</select>`:''}<div data-log-pest-preview ${e0.pest?.name?'':'hidden'}>${e0.pest?.name?pestPreview(e0.pest):''}</div><div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit">${[...new Set(['ml/L','g/L','%','Stück',...(isRelease(e0)?releaseUnits:[]),...(e0.pest?.unit?[e0.pest.unit]:[])])].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><div data-pest-compat></div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
-  <div class="sec" data-sec="phase"><h4>🔄 Phase</h4><select name="phase"></select><div class="muted small" style="margin-top:6px">Setzt bei den gewählten Pflanzen das Startdatum dieser Phase.</div></div>
+  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel</h4>${pestProducts().length?`<select data-pestp aria-label="Gespeichertes Mittel laden" style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):''}</option>`).join('')}</select>`:''}<div data-log-pest-preview ${e0.pest?.name?'':'hidden'}>${e0.pest?.name?pestPreview(e0.pest):''}</div><div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit" aria-label="Einheit">${[...new Set(['ml/L','g/L','%','Stück',...(isRelease(e0)?releaseUnits:[]),...(e0.pest?.unit?[e0.pest.unit]:[])])].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><div data-pest-compat></div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="sec" data-sec="phase"><h4>🔄 Phase</h4><select name="phase" aria-label="Neue Phase"></select><div class="muted small" style="margin-top:6px">Setzt bei den gewählten Pflanzen das Startdatum dieser Phase.</div></div>
   <div class="sec" data-sec="move"><h4>⛺ Ins Zelt verschieben</h4><label class="field"><span>Zielzelt</span><select name="moveTo"></select></label><div class="muted small" style="margin-top:6px">Die ausgewählten Pflanzen ziehen mit ihren Einträgen und Fotos um. Ihre Phase bleibt unverändert.</div></div>
   <div class="lbl">Fotos</div><div class="photos" id="phs"></div>
-  <div class="lbl">Notiz</div><textarea name="note" placeholder="Beobachtungen, Geruch, Blattfarbe …">${esc(e0.note||'')}</textarea>
+  <div class="lbl">Notiz</div><textarea aria-label="Notiz" name="note" placeholder="Beobachtungen, Geruch, Blattfarbe …">${esc(e0.note||'')}</textarea>
   ${ex?`<button class="btn danger block" style="margin-top:20px" data-del>Eintrag löschen</button>`:''}
  </div></div>`);
  if(isHarvestLog(ex)&&harvestStrains(ex).length){
@@ -2852,7 +2860,7 @@ function editLog(seed={}){
  let stageText=()=>{};
  const drawPlan=auto=>{stageText=()=>{};drawDrain();const pl=curPlan();if(!pl){pbox.innerHTML=mixButton()&&`<div style="margin-bottom:10px">${mixButton()}</div>`;bindMix();planSel=null;upEC();return}
   const r=envStage(get(eid));if(!planSel||!(pl.stages||[]).some(x=>x.key===planSel))planSel=planTouched&&r&&r.stage?r.stage.key:null;
-  pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b> <span class="muted" data-stage-source></span>${planPct(get(eid))!==100?` · <b>Stärke ${planPct(get(eid))} %</b>`:''}</div><select data-stage style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><div class="plan-actions"><button type="button" class="btn" data-applyplan>Mengen laut Plan übernehmen</button>${mixButton()}</div></div>`;bindMix();
+  pbox.innerHTML=`<div class="card" style="margin-bottom:10px;padding:10px 12px"><div class="small"><b>📋 ${esc(pl.name)}</b> <span class="muted" data-stage-source></span>${planPct(get(eid))!==100?` · <b>Stärke ${planPct(get(eid))} %</b>`:''}</div><select data-stage aria-label="Planstufe" style="margin:8px 0"><option value="">Ohne Plan</option>${(pl.stages||[]).map(x=>`<option value="${x.key}" ${x.key===planSel?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="small" data-stgtxt></div><div class="plan-actions"><button type="button" class="btn" data-applyplan>Mengen laut Plan übernehmen</button>${mixButton()}</div></div>`;bindMix();
   const source=()=>!planSel?'':r&&r.stage&&r.stage.key===planSel?(r.chosen?'· Stufe am Zelt gewählt':'· Stufe automatisch gewählt'):ex?'':'· Stufe nur für diesen Eintrag';
   const txt=stageText=()=>{const st=curStage();$('[data-stage-source]',pbox).textContent=source();$('[data-stgtxt]',pbox).innerHTML=st?amountTable(pl,st,calcL()):'<span class="muted">Kein Plan für diesen Eintrag.</span>'};txt();
   $('[data-stage]',pbox).onchange=ev=>{planSel=ev.target.value||null;planTouched=true;txt();upEC();if(!planSel)return;if(ownRows)toast('Deine Mengen bleiben stehen. „Mengen laut Plan übernehmen“ ersetzt sie.');else applyPlan()};$('[data-applyplan]',pbox).onclick=applyPlan;
@@ -3029,7 +3037,7 @@ async function importData(file){if(!file||importingBackup)return;importingBackup
  render();toast(`Import abgeschlossen · ${records.length} übernommen${alt?', '+alt+' hier schon aktueller':''}${bad?' · '+bad+' beschädigte übersprungen':''}${missing.length?' · '+missing.length+' Fotos fehlen':''}`);tab('today')
  }catch(e){toast('Datei ist kein gültiges oder vollständig lesbares Backup')}finally{importingBackup=false}}
 async function clearLocal(){mem.items.clear();mem.photos.clear();outbox.clear();synced.clear();for(const st of['items','photos','outbox'])await req(st,'readwrite',s=>s.clear()).catch(()=>{})}
-async function wipe(){const cloud=!!(sb&&session);
+async function wipe(){const cloud=signedIn();
  const k=await dialog(`<p>Wirklich ALLE Zelte, Pflanzen, Einträge und Fotos löschen${cloud?' – auf diesem Gerät UND in der Cloud, also auch auf deinen anderen Geräten':''}? Das lässt sich nur mit einem Backup rückgängig machen.</p><p class="small muted">${backupText()}</p><button class="btn primary" data-k="backup">Zuerst Backup exportieren</button><button class="btn danger" data-k="ok">Alles löschen</button><button class="btn" data-k="no">Abbrechen</button>`);
  if(k==='backup'){await exportData();return}
  if(k!=='ok')return;
@@ -3040,13 +3048,13 @@ async function wipe(){const cloud=!!(sb&&session);
 
 /* ================= UI-Bausteine ================= */
 const modalFocus=new WeakMap();
-function prepareModal(scope,label){const previous=document.activeElement;modalFocus.set(scope,previous);scope.setAttribute('role','dialog');scope.setAttribute('aria-modal','true');scope.setAttribute('aria-label',label||'Aktion auswählen');
+function prepareModal(scope,label){const previous=document.activeElement;modalFocus.set(scope,{el:previous,key:focusKey(previous)});scope.setAttribute('role','dialog');scope.setAttribute('aria-modal','true');scope.setAttribute('aria-label',label||'Aktion auswählen');
  const controls=()=>[...scope.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length);
  scope.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const ns=controls(),first=ns[0],last=ns[ns.length-1];if(!first){e.preventDefault();return}if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
  /* Formulare starten am Titel statt auf „Abbrechen“; so öffnet sich auch keine Tastatur ungefragt */
  queueMicrotask(()=>{if(!scope.isConnected)return;const title=scope.querySelector('.shead b');if(title){title.tabIndex=-1;title.focus({preventScroll:true});return}controls()[0]?.focus({preventScroll:true})});
 }
-function restoreModalFocus(scope){const previous=modalFocus.get(scope);if(previous?.isConnected)previous.focus({preventScroll:true});modalFocus.delete(scope)}
+function restoreModalFocus(scope){const previous=modalFocus.get(scope);if(previous?.el?.isConnected)previous.el.focus({preventScroll:true});else refocus(previous?.key);modalFocus.delete(scope)}
 function openOverlay(html){const o=document.createElement('div');o.className='overlay';o.innerHTML=html;document.body.appendChild(o);document.body.style.overflow='hidden';document.body.classList.add('modal');const x=$('[data-x]',o);if(x)x.onclick=()=>closeOverlay(o);prepareModal(o,$('.shead b',o)?.textContent.trim());return o}
 function closeOverlay(o){stopLazyPhotos(o);o.remove();restoreModalFocus(o);if(!$('.overlay')){document.body.style.overflow='';document.body.classList.remove('modal')}}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=$$('.dlgbg').pop();if(d){d.click();return}const lb=$$('.lb').pop();if(lb){$('[data-c]',lb).click();return}const o=$$('.overlay').pop();if(o){const x=$('[data-x]',o);x&&x.click()}});
@@ -3113,24 +3121,35 @@ function cloudFetch(url,opts={}){const c=new AbortController();setTimeout(()=>c.
 /* Bis wohin dieses Fenster die Cloud gelesen hat. Jedes Fenster hat einen eigenen Datenstand, der gespeicherte Merker gilt nur beim Start. */
 let pullMark=null;
 function setPullMark(v){pullMark=v;if(storeOK||v==null)ls.set('gwj.pullSince',v)}
-function syncText(){if(!sb)return'☁️ Cloud nicht erreichbar';if(!session)return'☁️ Nicht angemeldet';if(syncing)return'⟳ Gleiche ab …';
- if(syncErr)return'⚠︎ Sync-Fehler – versuche es erneut';if(!navigator.onLine)return`📴 Offline · ${outbox.size} Änderung${outbox.size==1?'':'en'} warten`;
+/* Ohne Netz lässt sich eine abgelaufene Anmeldung nicht erneuern. Das Gerät bleibt trotzdem angemeldet, bis der Nutzer sich abmeldet. */
+const signedIn=()=>!!session||!!(sb&&ls.get('gwj-auth')&&ls.get('gwj.syncedUser'));
+const offlineText=()=>`📴 Offline · ${outbox.size} Änderung${outbox.size==1?'':'en'} warten`;
+function syncText(){if(!sb)return'☁️ Cloud nicht erreichbar';if(!signedIn())return'☁️ Nicht angemeldet';if(!session)return navigator.onLine?'⟳ Verbinde …':offlineText();if(syncing)return'⟳ Gleiche ab …';
+ if(syncErr)return'⚠︎ Sync-Fehler – versuche es erneut';if(!navigator.onLine)return offlineText();
  if(outbox.size)return`⟳ ${outbox.size} Änderung${outbox.size==1?'':'en'} warten`;const t=ls.get('gwj.lastSync');return'✓ Synchronisiert'+(t?' · '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'')}
 function updSync(){$$('[data-sync]').forEach(el=>el.textContent=syncText())}
 async function initSync(){
  if(!window.supabase||!window.supabase.createClient){cloudReady=true;updSync();return}
  try{sb=window.supabase.createClient(SB_URL,SB_KEY,{global:{fetch:cloudFetch},auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'gwj-auth'}});
-  const{data}=await sb.auth.getSession();session=data.session;sb.auth.onAuthStateChange((ev,s)=>{session=s;updSync()});
+  const{data}=await sb.auth.getSession();session=data.session;sb.auth.onAuthStateChange((ev,s)=>sessionChanged(s));
  }catch(e){sb=null}
- if(session)startSync();else cloudReady=true;render();
+ if(!session)cloudReady=true;
+ /* Wurde die App während der Rückfrage nach dem Anmelden geschlossen, ist über die Daten auf diesem Gerät noch nicht entschieden */
+ else if(mem.items.size&&ls.get('gwj.syncedUser')!==session.user.id)await afterLogin();
+ else startSync();
+ render();
  addEventListener('online',()=>syncNow());addEventListener('offline',updSync);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
  setInterval(()=>{if(document.visibilityState==='visible')syncNow()},60000)}
+/* Die Bibliothek erneuert oder beendet die Anmeldung von selbst, z. B. wenn das Netz zurückkommt */
+function sessionChanged(s){const before=!!session;session=s;updSync();if(before===!!s)return;
+ if(s&&ls.get('gwj.syncedUser')===s.user.id)startSync();renderCloud()}
 function scheduleSync(){updSync();if(!session)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1000)}
-function startSync(){syncNow();if(channel||!sb||!session)return;const u=session.user.id;
+function startSync(){ls.set('gwj.hideSync',null);syncNow();if(channel||!sb||!session)return;const u=session.user.id;
  try{channel=sb.channel('items-'+u).on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'user_id=eq.'+u},async p=>{try{if(p.new&&p.new.id&&await applyRow(p.new))renderCloud()}catch(e){syncErr=e.message;updSync()}}).subscribe()}catch(e){}}
-async function syncNow(){if(!sb||!session||!navigator.onLine){updSync();return}if(syncing){syncAgain=true;return}syncing=true;updSync();
- try{let fl=false,flushErr=null;try{fl=await flush()}catch(e){flushErr=e}/* ein hängendes Foto darf den Abruf neuer Cloud-Daten nicht blockieren */const ch=await pull(),first=!cloudReady;cloudReady=true;if(fl||ch||first)renderCloud();if(flushErr)throw flushErr;syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
+async function syncNow(){if(!session&&signedIn()&&navigator.onLine)sb.auth.getSession().then(({data})=>data.session&&sessionChanged(data.session)).catch(()=>{});
+ if(!sb||!session||choosingData||!navigator.onLine){updSync();return}if(syncing){syncAgain=true;return}syncing=true;updSync();
+ try{let fl=false,flushErr=null;try{fl=await flush()}catch(e){flushErr=e}/* ein hängendes Foto darf den Abruf neuer Cloud-Daten nicht blockieren */const ch=await pull(),first=!cloudReady;cloudReady=true;if(fl||ch||first)renderCloud();await flushPhotoRemovals();if(flushErr)throw flushErr;syncErr=null;ls.set('gwj.lastSync',new Date().toISOString())}catch(e){syncErr=(e&&e.message)||String(e);console.warn('Sync',syncErr)}
  syncing=false;updSync();if(syncAgain){syncAgain=false;scheduleSync()}}
 async function unqueue(op){const cur=outbox.get(op.key);if(cur&&cur.v===op.v){outbox.delete(op.key);await req('outbox','readwrite',s=>s.delete(op.key)).catch(()=>{})}}
 const rowStamp=r=>+(r&&r.data&&r.data.updated)||0;
@@ -3177,17 +3196,18 @@ async function flush(){const u=session.user.id,ops=[...outbox.values()];let chan
   for(const o of stale)if(await applyRow(cm.get(o.id),!!o.base))changed=true}
 
  /* Ein Foto, das die Cloud ablehnt, hält die übrigen nicht auf. Nach drei Fehlern in Folge fehlt eher die Verbindung. */
- let misses=0;for(const o of ops.filter(o=>o.k==='p'&&(!uploadFirst(o)||o.del))){if(misses>2)break;try{await flushPhoto(o,u);misses=0}catch(error){misses++;photoError??=error}}
+ let misses=0;for(const o of ops.filter(o=>o.k==='p'&&!uploadFirst(o)&&!o.del)){if(misses>2)break;try{await flushPhoto(o,u);misses=0}catch(error){misses++;photoError??=error}}
  if(photoError)throw photoError;
  return changed}
-async function flushPhoto(o,u,required=false){const path=u+'/'+o.id+'.jpg';
-  if(o.del){const{error}=await sb.storage.from('photos').remove([path]);if(error)throw error}
-  else{const b=mem.photos.get(o.id)||await req('photos','readonly',s=>s.get(o.id)).catch(()=>null);
-   if(!b&&required)throw new Error('Eine Bilddatei fehlt im lokalen Speicher');
-   if(b){let up=b;if(!photoCloudSafe(b)){try{up=await cloudSafeBlob(b)}catch(e){throw new Error('Ein Bild hat ein Format oder eine Größe, die der Cloud-Speicher nicht annimmt')}
-     mem.photos.set(o.id,up);const old=urlCache.get(o.id);if(old){URL.revokeObjectURL(old);urlCache.delete(o.id)}await req('photos','readwrite',s=>s.put(up,o.id)).catch(()=>{})}
-    const{error}=await sb.storage.from('photos').upload(path,up,{upsert:true,contentType:up.type||'image/jpeg'});if(error)throw error}}
-  await unqueue(o)}
+/* Fotos erst nach dem Abruf aus der Cloud löschen: Ein anderes Gerät kann das Bild inzwischen als Titelbild nutzen */
+async function flushPhotoRemovals(){const ops=[...outbox.values()].filter(o=>o.k==='p'&&o.del);if(!ops.length)return;const used=backupPhotoIds([...mem.items.values()]),u=session.user.id;
+ for(const o of ops){if(!used.has(o.id)){const{error}=await sb.storage.from('photos').remove([u+'/'+o.id+'.jpg']);if(error)throw error}await unqueue(o)}}
+async function flushPhoto(o,u,required=false){const path=u+'/'+o.id+'.jpg',b=mem.photos.get(o.id)||await req('photos','readonly',s=>s.get(o.id)).catch(()=>null);
+ if(!b&&required)throw new Error('Eine Bilddatei fehlt im lokalen Speicher');
+ if(b){let up=b;if(!photoCloudSafe(b)){try{up=await cloudSafeBlob(b)}catch(e){throw new Error('Ein Bild hat ein Format oder eine Größe, die der Cloud-Speicher nicht annimmt')}
+   mem.photos.set(o.id,up);const old=urlCache.get(o.id);if(old){URL.revokeObjectURL(old);urlCache.delete(o.id)}await req('photos','readwrite',s=>s.put(up,o.id)).catch(()=>{})}
+  const{error}=await sb.storage.from('photos').upload(path,up,{upsert:true,contentType:up.type||'image/jpeg'});if(error)throw error}
+ await unqueue(o)}
 async function applyRow(r,force=false){if(outbox.has('i:'+r.id)||!r.deleted&&!usableRecord({...r.data,id:r.id}))return false;const cur=mem.items.get(r.id);
  if(r.deleted){if(!cur)return false;const ds=rowStamp(r);if(ds&&cur.updated&&cur.updated>ds){enqueue({key:'i:'+r.id,k:'i',id:r.id});return false}await storeRemote(s=>s.delete(r.id));viewCache=null;mem.items.delete(r.id);synced.delete(r.id);return true}
  const d=r.data||{};if(!d.id)d.id=r.id;if(cur&&cur.updated&&cur.updated===d.updated){noteSynced(cur);return false}
@@ -3208,12 +3228,15 @@ function cloudPhoto(id){if(!sb||!session)return Promise.resolve(null);if(photoPe
  const p=(async()=>{try{const{data,error}=await sb.storage.from('photos').download(session.user.id+'/'+id+'.jpg');if(error||!data)return null;
   mem.photos.set(id,data);await req('photos','readwrite',s=>s.put(data,id)).catch(()=>{});return data}catch(e){return null}finally{photoPending.delete(id)}})();
  photoPending.set(id,p);return p}
-async function enqueueAll(){mem.items.forEach(o=>enqueue({key:'i:'+o.id,k:'i',id:o.id}));const keys=await req('photos','readonly',s=>s.getAllKeys()).catch(()=>[]);(keys||[]).forEach(id=>enqueue({key:'p:'+id,k:'p',id}))}
+async function enqueueAll(){const items=[...mem.items.values()],used=backupPhotoIds(items),keys=await req('photos','readonly',s=>s.getAllKeys()).catch(()=>[]);
+ const ops=[...items.map(o=>({key:'i:'+o.id,k:'i',id:o.id})),...(keys||[]).filter(id=>used.has(id)).map(id=>({key:'p:'+id,k:'p',id}))];
+ for(const op of ops){op.v=Date.now()+Math.random();outbox.set(op.key,op)}
+ await req('outbox','readwrite',s=>{let last;for(const op of ops)last=s.put(op);return last||s.count()}).catch(()=>{});scheduleSync()}
 function authSheet(){if(!sb){toast('Cloud nicht erreichbar – Internet prüfen und App neu öffnen');return}
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>☁️ Cloud-Sync</b><span style="width:96px"></span></div><div class="sbody"><form class="in" onsubmit="return false">
  <p class="muted small" style="margin-top:0">Melde dich auf iPhone und Mac mit demselben Konto an. Danach sind Zelte, Einträge und Fotos überall gleich – auch live, während du auf dem anderen Gerät einträgst.</p>
- <div class="lbl">E-Mail</div><input type="email" name="em" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ls.get('gwj.email')||'')}">
- <div class="lbl">Passwort (mind. 8 Zeichen)</div><input type="password" name="pw" autocomplete="current-password">
+ <div class="lbl">E-Mail</div><input aria-label="E-Mail" type="email" name="em" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ls.get('gwj.email')||'')}">
+ <div class="lbl">Passwort (mind. 8 Zeichen)</div><input aria-label="Passwort" type="password" name="pw" autocomplete="current-password">
  <button class="btn primary block" style="margin-top:16px" data-login>Anmelden</button>
  <button class="btn block" style="margin-top:8px" data-create>Konto erstellen (nur beim allerersten Mal)</button>
  <p class="muted tiny" style="margin-top:12px">Es lässt sich genau ein Konto anlegen – deins. Danach meldest du dich auf jedem weiteren Gerät nur noch an.</p></form></div>`);
@@ -3226,16 +3249,26 @@ function authSheet(){if(!sb){toast('Cloud nicht erreichbar – Internet prüfen 
    const j=await r.json().catch(()=>({}));
    if(!r.ok)throw new Error(j.error==='exists'?'Es gibt schon ein Konto – bitte „Anmelden“ nutzen':j.error==='invalid_email'?'Bitte eine gültige E-Mail eingeben':j.error==='weak_password'?'Passwort: mindestens 8 Zeichen':'Konto konnte nicht erstellt werden');
    await login()}catch(e){toast(e.message)}busy(false)}}
-async function afterLogin(){const local=mem.items.size>0,same=ls.get('gwj.syncedUser')===session.user.id;let cloudHas=false;
- try{const{count}=await sb.from('items').select('id',{count:'exact',head:true}).eq('deleted',false);cloudHas=count>0}catch(e){}
+/* Solange offen ist, welcher Datenstand gilt, wird nichts abgeglichen */
+let choosingData=false;
+async function afterLogin(){choosingData=true;try{if(!await chooseData())return}finally{choosingData=false}
+ cloudReady=false;ls.set('gwj.syncedUser',session.user.id);setPullMark(null);startSync();render();toast('Cloud-Sync ist aktiv ☁️')}
+async function chooseData(){const local=mem.items.size>0,same=ls.get('gwj.syncedUser')===session.user.id;let cloudHas=false;
+ /* Ohne Antwort der Cloud nicht raten, sonst würden zwei Datenbestände ohne Rückfrage vermischt */
+ if(local&&!same)try{const{count,error}=await sb.from('items').select('id',{count:'exact',head:true}).eq('deleted',false);if(error)throw error;cloudHas=count>0}
+  catch(e){await dropSession();render();toast('Cloud nicht erreichbar. Bitte später noch einmal anmelden.');return false}
  if(cloudHas&&local&&!same){
-  const k=await dialog(`<p><b>In der Cloud sind schon Daten – auf diesem Gerät auch.</b></p><button class="btn primary" data-k="cloud">Cloud übernehmen (Daten auf diesem Gerät verwerfen)</button><button class="btn" data-k="merge">Beides zusammenführen</button>`);
-  if(k==='cloud')await clearLocal();else await enqueueAll()}
+  const k=await dialog(`<p><b>In der Cloud sind schon Daten – auf diesem Gerät auch.</b></p><button class="btn primary" data-k="cloud">Cloud übernehmen (Daten auf diesem Gerät verwerfen)</button><button class="btn" data-k="merge">Beides zusammenführen</button><button class="btn" data-k="no">Abbrechen</button>`);
+  if(k==='cloud')await clearLocal();else if(k==='merge')await enqueueAll();else{await dropSession();render();toast('Nicht angemeldet. Es wurde nichts geändert.');return false}}
  /* Erneutes Anmelden (gleiches Konto): ungesyncte Änderungen liegen schon in der Warteschlange – nicht pauschal alles hochladen */
  else if(local&&!same)await enqueueAll();
- cloudReady=false;ls.set('gwj.syncedUser',session.user.id);setPullMark(null);startSync();render();toast('Cloud-Sync ist aktiv ☁️')}
+ return true}
 async function signOut(){if(!await confirmDlg('Abmelden? Deine Daten bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.','Abmelden'))return;
- try{if(channel){sb.removeChannel(channel);channel=null}await sb.auth.signOut()}catch(e){}session=null;ls.set('gwj.syncedUser',null);synced.clear();render()}
+ await dropSession();render()}
+/* Nur dieses Gerät abmelden, die anderen bleiben angemeldet. Klappt auch ohne Netz: dann entfällt nur die Meldung an den Server.
+   Das zuletzt abgeglichene Konto bleibt vermerkt, damit erneutes Anmelden nur die wartenden Änderungen hochlädt. */
+async function dropSession(){const online=session&&navigator.onLine;session=null;
+ try{if(channel){sb.removeChannel(channel);channel=null}if(online)await sb.auth.signOut({scope:'local'})}catch(e){}ls.set('gwj-auth',null)}
 
 /* ================= Darstellung (Hell/Dunkel) ================= */
 const themePref=()=>ls.get('gwj.theme')||'light';
@@ -3403,7 +3436,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  }else if(view==='inventory'){
   title='Inventar & Bestellliste';subtitle='Gemeinsam einkaufen und Vorräte im Blick behalten.';facts=[fact(openBuyItems().length,'noch kaufen'),fact(stockProducts().length,'Lagerartikel'),fact(stockProducts().filter(stockLow).length,'Bestand niedrig',false,stockReorder().length>0,'openReorderList()')];
  }else if(view==='more'){
-  title='Deine App';subtitle='Düngepläne, Einstellungen und deine Datensicherung.';facts=[fact(plans().length,'Düngepläne'),fact(mixes().length,'Nährstoff-Mixe'),fact(session?'Aktiv':'Lokal','Cloud-Sync',true)];actions=headerButton('Backup exportieren',IC.more,'exportData()');
+  title='Deine App';subtitle='Düngepläne, Einstellungen und deine Datensicherung.';facts=[fact(plans().length,'Düngepläne'),fact(mixes().length,'Nährstoff-Mixe'),fact(signedIn()?'Aktiv':'Lokal','Cloud-Sync',true)];actions=headerButton('Backup exportieren',IC.more,'exportData()');
  }else if(view==='env'&&env){
   const ps=plantsIn(env.id),ph=envPhase(env),goals=headerFlowerGroups(ps),next=goals[0];
   if(isDomeEnv(env)){
