@@ -1048,41 +1048,41 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=163">
-<link rel="stylesheet" href="microscopy.css?v=163">
-<link rel="stylesheet" href="dome.css?v=163">
-<link rel="stylesheet" href="beneficials.css?v=163">
-<link rel="stylesheet" href="compat.css?v=163">
-<link rel="stylesheet" href="knowledge.css?v=163">
-<link rel="stylesheet" href="mixing.css?v=163">
-<link rel="stylesheet" href="ai-share.css?v=163">
+<link rel="stylesheet" href="inventory.css?v=164">
+<link rel="stylesheet" href="microscopy.css?v=164">
+<link rel="stylesheet" href="dome.css?v=164">
+<link rel="stylesheet" href="beneficials.css?v=164">
+<link rel="stylesheet" href="compat.css?v=164">
+<link rel="stylesheet" href="knowledge.css?v=164">
+<link rel="stylesheet" href="mixing.css?v=164">
+<link rel="stylesheet" href="ai-share.css?v=164">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=163"></script>
-<script src="stock-editor.js?v=163"></script>
-<script src="microscopy.js?v=163"></script>
-<script src="product-icons.js?v=163"></script>
-<script src="prices.js?v=163"></script>
-<script src="maintenance.js?v=163"></script>
-<script src="harvest-runs.js?v=163"></script>
-<script src="room-todos.js?v=163"></script>
-<script src="room-log.js?v=163"></script>
-<script src="room-hints.js?v=163"></script>
-<script src="room-equipment.js?v=163"></script>
-<script src="room-climate.js?v=163"></script>
-<script src="dome.js?v=163"></script>
-<script src="pest-data.js?v=163"></script>
-<script src="compat.js?v=163"></script>
-<script src="beneficials.js?v=163"></script>
-<script src="mixing.js?v=163"></script>
-<script src="coco.js?v=163"></script>
-<script src="knowledge.js?v=163"></script>
-<script src="ai-share.js?v=163"></script>
+<script src="inventory.js?v=164"></script>
+<script src="stock-editor.js?v=164"></script>
+<script src="microscopy.js?v=164"></script>
+<script src="product-icons.js?v=164"></script>
+<script src="prices.js?v=164"></script>
+<script src="maintenance.js?v=164"></script>
+<script src="harvest-runs.js?v=164"></script>
+<script src="room-todos.js?v=164"></script>
+<script src="room-log.js?v=164"></script>
+<script src="room-hints.js?v=164"></script>
+<script src="room-equipment.js?v=164"></script>
+<script src="room-climate.js?v=164"></script>
+<script src="dome.js?v=164"></script>
+<script src="pest-data.js?v=164"></script>
+<script src="compat.js?v=164"></script>
+<script src="beneficials.js?v=164"></script>
+<script src="mixing.js?v=164"></script>
+<script src="coco.js?v=164"></script>
+<script src="knowledge.js?v=164"></script>
+<script src="ai-share.js?v=164"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.78';
-const APP_BUILD=163;
+const APP_VERSION='1.0.79';
+const APP_BUILD=164;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2473,7 +2473,7 @@ function dryTotals(e){const ps=plantsIn(e.id);if(!ps.length)return'';const w=bat
  return `<div class="small" style="margin-top:6px">🍂 <b>${ps.length} Pflanze${ps.length===1?'':'n'}</b> im Trocknen${w!=null?` · <b>${fmtN(w,0)} g</b> nass gesamt`:''}</div>`}
 function vArchive(){const ps=all('plant').filter(p=>p.archived).sort((a,b)=>archiveDate(b).localeCompare(archiveDate(a)));
  const dry=batchWeight(ps,'dry'),memo=gpwMemo(),gpw=yieldPerWatt(ps,memo);
- return head('Archiv')+`<div class="wrap"><button class="btn block" style="margin-bottom:12px" onclick="go({v:'runs'})">🌾 Run-Zusammenfassungen</button>${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${dry==null?'–':fmtN(dry,2)+' g'}</b><span>Ertrag trocken gesamt</span></div>${gpw?`<div class="tile"><b>${gpwText(gpw)}</b><span>Ø Ertrag pro Watt</span></div>`:''}</div>${(()=>{const sy=strainYield(ps);return sy.length?`<div class="card" style="margin-top:10px"><div class="small" style="font-weight:700;margin-bottom:6px">🧬 Ertrag nach Sorte</div>${sy.map(([k,x])=>`<div class="row small" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(k)}</b> <span class="muted">· ${x.n} Pfl.</span></span><span><b>${fmtN(x.g,2)} g</b> <span class="muted">· Ø ${fmtN(x.g/x.n,2)} g/Pfl.${(()=>{const w=yieldPerWatt(x.ps,memo);return w?' · '+gpwText(w):''})()}</span></span></div>`).join('')}<div class="muted tiny" style="margin-top:6px">Bei gemeinsam gewogenen Ernten wird das Gesamtgewicht gleichmäßig auf die Pflanzen verteilt (Durchschnitt). Ertrag pro Watt nutzt die Lampenleistung jedes Blütetags inklusive Dimmung, geteilt durch die Pflanzen im Zelt.${gpw&&gpw.assumed?' '+gpwNote(gpw):''}</div></div>`:''})()}<div style="height:12px"></div><div>`+harvestArchiveCards(ps)+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
+ return head('Archiv')+`<div class="wrap"><button class="btn block" style="margin-bottom:12px" onclick="go({v:'runs'})">🌾 Run-Zusammenfassungen</button>${ps.length?`<div class="tiles" style="margin-top:0"><div class="tile"><b>${ps.length}</b><span>abgeschlossene Pflanzen</span></div><div class="tile"><b>${dry==null?'–':fmtN(dry,2)+' g'}</b><span>Ertrag trocken gesamt</span></div>${gpw?`<div class="tile"><b>${gpwText(gpw)}</b><span>Ø Ertrag pro Watt</span></div>`:''}</div>${(()=>{const sy=strainYield(ps);return sy.length?`<div class="card" style="margin-top:10px"><div class="small" style="font-weight:700;margin-bottom:6px">🧬 Ertrag nach Sorte</div>${sy.map(([k,x])=>`<div class="row small" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span><b>${esc(k)}</b> <span class="muted">· ${x.n} Pfl.</span></span><span><b>${fmtN(x.g,2)} g</b> <span class="muted">· Ø ${fmtN(x.g/x.n,2)} g/Pfl.${(()=>{const w=yieldPerWatt(x.ps,memo);return w?' · '+gpwText(w):''})()}</span></span></div>`).join('')}<div class="muted tiny" style="margin-top:6px">Bei gemeinsam gewogenen Ernten wird das Gesamtgewicht gleichmäßig auf die Pflanzen verteilt (Durchschnitt). Ertrag pro Watt nutzt die Lampenleistung jedes Blütetags inklusive Dimmung, geteilt durch die Pflanzen im Zelt.${gpw&&gpw.assumed?' '+gpwNote(gpw):''}</div></div>`:''})()}${archiveMicroscopy(ps)}<div style="height:12px"></div><div>`+harvestArchiveCards(ps)+`</div>`:`<div class="empty"><div class="big">📦</div>Abgeschlossene Pflanzen landen hier – mit Ertrag und komplettem Tagebuch.</div>`}</div>`}
 
 /* ================= Sorten-Bibliothek ================= */
 const GENETICS=['Indica-dominant','Sativa-dominant','Hybrid (50/50)'];

@@ -424,3 +424,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch (23.12.2026): „Optimiere bitte diese k.i Auswertung beziehe auch andere Daten in die Auswertung mit ein falls relevant“. Seit 1.0.77 fasst das PDF je Zelt Klima (Licht an und aus getrennt, bewertet nach der Phase am Messtag), Düngung und Mittel der letzten 60 Tage zusammen. Dazu kommen Düngeplan mit Regeln und Wasserwerten, Zusatzpläne, Ernten und Erträge, Mikroskopie, Warnungen zu Erinnerungen und Geräte im Raum.
 - Nur aufnehmen, was die Antwort besser macht, und nur zu den gewählten Zelten. Regeln zu Dünger und EC stehen im Auftrag nur, wenn ein Growzelt dabei ist. Für Domes gelten die Richtwerte aus `DOME_CARE`.
 - Fehlende Messungen nennt das PDF ausdrücklich („Fehlt: …“), statt sie wegzulassen. Neue Daten bringen keine neuen Bedienelemente mit.
+
+## Mikroskopie bei Curing und im Archiv (23.12.2026)
+- Nutzerwunsch: Die Trichom-Aufnahmen stehen auch auf „Curing-Chargen“ und im Archiv, je Sorte zusammengefasst (`microscopyByStrain` in `microscopy.js`). Ein gemeinsames Sortenbild erscheint dort nur einmal, auch wenn es an mehreren Pflanzen hängt.
+- Beide Stellen zeigen nur an. Hinzufügen, Vergleichen und Löschen bleiben an der Pflanze und am Zelt. Im Archiv zählen auch Bilder mit, die nur noch in der Abschlussdokumentation liegen.

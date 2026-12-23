@@ -79,6 +79,41 @@ function microscopyCards(entries){
  if(!entries.length)return '<p class="muted small">Noch keine Mikroskopaufnahmen.</p>';
  return '<div class="micro-grid">'+entries.map(m => '<article class="card micro-card"><button class="micro-image" aria-label="Aufnahme vergrößern" onclick="'+invCall('openMicroImages',[{id:m.original,label:fmtCaptured(m.captured),filename:m.filename}])+'">'+microImage(m.thumb,'Mikroskopaufnahme')+'</button><p>'+esc(fmtCaptured(m.captured))+(m.magnification?' · '+esc(m.magnification):'')+(m.strain?' · Sorte: '+esc(m.strain):'')+'</p>'+(m.note?'<p class="enote" data-user-text>'+esc(m.note)+'</p>':'')+'<div class="row"><label class="grow1"><input type="checkbox" data-micro-select value="'+esc(m.id)+'"> Vergleichen</label><button class="btn danger" data-micro-del aria-label="Aufnahme löschen" onclick="'+invCall('deleteMicroscopy',m.id)+'">' + picsartIcon('delete') + ' Löschen</button></div></article>').join('')+'</div>';
 }
+/* Curing batches and the archive show each picture once per strain, however many plants share it.
+   Archived plants also bring pictures that only exist in their harvest documentation. */
+function microscopyByStrain(plants){
+ const groups=new Map(),strainOf=new Map();
+ for(const p of plants){
+  const key=microStrainKey(p);
+  if(!groups.has(key))groups.set(key,{name:key?p.strain.trim():'Ohne Sorte',images:new Map()});
+  strainOf.set(p.id,groups.get(key));
+ }
+ for(const m of sortMicroscopy(all('microscopy')))
+  for(const group of new Set([m.plantId,...(m.plantIds||[])].map(id=>strainOf.get(id)).filter(Boolean)))group.images.set(m.original,m);
+ for(const p of plants){
+  const a=archiveOf(p.id),images=strainOf.get(p.id).images;
+  for(const image of [...(a?.imageHistory?.micro||[]),a?.microImage])if(image?.original&&!images.has(image.original))images.set(image.original,image);
+ }
+ return [...groups.values()].map(group=>({name:group.name,images:[...group.images.values()]})).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+}
+function strainShots(images){
+ const shot=m=>{
+  const label=[m.captured?fmtCaptured(m.captured):'Abschlussaufnahme',m.magnification].filter(Boolean).join(' · ');
+  return '<div class="micro-shot">'+archiveImage(m,label)+'<p class="small">'+esc(label)+'</p>'+(m.note?'<p class="small" data-user-text>'+esc(m.note)+'</p>':'')+'</div>';
+ };
+ const grid=list=>'<div class="micro-grid">'+list.map(shot).join('')+'</div>',rest=images.slice(4);
+ return grid(images.slice(0,4))+(rest.length?'<details class="micro-more"><summary>'+rest.length+' weitere Aufnahme'+(rest.length===1?'':'n')+'</summary>'+grid(rest)+'</details>':'');
+}
+function curingMicroscopy(plants){
+ return '<div class="micro-strains"><b>'+picsartIcon('microscope')+' Trichom-Mikroskopie</b>'+microscopyByStrain(plants).map(group=>'<h3 data-user-text>'+esc(group.name)+'</h3>'+(group.images.length?strainShots(group.images):'<p class="muted small">Noch keine Aufnahmen.</p>')).join('')+'</div>';
+}
+function archiveMicroscopy(plants){
+ const groups=microscopyByStrain(plants).filter(group=>group.images.length);
+ return '<div class="card micro-strains" data-archive-micro><b>'+picsartIcon('microscope')+' Trichom-Mikroskopie nach Sorte</b>'+(groups.map(group=>{
+  const latest=group.images.find(m=>m.captured)?.captured;
+  return '<details'+(groups.length<3?' open':'')+'><summary><b data-user-text>'+esc(group.name)+'</b><span class="muted small">'+group.images.length+' Aufnahme'+(group.images.length===1?'':'n')+(latest?' · zuletzt '+esc(fmtCaptured(latest.slice(0,10))):'')+'</span></summary>'+strainShots(group.images)+'</details>';
+ }).join('')||'<p class="muted small">Zu den archivierten Pflanzen gibt es noch keine Aufnahmen.</p>')+'</div>';
+}
 async function deleteMicroscopy(id){
  const m=get(id);if(m?.type!=='microscopy')return;
  const n=(m.plantIds||[]).length,shared=n>1?' Sie gilt für alle '+n+' Pflanzen dieser Sorte.':'';

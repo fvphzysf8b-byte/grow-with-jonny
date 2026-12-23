@@ -4206,6 +4206,49 @@ test('AI share 1.0.78: a photo from the harvest day still shows the plants in fl
  assert.deepEqual(labels,{davor:'Blüte Tag 55',erntetag:'Blüte Tag 56',haengt:'Trocknung Tag 1',danach:'Trocknung Tag 2'});
 }));
 
+test('Microscopy 1.0.79: curing batches and the archive show each strain picture once',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),-n),phases={veg:day(90),flower:day(70),drying:day(12),curing:day(2)};
+  const plant=(id,strain)=>({id,type:'plant',name:id,strain,envId:null,phases});
+  const shot=(id,plantIds,n,extra={})=>({id,type:'microscopy',plantIds,captured:day(n)+'T12:00',created:String(n),original:id+'-o',thumb:id+'-t',filename:id+'.png',photos:[id+'-o',id+'-t'],...extra});
+  const blob=await new Promise(resolve=>{const c=document.createElement('canvas');c.width=40;c.height=30;c.getContext('2d').fillRect(0,0,40,30);c.toBlob(resolve)});
+  const shots=[shot('alt',['w1','w2'],9,{envId:'a',strainKey:'wedding',strain:'Wedding',magnification:'60×',note:'Milchig <b>'}),shot('neu',['w1','w2'],5),shot('solo',[],3,{plantId:'k1'}),shot('fremd',['plant'],1)];
+  await putFormItems([plant('w1','Wedding'),plant('w2',' wedding '),plant('k1','Kush'),plant('leer','Ohne Bild'),
+   {id:'glas',type:'log',date:day(2)+'T10:00',acts:['harvest','phase'],phase:'curing',plantIds:['w1','w2','k1','leer'],photos:[],harvest:{dry:90,n:4}},...shots],
+   shots.flatMap(x=>x.photos).map(id=>[id,blob]));
+  await del('jar');go({v:'curing'});
+ });
+ const batch=page.locator('[data-curing-batch=glas]');
+ assert.deepEqual(await batch.locator('h3').allTextContents(),['Kush','Ohne Bild','Wedding']);
+ assert.equal(await batch.locator('.micro-shot').count(),3,'Gemeinsame Sortenbilder erscheinen einmal, fremde gar nicht');
+ assert.match(await batch.textContent(),/Ohne BildNoch keine Aufnahmen/);assert.match(await batch.textContent(),/60×Milchig <b>/);
+ await batch.locator('.micro-shot img').last().scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>[...document.querySelectorAll('.micro-shot img')].every(img=>img.naturalWidth===40));
+ await batch.locator('.micro-shot button').first().click();
+ assert.equal(await page.locator('.overlay .micro-viewport').count(),1);await page.locator('.overlay [data-x]').click();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
+
+ await page.evaluate(()=>go({v:'archive'}));
+ assert.equal(await page.locator('[data-archive-micro]').count(),0,'Ohne archivierte Pflanzen kein Abschnitt');
+ await page.evaluate(()=>archiveCuringBatch(['w1','w2','k1','leer']));await saveSheet(page);
+ await page.evaluate(()=>go({v:'archive'}));
+ const archive=page.locator('[data-archive-micro]'),names=()=>archive.locator('summary b').allTextContents();
+ assert.deepEqual(await names(),['Kush','Wedding']);
+ assert.equal(await archive.locator('.micro-shot').count(),3);
+ assert.match(await archive.textContent(),/Wedding2 Aufnahmen · zuletzt/);
+ // Pictures that only exist in the documentation stay visible, the rest folds away
+ await page.evaluate(async()=>{
+  await del('solo');const a=archiveOf('w1');
+  await putFormItems([{...a,imageHistory:{...a.imageHistory,micro:[...a.imageHistory.micro,...[1,2,3].map(n=>({original:'doku'+n,thumb:'neu-t'}))]}}]);render();
+ });
+ assert.deepEqual(await names(),['Kush','Wedding']);
+ assert.equal(await archive.locator('.micro-shot').count(),6);
+ assert.match(await archive.locator('.micro-more summary').textContent(),/1 weitere Aufnahme$/);
+ assert.match(await archive.textContent(),/Abschlussaufnahme/);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
