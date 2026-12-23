@@ -140,7 +140,7 @@ function cocoRhythmArticle() {
         '<b>Bei Licht.</b> Frühestens zwei Stunden nach Licht an, spätestens zwei Stunden vor Licht aus.',
         '<b>Töpfe erhöht stellen</b> und den Ablauf absaugen. Kein Topf soll darin stehen.',
         '<b>Wasser mit etwa 20 °C.</b> Im Winter den Tank schon am Vortag mit Wasser füllen.',
-        '<b>Öfter heißt nicht stärker.</b> Der EC bleibt wie im Plan. Stell danach die Dünge-Erinnerung auf den neuen Abstand.',
+        '<b>Öfter heißt nicht stärker.</b> Der EC bleibt wie im Plan. Nutzt du eine Dünge-Erinnerung, stell sie auf den neuen Abstand.',
       ]))],
     ],
     folds: [
