@@ -226,13 +226,14 @@ test('Update 1.0.73: page and modules always belong to the same build', async ()
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), build = html.match(/const APP_BUILD=(\d+)/)[1];
   const files = [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"/]+\.(?:js|css))(\?v=\d+)?"/g)];
   assert.ok(files.length > 20);
-  for (const [, file, version] of files) { assert.equal(version, '?v=' + build, file + ' braucht die Build-Nummer'); assert.ok(sw.includes(`"./${file}"`), file + ' fehlt offline'); }
-  const listeners = {}, writes = [], stored = { './mixing.js': 'altes Modul', './index.html': 'alte Seite' };
+  for (const [, file, version] of files) { assert.equal(version, '?v=' + build, file + ' braucht die Build-Nummer'); assert.ok(sw.includes(`"./${file}?v=${build}"`), file + ' fehlt offline'); }
+  const listeners = {}, writes = [], stored = { ['./mixing.js?v=' + build]: 'altes Modul', './index.html': 'alte Seite' };
+  const find = async (key, { ignoreSearch } = {}) => { const wanted = key.url ? './' + key.url.split('/app/')[1] : key, plain = name => ignoreSearch ? name.split('?')[0] : name; return stored[Object.keys(stored).find(name => plain(name) === plain(wanted))]; };
   let online = true;
   const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
   const page = v => new Response(`<script src="mixing.js?v=${v}"></script>`), next = Number(build) + 1;
   let served = page(build);
-  vm.runInNewContext(sw, { self: worker, URL, Response, caches: { open: async () => ({ match: async key => stored[key], put: async key => writes.push(key) }), match: async () => undefined }, fetch: async r => { if (!online) throw new Error('offline'); return r.mode === 'navigate' ? served : new Response('vom Server'); } });
+  vm.runInNewContext(sw, { self: worker, URL, Response, caches: { open: async () => ({ match: find, put: async key => writes.push(key) }), match: find }, fetch: async r => { if (!online) throw new Error('offline'); return r.mode === 'navigate' ? served : new Response('vom Server'); } });
   const load = async (url, mode) => { let result; listeners.fetch({ request: { method: 'GET', mode, url: 'https://jonny.test/app/' + url }, respondWith: p => result = p }); const r = await result; await new Promise(done => setTimeout(done, 20)); return r; };
   assert.equal(await load('mixing.js?v=' + build), 'altes Modul', 'Gleicher Stand: ohne Netz aus dem Cache');
   assert.equal(await (await load('mixing.js?v=' + next)).text(), 'vom Server', 'Neuere Seite bekommt nie ein altes Modul');
@@ -3135,7 +3136,7 @@ test('Code-Prüfung 20.12: service worker installs the shell bypassing the HTTP 
   let wait; listeners.install({ waitUntil: p => wait = p }); await wait;
   assert.ok(added.length > 50);
   assert.ok(added.every(r => r instanceof FakeRequest && r.cache === 'reload'), 'Jede Shell-Datei frisch vom Server');
-  assert.ok(added.some(r => r.url === './room-climate.js'));
+  assert.ok(added.some(r => r.url.startsWith('./room-climate.js?v=')));
 });
 test('Harvest 1.0.51: mixed harvest, stable charge, weight correction, bulk archive and review',()=>isolated(async page=>{
  await page.evaluate(async()=>{
