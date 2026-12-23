@@ -3537,9 +3537,10 @@ test('Knowledge: articles are reachable, link to existing pages and stay read-on
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
   if(name!=='Düngervergleich')await page.evaluate(()=>back());
  }
- assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter[\s\S]*Empfehlung[\s\S]*2,30 €/);
+ assert.equal(await page.locator('[data-variant]').count(),4);assert.match(await page.locator('[data-best]').innerText(),/Peters \+ Kalksalpeter \+ Eisen[\s\S]*Empfehlung[\s\S]*2,80 €/);
  assert.equal(await page.locator('.know-badge').count(),1,'Ohne Düngeplan kein „Plan vorhanden“');
- const core=page.locator('[data-variant=petersCalcium]');await core.locator('summary').click();assert.match(await core.innerText(),/Blüte W3–6\s+18 g\s+16 g/);
+ const core=page.locator('[data-variant=petersCalcium]');await core.locator('summary').click();assert.match(await core.innerText(),/Blüte W3–6\s+18 g\s+16 g[\s\S]*Eisenchelat: 0,1 g je 40 L/,'Ohne Core braucht es Eisen');
+ assert.deepEqual(await page.evaluate(()=>FERTILIZERS.map(item=>item.nutrients.length)),[6,6,6,6]);
  assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>8&&links.every(a=>a.href.startsWith('https://')&&a.target==='_blank'&&a.rel.includes('noopener'))));
  assert.doesNotMatch(await page.locator('.know-page').evaluate(el=>el.textContent),/PPFD|DLI|CO₂/);
  await page.evaluate(async()=>{await putFormItems([{id:'kp',type:'plan',name:'Peters <b>',stages:[]}]);render()});

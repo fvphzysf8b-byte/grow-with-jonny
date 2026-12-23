@@ -13,33 +13,35 @@ const knowledgeLink = (url, text) => `<a href="${esc(url)}" target="_blank" rel=
 const knowledgeList = items => `<ul class="know-list">${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
 const knowledgeTable = (head, rows, best = -1) => `<table class="atab know-table"><thead><tr>${head.map(cell => `<th scope="col">${cell}</th>`).join('')}</tr></thead><tbody>${rows.map((row, i) => `<tr ${i === best ? 'class="best"' : ''}>${row.map((cell, j) => j ? `<td>${cell}</td>` : `<th scope="row">${cell}</th>`).join('')}</tr>`).join('')}</tbody></table>`;
 
-/* Kosten: 40-L-Tank bei 100 % in Blüte Woche 3–6. Je Blüte: 20 Tanks, gewichtet nach den Stufen. Preise Dezember 2026. */
+/* Kosten: 40-L-Tank bei 100 % in Blüte Woche 3–6. Je Blüte: 20 Tanks, gewichtet nach den Stufen. Preise Dezember 2026.
+   nutrients in mg/L: N, P, K, Ca, Mg, Fe. */
 const FERTILIZERS = [
-  {key: 'petersCalcium', name: 'Peters + Kalksalpeter', badge: 'Empfehlung', bloom: '2,30 €', tank: '13 ct', nitrogen: 140,
-    pro: 'Bester Nutzen fürs Geld: so viel Stickstoff wie mit Core, aber gut 60 % günstiger.', con: 'Kalksalpeter muss neu gekauft werden und zieht Wasser. Er gehört in einen dichten Eimer.',
-    use: 'Sinnvoll, sobald dein Athena Core leer ist. Vorher lohnt sich der Kauf nicht.', extra: calciumNitrateTable},
-  {key: 'petersCore', name: 'Peters + Athena Core', plan: /peters/i, bloom: '6,30 €', tank: '35 ct', nitrogen: 141,
-    pro: 'Alles dafür ist schon da. Nährstoffe wie bei der Empfehlung.', con: 'Core allein macht 24 der 35 Cent je Tank aus.',
+  {key: 'petersCalcium', name: 'Peters + Kalksalpeter + Eisen', short: 'Peters + Kalk&shy;salpeter + Eisen', badge: 'Empfehlung', bloom: '2,80 €', tank: '15 ct', nutrients: [140, 105, 81, 117, 35, '0,9'],
+    pro: 'Fast dieselben Nährstoffe wie mit Core, aber weniger als halb so teuer.', con: 'Core bringt Spurenelemente mit, Kalksalpeter nicht. Das Eisenchelat ersetzt nur das Eisen. Mangan und Bor bleiben rund ein Drittel niedriger als mit Core.',
+    use: 'Sobald dein Athena Core leer ist, vorher lohnt sich der Kauf nicht. Zum Testen reicht 1 kg Kalksalpeter ab rund 5 €, das sind etwa 60 Tanks. Er zieht Wasser und gehört in einen dichten Eimer.', extra: calciumNitrateTable},
+  {key: 'petersCore', name: 'Peters + Athena Core', short: 'Peters + Core', plan: /peters/i, bloom: '6,30 €', tank: '35 ct', nutrients: [141, 105, 81, 119, 35, '0,9'],
+    pro: 'Alles dafür ist schon da. Core liefert Calcium, Stickstoff und Spurenelemente in einem.', con: 'Core allein macht 24 der 35 Cent je Tank aus.',
     use: 'Der richtige Weg, bis Core aufgebraucht ist. Peters enthält kein Calcium, deshalb braucht es Core oder Kalksalpeter dazu.'},
-  {key: 'athena', name: 'Athena Pro', plan: /athena/i, bloom: '14 €', tank: '77 ct', nitrogen: 75,
-    pro: 'Einfach: zwei Pulver aus einem System mit Dosiertabelle des Herstellers.', con: 'Teuerste Variante und am wenigsten Stickstoff in der Hauptblüte.',
+  {key: 'athena', name: 'Athena Pro', short: 'Athena', plan: /athena/i, bloom: '14 €', tank: '77 ct', nutrients: [75, 116, 177, 134, 35, '1,3'],
+    pro: 'Einfach: zwei Pulver aus einem System mit Dosiertabelle des Herstellers. Liefert am meisten Eisen.', con: 'Teuerste Variante und mit den Mengen im 40-L-Plan am wenigsten Stickstoff in der Hauptblüte.',
     use: 'Gut, wenn du beim gewohnten System bleiben oder Reste verbrauchen willst.'},
-  {key: 'hakaphos', name: 'Hakaphos Basis 2 + Kalksalpeter', bloom: '1,60 €', tank: '9 ct', nitrogen: 105,
-    pro: 'Die billigste Variante. Wenig Phosphor passt gut zu Phosphorsäure als pH-Minus.', con: 'Weniger Stickstoff als Peters, und zwei 25-kg-Säcke kosten zusammen rund 110 €. Gegenüber Peters + Core rechnet sich das erst nach etwa 420 Tanks.',
+  {key: 'hakaphos', name: 'Hakaphos Basis 2 + Kalksalpeter', short: 'Haka&shy;phos', bloom: '1,60 €', tank: '9 ct', nutrients: [105, 80, 133, 154, 34, '0,6'],
+    pro: 'Die billigste Variante. Wenig Phosphor passt gut zu Phosphorsäure als pH-Minus.', con: 'Weniger Stickstoff als Peters, dazu wenig Eisen und Bor. Zwei 25-kg-Säcke kosten zusammen rund 110 €. Gegenüber Peters + Core rechnet sich das erst nach etwa 420 Tanks.',
     use: 'Nur bei sehr viel mehr Tanks oder wenn es Peters nicht mehr gibt. Der pH-Wert im Topf steigt damit eher, also den Drain-pH mitmessen.', extra: hakaphosTable},
 ];
 
 function calciumNitrateTable() {
   return `<p><b>Kalksalpeter statt Core, je 40 L</b></p>${knowledgeTable(['Phase', 'Core', 'Kalksalpeter'], [
     ['Stecklinge', '8 g', '7 g'], ['Wachstum W1–2', '12 g', '11 g'], ['Wachstum ab W3', '15 g', '13,5 g'],
-    ['Blüte W1–2', '17 g', '15,5 g'], ['Blüte W3–6', '18 g', '16 g'], ['Blüte ab W7', '13 g', '11,5 g'],
-  ])}<p class="small">Das sind 10 % weniger Gramm als bei Core. Die anderen Produkte bleiben gleich. Kalksalpeter immer zuletzt und in einem eigenen Becher lösen, sonst flockt es aus.</p>`;
+    ['Blüte W1–2', '17 g', '15,5 g'], ['Blüte W3–6', '18 g', '16 g'], ['Blüte ab W7', '13 g', '11,5 g'], ['Zum Spülen', '12 g', '11 g'],
+  ])}<p>Das sind rund 10 % weniger Gramm als bei Core. Die anderen Produkte bleiben gleich. Kalksalpeter immer zuletzt und in einem eigenen Becher lösen, sonst flockt es aus.</p>
+    <p><b>Eisenchelat: 0,1 g je 40 L</b></p><p>Gerechnet mit 13 % Eisen, in jeder Stufe gleich. Am einfachsten 1 g in 100 ml Wasser lösen, dunkel lagern und davon 10 ml je Tank zugeben. Werden junge Blätter zwischen grünen Adern gelb, zuerst den Drain-pH prüfen. Ist er in Ordnung, fehlt meist Eisen.</p>`;
 }
 function hakaphosTable() {
   return `<p><b>Rezept in Gramm je 40 L bei 100 %</b></p>${knowledgeTable(['Phase', 'Haka&shy;phos', 'Kalk&shy;salp.', 'Bitter&shy;salz', 'Ziel-EC'], [
     ['Stecklinge', 5, 8, 3, '900–1050'], ['Wachstum W1–2', 7, 13, 5, '1150–1300'], ['Wachstum ab W3', 10, 19, 6, '1450–1600'],
     ['Blüte W1–2', 14, 22, 7, '1700–1850'], ['Blüte W3–6', 16, 24, 7, '1800–2000'], ['Blüte ab W7', 12, 16, 6, '1400–1600'],
-  ])}<p class="small">EC in µS/cm mit 500 aus dem Leitungswasser, pH 5,8–6,0. Nur mit Phosphorsäure als pH-Minus, sonst fehlt Phosphor. Beim Abwiegen Handschuhe und Schutzbrille tragen.</p>`;
+  ])}<p>EC in µS/cm mit 500 aus dem Leitungswasser, pH 5,8–6,0. Nur mit Phosphorsäure als pH-Minus, sonst fehlt Phosphor. Beim Abwiegen Handschuhe und Schutzbrille tragen.</p>`;
 }
 
 function fertilizerArticle() {
@@ -49,20 +51,22 @@ function fertilizerArticle() {
       <dl><dt>Vorteil</dt><dd>${item.pro}</dd><dt>Nachteil</dt><dd>${item.con}</dd><dt>Wann sinnvoll</dt><dd>${item.use}</dd></dl>
       ${item.extra ? item.extra() : ''}${plan ? `<button class="btn block" onclick="${invCall('go', {v: 'plan', id: plan.id})}">Düngeplan öffnen</button>` : ''}</details>`;
   };
-  return `<div class="card know-lead"><b>Kurz gesagt</b><p>Bleib bei Peters. Verbrauche dein Athena Core und ersetze es danach durch Kalksalpeter. Das bringt am meisten Stickstoff für wenig Geld.</p><p>Hakaphos ist noch etwas billiger, spart aber weniger als einen Euro pro Blüte und liefert weniger Stickstoff.</p></div>
+  return `<div class="card know-lead"><b>Kurz gesagt</b><p>Bleib bei Peters und verbrauche zuerst dein Athena Core. Danach ersetzen Kalksalpeter und etwas Eisenchelat das Core. Das liefert gleich viel Stickstoff für weniger als die Hälfte.</p><p>Hakaphos spart noch gut einen Euro mehr pro Blüte, liefert aber weniger Stickstoff.</p></div>
 
-    <div class="h2">Kosten und Nutzen</div><div class="card">${knowledgeTable(['Variante', 'Je Blüte', 'Je Tank', 'Stick&shy;stoff'], FERTILIZERS.map(item => [item.name, item.bloom, item.tank, item.nitrogen]), 0)}
+    <div class="h2">Kosten und Nutzen</div><div class="card">${knowledgeTable(['Variante', 'Je Blüte', 'Je Tank', 'Stick&shy;stoff'], FERTILIZERS.map(item => [item.name, item.bloom, item.tank, item.nutrients[0]]), 0)}
     <p class="muted small">Ein Zelt, 60 Tage Blüte, alle drei Tage ein 40-L-Tank. „Je Tank“ und Stickstoff (mg/L) gelten für Blüte Woche 3–6 bei 100 %. Die Beträge sind ungefähr.</p></div>
 
     <div class="h2">Varianten im Detail</div>${FERTILIZERS.map(variant).join('')}
 
-    <div class="h2">Nährstoffe in der Hauptblüte</div><div class="card">${knowledgeTable(['mg/L', 'N', 'P', 'K', 'Ca', 'Mg'], [['Peters', 141, 105, 81, 119, 35], ['Athena', 75, 116, 177, 134, 35], ['Haka&shy;phos', 105, 80, 133, 154, 34]], 0)}
-    <p class="muted small">Blüte Woche 3–6 bei 100 %, mit Leitungswasser und Bittersalz gerechnet. Peters gilt für Core und Kalksalpeter. Beim Phosphor kommen rund 70 mg/L aus der Phosphorsäure im pH-Minus.</p></div>
+    <div class="h2">Nährstoffe in der Hauptblüte</div><div class="card">${knowledgeTable(['mg/L', 'N', 'P', 'K', 'Ca', 'Mg', 'Fe'], FERTILIZERS.map(item => [item.short, ...item.nutrients]), 0)}
+    <p class="muted small">Blüte Woche 3–6 bei 100 %, mit Leitungswasser und Bittersalz gerechnet. N ist Stickstoff, P Phosphor, K Kalium, Ca Calcium, Mg Magnesium, Fe Eisen. Beim Phosphor kommen rund 70 mg/L aus der Phosphorsäure im pH-Minus.</p></div>
 
     <div class="h2">Was Studien zeigen</div><div class="card">${knowledgeList([
-    `<b>Stickstoff bringt Ertrag, bis etwa 160 mg/L.</b> Darüber stieg der Blütenertrag in einer ${knowledgeLink('https://www.sciencedirect.com/science/article/abs/pii/S0926669021002806', 'Studie')} nicht weiter, und sehr viel Stickstoff senkte den THC-Gehalt. In einer ${knowledgeLink('https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2023.1233232/full', 'zweiten Studie')} waren es 16,1 g je Pflanze bei 80 mg/L und 22,6 g bei 160 mg/L.`,
-    `<b>Mehr Salz bringt nichts.</b> In einem ${knowledgeLink('https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=1187&context=etd2023', 'Hydroversuch')} brachte EC 4000 nicht mehr Ertrag als EC 2000. Mehr als 15 mg/L Phosphor half dort auch nicht.`,
-    `<b>Magnesium um 35 mg/L reicht.</b> Das war in einem ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC10386616/', 'Versuch')} der beste Bereich. Dafür ist das Bittersalz in den Plänen.`,
+    `<b>Zu wenig Stickstoff kostet Blüten.</b> In einer ${knowledgeLink('https://www.sciencedirect.com/science/article/abs/pii/S0926669021002806', 'Studie')} stieg der Blütenertrag bis 160 mg/L und danach nicht weiter. Eine ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC8635921/', 'andere')} sah das Optimum bei 194 mg/L. Alle vier Varianten liegen darunter, Peters am nächsten. Sehr viel Stickstoff senkte in der ersten Studie den THC-Gehalt.`,
+    `<b>Zu schwach düngen kostet auch Blüten.</b> Ein ${knowledgeLink('https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2023.1233232/full', 'Versuch')} verglich drei Stärken derselben Nährlösung. Je Pflanze waren es 16,1 g Blüten bei 80, 22,6 g bei 160 und 26,3 g bei 240 mg/L Stickstoff. Beim CBD-Ertrag kam die mittlere Stufe schon auf 95 % der höchsten.`,
+    `<b>Ein sehr hoher EC bringt nichts.</b> In einem ${knowledgeLink('https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=1187&context=etd2023', 'Hydroversuch')} brachte EC 4000 nicht mehr Ertrag als EC 2000. Mehr als 15 mg/L Phosphor half dort auch nicht.`,
+    `<b>35 mg/L Magnesium reichen.</b> Das war in der ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC12739851', 'Blüte')} ein guter Wert für Ertrag und Qualität. Im ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC10386616/', 'Wachstum')} waren es 35 bis 70 mg/L. Dafür ist das Bittersalz in den Plänen.`,
+    `<b>Eisen im Blick behalten.</b> Eine ${knowledgeLink('https://www.cannabisbusinesstimes.com/article/iron-rate-fertility-cannabis-cultivation-plant-nutrition', 'Empfehlung aus den USA')} nennt 3 bis 3,5 mg/L für die Blüte, die Daten dazu waren aber nicht eindeutig. Alle vier Varianten liegen darunter.`,
     '<b>Für teure Marken fehlt der Beleg.</b> Ein kontrollierter Ertragsvergleich zwischen Athena und einfachen Nährsalzen war nicht zu finden.',
   ])}<p class="muted small">Die Versuche liefen mit anderen Sorten und Systemen. Sie zeigen die Richtung, keinen festen Ertrag.</p></div>
 
@@ -76,9 +80,11 @@ function fertilizerArticle() {
     <details class="card know-sources"><summary><span class="grow1">Preise und Quellen</span></summary>${knowledgeList([
     `${knowledgeLink('https://www.agrarshop-online.com/icl-peters-professional-blossom-booster.php', 'Peters Blossom Booster')} 83,95 € und ${knowledgeLink('https://www.agrarshop-online.com/icl-peters-professional-grow-mix.php', 'Grow-Mix')} 73,95 € je 15 kg`,
     `${knowledgeLink('https://bloomtech.de/athena-pro-core', 'Athena Core')} und ${knowledgeLink('https://bloomtech.de/athena-pro-bloom', 'Bloom')} je 152,10 € für 11,34 kg`,
-    `${knowledgeLink('https://www.unkrautvernichter-shop.de/Kalksalpeter-CALCINIT-25-kg-Yara.html', 'Kalksalpeter Calcinit')} 26,49 € je 25 kg zuzüglich 6,90 € Versand`,
+    `${knowledgeLink('https://www.unkrautvernichter-shop.de/Kalksalpeter-CALCINIT-25-kg-Yara.html', 'Kalksalpeter Calcinit')} 26,49 € je 25 kg zuzüglich 6,90 € Versand, ${knowledgeLink('https://www.duengerexperte.de/de/YaraTera-Calcinit.html', 'kleine Packungen')} ab 4,98 €`,
+    `${knowledgeLink('https://www.testbericht.de/produkte/compo-fetrilon-13-20-g', 'Eisenchelat Compo Fetrilon 13 %')} 4,99 € je 20 g, das reicht für 200 Tanks`,
     `${knowledgeLink('https://www.agrarshop-online.com/compo-expert-hakaphos-basis-2.php', 'Hakaphos Basis 2')} 76,95 € je 25 kg`,
     `${knowledgeLink('https://www.kiesundco.de/epsotop-bittersalz-25-kg', 'Bittersalz')} 20,99 € je 25 kg ohne Versand`,
+    `Inhaltsstoffe: ${knowledgeLink('https://www.htgsupply.com/wp-content/uploads/2024/10/PRO_CORE_LABEL.pdf', 'Athena Core')}, ${knowledgeLink('https://cdn.shopify.com/s/files/1/0910/5912/6550/files/Athena-Pro-Bloom-Product-Label.pdf', 'Athena Bloom')}, ${knowledgeLink('https://www.duengerexperte.de/media/products/NS_Hakaphos_basis_2.pdf', 'Hakaphos')}`,
     `Strompreis: ${knowledgeLink('https://www.stromauskunft.de/strompreise/', 'stromauskunft.de')}`,
   ])}<p class="muted small">Preise aus Shopseiten im Dezember 2026, vor dem Kauf prüfen. pH-Minus und Zusätze sind nicht eingerechnet. Links brauchen Internet, der Artikel selbst geht auch offline.</p></details>
     <p class="muted small know-date">Stand 23.12.2026</p>`;
