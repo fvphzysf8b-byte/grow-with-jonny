@@ -224,7 +224,7 @@ function releaseConflicts(env, species, date) {
   for (const task of openTasks(env.id, 'pest')) {
     const rule = agentRule(plannedAgent(task));
     if (affects(rule, species) && task.due && task.due <= addDays(date, species.repeat)) {
-      conflicts.push(`${rule.l} ist für ${fmtShort(task.due)} geplant: ${rule.text}.`);
+      conflicts.push(`${rule.l} ist für den ${fmtShort(task.due)} geplant: ${rule.text}.`);
     }
   }
   return conflicts;
@@ -667,7 +667,7 @@ function suggestionHTML(env, finding) {
   const plan = best && releasePlan(env, best.species, pest, level);
   const title = best ? `${best.support ? 'Im Substrat hilft noch' : 'Passender Nützling'}: ${best.species.kind}`
     : tooLate ? 'Für Nützlinge ist es jetzt zu spät' : 'Gerade passt kein Nützling';
-  return `<details class="pest-suggestion" data-suggestion="${pest}" ${foldState(`${env.id}:${pest}:species`, false)}><summary>${title}</summary>
+  return `<details data-suggestion="${pest}" ${foldState(`${env.id}:${pest}:species`, false)}><summary>${title}</summary>
     ${tooLate}
     ${best ? `<div class="pest-species">${speciesName(best.species)}</div>
       <p class="small">${plan.amount ? `Etwa <b>${fmtN(plan.amount, 2)} ${plan.unit}</b> für ${fmtN(area, 1)} m².` : `${amountText(best.species)}.`} ${packText(best.species, plan)}</p>
@@ -749,8 +749,8 @@ function checkStatusHTML(env) {
   const last = lastInspection(env);
   const due = openTasks(env.id, 'inspect').map(task => task.due).filter(Boolean).sort()[0];
   const today = last?.date.slice(0, 10) === ymd();
-  const next = !due || today && due <= ymd() ? '' : due <= ymd() ? ' Kontrolle ist fällig.' : ` Nächste am ${fmtShort(due)}.`;
-  return `<p class="small muted" data-check-status>${last ? `Letzte Kontrolle ${ago(last.date)}${last.finding?.result === 'none' ? ', nichts gefunden' : ''}.` : 'Noch nicht kontrolliert.'}${next}${due ? '' : ` <button class="pest-inline" data-plan-check onclick="${invCall('planInspection', env.id)}">Nächste planen</button>`}</p>`;
+  const next = !due || today && due <= ymd() ? '' : due <= ymd() ? ' Kontrolle ist fällig.' : ` Nächste am ${fmtShort(due).replace(/\.?$/, '.')}`;
+  return `<p class="small muted" data-check-status>${last ? `Letzte Kontrolle ${ago(last.date)}${last.finding?.result === 'none' ? ', nichts gefunden' : ''}.` : 'Noch nicht kontrolliert.'}${next}${due ? '' : ` <button class="pest-inline" data-plan-check onclick="${invCall('planInspection', env.id)}">${last ? 'Nächste' : 'Kontrolle'} planen</button>`}</p>`;
 }
 
 /* ---------- Prevention by phase ---------- */

@@ -363,9 +363,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Verträglichkeit warnt in beide Richtungen, sperrt aber nie. Fehlende Daten (Knoblauchsud, Purolyte) als fehlend benennen.
 - Mehltau ist ein Pilz und führt nie zu Nützlingen: eigene Seite und Schritte je Phase. Ab Blütewoche 4 nicht mehr in die Blüten sprühen. An der Sorte lässt sich „Robust/Anfällig“ vermerken (`strain.mildew`).
 - Ausgebaut mit 1.0.69 (Nutzer: „noch detaillierter ausarbeiten und optimieren“). Daten und Texte stehen in `pest-data.js`, die Auswertung in `beneficials.js`. `assets/pests/*.svg` sind eigene Zeichnungen zum Bestimmen, keine Symbole, und gehören in den Offline-Shell.
-- Bestimmen: Anzeichen antippen sortiert die Schädlinge (`PEST_SIGNS`) mit Bild und Prüftipp. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
-- Am Zelt steht bei einem bestätigten Befund zuerst „Jetzt tun“, danach höchstens ein Vorschlag. Anleitung und weitere Arten bleiben eingeklappt.
-- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung. Danach steht das offen da, „Trotzdem möglich“ sperrt nichts.
+- Bestimmen: Stehen mehrere Schädlinge im Verdacht, vergleicht das Formular sie mit Bild und Prüftipp. Andere Schädlinge und die Suche nach Anzeichen (`PEST_SIGNS`) sind eingeklappt. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
+- Am Zelt steht nur der nächste Schritt mit **einem** Knopf (Nutzer wählte „Kürzer und klarer“): Verdacht → „Jetzt bestimmen“, bestätigter Befund → „Jetzt tun“ und „Kontrolle eintragen“, ohne Befund → „Kontrolle eintragen“. Bestätigte Befunde stehen vor Verdacht, nur der erste Block ist offen.
+- Alles Weitere ist eingeklappt: Vorschlag samt Begründung, laufende vorbeugende Einsätze, Vorbeugetipps, „Nützling eintragen“ und der Katalog. Sofortschritte kurz halten, am Handy höchstens zwei Zeilen.
+- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung. Danach steht am Zelt „Für Nützlinge ist es jetzt zu spät“, „Trotzdem möglich“ sperrt nichts.
 - Vorbeugend ein Tütchen je Pflanze (4 Wochen), bei Befall Tiere pro m². Nach einem Einsatz vergleicht die App die Stärke vor dem Einsatz mit der letzten Kontrolle.
 - Ab Blütewoche 4 weist die App auf geplante Spritzungen hin. Erinnerungen ändert nur der Nutzer.
 - Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.

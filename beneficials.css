@@ -1,8 +1,7 @@
 /* Findings, identification, beneficial insects, prevention and powdery mildew. */
 :is([data-actions],[data-finding-pest])[hidden] {display:none}
 .sec[data-sec=inspect] .chips,.pest-identify .chips {flex-wrap:wrap;gap:8px}
-.sec[data-sec=inspect] .chip,.pest-identify .chip {min-height:44px}
-.sec[data-sec=inspect] .chip,.pest-identify .chip {padding-inline:11px}
+.sec[data-sec=inspect] .chip,.pest-identify .chip {min-height:44px;padding-inline:11px}
 .sec[data-sec=inspect] h4 {display:flex;align-items:center;gap:6px}
 [data-finding-signs] p {margin:10px 0 0;line-height:1.5}
 [data-level-text] {margin:8px 2px 0;line-height:1.5}
@@ -45,7 +44,6 @@
 .pest-candidate .grow1 {min-width:0;overflow-wrap:anywhere}
 .pest-candidate p,.pest-choice p {margin:4px 0 0;font-size:14px}
 .pest-choice {padding-bottom:10px;border-top:1px solid var(--line)}
-.pest-choice + .pest-choice {margin-top:0}
 .pest-choice > summary {display:flex;align-items:center;gap:12px;padding:10px 0 0;list-style:none}
 .pest-choice > summary .small {display:block;font-weight:500}
 .pest-choice.taken > summary b::after {content:" ✓"}
@@ -83,7 +81,6 @@
 .pest-guide {padding:10px 0;border-top:1px solid var(--line)}
 .pest-guide:first-child {border-top:0}
 .pest-guide > .small {margin-top:4px;line-height:1.5}
-.pest-card .pest-guide > .pest-actions {display:grid}
 .pest-guide > .btn {display:inline-flex;align-items:center;min-height:44px;margin-top:8px}
 
 /* Release form */
