@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','beneficials.js','mixing.js','coco.js','knowledge.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -3708,7 +3708,7 @@ test('Beneficials 1.0.69: checks can be planned, clean tents come first and earl
 test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
  const before=await page.evaluate(()=>all('log').length+plans().length);
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
- assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau']);
  for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
   if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
@@ -3964,6 +3964,46 @@ test('Drain 1.0.73: a new feed asks for a drain reading that has been missing fo
  await page.evaluate(async()=>{const id=get('erinnern').logId;await del(id)});assert.match(await hint(),/Zuletzt am/);
  await saveFeeds(page,{id:'t',type:'log',envId:'a',plantIds:['plant'],days:1,acts:['transplant'],photos:[]});assert.equal(await hint(),'','Umtopfen beginnt neu');await page.evaluate(()=>del('t'));
  await saveFeeds(page,feedLog('s',1,{ec:900},{mixName:'Spülmischung'}));assert.match(await hint(),/Seit dem Spülen am .* fehlt er\./);assert.equal(await hint('dry'),'');
+}));
+
+test('Coco 1.0.74: five articles with sources, own pictures and links onwards',()=>isolated(async page=>{
+ const before=await page.evaluate(()=>all('log').length+plans().length+all('task').length),ids=['coco','coco-rhythmus','coco-topf','coco-blaetter','coco-ernte'];
+ await page.setViewportSize({width:320,height:700});
+ for(const id of ids){
+  await page.evaluate(id=>go({v:'knowledge',id}),id);const article=page.locator('[data-article]');
+  assert.equal(await page.locator('h1').innerText(),await page.evaluate(id=>knowledgeArticle(id).title,id));assert.match(await article.innerText(),/^Kurz gesagt/);
+  assert.equal(await article.locator('details[open]').count(),0,'Hintergrund bleibt eingeklappt');await article.locator('details').evaluateAll(folds=>folds.forEach(fold=>{fold.open=true}));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id+': kein Überlauf bei 320 px');
+  const text=await article.evaluate(el=>el.textContent);assert.doesNotMatch(text,/PPFD|DLI|CO₂|undefined|NaN|null/);assert.match(text,/Quellen[\s\S]*Stand \d+\.\d+\.\d{4}/);
+  assert.ok(await article.locator('a').evaluateAll(links=>links.length>2&&links.every(a=>a.href.startsWith('https://')&&a.target==='_blank'&&a.rel.includes('noopener'))));
+  assert.equal(await article.locator('.lrow').count(),2);await article.locator('.lrow').last().click();assert.ok(await page.evaluate(id=>R.v!=='knowledge'||R.id!==id&&!!knowledgeArticle(R.id),id));
+ }
+ await page.evaluate(()=>go({v:'knowledge',id:'coco'}));assert.match(await page.locator('[data-article]').innerText(),/pH\s+5,8–6,0\s+5,5–6,5[\s\S]*bis 500 darüber[\s\S]*mehr als 1\.500 über der Gabe, spülen/,'Gleiche Grenzen wie am Zelt');
+ await page.evaluate(()=>go({v:'knowledge',id:'coco-blaetter'}));const signs=page.locator('[data-leaf]');assert.equal(await signs.count(),7);
+ assert.ok(await signs.locator('img').evaluateAll(async images=>{await Promise.all(images.map(image=>image.decode()));return images.every(image=>image.naturalWidth>0)}),'Alle Zeichnungen laden');
+ const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}});for(const src of await signs.locator('img').evaluateAll(images=>images.map(image=>image.getAttribute('src'))))assert.ok(shell.includes('./'+src),src+' geht auch offline');
+ await page.locator('[data-leaf=edges] summary').click();assert.match(await page.locator('[data-leaf=edges]').innerText(),/mehr als 500 über der Gabe[\s\S]*Ab 1\.500 spülen[\s\S]*öfter gießen[\s\S]*5 bis 10\s% erhöhen/);
+ assert.equal(await page.evaluate(()=>all('log').length+plans().length+all('task').length),before,'Lesen legt nichts an');
+}));
+
+test('Coco 1.0.74: the rhythm is calculated from tent, pots and feeds',()=>isolated(async page=>{
+ const tent=page.locator('[data-coco-tent]'),open=()=>page.evaluate(()=>go({v:'knowledge',id:'coco-rhythmus'})),text=async()=>(await tent.innerText()).replace(/\s+/g,' ').trim(),change=(id,values)=>page.evaluate(({id,values})=>putFormItems([{...get(id),...values}]),{id,values});
+ const feeds=(...days)=>page.evaluate(async days=>{for(const log of all('log').filter(isFeed))await del(log.id);await putFormItems(days.map(([ago,rec])=>({id:'g'+ago,type:'log',envId:'bz',plantIds:growingPlants('bz').map(plant=>plant.id),date:addDays(ymd(),-ago)+'T00:01',acts:['water','feed'],water:{ec:1200,...(rec?{rec}:{})},nutrients:[],photos:[]})))},days);
+ await open();assert.equal(await tent.count(),0,'Ohne Pflanzen in Blüte nur die allgemeinen Werte');assert.doesNotMatch(await page.locator('[data-article]').innerText(),/dein blühzelt/i);
+ await page.evaluate(()=>putFormItems([{id:'bz',type:'env',kind:'grow',name:'Blüte <1>',size:'120x240x200',medium:'Coco',lightOn:'17:00',lightOff:'05:00'},...Array.from({length:12},(_,i)=>({id:'k'+i,type:'plant',name:'K'+i,envId:'bz',pot:'11L',phases:{flower:addDays(ymd(),-30)}}))]));
+ await feeds([9],[6],[3],[0]);await open();
+ assert.match(await text(),/^Blüte <1> 12 Töpfe mit 11 L, zuletzt etwa alle 3 Tage gedüngt\. Abstand/);
+ assert.deepEqual(await tent.locator('tbody tr').evaluateAll(rows=>rows.map(row=>[...row.cells].map(cell=>cell.textContent.replace(/\s/g,' ')).join('|')+(row.className?'*':''))),['1 Tag|1–1,4 kg|14–21 L|ja','2 Tage|1,9–2,9 kg|28–42 L|vielleicht*','3 Tage|2,9–4,3 kg|42–63 L|eher nicht']);
+ assert.match(await text(),/eher zu lang\. .*Fehlen dann mehr als 2,5 kg, gieß alle 2 Tage\. Gute Zeit zum Gießen: 19:00 bis 03:00 Uhr$/);
+ await feeds([6],[4],[2],[0]);await open();assert.match(await text(),/zuletzt etwa alle 2 Tage gedüngt/);assert.doesNotMatch(await text(),/zu lang/);assert.match(await text(),/2,5 kg, gieß früher\./);
+ await feeds([3],[0]);await open();assert.doesNotMatch(await text(),/zuletzt/,'Zwei Gaben ergeben noch keinen Rhythmus');
+ await feeds([3],[0,4400]);await open();assert.match(await text(),/Zuerst spülen\. Der Drain-EC ist zu hoch\./);
+ for(let i=0;i<12;i++)await change('k'+i,{pot:i?'20 L':''});await change('bz',{lightOn:'',lightOff:''});await open();assert.match(await text(),/12 Töpfe mit 20 L/,'Ein Topf ohne Größe zählt wie die anderen');assert.equal(await tent.locator('.best').innerText().then(row=>row.split(/\s/)[0]),'3');assert.doesNotMatch(await text(),/Gute Zeit/);
+ await change('k1',{pot:'10 L'});await open();assert.match(await text(),/im Schnitt 19,1 L/);
+ for(let i=0;i<12;i++)await change('k'+i,{pot:'2 L'});await open();assert.equal(await tent.locator('.best').count(),0);assert.match(await text(),/gieß zweimal am Tag/);
+ for(let i=0;i<12;i++)await change('k'+i,{pot:''});await open();assert.match(await text(),/Trag die Zeltgröße und bei den Pflanzen die Topfgröße ein/);assert.equal(await tent.locator('table').count(),0);
+ await change('bz',{medium:'Erde'});await open();assert.equal(await tent.count(),0,'Die Rechnung gilt nur für Coco');await change('bz',{medium:''});await open();assert.equal(await tent.count(),1);
+ for(let i=0;i<12;i++)await change('k'+i,{phases:{flower:await page.evaluate(()=>addDays(ymd(),-13))}});await open();assert.equal(await tent.count(),0,'Erst ab Blütewoche 3');
 }));
 
 (async () => {
