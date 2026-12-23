@@ -2294,7 +2294,7 @@ test('Lager 13.12: Mindestbestand schlägt Nachkaufen vor, verknüpft den Einkau
  await page.evaluate(()=>tab('today'));assert.equal(await page.locator('.page-header [data-stock-reminder]').count(),1);
  await page.locator('[data-stock-reminder] .grow1').click();assert.deepEqual(await page.evaluate(()=>[R.v,R.tab,R.lowOnly]),['inventory','stock',true]);
  await page.locator('[data-reorder]').click();
- assert.deepEqual(await page.evaluate(()=>['name','quantity','unit'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Enzyme','100','ml']);
+ assert.deepEqual(await page.evaluate(()=>['name','quantity','unit'].map(n=>document.querySelector('.overlay [name='+n+']').value)),['Enzyme','1800','ml'],'Dreifacher Mindestbestand');
  await saveSheet(page);
  const buy=await page.evaluate(()=>openBuyItems()[0]);assert.equal(buy.productId,'stock');
  assert.equal(await page.evaluate(()=>stockReorder().length),0);assert.ok(await page.locator('[data-stock-listed]').isVisible());assert.equal(await page.locator('[data-reorder]').count(),0);
