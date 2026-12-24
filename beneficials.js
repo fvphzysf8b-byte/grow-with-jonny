@@ -98,6 +98,9 @@ function lightHours(env) {
   return Number.isFinite(hours) ? hours : null;
 }
 
+/* Without a light plan nobody knows whether there is a dark period. */
+const hasDarkness = hours => hours != null && hours < 24;
+
 /* Measurements of the last days: means, the coldest value and the means with the lights off. */
 function recentClimate(env) {
   const since = addDays(ymd(), -CLIMATE_AVERAGE_DAYS);
@@ -146,7 +149,7 @@ function speciesFit(species, conditions, level) {
   else {
     facts.push(`Ø ${fmtN(temp, 1)} °C passt (${range})`);
     if (coldest < species.temp[0]) cautions.push(`Kältester Wert ${fmtN(coldest, 1)} °C, aktiv erst ab ${species.temp[0]} °C`);
-    else if (darkTemp == null && species.temp[0] >= WARM_FROM && hours < 24) cautions.push(`Temperatur bei Licht aus fehlt, aktiv erst ab ${species.temp[0]} °C`);
+    else if (darkTemp == null && species.temp[0] >= WARM_FROM && hasDarkness(hours)) cautions.push(`Temperatur bei Licht aus fehlt, aktiv erst ab ${species.temp[0]} °C`);
   }
   if (species.rh) {
     if (rh == null) cautions.push(`Luftfeuchte der letzten ${CLIMATE_AVERAGE_DAYS} Tage fehlt, ab ${species.rh} % ideal`);
@@ -920,17 +923,17 @@ function mildewStage(env) {
   return !week ? 'young' : week < NO_SPRAY_WEEK ? 'early' : 'late';
 }
 
-/* onlyWarnings: the tent shows what to change, the page also what already fits. */
+/* onlyWarnings: the tent shows what to change, the page also what already fits or was not measured. */
 function mildewClimateHTML(env, onlyWarnings = false) {
-  const {rh, darkRh} = recentClimate(env), inFlower = flowering(env), max = TARGET[inFlower ? 'flower' : 'veg'].h[1];
-  const checks = [
-    rh != null && (rh > max ? `Ø ${fmtN(rh, 0)} % Luftfeuchte, ${inFlower ? 'in der Blüte ' : ''}höchstens ${max} %` : ''),
-    inFlower && darkRh != null && (darkRh > DARK_HUMIDITY ? `Bei Licht aus Ø ${fmtN(darkRh, 0)} % Luftfeuchte, besser höchstens ${DARK_HUMIDITY} %` : '')
-  ];
-  const facts = [`Ø ${fmtN(rh, 0)} % Luftfeuchte passt`, `Bei Licht aus Ø ${fmtN(darkRh, 0)} % Luftfeuchte, das passt`];
-  const rows = checks.map((warning, index) => [warning, facts[index]]).filter(([warning]) => typeof warning === 'string' && (warning || !onlyWarnings));
-  const missing = !onlyWarnings && rh != null && darkRh == null && lightHours(env) < 24;
-  return rows.length || missing ? `<ul class="pest-checks small" data-mildew-climate>${rows.map(([warning, fact]) => `<li class="${warning ? 'warn' : 'ok'}">${warning ? '! ' + warning : '✓ ' + fact}</li>`).join('')}${missing ? '<li class="warn">! Luftfeuchte bei Licht aus ist nicht gemessen, dann ist sie am höchsten</li>' : ''}</ul>` : '';
+  const {rh, darkRh, hours, flowerWeek} = tentConditions(env);
+  const check = (label, value, max) => value == null ? ''
+    : value > max ? `<li class="warn">! ${label} ${fmtN(value, 0)} % Luftfeuchte, besser höchstens ${max} %</li>`
+    : onlyWarnings ? '' : `<li class="ok">✓ ${label} ${fmtN(value, 0)} % Luftfeuchte passt</li>`;
+  const unknown = !onlyWarnings && rh != null && darkRh == null && hasDarkness(hours);
+  const rows = check('Ø', rh, TARGET[flowerWeek ? 'flower' : 'veg'].h[1])
+    + (flowerWeek ? check('Bei Licht aus Ø', darkRh, DARK_HUMIDITY) : '')
+    + (unknown ? '<li class="warn">! Luftfeuchte bei Licht aus ist nicht gemessen, dann ist sie am höchsten</li>' : '');
+  return rows && `<ul class="pest-checks small" data-mildew-climate>${rows}</ul>`;
 }
 
 function mildewPanel(env, finding, open) {
