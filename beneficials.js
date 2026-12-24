@@ -162,7 +162,7 @@ function speciesFit(species, conditions, level) {
   if (species.preventive && level) cautions.push('Hilft vorbeugend, nicht gegen einen bestehenden Befall');
   if (species.slow && level) cautions.push('Baut sich langsam auf, besser schon vor dem Befall einsetzen');
   if (lastDay && !late) facts.push(`Sinnvoll bis ${fmtShort(lastDay)}, danach ist es zu kurz bis zur Ernte`);
-  if (species.soil && !late && ymd() > lastUsefulDay(species, harvest)) cautions.push(`Kurz vor der Ernte, schützt vor allem die jungen Pflanzen (${namesHTML(young)})`);
+  if (species.soil && lastDay && !late && ymd() > lastUsefulDay(species, harvest)) cautions.push(`Kurz vor der Ernte, schützt vor allem die jungen Pflanzen (${namesHTML(young)})`);
   if (!species.soil && !late && flowerWeek >= 5) cautions.push('Die Pflanzen sind schon klebrig, darum unsicherer');
   return {blocks, cautions, facts, late, dry: species.rh && rh != null ? Math.max(0, species.rh - rh) : 0};
 }
@@ -860,7 +860,7 @@ function pestCard(env) {
   const check = growing && (!panels.length || panels[0].sure);
   return `<section class="card pest-card" data-pest-card aria-label="Schädlinge und Nützlinge"><h5>${picsartIcon('defense', '🐞')} Schädlinge & Nützlinge</h5>
     ${growing ? checkStatusHTML(env) : ''}
-    ${affected.length ? `<p class="small st bad" data-tent-order>Befund oder Verdacht in ${namesHTML(affected)}. Hier immer zuerst arbeiten, danach dort.${tentsWith(env, 'fungusGnats').length ? ' Trauermücken fliegen herüber, darum die Töpfe hier gleich mitbehandeln.' : ''}</p>` : ''}
+    ${affected.length ? `<p class="small st bad" data-tent-order>Befund oder Verdacht in ${namesHTML(affected)}. Hier immer zuerst arbeiten, danach dort.${tentsWith(env, 'fungusGnats').length ? ' Wegen der Trauermücken die Töpfe hier gleich mitbehandeln.' : ''}</p>` : ''}
     ${panels.map((panel, index) => panel.html(!index)).join('')}
     ${check ? `<button class="btn block" data-color="pest" data-inspect onclick="${invCall('inspectTent', env.id)}">${picsartIcon('inspect', '🔍')} Kontrolle eintragen</button>` : ''}
     ${plannedWarningsHTML(env)}
