@@ -746,13 +746,15 @@ function releaseProgress(env, finding) {
 }
 
 function releaseRow(env, log) {
-  const task = releaseTask(env.id, log.pest.key);
+  const task = releaseTask(env.id, log.pest.key), species = beneficial(log.pest.key);
   const renew = task?.due || addDays(log.date.slice(0, 10), releaseDays(log));
+  const {harvest, young} = tentConditions(env), lastDay = lastUsefulDay(species, harvest, young.length > 0);
+  const next = !task && secondDose(env, species, log.date) ? 'zweite Gabe' : !task && lastDay && renew > lastDay ? 'letzte Gabe vor der Ernte' : `erneuern ab ${fmtShort(renew)}`;
   const last = lastInspection(env);
   const clean = last?.finding?.result === 'none' && last.date > log.date;
   const loss = releaseLoss(env, log);
   const status = loss ? `<span class="small st bad" data-release-loss data-user-text>Nach ${esc(loss.name)} am ${fmtShort(loss.day)} wohl nicht mehr wirksam. ${sentence(`Neu einsetzen ab ${fmtShort(loss.from)}`)}</span>`
-    : `<span class="small muted">seit ${fmtShort(log.date)} · ${!task && secondDose(env, beneficial(log.pest.key), log.date) ? 'zweite Gabe' : `erneuern ab ${fmtShort(renew)}`}${clean ? ' · zuletzt nichts gefunden' : ''}</span>`;
+    : `<span class="small muted">seit ${fmtShort(log.date)} · ${next}${clean ? ' · zuletzt nichts gefunden' : ''}</span>`;
   return `<button class="pest-row" onclick="editLog(get(${esc(JSON.stringify(log.id))}))"><span class="grow1"><b><i>${esc(log.pest.name)}</i></b>${status}</span><span aria-hidden="true">›</span></button>`;
 }
 

@@ -264,6 +264,7 @@ function aiTentText(env, logs, memo) {
     inspection && 'Letzte Schädlingskontrolle: ' + aiDate(inspection.date),
     aiTreatmentText(env),
     ...activeReleases(env).map(log => `Nützling im Einsatz: ${log.pest.name} seit ${aiDate(log.date)}`),
+    runoffException(env) && 'Ablauf beim Düngen:' + runoffException(env),
     env.notes && 'Notiz: ' + aiLine(env.notes),
     plants.length && aiGapText(env, logs),
     plants.length ? `Pflanzen (${plants.length}):` : 'Zurzeit keine Pflanzen.',

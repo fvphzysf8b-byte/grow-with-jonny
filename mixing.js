@@ -93,16 +93,22 @@ function drainLine(env) {
 
 const drainReading = drain => `Drain-EC ${ecText(drain.ec)} am ${fmtShort(drain.log.date)}, die Gabe hatte${drain.planned ? ' laut Plan' : ''} ${fmtN(drain.base, 0)}.`;
 const drainButton = (label, action) => `<button class="btn block" data-color="feed" data-drain-action onclick="${action}">${label}</button>`;
+/* Runoff keeps the salt low, but takes freshly released nematodes along. */
+function runoffException(env) {
+  const from = nematodesInsideFrom(env);
+  return from ? ` Ausnahme bis ${fmtShort(from)}: nur wenig ablaufen lassen, damit die Nematoden im Topf bleiben.` : '';
+}
 const DRAIN_BOXES = {
   flush: (env, drain) => [drain.flushed ? 'Noch einmal spülen' : 'Nächste Gabe: spülen',
-    drain.flushed ? `Nach dem Spülen lag der Drain-EC noch bei ${ecText(drain.ec)}. Ziel ist unter ${fmtN(drain.limit, 0)}.` : `${drainReading(drain)} In den Töpfen steckt zu viel Salz.`,
+    (drain.flushed ? `Nach dem Spülen lag der Drain-EC noch bei ${ecText(drain.ec)}. Ziel ist unter ${fmtN(drain.limit, 0)}.` : `${drainReading(drain)} In den Töpfen steckt zu viel Salz.`)
+      + (nematodesAtWork(env) ? ' Nematoden können dabei ausgeschwemmt werden, danach neu einsetzen.' : ''),
     drainButton('Spülanleitung', invCall('openFlush', env.id))],
   missing: (env, drain) => ['Drain-EC nachtragen', `Am ${fmtShort(drain.log.date)} gespült, der Drain-EC danach fehlt noch.`,
     drainButton('Eintrag öffnen', `editLog(get(${esc(JSON.stringify(drain.log.id))}))`)],
   unmeasured: (env, drain) => ['Drain-EC messen', `Seit dem Spülen am ${fmtShort(drain.log.date)} fehlt ein Messwert. Beim nächsten Düngen auffangen, messen und eintragen.`, ''],
-  flushed: (env, drain) => ['Gespült, jetzt wieder düngen', `Der Drain-EC liegt jetzt bei ${ecText(drain.ec)}. Die nächsten Gaben höchstens mit EC ${fmtN(drain.base, 0)} mischen und 15–20 % unten ablaufen lassen.`,
+  flushed: (env, drain) => ['Gespült, jetzt wieder düngen', `Der Drain-EC liegt jetzt bei ${ecText(drain.ec)}. Die nächsten Gaben höchstens mit EC ${fmtN(drain.base, 0)} mischen und 15–20 % unten ablaufen lassen.${runoffException(env)}`,
     planPct(env) > pctBelow(env, drain.base) ? drainButton(`Stärke auf ${pctBelow(env, drain.base)} % stellen`, invCall('setPlanPct', env.id, pctBelow(env, drain.base) - planPct(env))) : ''],
-  raised: (env, drain) => ['Drain-EC etwas hoch', `${drainReading(drain)} Beim nächsten Düngen 15–20 % unten ablaufen lassen und 10 % schwächer mischen.`, ''],
+  raised: (env, drain) => ['Drain-EC etwas hoch', `${drainReading(drain)} Beim nächsten Düngen 15–20 % unten ablaufen lassen und 10 % schwächer mischen.${runoffException(env)}`, ''],
 };
 
 /* Block in the tent page: what the last reading means and the next step with one button. */
@@ -119,7 +125,7 @@ function drainHint(env, flushing) {
   if (flushing) return `<p class="small drain-hint">Zum Schluss den Drain-EC unten bei „Runoff EC“ eintragen.${drain?.limit ? ` Ziel ist unter ${ecText(drain.limit)}.` : ''}</p>`;
   if (drain?.state === 'flush') return `<div class="drain-hint"><p class="small"><b>Diesmal spülen statt düngen.</b> ${drainReading(drain)}</p><button type="button" class="btn" data-flush>Spülanleitung</button></div>`;
   const due = drainDue(env);
-  return (drain?.state === 'raised' ? `<p class="small drain-hint">${drainReading(drain)} Heute 15–20 % unten ablaufen lassen und 10 % schwächer mischen.</p>` : '')
+  return (drain?.state === 'raised' ? `<p class="small drain-hint">${drainReading(drain)} Heute ${nematodesInsideFrom(env) ? 'wegen der Nematoden nur wenig' : '15–20 % unten'} ablaufen lassen und 10 % schwächer mischen.</p>` : '')
     + (due ? `<p class="small drain-hint" data-drain-due><b>Runoff EC mitmessen.</b> ${due} Ablauf auffangen, messen und unten eintragen.</p>` : '');
 }
 

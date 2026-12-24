@@ -28,7 +28,7 @@ Tütchen trocknen bei solcher Luft aus. In einem Versuch mit swirskii gaben sie 
 
 ## Trauermücken in Coco
 
-Der übliche Rat, das Substrat oben abtrocknen zu lassen, gilt für Erde. In Coco steigt beim Abtrocknen der EC, darum nennt die App ihn dort nicht. Nematoden kommen in klares Wasser, nach einer nötigen Spülung und bei Licht aus. Danach soll möglichst wenig ablaufen. Alle Töpfe im Raum gehören gleichzeitig behandelt, denn die Mücken fliegen von Zelt zu Zelt. Am meisten leiden Keimlinge, Stecklinge und Jungpflanzen. Darum weisen die anderen Zelte und der Dome auf einen bestätigten Befund hin. Ziehen die behandelten Pflanzen bis zur zweiten Gabe um, öffnet die Erinnerung das Formular in ihrem neuen Zelt. Bei der zweiten Gabe schlägt es keine weitere vor.
+Der übliche Rat, das Substrat oben abtrocknen zu lassen, gilt für Erde. In Coco steigt beim Abtrocknen der EC, darum nennt die App ihn dort nicht. Nematoden kommen in klares Wasser, nach einer nötigen Spülung und bei Licht aus. In den ersten 3 Tagen danach soll möglichst wenig ablaufen (abgeleitet, siehe `docs/kombinationen.md`), später wieder normal, sonst steigt der EC. Alle Töpfe im Raum gehören gleichzeitig behandelt, denn die Mücken fliegen von Zelt zu Zelt. Am meisten leiden Keimlinge, Stecklinge und Jungpflanzen. Darum weisen die anderen Zelte und der Dome auf einen bestätigten Befund hin. Ziehen die behandelten Pflanzen bis zur zweiten Gabe um, öffnet die Erinnerung das Formular in ihrem neuen Zelt. Bei der zweiten Gabe schlägt es keine weitere vor.
 
 ## Zeitpunkt vor der Ernte
 
