@@ -6,7 +6,7 @@ Stand 24.12.2026, eingeführt mit Version 1.0.75, mit 1.0.86 gegen Quellen und d
 
 | Prüfung | Wann | Folge |
 | --- | --- | --- |
-| Nikotin | überall, auch beim Vergleichen | steht immer zuerst: „Sehr giftig, nicht verwenden“ |
+| Nikotin | überall, auch beim Vergleichen | steht immer zuerst: „Sehr giftig, nicht verwenden“, Tipps zur Anwendung entfallen |
 | Mittel trifft Nützlinge im Einsatz | Eintrag, Erinnerung, „wie zuletzt“ | Warnung, bei Ein-Tipp-Buchung mit Rückfrage |
 | Rückstand vor einem Einsatz | Einsatz-Formular, Erinnerung | Warnung mit dem ersten freien Tag |
 | Nematoden, solange gespült werden muss | Einsatz-Formular, Erinnerung | „Erst spülen“ |

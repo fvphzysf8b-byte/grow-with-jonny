@@ -300,7 +300,7 @@ function resistanceWarning(env, product, agent, date, {ignoreId, repeat}) {
   return repeat ? [{kind: 'rhythm', level: 'note', title: 'Besser nach Bedarf', text: 'Erst kontrollieren und nur bei einem Befund spritzen. Ein fester Rhythmus fördert Resistenzen und trifft auch Nützlinge.'}] : [];
 }
 
-/* Everything to know before a product is used in this tent on that day. */
+/* Everything to know before a product is used in this tent on that day. No advice on how to use a product nobody should use. */
 function sprayWarnings(env, product, date = ymd(), options = {}) {
   const name = product?.name?.trim();
   if (!name || env?.type !== 'env' || product.key || product.method === 'Nützlinge') return [];
@@ -309,17 +309,19 @@ function sprayWarnings(env, product, date = ymd(), options = {}) {
     const wasps = releasesAtWork(env, date, ignoreId).filter(({species}) => species.wasp);
     return wasps.length ? [{kind: 'traps', level: 'warn', title: 'Schlupfwespen im Einsatz', text: 'Gelb- und Blautafeln fangen sie weg. Nur wenige zur Kontrolle aufhängen.'}] : [];
   }
-  const week = flowerWeekOn(env, date), note = agent?.note && {kind: 'info', level: agent.risk ? 'stop' : 'note', title: agent.note[0], text: agent.note[1]};
+  const note = agent?.note ? [{kind: 'info', level: agent.risk ? 'stop' : 'note', title: agent.note[0], text: agent.note[1]}] : [];
+  const conflicts = [...harmWarning(env, name, agent, method, date, ignoreId), ...mixWarnings(env, agent, method, date, options)];
+  const reach = reachWarning(env, agent, method), releases = plannedReleaseWarnings(env, name, agent, method, date, taskId);
+  if (agent?.risk) return byLevel([...note, ...conflicts, ...reach, ...releases]);
+  const week = flowerWeekOn(env, date);
   return byLevel([
-    ...(agent?.risk ? [note] : []),
-    ...harmWarning(env, name, agent, method, date, ignoreId),
-    ...mixWarnings(env, agent, method, date, options),
+    ...conflicts,
     ...(method === 'Sprühen' && week >= NO_SPRAY_WEEK ? [{kind: 'flower', level: 'warn', title: 'Nicht in die Blüten sprühen', text: `Das ist Blütewoche ${week}. Besser befallene Blätter entfernen oder nur unten gezielt behandeln.`}] : []),
     ...harvestWarning(env, agent, method, date),
-    ...reachWarning(env, agent, method),
-    ...plannedReleaseWarnings(env, name, agent, method, date, taskId),
+    ...reach,
+    ...releases,
     ...resistanceWarning(env, product, agent, date, options),
-    ...(note && !agent.risk ? [note] : []),
+    ...note,
     ...(agent ? [] : [{kind: 'unknown', level: 'note', title: 'Wirkstoff unbekannt', text: 'Darum nur allgemeine Hinweise. Beim Mittel unter Pflanzenschutz kannst du ihn auswählen.'}])
   ]);
 }

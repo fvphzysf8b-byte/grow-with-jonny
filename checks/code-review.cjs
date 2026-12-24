@@ -3906,7 +3906,7 @@ test('Combinations: the ingredient is recognized by name or chosen in the produc
 test('Combinations 1.0.86: nicotine comes first, sprays do not reach larvae and the roots take up neem',()=>isolated(async page=>{
  await BENEFICIAL_SEED(page);await flowerDay(page,30);
  await page.evaluate(()=>putFormItems([{id:'ni',type:'pestp',name:'Nikotin',method:'Sprühen'},{id:'ne',type:'pestp',name:'Neemöl',method:'Gießen'},{id:'st',type:'task',title:'Spritzen',act:'pest',pestId:'ni',envId:'bz',due:ymd(),repeat:14,done:false}]));
- assert.deepEqual(await sprayKinds(page,'Nikotin'),['info:stop','flower:warn']);await page.evaluate(()=>go({v:'today'}));assert.equal((await page.locator('[data-task-warning]').innerText()).trim(),'! Sehr giftig, nicht verwenden');
+ assert.deepEqual(await sprayKinds(page,'Nikotin'),['info:stop'],'Keine Tipps zur Anwendung');assert.deepEqual(await sprayKinds(page,'Knoblauchsud'),['flower:warn','info:note']);await page.evaluate(()=>go({v:'today'}));assert.equal((await page.locator('[data-task-warning]').innerText()).trim(),'! Sehr giftig, nicht verwenden');
  await openTent(page);assert.match(await page.locator('[data-planned-warning=info]').innerText(),/Nikotin heute geplant[\s\S]*Sehr giftig, nicht verwenden\. Es geht auch durch die Haut/);await page.evaluate(()=>go({v:'compat',id:'bz'}));assert.equal(await page.locator('[data-product=ni]').getAttribute('data-level'),'stop');
  /* Nur im Substrat bestätigt: Sprühen erreicht die Larven nicht */
  await flowerDay(page,2);const found=(result,...pests)=>addLog(page,{id:'f',ago:1,finding:{result,pests,level:'single'}});await found('sure','fungusGnats');
