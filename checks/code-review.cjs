@@ -4568,6 +4568,51 @@ test('Microscopy 1.0.83: curing batches and the archive show each strain picture
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
 }));
 
+test('Review 1.0.89: finishing an old entry keeps the current pot, earlier add-ons and the tent name',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const at=days=>addDays(ymd(),-days)+'T12:00',log=(id,days,extra)=>({id,type:'log',envId:'a',plantIds:['plant'],date:at(days),note:'',photos:[],...extra});
+  await putFormItems([{...get('plant'),pot:'11 L'},{id:'neu',type:'plant',name:'Zweite',envId:'a',pot:'2 L',phases:{veg:addDays(ymd(),-20)},created:nowLocal()},
+   log('klein',15,{acts:['transplant'],pot:'1,5 L'}),log('gross',3,{acts:['transplant'],pot:'11 L'}),
+   log('duengen',10,{acts:['feed','water'],water:{ec:1300},nutrients:[{name:'Bloom',dose:20,unit:'g/Tank'},{name:'PowerZyme',dose:80,unit:'ml/Tank'}],addons:[{id:'weg',name:'Enzyme',product:'PowerZyme'}]}),
+   log('gelueftet',2,{acts:['note'],envName:'Alter Name'})]);
+ });
+ const edit=async(id,change=async()=>{})=>{await page.evaluate(id=>editLog(get(id)),id);await page.locator('.overlay [name=note]').fill('Ergänzt');await change();await saveSheet(page);return page.evaluate(id=>({log:get(id),pots:[get('plant').pot,get('neu').pot]}),id)};
+ let saved=await edit('klein');assert.deepEqual([saved.log.pot,saved.log.note,saved.pots],['1,5 L','Ergänzt',['11 L','2 L']],'Eine Notiz am alten Umtopfen ändert den heutigen Topf nicht');
+ saved=await edit('klein',()=>page.locator('.overlay [name=pot]').fill('3 L'));assert.deepEqual([saved.log.pot,saved.pots[0]],['3 L','11 L'],'Es zählt das neueste Umtopfen');
+ saved=await edit('klein',()=>page.locator('.overlay [data-pid=neu]').click());assert.deepEqual(saved.pots,['11 L','3 L'],'Eine nachgetragene Pflanze ohne späteres Umtopfen bekommt den Topf');
+ saved=await edit('gross',()=>page.locator('.overlay [name=pot]').fill('15 L'));assert.deepEqual(saved.pots,['15 L','3 L'],'Eine Korrektur am neuesten Umtopfen gilt für die Pflanze');
+ await page.evaluate(()=>editLog({envId:'a',plantIds:['plant'],acts:['transplant'],date:addDays(ymd(),-8)+'T12:00'}));await page.locator('.overlay [name=pot]').fill('6 L');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('plant').pot),'15 L','Auch ein nachgetragenes Umtopfen überholt das neueste nicht');
+
+ saved=await edit('duengen');assert.deepEqual(saved.log.addons,[{id:'weg',name:'Enzyme',product:'PowerZyme'}],'Der Zusatz von damals bleibt, auch ohne Zusatzplan am Zelt');
+ saved=await edit('duengen',()=>page.locator('.overlay [data-rm]').nth(1).click());assert.deepEqual([saved.log.nutrients.length,saved.log.addons],[1,undefined],'Ohne das Produkt gehört auch der Zusatz nicht mehr dazu');
+ assert.equal((await edit('gelueftet')).log.envName,'Alter Name');
+}));
+test('Review 1.0.89: add-ons rest in tents without growing plants, 12/12 moves the switch-off time, a backup is never interrupted',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'enz',type:'addon',name:'Enzyme',interval:7,options:[{name:'PowerZyme',dose:2}]},{...get('a'),addonIds:['enz'],lightOn:'13:00',lightOff:'07:00'},{...get('b'),addonIds:['enz']},
+   {id:'haengt',type:'plant',name:'Hängt noch',envId:'b',phases:{flower:addDays(ymd(),-60),drying:ymd()},created:nowLocal()}]);go({v:'today'});
+ });
+ const due=()=>page.evaluate(()=>['a','b'].map(id=>addonStatus(get(id),get('enz')).due));
+ assert.deepEqual(await due(),[true,false],'Nur trocknende Pflanzen bekommen keine Enzyme mehr');
+ const rows=()=>page.locator('.page-header .tt',{hasText:'Enzyme geben'}).count();assert.equal(await rows(),1);
+ await page.evaluate(async()=>{await put({...get('haengt'),archived:true});go({v:'env',id:'b',tab:'feed'})});assert.deepEqual(await due(),[true,false]);
+ await page.evaluate(()=>go({v:'addon',id:'enz'}));assert.match(await page.locator('#app').innerText(),/Zelt B: pausiert \(keine Pflanzen\)/);
+
+ await page.evaluate(()=>{nextPhase('plant')});await answerDialog(page,'ok');await page.locator('.dlgbg',{hasText:'Licht an 13:00, aus 01:00.'}).waitFor();await answerDialog(page,'ok');
+ await page.waitForFunction(()=>get('a').schedule==='12/12');assert.deepEqual(await page.evaluate(()=>[get('a').lightOff,lightHours(get('a')),lightAt(get('a'),ymd()+'T05:00')]),['01:00',12,'off']);
+ assert.deepEqual(await page.evaluate(()=>[clockPlus('06:30',18),clockPlus('00:00',12),clockPlus('13:15',12)]),['00:30','12:00','01:15']);
+
+ // The check runs only on https, so the page stands in for the browser parts here
+ const reloads=await page.evaluate(()=>{
+  let reloads=0,update;const worker={controller:{},register:async()=>({update:async()=>{}}),addEventListener:(name,listener)=>{update=listener}};
+  new Function('navigator','location','return '+watchForUpdates)({serviceWorker:worker},{protocol:'https:',reload:()=>{reloads++}})();
+  const counts=[];for(const set of [on=>{exportingBackup=on},on=>{importingBackup=on}]){set(true);update();counts.push(reloads);set(false)}
+  update();return[...counts,reloads];
+ });
+ assert.deepEqual(reloads,[0,0,1],'Eine neue Version wartet, bis Export oder Import fertig sind');
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

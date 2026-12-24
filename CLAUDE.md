@@ -456,3 +456,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Mikroskopie bei Curing und im Archiv (23.12.2026)
 - Nutzerwunsch: Die Trichom-Aufnahmen stehen auch auf „Curing-Chargen“ und im Archiv, je Sorte zusammengefasst (`microscopyByStrain` in `microscopy.js`). Ein gemeinsames Sortenbild erscheint dort nur einmal, auch wenn es an mehreren Pflanzen hängt.
 - Beide Stellen zeigen nur an. Hinzufügen, Vergleichen und Löschen bleiben an der Pflanze und am Zelt. Im Archiv zählen auch Bilder mit, die nur noch in der Abschlussdokumentation liegen.
+
+## Fehlersuche (24.12.2026)
+- Der Topf einer Pflanze folgt dem neuesten Umtopfen. Alte Umtopf-Einträge ergänzen oder nachtragen ändert ihn nicht.
+- Beim Bearbeiten eines alten Dünge-Eintrags bleiben Zusätze stehen, deren Zusatzplan dem Zelt nicht mehr zugeordnet ist.
+- Zusatzpläne ruhen in Zelten ohne wachsende Pflanzen (leer oder nur Trocknung) und erscheinen dann nicht als fällig.
+- „Auf 12/12 stellen“ verschiebt auch „Licht aus“ auf zwölf Stunden nach „Licht an“, wenn beide Uhrzeiten eingetragen sind. Die Rückfrage nennt die neuen Zeiten.
+- Eine neue App-Version lädt nie während Export oder Import neu.
