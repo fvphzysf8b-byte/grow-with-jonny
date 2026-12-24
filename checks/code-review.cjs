@@ -3824,6 +3824,8 @@ test('Beneficials 1.0.87: the reminder for the next dose follows plants that mov
  const repeat=page.locator('.overlay [name=repeat]');assert.equal(await repeat.inputValue(),'0','Zwei Gaben Nematoden reichen');await repeat.selectOption('14');
  await page.locator('.overlay [data-s]').click();await page.locator('.overlay').waitFor({state:'detached'});
  assert.deepEqual(await page.evaluate(()=>{const task=get('zwei'),log=get(task.logId);return[task.done,task.envId,log.envId,log.plantIds.sort(),get(task.nextId)?.envId]}),[true,'anz','bz',['b1','b2','j1','j2'],'bz'],'Der Eintrag und der nächste Termin gehören zum neuen Zelt, die alte Erinnerung bleibt unverändert');
+ const row=()=>page.evaluate(()=>{const box=document.createElement('div');box.innerHTML=releasesHTML(get('bz'),activeReleases(get('bz')));return box.textContent});
+ assert.match(await row(),/erneuern ab/);await page.evaluate(()=>putFormItems([{...all('task').find(task=>!task.done&&task.beneficial==='feltiae'),done:true}]));assert.match(await row(),/· zweite Gabe/);
  const planned=at=>page.evaluate(async at=>{await putFormItems([{...get('zwei'),done:false,logId:null,nextId:null},{id:'um',type:'log',envId:'anz',plantIds:['j1','j2'],date:nowLocal(),acts:['move'],move:{from:'anz',to:'bz',at:new Date(Date.now()+at).toISOString()},photos:[]}],[],['gabe'])},at);
  await planned(0);assert.match(await open(),/Blühzelt 9 · 4 Pflanzen/,'Eine vorgemerkte erste Gabe folgt dem Umzug danach');
  await planned(-2*864e5);await page.evaluate(()=>{$$('.overlay').forEach(node=>node.remove());return toggleTask('zwei')});await page.getByText('Keine wachsenden Pflanzen in diesem Zelt',{exact:true}).waitFor();assert.equal(await page.locator('.overlay').count(),0);

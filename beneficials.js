@@ -229,6 +229,10 @@ function activeReleases(env, date = ymd()) {
   });
 }
 
+/* True when a species that only needs two doses was already given shortly before this date. */
+const secondDose = (env, species, date) => !!species.twice && currentTentLogs(env).some(log =>
+  log.pest?.key === species.key && log.date < date && dayDiff(log.date.slice(0, 10), date.slice(0, 10)) <= 2 * species.repeat);
+
 const openTasks = (envId, act) => all('task').filter(task => !task.done && task.envId === envId && task.act === act);
 const releaseTask = (envId, key) => openTasks(envId, 'pest').find(task => task.beneficial === key);
 
@@ -562,8 +566,7 @@ function editRelease(envId, seed = {}) {
     }
     const conditions = tentConditions(env), {late, blocks} = speciesFit(species, conditions, level);
     const lastDay = lastUsefulDay(species, conditions.harvest, conditions.young.length > 0);
-    const second = species.twice && currentTentLogs(env).some(log => log.pest?.key === species.key && dayDiff(log.date.slice(0, 10), ymd()) <= 2 * species.repeat);
-    control('repeat').value = second || lastDay && addDays(ymd(), plan.repeat) > lastDay ? 0 : plan.repeat;
+    control('repeat').value = secondDose(env, species, nowLocal()) || lastDay && addDays(ymd(), plan.repeat) > lastDay ? 0 : plan.repeat;
     $('[data-release-info]', form).innerHTML = `<p>${plan.sachets ? 'Richtwert 1 Tütchen je Pflanze.' : `Richtwert ${amountText(species)}.`} Die Angabe auf der Packung geht vor. ${packText(species, plan)}</p>
       ${late || blocks.length ? `<p class="st bad">${late ? 'So kurz vor der Ernte wirkt dieser Nützling nur noch unsicher.' : `Passt gerade nicht: ${blocks.join(', ')}.`}</p>` : ''}
       <details class="pest-help"><summary>Anleitung</summary><p>${species.use}</p>${guideHTML(species, env)}</details>`;
@@ -749,7 +752,7 @@ function releaseRow(env, log) {
   const clean = last?.finding?.result === 'none' && last.date > log.date;
   const loss = releaseLoss(env, log);
   const status = loss ? `<span class="small st bad" data-release-loss data-user-text>Nach ${esc(loss.name)} am ${fmtShort(loss.day)} wohl nicht mehr wirksam. ${sentence(`Neu einsetzen ab ${fmtShort(loss.from)}`)}</span>`
-    : `<span class="small muted">seit ${fmtShort(log.date)} · erneuern ab ${fmtShort(renew)}${clean ? ' · zuletzt nichts gefunden' : ''}</span>`;
+    : `<span class="small muted">seit ${fmtShort(log.date)} · ${!task && secondDose(env, beneficial(log.pest.key), log.date) ? 'zweite Gabe' : `erneuern ab ${fmtShort(renew)}`}${clean ? ' · zuletzt nichts gefunden' : ''}</span>`;
   return `<button class="pest-row" onclick="editLog(get(${esc(JSON.stringify(log.id))}))"><span class="grow1"><b><i>${esc(log.pest.name)}</i></b>${status}</span><span aria-hidden="true">›</span></button>`;
 }
 
