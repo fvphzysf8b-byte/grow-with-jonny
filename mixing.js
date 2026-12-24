@@ -95,7 +95,8 @@ const drainReading = drain => `Drain-EC ${ecText(drain.ec)} am ${fmtShort(drain.
 const drainButton = (label, action) => `<button class="btn block" data-color="feed" data-drain-action onclick="${action}">${label}</button>`;
 const DRAIN_BOXES = {
   flush: (env, drain) => [drain.flushed ? 'Noch einmal spülen' : 'Nächste Gabe: spülen',
-    drain.flushed ? `Nach dem Spülen lag der Drain-EC noch bei ${ecText(drain.ec)}. Ziel ist unter ${fmtN(drain.limit, 0)}.` : `${drainReading(drain)} In den Töpfen steckt zu viel Salz.`,
+    (drain.flushed ? `Nach dem Spülen lag der Drain-EC noch bei ${ecText(drain.ec)}. Ziel ist unter ${fmtN(drain.limit, 0)}.` : `${drainReading(drain)} In den Töpfen steckt zu viel Salz.`)
+      + (nematodesAtWork(env) ? ' Nematoden können dabei ausgeschwemmt werden, danach neu einsetzen.' : ''),
     drainButton('Spülanleitung', invCall('openFlush', env.id))],
   missing: (env, drain) => ['Drain-EC nachtragen', `Am ${fmtShort(drain.log.date)} gespült, der Drain-EC danach fehlt noch.`,
     drainButton('Eintrag öffnen', `editLog(get(${esc(JSON.stringify(drain.log.id))}))`)],
