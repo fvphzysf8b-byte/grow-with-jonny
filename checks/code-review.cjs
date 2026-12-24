@@ -4521,7 +4521,7 @@ test('Review 1.0.85: units follow the quantity, renamed purchases keep one price
  await page.evaluate(async()=>{await putFormItems([{id:'a',type:'env',kind:'grow',name:'Zelt A',order:0},{id:'step-aaaa',type:'task',title:'Lampe auf 50 % stellen',envId:'a',due:ymd(),repeat:0,act:null,done:false,ai:addDays(ymd(),-3),result:'Blätter hängen nicht mehr'}]);go({v:'ai'})});
  const paste=async()=>{await page.locator('[data-ai-answer]').click();await page.locator('[data-ai-text]').fill(answer)};
  await paste();await saveSheet(page);assert.deepEqual(await page.evaluate(()=>[get('step-aaaa').title,get('step-aaaa').result]),['Lampe auf 60 % stellen',null],'Das Ergebnis gehörte zum alten Schritt');
- await page.evaluate(()=>toggleTask(all('task').find(task=>task.title==='Runoff messen').id));await paste();
+ await page.evaluate(()=>{toggleTask(all('task').find(task=>task.title==='Runoff messen').id)});await answerDialog(page,'done');await page.waitForFunction(()=>all('task').find(task=>task.title==='Runoff messen').done);await paste();
  assert.deepEqual(await page.locator('[data-ai-entry] input').evaluateAll(boxes=>boxes.map(box=>box.disabled)),[true,true]);assert.match(await page.locator('[data-ai-entry]').first().innerText(),/schon als Erinnerung eingetragen/);
 }));
 
@@ -4599,7 +4599,7 @@ test('Review 1.0.89: add-ons rest in tents without growing plants, 12/12 moves t
  await page.evaluate(async()=>{await put({...get('haengt'),archived:true});go({v:'env',id:'b',tab:'feed'})});assert.deepEqual(await due(),[true,false]);
  await page.evaluate(()=>go({v:'addon',id:'enz'}));assert.match(await page.locator('#app').innerText(),/Zelt B: pausiert \(keine Pflanzen\)/);
 
- await page.evaluate(()=>{nextPhase('plant')});await answerDialog(page,'ok');await page.locator('.dlgbg',{hasText:'Licht an 13:00, aus 01:00.'}).waitFor();await answerDialog(page,'ok');
+ await page.evaluate(()=>{nextPhase('plant')});await page.locator('.dlgbg [data-k=ok]').click();await page.locator('.dlgbg',{hasText:'Licht an 13:00, aus 01:00.'}).waitFor();await answerDialog(page,'ok');
  await page.waitForFunction(()=>get('a').schedule==='12/12');assert.deepEqual(await page.evaluate(()=>[get('a').lightOff,lightHours(get('a')),lightAt(get('a'),ymd()+'T05:00')]),['01:00',12,'off']);
  assert.deepEqual(await page.evaluate(()=>[clockPlus('06:30',18),clockPlus('00:00',12),clockPlus('13:15',12)]),['00:30','12:00','01:15']);
 
