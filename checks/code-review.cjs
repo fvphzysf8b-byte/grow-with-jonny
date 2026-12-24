@@ -4282,7 +4282,8 @@ test('AI share 1.0.76: package holds diary, checks of the app and newest photos,
  await aiSeed(page);const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:6,...choice});return{...p,text:p.lines.join('\n')}},choice);
  const all=await pack();
  for(const part of [/EC 1\.200 µS/,/Runoff EC 4\.400 µS/,/Grow Mix 40 g/,/24,4 °C/,/Drain-EC 4\.400 µS am .* Bewertung der App: Nächste Gabe: spülen/,/Offener Befund: Bestätigt: Thripse/,/### Dome \(Anzuchtdome\)/,/Im Glas/,/Empfiehl dort kein reines Wasser/])assert.match(all.text,part);
- assert.doesNotMatch(all.text,/Uralter Eintrag|Geheim|undefined|null|NaN|\[object/);assert.equal(all.photos.length,6);assert.ok(all.photos.some(photo=>photo.id==='fb1'),'Jedes Zelt mit Fotos ist vertreten');
+ assert.doesNotMatch(all.text,/Uralter Eintrag|Geheim|undefined|null|NaN|\[object/);assert.equal(all.photos.length,6);const second=async photos=>(await pack({photos})).photos.some(photo=>photo.id==='fb1');
+ assert.deepEqual([await second(6),await second(12)],[false,true],'Ein leeres Zelt nimmt den anderen keine Fotos weg');await page.evaluate(()=>putFormItems([{id:'zweite',type:'plant',name:'Zweite',envId:'b',phases:{veg:ymd()}}]));assert.ok(await second(6),'Jedes Zelt mit Pflanzen und Fotos ist vertreten');await page.evaluate(()=>del('zweite'));
  assert.match((await pack({days:0})).text,/Uralter Eintrag/);const one=await pack({envId:'b',photos:12});assert.doesNotMatch(one.text,/Grow Mix|Im Glas/);assert.equal(one.photos.length,1);assert.equal((await pack({photos:0})).photos.length,0);
 }));
 test('AI share 1.0.76: one readable PDF goes to the share menu and nothing is stored',()=>isolated(async page=>{
@@ -4295,7 +4296,7 @@ test('AI share 1.0.76: one readable PDF goes to the share menu and nothing is st
  const [keys,name,type,data]=await page.evaluate(async()=>{const file=shared.files[0],url=await new Promise(done=>{const reader=new FileReader();reader.onload=()=>done(reader.result);reader.readAsDataURL(file)});return[Object.keys(shared),file.name,file.type,url.split(',')[1]]});
  assert.deepEqual(keys,['files']);assert.match(name,/^grow-auswertung-\d{4}-\d\d-\d\d\.pdf$/);assert.equal(type,'application/pdf');
  const pdf=readPdf(Buffer.from(data,'base64')),text=pdf.rows.map(row=>row.text).join(' ');assert.equal(pdf.images,6);assert.ok(pdf.pages>=8);assert.ok(pdf.rows.every(row=>row.x>=24&&row.y>=24&&row.y<842),'Alles liegt auf der Seite');
- assert.match(text,/Auftrag: Grow-Auswertung/);assert.match(text,/Notiz: Blätter gelb -> prüfen <b> \/ # keine Überschrift/);assert.match(text,/„Bitte|Foto 6: Zelt B/);assert.deepEqual(await count(),before,'Teilen legt keine Datensätze an');
+ assert.match(text,/Auftrag: Grow-Auswertung/);assert.match(text,/Notiz: Blätter gelb -> prüfen <b> \/ # keine Überschrift/);assert.match(text,/Foto 6: Zelt A/);assert.deepEqual(await count(),before,'Teilen legt keine Datensätze an');
 }));
 test('AI share 1.0.76: without a share menu the PDF can be saved, missing photos are named',()=>isolated(async page=>{
  await aiSeed(page);await page.evaluate(async()=>{navigator.canShare=undefined;await req('photos','readwrite',s=>s.delete('fb1'));mem.photos.delete('fb1');go({v:'env',id:'b'})});
@@ -4322,7 +4323,7 @@ test('AI share 1.0.77: trends, plan rules, harvests and gaps are named, a dome g
  });
  const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:4,...choice});return{...p,text:p.lines.join('\n')}},choice),tent=await pack({envId:'a'}),dome=await pack({envId:'dome'}),all=await pack({});
  for(const part of [/Klima bei Licht an, Mittel aus 2 Messungen: 24,5 °C \(24 bis 25\)/,/1 von 2 Messungen außerhalb/,/65 % Licht an \(RLF zu hoch\)/,/3 Gaben, im Mittel alle 3 Tage, zuletzt vor 2 Tagen/,/EC 1\.200, pH 5,8; .*EC 1\.400/,/heute Blüte: Core 10 g auf 40 L · EC 1\.\d+–1\.\d+ µS/,
-  /Kein PK-Booster/,/42 mg\/L Calcium/,/Spülmischung: /,/letzten 60 Tage: .*Neemöl \(Sprühen\)/,/Fehlt: .*Klima bei Licht aus/,/Ertrag bisher Ø 80 g je Pflanze/,/anfällig für Mehltau/,/Run 1, geerntet .*Blüte Ø 60 Tage.*trocken 80 g/,/Kush: Milchig/,/Neem sprühen · Zelt A · alle 7 Tage · Hinweis der App: Nicht in die Blüten/])assert.match(tent.text,part);
+  /Kein PK-Booster/,/42 mg\/L Calcium/,/Spülmischung: /,/letzten 60 Tage: .*Neemöl \(Sprühen\)/,/Fehlt: .*Klima bei Licht aus/,/Ertrag bisher Ø 80 g je Pflanze/,/anfällig für Mehltau/,/Run 1, geerntet .*Blüte Ø 60 Tage.*trocken 80 g/,/Kush: Milchig/,/Neem sprühen · Neemöl · Zelt A · alle 7 Tage · Hinweis der App: Nicht in die Blüten/])assert.match(tent.text,part);
  assert.doesNotMatch(tent.text,/Belüftung montieren|In Domes|: 24 °C · 65 % RLF/);assert.match(all.text,/Belüftung montieren/);assert.match(all.text,/Den EC nur in kleinen Schritten[\s\S]*In Domes wird nur befeuchtet/);
  assert.deepEqual(tent.photos.map(photo=>photo.id).sort(),['frueher','neu4','neu5','trichome'].sort());assert.match(tent.text,/Zelt A, .* 21:05, Blüte Tag 20/);assert.match(tent.text,/Mikroskop, Kush · Milchig/);
  assert.match(dome.text,/1 von 2 Messungen außerhalb/);assert.match(dome.text,/86 % \(RLF zu hoch\)/);assert.match(dome.text,/Richtwerte der App: Licht: .* Luft: /);assert.match(dome.text,/Substrat und Lampe \(in der App nicht erfasst\)/);assert.match(dome.text,/In Domes wird nur befeuchtet/);
@@ -4390,7 +4391,7 @@ test('AI tips 1.0.82: taken over tips show in the tent, ratings and facts shape 
  await page.evaluate(()=>go({v:'env',id:'b'}));assert.equal(await page.locator('[data-ai-tent]').count(),0);await page.evaluate(()=>go({v:'env',id:'a'}));const tent=page.locator('[data-ai-tent]');assert.equal(await tent.getAttribute('open'),null,'Am Zelt eingeklappt');await tent.locator('summary').click();
  await tent.locator('[data-ai-rate=helped]').first().click();await page.waitForFunction(()=>all('aiNote').some(note=>note.rating==='helped'));assert.equal(await page.locator('[data-ai-tent] [aria-pressed=true]').count(),1);assert.notEqual(await tent.getAttribute('open'),null,'Bleibt nach der Bewertung offen');
  await tent.locator('[data-ai-rate=wrong]').last().click();await page.waitForFunction(()=>all('aiNote').some(note=>note.rating==='wrong'));assert.equal(await tent.locator('[data-ai-tip]').count(),2,'Was nicht passt, verschwindet');
- await page.evaluate(id=>toggleTask(id),task.id);await page.waitForFunction(id=>get(id).done,task.id);
+ await page.evaluate(id=>{toggleTask(id)},task.id);await answerDialog(page,'done');await page.waitForFunction(id=>get(id).done,task.id);
  const text=await pack();assert.match(text,/Geh danach „Frühere Auswertungen“ durch/);assert.match(text,/- Seit der letzten Auswertung: /);assert.match(text,/- \(\w{4}\) Zelt A: Nachts wird es feucht\./);assert.match(text,/Erst <b>spülen<\/b>, dann düngen\. · gilt bis [\d.]+ · hat geholfen/);assert.match(text,/Mehr Umluft unten\. · galt ab [\d. bis]+ · passt nicht/);assert.match(text,/Netz bereitlegen\. · gilt ab [\d. bis]+ · nicht bewertet/);assert.match(text,/Schritt · Zelt A: Runoff EC messen · erledigt am \d\d\.\d\d\.\d{4} · nicht bewertet/);
  assert.doesNotMatch(await pack('b'),/Nachts wird es feucht|Runoff EC messen|Umluft unten/,'Nur zum gewählten Zelt');
  const fact=(await records('aiNote')).find(note=>note.kind==='fact');await page.evaluate(sign=>{go({v:'ai'});openAiAnswer();const input=document.querySelector('[data-ai-text]');input.value='Gelernt | Zelt A | Nachts bis 65 %. | ersetzt '+sign;input.oninput()},fact.id.slice(-4));
@@ -4420,7 +4421,7 @@ test('AI evaluations 1.0.84: reminders and tips stay with their tent and evaluat
  for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.ai-page button')].filter(b=>b.offsetParent).every(b=>b.offsetHeight>=44)),width+' px')}
  await page.setViewportSize({width:390,height:844});
 
- await step('s-bbb2').locator('.ai-check').click();await page.waitForFunction(()=>get('s-bbb2').done);assert.equal((await state('s-bbb2')).doneAt,await day(0));
+ await step('s-bbb2').locator('.ai-check').click();await answerDialog(page,'done');await page.waitForFunction(()=>get('s-bbb2').done);assert.equal((await state('s-bbb2')).doneAt,await day(0));
  await page.locator('.toast button',{hasText:'Ergebnis notieren'}).click();await page.locator('.overlay [name=result]').fill('2.100, also\nzu hoch');await saveSheet(page);assert.match(await step('s-bbb2').innerText(),/Erledigt am[^]+Ergebnis: 2\.100/);
  await step('s-bbb2').locator('[data-ai-rate=helped]').click();await page.waitForFunction(()=>get('s-bbb2').rating==='helped');assert.equal(await step('s-bbb2').locator('.chip').count(),1,'Nur die gewählte Bewertung bleibt stehen');
  await step('s-ccc3').locator('.ai-text').click();assert.match(await page.locator('.overlay .ai-origin').innerText(),/Aus der KI-Auswertung vom/);await page.locator('[data-ai-drop]').click();await page.waitForFunction(()=>get('s-ccc3').skipped);assert.match(await step('s-ccc3').innerText(),/Verworfen am/);
@@ -4440,6 +4441,65 @@ test('AI evaluations 1.0.84: reminders and tips stay with their tent and evaluat
  const [moved,tip,added,today]=[await state('s-ccc3'),await state('t-eee5'),await page.evaluate(()=>all('task').find(task=>task.title==='Umluft prüfen')),await day(0)];
  assert.deepEqual([moved.title,moved.due,moved.ai,tip.from,tip.until,tip.source,added.envId,added.ai],['Tafeln nur unten tauschen',await day(3),today,today,await day(9),today,'b',today]);assert.match(await page.locator('[data-ai-next]').innerText(),/Letzte Auswertung am/);
  await page.evaluate(()=>go({v:'env',id:'b'}));assert.equal(await page.locator('[data-ai-tent] [data-ai-step]').count(),2);await page.evaluate(()=>go({v:'cal'}));assert.doesNotMatch(await page.locator('#app').innerText(),/undefined|NaN|null/);
+}));
+
+test('AI optimised 1.0.90: advice, warnings and waiting plants reach the PDF, empty tents do not crowd out photos',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),-n),log=(id,envId,n,x)=>({id,type:'log',envId,date:day(n)+'T10:00',acts:[],plantIds:[],photos:[],...x}),plant=(id,envId,phases)=>({id,type:'plant',name:id,envId,strain:'Kush',phases});
+  await putFormItems([{...get('a'),medium:'Coco',size:'120x120x200'},plant('blume','a',{flower:day(20)}),plant('jung','nursery',{veg:day(9)}),{id:'nursery',type:'env',kind:'nursery',name:'Anzucht'},{...get('plant'),envId:'nursery'},
+   {id:'nik',type:'pestp',name:'Nikotinsud',method:'Sprühen'},{id:'tafel',type:'pestp',name:'Gelbtafeln',method:'Aufhängen'},{id:'geplant',type:'task',title:'Abwehrmittel',envId:'a',due:day(-1),act:'pest',pestId:'nik',done:false},
+   log('muecken','a',2,{acts:['inspect'],plantIds:['blume'],finding:{result:'sure',pests:['fungusGnats'],level:'low'}}),log('milben','a',1,{acts:['inspect'],plantIds:['blume'],finding:{result:'suspect',pests:['spiderMites']}})]);
+ });
+ const pack=choice=>page.evaluate(choice=>aiPackage({envId:'a',days:30,photos:0,...choice}).lines.join('\n'),choice),tent=await pack({}),all=await pack({envId:''}),nursery=await pack({envId:'nursery'}),run=await pack({envId:'b',topic:'run',days:0});
+ assert.match(tent,/Bestätigt: Trauermücken.* · Rat der App: \S/);assert.match(tent,/Verdacht: Spinnmilben.* · Rat der App: erst bestimmen\. \S/);assert.match(tent,/- Nikotinsud.*Hinweis der App: \S/);assert.doesNotMatch(tent,/- Gelbtafeln.*Hinweis/);assert.match(tent,/Abwehrmittel · Nikotinsud · Zelt A/);
+ assert.match(tent,/Kush, Blüte Tag 21 von ca\. 60[^\n]*: blume/);assert.doesNotMatch(tent,/Alter 21 Tage/,'Ohne Datum vor der Blüte ist das Alter unbekannt');
+ assert.match(tent,/Höchstens etwa 350 Wörter/);assert.doesNotMatch(tent,/Zelte im Einzelnen|Schädlinge im selben Raum/);assert.match(all,/Höchstens etwa 600 Wörter/);assert.match(all,/Zelte im Einzelnen/);
+ assert.match(nursery,/Schädlinge im selben Raum: Zelt A \(bestätigt: Trauermücken; Verdacht: Spinnmilben\)/);
+ assert.match(run,/### Anzucht: Pflanzen für die nächsten Durchgänge\n- .*jung/);assert.doesNotMatch(tent,/für die nächsten Durchgänge/);
+ for(const text of [tent,all,nursery,run])assert.doesNotMatch(text,/undefined|null|NaN|\[object/);
+}));
+
+test('AI optimised 1.0.90: the app proposes tent and topic, an evaluation settles it and an own choice stays',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});const suggestions=()=>page.evaluate(()=>aiSuggestions().map(({env,topic,why})=>[env.id,topic,why])),change=items=>page.evaluate(items=>putFormItems(items),items),day=n=>page.evaluate(n=>addDays(ymd(),-n),n);
+ assert.deepEqual(await suggestions(),[],'Ohne Anlass kein Vorschlag');await page.evaluate(()=>go({v:'ai'}));assert.equal(await page.locator('.ai-next').count(),0);
+ const flower=async(id,envId,n)=>({id,type:'plant',name:id,envId,strain:'Kush',phases:{veg:await day(n+30),flower:await day(n)}});
+ await change([await flower('reif','a',50),{id:'leer',type:'env',kind:'grow',name:'Zelt <C>'},{id:'run:leer:1',type:'tentRun',sequence:1,envId:'leer',envName:'Zelt C',logId:'x',date:await day(6)+'T10:00',plantIds:[],harvestLogIds:[]},
+  {id:'befund',type:'log',envId:'b',date:await day(2)+'T10:00',acts:['inspect'],plantIds:['neu'],photos:[],finding:{result:'sure',pests:['thrips'],level:'low'}},{id:'neu',type:'plant',name:'neu',envId:'b',phases:{veg:await day(10)}}]);
+ const found=await suggestions();assert.deepEqual(found.map(([id,topic])=>[id,topic]),[['b','problem'],['a','harvest'],['leer','run']]);assert.match(found[0][2],/^Thripse bestätigt$/);assert.match(found[1][2],/^Blüteziel ca\. /);assert.match(found[2][2],/^Zelt leer, zuletzt geerntet am /);
+ await page.evaluate(()=>{navigator.canShare=()=>true;navigator.share=async()=>{};go({v:'ai'})});const rows=page.locator('[data-ai-suggest]');assert.equal(await rows.count(),3);assert.match(await rows.nth(2).innerText(),/Zelt <C>: Nächster Run/);
+ for(const width of [320,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(t=>setTheme(t),theme);assert.ok(await page.evaluate(width=>document.documentElement.scrollWidth<=width&&[...document.querySelectorAll('[data-ai-suggest]')].every(row=>row.offsetHeight>=44),width),width+' px')}
+ await page.setViewportSize({width:390,height:844});await rows.first().click();const topic=()=>page.locator('[data-ai-choice=topic].on').getAttribute('data-value'),why=page.locator('[data-ai-why]'),tent=page.locator('[data-ai-env]');
+ assert.deepEqual([await tent.inputValue(),await topic()],['b','problem']);assert.equal(await why.innerText(),'Passt gerade: Thripse bestätigt');
+ await tent.selectOption('a');assert.equal(await topic(),'harvest');await tent.selectOption('');assert.equal(await topic(),'overview');assert.equal(await why.innerText(),'');
+ await page.locator('[data-value=feeding]').click();await tent.selectOption('b');assert.equal(await topic(),'feeding','Die eigene Wahl bleibt');assert.equal(await why.innerText(),'');
+ await page.locator('[data-ai-share]:not([disabled])').click();await page.getByText('Schreib in Claude „Bitte auswerten“').waitFor();assert.match(await page.locator('[data-ai-take]').getAttribute('class'),/primary/);await page.locator('.overlay [data-x]').click();
+ const settled=async n=>change(['a','b','leer'].map((id,i)=>({id:'tipp'+i,type:'aiNote',kind:'tip',text:'x',envId:id,from:'2026-01-01',until:'2026-01-02',rating:null,created:'',source:n})));
+ await settled(await day(0));assert.deepEqual(await suggestions(),[],'Was die letzte Auswertung schon kannte, ist kein Anlass');
+ await settled(await day(7));assert.deepEqual((await suggestions()).map(([id,topic])=>[id,topic]),[['b','problem'],['a','harvest'],['leer','run']]);
+ await change([{...await page.evaluate(()=>get('befund')),date:await day(9)+'T10:00'}]);assert.deepEqual((await suggestions()).find(([id])=>id==='b'),['b','overview','Letzte Auswertung vor 7 Tagen']);
+}));
+
+test('AI optimised 1.0.90: ticking off opens the fitting form, the value reaches the next evaluation',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const task=(id,envId,title)=>({id,type:'task',title,envId,due:ymd(),repeat:0,act:null,done:false,created:'',ai:addDays(ymd(),-1)});
+  await putFormItems([{id:'dome',type:'env',kind:'dome',name:'Dome'},task('klima','a','Temperatur bei Licht aus messen'),task('runoff','a','Runoff EC messen'),task('lampe','a','Lampe 2 auf 60 % stellen'),task('lupe','a','Unterseiten auf Spinnmilben prüfen'),task('foto','a','Blätter fotografieren'),task('topf','a','Töpfe anheben'),task('pause','a','Bis Montag nicht düngen'),
+   task('dungdome','dome','Runoff EC messen'),task('lichtdry','dry','Lampe aus'),task('leer','b','Runoff EC messen'),task('ohne',null,'Temperatur messen'),{id:'eigen',type:'task',title:'Temperatur messen',envId:'a',due:ymd(),repeat:0,act:null,done:false,created:''}]);go({v:'ai'})});
+ const form=id=>page.evaluate(id=>aiForm(get(id))?.label||'',id),tick=id=>page.evaluate(id=>{toggleTask(id)},id),done=id=>page.waitForFunction(id=>get(id).done,id),state=id=>page.evaluate(id=>get(id),id);
+ assert.deepEqual(await Promise.all(['klima','runoff','lampe','lupe','foto','topf','pause','dungdome','lichtdry','leer','ohne'].map(form)),['Messwert eintragen','Düngen eintragen','Licht einstellen','Kontrolle eintragen','Fotos eintragen','','','','','','']);
+ await tick('topf');await done('topf');await tick('eigen');await done('eigen');assert.equal(await page.locator('.dlgbg').count(),0,'Eigene Erinnerungen haken direkt ab');
+ await tick('klima');await answerDialog(page,'""');assert.equal((await state('klima')).done,false);await tick('klima');await answerDialog(page,'form');await page.locator('.overlay [data-x]').click();await page.locator('.overlay').waitFor({state:'detached'});assert.equal((await state('klima')).done,false,'Abbrechen lässt sie offen');
+ await tick('klima');await answerDialog(page,'form');await page.locator('.overlay [name=t]').fill('17.8');await page.locator('.overlay [name=h]').fill('61');await page.locator('.overlay [data-s]').click();await done('klima');const saved=await state('klima');assert.equal(await page.evaluate(id=>get(id).env.temp,saved.logId),17.8);
+ const pack=()=>page.evaluate(()=>aiPackage({envId:'a',days:30,photos:0}).lines.join('\n'));assert.match(await pack(),/Temperatur bei Licht aus messen · erledigt am [\d.]+ · nicht bewertet · eingetragen: 17,8 °C · 61 % RLF/);
+ await page.evaluate(()=>{pestPanels.set('ai:a',true);go({v:'more'});go({v:'ai'})});const row=page.locator('[data-ai-step=klima]');assert.match(await row.innerText(),/Eingetragen: 17,8 °C · 61 % RLF/);assert.doesNotMatch(await row.innerText(),/\p{Extended_Pictographic}/u);
+ await tick('lupe');await answerDialog(page,'form');await page.locator('.overlay').waitFor();await page.locator('.overlay').getByText('Nichts gefunden').first().click();await saveSheet(page);await done('lupe');assert.equal(await page.evaluate(id=>get(id).acts.includes('inspect'),(await state('lupe')).logId),true);
+ await tick('runoff');await answerDialog(page,'done');await done('runoff');await page.evaluate(()=>putFormItems([{...get('runoff'),result:'2.100'}]));assert.match(await pack(),/Runoff EC messen · erledigt[^\n]*Ergebnis: 2\.100/);
+ await tick('runoff');await page.waitForFunction(()=>!get('runoff').done);assert.equal((await state('runoff')).result,'2.100','Der eigene Text geht nicht verloren');assert.doesNotMatch(await pack(),/Ergebnis: 2\.100/);assert.doesNotMatch(await page.locator('[data-ai-step=runoff]').innerText(),/2\.100/);
+}));
+
+test('AI optimised 1.0.90: a copied answer is filled in on opening, anything else in the clipboard is left alone',()=>isolated(async page=>{
+ const clip=text=>page.evaluate(text=>{window.reads=0;Object.defineProperty(navigator,'clipboard',{value:{readText:async()=>{reads++;if(text==null)throw new Error('abgelehnt');return text}},configurable:true})},text),input=page.locator('[data-ai-text]'),open=async()=>{await page.evaluate(()=>{openAiAnswer()});await page.waitForFunction(()=>reads===1);await page.waitForTimeout(50)},close=async()=>{await page.locator('.overlay [data-x]').click();await page.locator('.overlay').waitFor({state:'detached'})};
+ await clip('Mein Passwort');await open();assert.equal(await input.inputValue(),'');assert.equal(await page.locator('[data-ai-found]').innerText(),'');await close();
+ await clip(null);await open();assert.equal(await input.inputValue(),'');assert.equal(await page.locator('.toast.show').count(),0);await close();
+ await clip('Gelernt | Zelt A | Nachts wird es feucht.');await open();assert.equal(await page.locator('[data-ai-entry]').count(),1);assert.equal(await page.evaluate(()=>all('aiNote').length),0,'Gespeichert wird erst mit Sichern');await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>all('aiNote').length===1);
 }));
 
 test('Review 1.0.85: units follow the quantity, renamed purchases keep one price list, a repeated answer adds nothing',()=>isolated(async page=>{

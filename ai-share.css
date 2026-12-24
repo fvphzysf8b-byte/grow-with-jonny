@@ -5,6 +5,7 @@
 .ai-share .chip[hidden] {display:none}
 .ai-share > .field {display:block}
 .overlay .ai-share > * + .field {margin-top:16px}
+[data-ai-why]:empty {display:none}
 .ai-steps {margin:18px 0 0;padding-left:22px;font-size:16px;line-height:1.5}
 .ai-steps li + li {margin-top:6px}
 .ai-share p.muted {margin:12px 0 0;line-height:1.45}
@@ -31,6 +32,13 @@
 
 .ai-page > .btn.block {min-height:48px;margin-top:10px}
 .ai-page [data-ai-next] {margin:12px 0 0;line-height:1.45}
+.ai-next {padding-block:2px}
+.ai-next button {display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 0;line-height:1.4;text-align:left}
+.ai-next button + button {border-top:1px solid var(--line)}
+.ai-next button::after {content:'›';flex:none;margin-left:auto;font-size:20px;color:var(--muted)}
+.ai-next button > span {min-width:0;overflow-wrap:anywhere}
+.ai-next .ui-symbol {flex:none}
+.ai-next .small {display:block;margin-top:2px}
 .ai-page > .ai-fold,.ai-tent {margin-top:10px;padding-block:2px}
 .ai-page > .ai-fold[open],.ai-tent[open] {padding-bottom:12px}
 .ai-fold > summary > span {min-width:0;overflow-wrap:anywhere}
