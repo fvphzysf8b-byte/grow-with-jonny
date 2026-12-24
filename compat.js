@@ -92,6 +92,8 @@ function releasesAtWork(env, date, ignoreId) {
 }
 
 const nematodesAtWork = env => releasesAtWork(env, ymd()).some(({species}) => isNematode(species));
+/* First day on which the last nematodes are inside the larvae. Until then runoff washes them out. Empty if there are none. */
+const nematodesInsideFrom = env => releasesAtWork(env, ymd()).filter(({species, day}) => isNematode(species) && !insideLarvae(species, day, ymd())).map(({day}) => addDays(day, NEMATODE_DAYS))[0] || '';
 
 /* Days on which a reminder is due from today on, up to a last day. Overdue work counts as today. */
 function dueDays(task, last) {

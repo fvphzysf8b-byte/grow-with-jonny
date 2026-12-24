@@ -1,6 +1,6 @@
 # Kombinationen, Abstände und Resistenz
 
-Stand 24.12.2026, eingeführt mit Version 1.0.75, mit 1.0.86 gegen Quellen und die eigenen Zelte geprüft. Daten und Texte stehen in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`, `SOIL_PESTS`, `RESISTANCE_TIPS`, `COMBINE_TIPS`), die Prüfung in `compat.js`. Es sind Richtwerte aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es kaum Versuche. Das Etikett des Mittels geht vor.
+Stand 24.12.2026, eingeführt mit Version 1.0.75, mit 1.0.88 gegen Quellen und die eigenen Zelte geprüft. Daten und Texte stehen in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`, `SOIL_PESTS`, `RESISTANCE_TIPS`, `COMBINE_TIPS`), die Prüfung in `compat.js`. Es sind Richtwerte aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es kaum Versuche. Das Etikett des Mittels geht vor.
 
 ## Was geprüft wird
 
@@ -117,6 +117,7 @@ Die App erkennt den Wirkstoff am Namen. Gelingt das nicht, lässt er sich am Mit
 - 7 Tage bei Neemöl und Azadirachtin für cucumeris, Florfliege und Orius. Das Etikett nennt cucumeris und Florfliegenlarven als geschädigt, aber keinen Abstand.
 - 2 Wochen ohne gegossenes Neem vor der Ernte (`uptake`). In einem Versuch mit Bohnen war Azadirachtin 14 Tage nach dem Gießen in den Blättern nicht mehr nachweisbar. Für Cannabis gibt es keine Werte und in Deutschland keine amtliche Wartezeit.
 - „Erst spülen“ vor Nematoden. Belegt ist, dass starkes Gießen sie ausschwemmt. Wie stark das in Coco geschieht und wie sie einen Drain-EC um 4.000 bis 5.000 µS/cm vertragen, ist nicht untersucht.
+- In den ersten 3 Tagen nach dem Einsatz nur wenig ablaufen lassen, danach wieder 15 bis 20 %. Die Dauer ist abgeleitet: Dann stecken die Nematoden in den Larven (`NEMATODE_DAYS`). Länger ohne Ablauf würde in Coco den EC steigen lassen.
 - Gegossene Mittel treffen Nützlinge auf den Blättern kaum. Ausnahme ist Nikotin, weil es stark verdampft und in die Pflanze aufgenommen wird.
 - Ein Einsatz gilt als verloren, wenn danach alle Pflanzen des Zelts mit einem Mittel ab Stufe 3 behandelt wurden. Seife, Öl und Kaliumhydrogencarbonat zählen nicht dazu, weil sie nur nasse Tiere treffen.
 - 60 Tage Rückblick und höchstens zwei Behandlungen hintereinander bei der Resistenz. Die Quellen nennen „höchstens zweimal“ und einen Wechsel nach zwei bis drei Wochen, keinen Zeitraum für den Rückblick.
