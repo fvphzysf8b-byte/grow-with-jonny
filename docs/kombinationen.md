@@ -1,6 +1,6 @@
 # Kombinationen, Abstände und Resistenz
 
-Stand 24.12.2026, eingeführt mit Version 1.0.75, mit 1.0.88 gegen Quellen und die eigenen Zelte geprüft. Daten und Texte stehen in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`, `SOIL_PESTS`, `RESISTANCE_TIPS`, `COMBINE_TIPS`), die Prüfung in `compat.js`. Es sind Richtwerte aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es kaum Versuche. Das Etikett des Mittels geht vor.
+Stand 24.12.2026, eingeführt mit Version 1.0.75, mit 1.0.91 gegen Quellen und die eigenen Zelte geprüft. Daten und Texte stehen in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`, `SOIL_PESTS`, `RESISTANCE_TIPS`, `COMBINE_TIPS`), die Prüfung in `compat.js`. Es sind Richtwerte aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es kaum Versuche. Das Etikett des Mittels geht vor.
 
 ## Was geprüft wird
 

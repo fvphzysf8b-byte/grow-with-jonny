@@ -393,7 +393,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Resistenz: Dieselbe Wirkung ist zweimal hintereinander in Ordnung, beim dritten Mal rät die App zum Wechsel. Klebetafeln und Purolyte zählen nicht als Wechsel.
 - Am Zelt und in Heute steht nur die wichtigste Warnung einer Erinnerung in einer Zeile. Alles Weitere steht auf der Seite „Kombinationen prüfen“ (Pflanzenschutz, Wissen und am Zelt unter „Nützlinge & Vorbeugen“). Ein leeres Zelt zeigt dort nur Tipps zum Reinigen.
 - Gespeicherte Einträge zeigen erst nach einer Änderung einen Hinweis.
-- Nutzerwunsch (23.12.2026): „Prüfe kritisch recherchiere genau im persönlichen growumgebung“. Seit 1.0.88 sind alle Werte gegen Quellen und die eigenen Zelte geprüft. Wo zwei Quellen abweichen, gilt der vorsichtigere Wert, und beide stehen in der Doku.
+- Nutzerwunsch (23.12.2026): „Prüfe kritisch recherchiere genau im persönlichen growumgebung“. Seit 1.0.91 sind alle Werte gegen Quellen und die eigenen Zelte geprüft. Wo zwei Quellen abweichen, gilt der vorsichtigere Wert, und beide stehen in der Doku.
 - Nikotin steht überall zuerst mit „Sehr giftig, nicht verwenden“, auch beim Vergleichen. Tipps zur Anwendung („nur unten gezielt behandeln“, Resistenz, Rhythmus) entfallen dort, es bleiben Konflikte und was stattdessen hilft. Es bleibt auswählbar, gesperrt wird nichts.
 - „Hilft kaum gegen …“ (`reachWarning`, `SOIL_PESTS`) erscheint nur bei bestätigtem Befund, wenn alle Schädlinge im Substrat leben. Nematoden erst nach dem Spülen, in den ersten 3 Tagen nur wenig ablaufen lassen, schädliche Mittel frühestens 3 Tage danach, Nematoden frühestens 2 Wochen nach dem Mittel.
 - Neemöl und Azadirachtin sind zwei Mittel. Beide in den letzten 2 Wochen vor dem Blüteziel nicht mehr gießen (`uptake`, eigene Vorsicht). Schwefel und Öl: 30 Tage Abstand.
@@ -452,8 +452,20 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Erkennt die App das Zelt einer Zeile nicht, wählt es der Nutzer im Fenster „Übernehmen“. Nichts raten.
 - Dieselbe Antwort zweimal übernehmen ändert nichts: Bereits Übernommenes ist gesperrt, auch wenn es heute schon erledigt wurde. Ersetzt Claude einen Schritt, gehört ein altes Ergebnis nicht mehr dazu.
 - Nach dem Teilen hebt die Seite „Antwort übernehmen“ zwei Tage lang hervor (`gwj.aiShared`, nur auf dem Gerät).
+- Nutzerwunsch (24.12.2026): „K.i Modus optimieren“. Seit 1.0.90 schlägt die Seite unter „Lohnt sich gerade“ höchstens drei Auswertungen vor (`aiSuggestions`): Problem (Drain-EC zu hoch oder neuer Befund), Ernte (Blüteziel in höchstens 14 Tagen), Nächster Run (Zelt leer nach der Ernte), sonst die letzte Auswertung vor mindestens 7 Tagen. Berechnet, nie gespeichert, nicht in Heute. Was die letzte Auswertung des Zelts schon kannte, ist kein Anlass mehr. Im Fenster ist das passende Thema vorgewählt, eine eigene Wahl bleibt.
+- Beim Abhaken einer Erinnerung von Claude bietet die App das passende Formular an (`AI_FORMS`, am Wortlaut erkannt), „Nur abhaken“ bleibt möglich. Der eingetragene Wert steht an der Erinnerung und im nächsten PDF. Eigene Erinnerungen haken wie bisher direkt ab.
+- Ein notiertes Ergebnis bleibt beim Wieder-Öffnen gespeichert, gilt aber erst nach dem nächsten Abhaken wieder (weder am Zelt noch im PDF).
+- „Antwort übernehmen“ liest beim Öffnen einmal die Zwischenablage und füllt sie nur ein, wenn Zeilen für die App darin stehen. Gespeichert wird weiter erst mit „Sichern“.
+- Im PDF stehen der Rat der App zu offenen Befunden, Warnungen zu eingetragenen Mitteln, Schädlinge in den anderen Zelten und beim Thema „Nächster Run“ die Pflanzen aus Anzucht und Dome. Zelte ohne Pflanzen bekommen nur übrige Fotoplätze. Die Antwort ist auf etwa 350 Wörter (ein Zelt) oder 600 Wörter begrenzt.
 - Geänderte Zeilenformate immer in `AI_LINES`, `aiReadAnswer` und `aiTask` gemeinsam anpassen. Alte Schreibweisen weiter annehmen.
 
 ## Mikroskopie bei Curing und im Archiv (23.12.2026)
 - Nutzerwunsch: Die Trichom-Aufnahmen stehen auch auf „Curing-Chargen“ und im Archiv, je Sorte zusammengefasst (`microscopyByStrain` in `microscopy.js`). Ein gemeinsames Sortenbild erscheint dort nur einmal, auch wenn es an mehreren Pflanzen hängt.
 - Beide Stellen zeigen nur an. Hinzufügen, Vergleichen und Löschen bleiben an der Pflanze und am Zelt. Im Archiv zählen auch Bilder mit, die nur noch in der Abschlussdokumentation liegen.
+
+## Fehlersuche (24.12.2026)
+- Der Topf einer Pflanze folgt dem neuesten Umtopfen. Alte Umtopf-Einträge ergänzen oder nachtragen ändert ihn nicht.
+- Beim Bearbeiten eines alten Dünge-Eintrags bleiben Zusätze stehen, deren Zusatzplan dem Zelt nicht mehr zugeordnet ist.
+- Zusatzpläne ruhen in Zelten ohne wachsende Pflanzen (leer oder nur Trocknung) und erscheinen dann nicht als fällig.
+- „Auf 12/12 stellen“ verschiebt auch „Licht aus“ auf zwölf Stunden nach „Licht an“, wenn beide Uhrzeiten eingetragen sind. Die Rückfrage nennt die neuen Zeiten.
+- Eine neue App-Version lädt nie während Export oder Import neu.
