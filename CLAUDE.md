@@ -446,6 +446,11 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Erkennt die App das Zelt einer Zeile nicht, wählt es der Nutzer im Fenster „Übernehmen“. Nichts raten.
 - Dieselbe Antwort zweimal übernehmen ändert nichts: Bereits Übernommenes ist gesperrt, auch wenn es heute schon erledigt wurde. Ersetzt Claude einen Schritt, gehört ein altes Ergebnis nicht mehr dazu.
 - Nach dem Teilen hebt die Seite „Antwort übernehmen“ zwei Tage lang hervor (`gwj.aiShared`, nur auf dem Gerät).
+- Nutzerwunsch (24.12.2026): „K.i Modus optimieren“. Seit 1.0.90 schlägt die Seite unter „Lohnt sich gerade“ höchstens drei Auswertungen vor (`aiSuggestions`): Problem (Drain-EC zu hoch oder neuer Befund), Ernte (Blüteziel in höchstens 14 Tagen), Nächster Run (Zelt leer nach der Ernte), sonst die letzte Auswertung vor mindestens 7 Tagen. Berechnet, nie gespeichert, nicht in Heute. Was die letzte Auswertung des Zelts schon kannte, ist kein Anlass mehr. Im Fenster ist das passende Thema vorgewählt, eine eigene Wahl bleibt.
+- Beim Abhaken einer Erinnerung von Claude bietet die App das passende Formular an (`AI_FORMS`, am Wortlaut erkannt), „Nur abhaken“ bleibt möglich. Der eingetragene Wert steht an der Erinnerung und im nächsten PDF. Eigene Erinnerungen haken wie bisher direkt ab.
+- Ein notiertes Ergebnis bleibt beim Wieder-Öffnen gespeichert, gilt aber erst nach dem nächsten Abhaken wieder (weder am Zelt noch im PDF).
+- „Antwort übernehmen“ liest beim Öffnen einmal die Zwischenablage und füllt sie nur ein, wenn Zeilen für die App darin stehen. Gespeichert wird weiter erst mit „Sichern“.
+- Im PDF stehen der Rat der App zu offenen Befunden, Warnungen zu eingetragenen Mitteln, Schädlinge in den anderen Zelten und beim Thema „Nächster Run“ die Pflanzen aus Anzucht und Dome. Zelte ohne Pflanzen bekommen nur übrige Fotoplätze. Die Antwort ist auf etwa 350 Wörter (ein Zelt) oder 600 Wörter begrenzt.
 - Geänderte Zeilenformate immer in `AI_LINES`, `aiReadAnswer` und `aiTask` gemeinsam anpassen. Alte Schreibweisen weiter annehmen.
 
 ## Mikroskopie bei Curing und im Archiv (23.12.2026)

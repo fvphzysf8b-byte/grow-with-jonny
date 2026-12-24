@@ -14,6 +14,7 @@ const AI_KINDS = {erinnerung: 'task', tipp: 'tip', gelernt: 'fact'};
 const AI_WORD = /^(Erinnerung|Tipp|Gelernt)(\s*\d+)?:?$/i;
 const AI_RATINGS = {helped: 'hat geholfen', wrong: 'passt nicht'};
 const AI_TIP_DAYS = 14, AI_HISTORY_DAYS = 90;
+const AI_HARVEST_DAYS = 14, AI_AGAIN_DAYS = 7, AI_EMPTY_DAYS = 45;
 
 const aiNotes = kind => all('aiNote').filter(note => note.kind === kind);
 const aiFacts = () => aiNotes('fact').sort((a, b) => (a.created || '').localeCompare(b.created || ''));
@@ -39,6 +40,28 @@ function aiEvaluations(belongs) {
   }));
 }
 
+/* ---------- What is worth evaluating now ---------- */
+
+/* The app only proposes tent and topic, calculated each time and never stored.
+   Whatever the last evaluation of this tent already knew is no reason any more. */
+function aiSuggestion(env) {
+  const today = ymd(), last = aiEvaluations(record => record.envId === env.id)[0]?.day || '', fresh = date => date.slice(0, 10) > last;
+  if (env.kind === 'dry') return null;
+  if (!plantsIn(env.id).length) {
+    const run = isDomeEnv(env) || isNurseryEnv(env) ? null : allHarvestRuns().filter(({envId, date}) => envId === env.id && date).sort(byDate)[0];
+    return run && fresh(run.date) && run.date.slice(0, 10) >= addDays(today, -AI_EMPTY_DAYS) ? {topic: 'run', why: `Zelt leer, zuletzt geerntet am ${fmtShort(run.date)}`} : null;
+  }
+  const drain = needsFlush(env) ? drainState(env) : null, sure = aiPests(env, true), suspected = aiPests(env, false), harvest = expectedHarvest(env);
+  if (drain && fresh(drain.log.date) || openFindings(env).some(({date}) => fresh(date)))
+    return {topic: 'problem', why: [drain && `Drain-EC ${ecText(drain.ec)}`, sure.length && aiNames(sure) + ' bestätigt', suspected.length && 'Verdacht auf ' + aiNames(suspected)].filter(Boolean).join(', ')};
+  if (last > addDays(today, -AI_AGAIN_DAYS)) return null;
+  if (harvest && harvest <= addDays(today, AI_HARVEST_DAYS)) return {topic: 'harvest', why: harvest <= today ? 'Blüteziel erreicht' : `Blüteziel ca. ${fmtFlowerTarget(harvest)}`};
+  return last ? {topic: 'overview', why: `Letzte Auswertung ${roomDaysAgo(dayDiff(last, today))}`} : null;
+}
+const AI_URGENCY = ['problem', 'harvest', 'run', 'overview'];
+const aiSuggestions = () => withViewCache(() => envs().map(env => ({env, ...aiSuggestion(env)})).filter(({topic}) => topic)
+  .sort((a, b) => AI_URGENCY.indexOf(a.topic) - AI_URGENCY.indexOf(b.topic)).slice(0, 3));
+
 /* ---------- For the next evaluation ---------- */
 
 /* Short sign with which Claude can replace a line. Reminders the user turned into an action or a series are left alone. */
@@ -52,9 +75,12 @@ const aiSignText = (kind, record) => aiReplaceable[kind]().includes(record) ? ` 
 const aiConcerns = (record, envId) => !envId || !get(record.envId) || record.envId === envId;
 const aiLearnedLines = envId => aiFacts().filter(note => aiConcerns(note, envId)).map(note => `- (${aiSign(note)}) ${aiTentName(note)}: ${aiLine(note.text)}`);
 
+/* What was entered when the reminder was ticked off */
+const aiEntered = step => step.done && get(step.logId) ? aiLogText(get(step.logId)).replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '') : '';
+
 function aiStepText(step) {
   const state = step.skipped ? 'verworfen am ' + aiDate(aiDoneDay(step)) : step.done ? 'erledigt am ' + aiDate(aiDoneDay(step)) : !step.due ? 'offen, ohne Datum' : step.due < ymd() ? 'überfällig seit ' + aiDate(step.due) : 'offen, fällig am ' + aiDate(step.due);
-  return `- Schritt${aiSignText('task', step)} · ${aiTentName(step)}: ${[aiLine(step.title), state, step.repeat && `alle ${step.repeat} Tage`, step.done && (AI_RATINGS[step.rating] || 'nicht bewertet'), step.result && 'Ergebnis: ' + aiLine(step.result)].filter(Boolean).join(' · ')}${step.done ? '' : aiTaskHints(step)}`;
+  return `- Schritt${aiSignText('task', step)} · ${aiTentName(step)}: ${[aiLine(step.title), state, step.repeat && `alle ${step.repeat} Tage`, step.done && (AI_RATINGS[step.rating] || 'nicht bewertet'), aiEntered(step) && 'eingetragen: ' + aiEntered(step), step.done && step.result && 'Ergebnis: ' + aiLine(step.result)].filter(Boolean).join(' · ')}${step.done ? '' : aiTaskHints(step)}`;
 }
 function aiTipText(tip) {
   const period = {now: 'gilt bis ' + aiDate(tip.until), coming: `gilt ab ${aiDate(tip.from)} bis ${aiDate(tip.until)}`, past: `galt ab ${aiDate(tip.from)} bis ${aiDate(tip.until)}`}[aiTipState(tip)];
@@ -160,17 +186,22 @@ function openAiAnswer(parent = null) {
     left[target.checked ? 'delete' : 'add'](entries[Number(target.value)].line);
     save.disabled = !chosen().length;
   };
+  const paste = async () => {
+    const text = await navigator.clipboard.readText();
+    if (!text.trim()) throw new Error('Zwischenablage leer');
+    return text;
+  };
   $('[data-ai-paste]', sheet).onclick = async () => {
     try {
-      const text = await navigator.clipboard.readText();
-      if (!text.trim()) throw new Error('Zwischenablage leer');
-      input.value = text;
+      input.value = await paste();
       draw();
     } catch (error) {
       input.focus();
       toast('Bitte lange ins Textfeld tippen und „Einsetzen“ wählen');
     }
   };
+  /* The tap that opened the sheet may read the clipboard. Only an answer is taken over, anything else stays unnoticed. */
+  paste().then(text => { if (sheet.isConnected && !input.value && aiReadAnswer(text).length) { input.value = text; draw(); } }).catch(() => {});
   save.onclick = saveAction(sheet, async () => {
     const picked = chosen(), today = ymd(), created = new Date().toISOString();
     await putFormItems(picked.map(({kind, text, envId, due, from, until, old}) => {
@@ -187,6 +218,35 @@ function openAiAnswer(parent = null) {
     toast(AI_GROUPS.map(([kind, many, one]) => [picked.filter(entry => entry.kind === kind).length, one, kind === 'fact' ? 'Erkenntnisse' : many]).filter(([count]) => count).map(([count, one, many]) => aiCount(count, one, many)).join(', ') + ' übernommen');
   });
   return sheet;
+}
+
+/* ---------- Ticking off ---------- */
+
+/* The words of a reminder tell which form belongs to it, the first match counts: "Temperatur bei Licht aus messen" is about the climate.
+   A tent only gets the forms it has elsewhere too, so no feeding in a dome. */
+const aiGrows = env => env.kind !== 'dry' && !isDomeEnv(env);
+const aiPlanted = env => aiGrows(env) && growingPlants(env.id).length;
+const AI_FORMS = [
+  {label: 'Fotos eintragen', fits: title => /foto|nahaufnahme/i.test(title), open: ({envId}, onSave) => editLog({envId, acts: ['photo'], onSave})},
+  {label: 'Düngen eintragen', tent: aiPlanted, fits: title => /spül|runoff|drain|düng|\bgabe\b/i.test(title), open: ({envId}, onSave) => editLog({...needsFlush(get(envId)) ? flushEntry(envId) : {envId, acts: ['feed']}, onSave})},
+  {label: 'Messwert eintragen', fits: title => /temperatur|luftfeucht|klima|\brlf\b/i.test(title) && /mess|ables|prüf|notier/i.test(title), open: ({envId}, onSave) => quickClimate(envId, onSave)},
+  {label: 'Licht einstellen', tent: aiGrows, fits: title => /lampe|\bled\b|dimm|licht.*%/i.test(title), open: ({envId}, onSave) => editLighting(envId, onSave)},
+  {label: 'Kontrolle eintragen', tent: aiPlanted, fits: title => /kontrolle\b|schädling|\blupe|blattunterseite|(milben|läuse|mücken|thripse).*(prüf|kontroll|such)/i.test(title), open: step => editInspection({envId: step.envId}, step)},
+];
+function aiForm(step) {
+  const env = get(step.envId), title = step.title || '';
+  return env && !/\b(nicht|kein\w*)\b/i.test(title) && AI_FORMS.find(({fits, tent = () => true}) => fits(title) && tent(env));
+}
+
+/* Values that are entered reach the diary and the next evaluation. Nothing is booked by itself. */
+async function tickAiStep(step, onSave) {
+  const form = aiForm(step);
+  if (!form) return completeTask(step);
+  const choice = await dialog(`<p data-user-text><b>${esc(step.title)}</b></p><p class="muted small">Was du einträgst, kennt Claude bei der nächsten Auswertung.</p>
+    <button class="btn primary" data-k="form">${form.label}</button><button class="btn" data-k="done">Nur abhaken</button><button class="btn" data-k="">Abbrechen</button>`);
+  const current = get(step.id);
+  if (!choice || !current || current.done) return;
+  return choice === 'form' ? form.open(current, onSave) : completeTask(current);
 }
 
 /* ---------- Ratings and results ---------- */
@@ -269,7 +329,7 @@ function aiRatingHTML(record, extra = '') {
 function aiStepHTML(step) {
   const late = !step.done && step.due && step.due < ymd(), when = step.skipped ? 'Verworfen am ' + fmtDay(aiDoneDay(step)) : step.done ? 'Erledigt am ' + fmtDay(aiDoneDay(step)) : dueLabel(step);
   return `<div class="ai-item ${step.done ? 'over' : ''}" data-ai-step="${esc(step.id)}"><div class="ai-step"><button type="button" class="ai-check" onclick="${invCall('toggleTask', step.id)}" aria-pressed="${!!step.done}" aria-label="${esc((step.done ? 'Wieder öffnen: ' : 'Erledigt: ') + step.title)}"><span class="chk ${step.done ? 'on' : ''}">${step.skipped ? '–' : step.done ? '✓' : ''}</span></button>
-    <button type="button" class="ai-text" onclick="${esc(`editTask(get(${JSON.stringify(step.id)}))`)}">${taskTitleHTML(step)}<span class="small ${late ? 'ai-hint' : 'muted'}">${when}${step.done ? '' : taskWarningHTML(step)}</span>${step.result ? `<span class="small" data-user-text>Ergebnis: ${esc(step.result)}</span>` : ''}</button></div>
+    <button type="button" class="ai-text" onclick="${esc(`editTask(get(${JSON.stringify(step.id)}))`)}">${taskTitleHTML(step)}<span class="small ${late ? 'ai-hint' : 'muted'}">${when}${step.done ? '' : taskWarningHTML(step)}</span>${aiEntered(step) ? `<span class="small" data-user-text>Eingetragen: ${esc(aiEntered(step))}</span>` : ''}${step.done && step.result ? `<span class="small" data-user-text>Ergebnis: ${esc(step.result)}</span>` : ''}</button></div>
     ${step.done && !step.skipped ? aiRatingHTML(step, step.result ? '' : `<button type="button" class="chip" data-ai-note onclick="${invCall('noteAiStep', step.id)}">+ Ergebnis</button>`) : ''}</div>`;
 }
 
@@ -289,6 +349,8 @@ function aiTentTips(env) {
   return evaluations.length ? `<details class="card ai-fold ai-tent" data-ai-tent ${foldState(env.id + ':ai', false)}><summary>${picsartIcon('inspect', '🔍')}<span>Von Claude <span class="muted small">${aiSummary(evaluations.flatMap(({records}) => records))}</span></span></summary>${evaluations.map(aiEvaluationHTML).join('')}</details>` : '';
 }
 
+const aiTentIcon = env => picsartIcon(env.kind === 'dry' ? 'dryingTent' : isCuttingDome(env) ? 'seedling' : isDomeEnv(env) ? 'germination' : 'tent', envIcon(env));
+
 /* The newest evaluation and everything with something open stay in view, the rest folds away */
 function aiTentCard({id, name, icon, evaluations, facts}, open) {
   const past = evaluations.filter(({active}, index) => index && !active), shown = evaluations.filter(evaluation => !past.includes(evaluation));
@@ -297,19 +359,23 @@ function aiTentCard({id, name, icon, evaluations, facts}, open) {
     ${past.length ? `<details class="ai-fold" data-ai-past ${foldState(`ai:${id}:past`, false)}><summary><span>Frühere Auswertungen <span class="muted small">${past.length}</span></span></summary>${past.map(aiEvaluationHTML).join('')}</details>` : ''}</details>`;
 }
 
+/* A tap opens the sheet with this tent and topic. The user decides there and shares. */
+const aiSuggestionHTML = ({env, topic, why}) => `<button type="button" data-ai-suggest="${esc(env.id)}" onclick="${invCall('openAiShare', env.id, topic)}">${aiTentIcon(env)}<span data-user-text><b>${esc(env.name)}: ${aiTopic(topic).label}</b><span class="muted small">${esc(why)}</span></span></button>`;
+
 /* Shared in the last two days, but the answer has not been taken over yet */
 const aiWaiting = () => { const at = ls.get('gwj.aiShared') || ''; return at.slice(0, 10) >= addDays(ymd(), -1) ? at : ''; };
 
 function vAi() {
-  const groups = [...envs().map(env => ({id: env.id, name: env.name, icon: picsartIcon(env.kind === 'dry' ? 'dryingTent' : isCuttingDome(env) ? 'seedling' : isDomeEnv(env) ? 'germination' : 'tent', envIcon(env))})), {id: '', name: 'Allgemein', icon: picsartIcon('note', '📝')}].map(group => {
+  const groups = [...envs().map(env => ({id: env.id, name: env.name, icon: aiTentIcon(env)})), {id: '', name: 'Allgemein', icon: picsartIcon('note', '📝')}].map(group => {
     const belongs = record => (get(record.envId)?.id || '') === group.id;
     return {...group, evaluations: aiEvaluations(belongs), facts: aiFacts().filter(belongs)};
   }).filter(({evaluations, facts}) => evaluations.length || facts.length);
-  const waiting = aiWaiting(), last = groups.flatMap(({evaluations}) => evaluations.map(({day}) => day)).sort().pop();
+  const waiting = aiWaiting(), suggestions = aiSuggestions(), last = groups.flatMap(({evaluations}) => evaluations.map(({day}) => day)).sort().pop();
   return head('KI-Auswertung') + `<div class="wrap ai-page">
     <button class="btn ${waiting ? '' : 'primary'} block" data-ai-start onclick="openAiShare()">Auswertung starten</button>
     <button class="btn ${waiting ? 'primary' : ''} block" data-ai-answer onclick="openAiAnswer()">Antwort übernehmen</button>
     ${waiting || last ? `<p class="muted small" data-ai-next>${waiting ? `PDF erstellt am ${fmtDay(waiting)} um ${waiting.slice(11, 16)} Uhr. Es fehlt noch die Antwort von Claude.` : 'Letzte Auswertung am ' + fmtDay(last)}</p>` : ''}
+    ${suggestions.length ? `<div class="h2">Lohnt sich gerade</div><div class="card ai-next">${suggestions.map(aiSuggestionHTML).join('')}</div>` : ''}
     <div class="h2">Nach Zelt</div>${groups.length ? groups.map(group => aiTentCard(group, groups.length === 1)).join('') : '<div class="card"><p class="muted small">Noch nichts übernommen. Starte eine Auswertung und übernimm danach die Antwort. Dann stehen hier je Zelt die Erinnerungen und Tipps. Was du abhakst und bewertest, fließt in die nächste Auswertung ein.</p></div>'}
     <button class="btn block" data-ai-add onclick="editAiNote()">+ Etwas über deinen Grow ergänzen</button></div>`;
 }

@@ -7,13 +7,15 @@ const AI_PHOTOS = [[12, '12'], [6, '6'], [0, 'Keine']];
 const AI_PHOTO_EDGE = 1568;
 const AI_RUNS = 6;
 
+/* Only for several tents, for a single one it would repeat the rest of the answer */
+const AI_EACH = 'Zelte im Einzelnen: Klima, Licht, Düngung und was die Fotos zeigen, soweit vorhanden.';
 const AI_NOW = 'Jetzt tun: höchstens fünf Schritte, der dringendste zuerst, jeweils mit Zelt, Tag und Begründung.';
 /* What the evaluation is about. Each topic has its own questions, outline and period. fits: only where the tents have data for it. */
 const AI_TOPICS = [
   {key: 'overview', label: 'Überblick', days: 30, fits: () => true, ask: 'Es geht um den Stand aller gezeigten Zelte und um Tipps für die nächsten Wochen.', outline: [
     'Kurzfazit: zwei bis vier Sätze zum Zustand insgesamt, auch was gut läuft und so bleiben soll.', AI_NOW,
     'Probleme: woran man sie erkennt, wahrscheinliche Ursache, wie sicher du bist, was hilft.',
-    'Zelte im Einzelnen: Klima, Licht, Düngung und was die Fotos zeigen, soweit vorhanden.',
+    AI_EACH,
     'Die nächsten zwei bis drei Wochen: je Zelt, was ansteht und worauf es bei dieser Sorte und Phase ankommt.',
     'Beobachten: was in den nächsten Tagen gemessen oder fotografiert werden sollte.']},
   {key: 'problem', label: 'Problem klären', days: 30, fits: () => true, ask: 'Es geht um ein Problem an den Pflanzen und seine Ursache. Geh von den neuesten Fotos, offenen Befunden und auffälligen Messwerten aus.', outline: [
@@ -34,7 +36,7 @@ const AI_TOPICS = [
     'Bis zur Ernte: Düngung und Klima, und was jetzt besser unterbleibt.',
     'Ernte und Trocknung: was vorher fertig sein muss und worauf es beim Trocknen ankommt.', AI_NOW,
     'Beobachten: wann und an welcher Stelle die nächsten Aufnahmen helfen.']},
-  {key: 'run', label: 'Nächster Run', days: 0, fits: env => env.kind !== 'dry' && !isDomeEnv(env) && !isNurseryEnv(env), ask: 'Es geht um den nächsten Durchgang. Leite aus den bisherigen Durchgängen und dem laufenden Stand ab, was bleibt und was sich ändert.', outline: [
+  {key: 'run', label: 'Nächster Run', days: 0, fits: env => env.kind !== 'dry' && !isDomeEnv(env) && !isNurseryEnv(env), ask: 'Es geht um den nächsten Durchgang. Leite aus den bisherigen Durchgängen und dem laufenden Stand ab, was bleibt und was sich ändert. Stehen Pflanzen in der Anzucht, sind sie wahrscheinlich dafür gedacht.', outline: [
     'Kurzfazit: die eine Änderung, die am meisten bringt.',
     'Beibehalten: was nachweislich gut lief.',
     'Ändern: höchstens drei Punkte, nach erwarteter Wirkung geordnet, jeweils mit dem Beleg aus den Daten. Je Zelt nur eine größere Änderung, damit sich Durchgänge vergleichen lassen.',
@@ -46,7 +48,7 @@ const aiTents = envId => envs().filter(env => !envId || env.id === envId);
 const aiTopicsFor = envId => withViewCache(() => AI_TOPICS.filter(topic => aiTents(envId).some(topic.fits) || topic === AI_TOPICS[0]));
 
 /* Rules on feeding would mislead in a dome, where seeds and cuttings get none */
-const aiTask = ({topic, question, grows, domes, history, followUp}) => `# Auftrag: Grow-Auswertung${topic === AI_TOPICS[0] ? '' : ', Thema ' + topic.label}
+const aiTask = ({topic, question, grows, domes, single, history, followUp}) => `# Auftrag: Grow-Auswertung${topic === AI_TOPICS[0] ? '' : ', Thema ' + topic.label}
 Werte dieses Tagebuch eines Indoor-Grows aus. ${topic.ask} Zuerst kommen die Daten, danach die Fotos. Jedes Foto hat eine eigene Seite mit Nummer, Zelt und Datum.
 ${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.` : 'Steht im Chat eine eigene Frage, beantworte sie zuerst.'}
 ## So gehst du vor
@@ -60,6 +62,7 @@ ${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.
 - Offene Schritte sind noch nicht umgesetzt, rechne also nicht mit ihrer Wirkung. Ist einer überfällig, prüf, ob er noch nötig ist, und gib ihm dann eine einfachere Fassung oder einen neuen Tag.` : ''}
 ## Regeln
 - Schreib auf Deutsch, kurz und in klarer Alltagssprache. Kein Schönreden. Die Antwort wird am Handy gelesen, also keine Tabellen.
+- Höchstens etwa ${single ? 350 : 600} Wörter, die Zeilen für die App nicht mitgezählt. Lass Punkte der Gliederung weg, zu denen es nichts Neues oder Wichtiges gibt, und sag nichts doppelt.
 - Trenne, was du in Daten oder Fotos siehst, von dem, was du vermutest. Nenne dazu Datum, Messwert oder Fotonummer.
 - Erfinde nichts. Was unter „Fehlt“ steht, ist nicht gemessen oder nicht eingetragen, also weder gut noch schlecht. Reichen die Daten nicht für ein Urteil, nenne die eine Messung, die Klarheit schafft.
 - LED-Licht verfälscht die Farben auf Fotos. Berücksichtige das bei Verdacht auf Mangel oder Schädlinge.
@@ -74,7 +77,7 @@ ${question ? `Eigene Frage des Nutzers: „${question}“ Beantworte sie zuerst.
 - Ab Blütewoche ${NO_SPRAY_WEEK} nicht mehr in die Blüten sprühen.` : ''}${domes ? `
 - In Domes wird nur befeuchtet, nicht gedüngt. Dort zählen Temperatur, Luftfeuchte, Lüften und der Stand von Samen oder Stecklingen.` : ''}
 ## Gliederung der Antwort
-${[topic.outline[0], ...followUp ? ['Seit der letzten Auswertung: in wenigen Sätzen, was erledigt ist, was es gebracht hat und was noch offen ist.'] : [], ...topic.outline.slice(1)].map(point => '- ' + point).join('\n')}
+${[topic.outline[0], ...followUp ? ['Seit der letzten Auswertung: in wenigen Sätzen, was erledigt ist, was es gebracht hat und was noch offen ist.'] : [], ...topic.outline.slice(1).filter(point => !single || point !== AI_EACH)].map(point => '- ' + point).join('\n')}
 - Zeilen für die App: siehe nächster Abschnitt.
 ## Zeilen für die App
 Setze ganz ans Ende einen Codeblock, den der Nutzer in die App kopiert. Jede Zeile hat genau eine dieser Formen:
@@ -82,7 +85,7 @@ Setze ganz ans Ende einen Codeblock, den der Nutzer in die App kopiert. Jede Zei
 - ${AI_LINES.tip}
 - ${AI_LINES.fact}
 Dabei gilt:
-- Erinnerung: die Schritte aus „Jetzt tun“ in höchstens 80 Zeichen. Nichts, was schon unter „Offene Erinnerungen“ steht.
+- Erinnerung: die Schritte aus „Jetzt tun“ in höchstens 80 Zeichen. Nichts, was schon unter „Offene Erinnerungen“ steht. Pro Zeile nur eine Sache. Geht es um Temperatur, Luftfeuchte, Licht, Düngung, Runoff EC, Kontrolle oder Fotos, nenn dieses Wort: Beim Abhaken bietet die App dann das passende Formular an, und du bekommst den Wert beim nächsten Mal.
 - Tipp: drei bis sechs, vorbereitet für jetzt und die nächsten Wochen. Der Zeitraum sagt, wann der Tipp in der App erscheinen soll. Ein bis zwei Sätze mit Zahl oder Anzeichen und dem Grund.
 - Gelernt: höchstens drei dauerhafte Eigenheiten dieses Grows, die mehrere Einträge belegen, etwa wie ein Zelt nachts reagiert oder was eine Sorte verträgt. Keine Einzelmessung. Reichen die Daten nicht, lass es weg.${history ? `
 - Wiederhole nichts, was schon unter „Gelernt“ steht, als Tipp noch gilt oder als Schritt offen ist. Soll eine solche Zeile anders lauten oder einen neuen Tag bekommen, schreib die neue Fassung und häng das Kürzel der alten an, zum Beispiel: | ersetzt a1b2` : ''}
@@ -122,7 +125,9 @@ function aiPlantGroups(plants) {
   const groups = new Map();
   for (const plant of plants) {
     const age = ageAt(plant), target = flowerTarget(plant), repotted = lastLog(plant, 'transplant');
-    const text = [plant.strain || 'Sorte unbekannt', `${age.ph.l} Tag ${age.pday}${target ? ` von ca. ${target.days} (Ziel ca. ${aiDate(target.date)})` : ''}`, `Alter ${aiCount(age.age, 'Tag', 'Tage')}`, plant.pot && 'Topf ' + plant.pot, repotted && 'umgetopft ' + aiDate(repotted.date.slice(0, 10))].filter(Boolean).join(', ');
+    /* Without a date before flowering the age is unknown, the days since then would look like it */
+    const aged = age.age > age.pday && plantStart(plant) !== plant.phases?.flower;
+    const text = [plant.strain || 'Sorte unbekannt', `${age.ph.l} Tag ${age.pday}${target ? ` von ca. ${target.days} (Ziel ca. ${aiDate(target.date)})` : ''}`, aged && `Alter ${aiCount(age.age, 'Tag', 'Tage')}`, plant.pot && 'Topf ' + plant.pot, repotted && 'umgetopft ' + aiDate(repotted.date.slice(0, 10))].filter(Boolean).join(', ');
     groups.set(text, [...groups.get(text) || [], plant.name]);
   }
   return [...[...groups].map(([text, names]) => `- ${names.length}× ${text}: ${names.join(', ')}`),
@@ -192,6 +197,33 @@ function aiGapText(env, logs) {
   return gaps.length ? 'Fehlt: ' + gaps.join(', ') : '';
 }
 
+const aiNames = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0] || '';
+const aiPests = (env, sure) => openFindings(env).filter(finding => finding.sure === sure).map(({pest}) => PEST_INFO[pest].l);
+
+/* The advice shown in the tent, so that the answer builds on it instead of contradicting it */
+function aiFindingText(env, finding) {
+  const {pest, sure, level, date, ids} = finding, head = `Offener Befund: ${findingText({result: sure ? 'sure' : 'suspect', pests: [pest], level})} · seit ${aiDate(date)} · ${aiCount(ids.length, 'Pflanze', 'Pflanzen')}`;
+  if (!sure) return `${head} · Rat der App: erst bestimmen. ${PEST_INFO[pest].test}`;
+  if (pest === 'mildew') return `${head} · Rat der App: ${MILDEW_STEPS[mildewStage(env)].steps.join(' ')}`;
+  const best = speciesFor(env, pest, level || 'single').find(({fit}) => !fit.blocks.length && !fit.late), plan = best && releasePlan(env, best.species, pest, level);
+  const insects = !best ? 'Ein Nützling passt hier gerade nicht.' : `${best.support ? 'Als Ergänzung' : 'Passender Nützling'}: ${best.species.kind} (${best.species.name})${plan.amount ? `, etwa ${fmtN(plan.amount, 2)} ${plan.unit}` : ''}.`;
+  return `${head} · Rat der App: ${[...firstSteps(env, pest).map(step => stepText(step, hangingTraps(env))), ...pestHintHidden(env, finding) ? [] : [insects, ...best ? importantWarnings(best.warnings).map(({title, text}) => `${sentence(title)} ${text}`) : []]].join(' ')}`;
+}
+
+/* What the app would say if the product were used today. Otherwise a dangerous one looks like any other in the list.
+   That nothing is sprayed into the flowers is already one of the rules. */
+function aiAgentText(product, tents) {
+  const agent = agentOf(product), general = agent?.risk ? `${sentence(agent.note[0])} ${agent.note[1]}` : '';
+  const notes = tents.flatMap(env => importantWarnings(sprayWarnings(env, product)).filter(({kind}) => !['info', 'flower'].includes(kind)).map(({title, text}) => `${env.name}: ${sentence(title)} ${text}`));
+  return `- ${aiPlain(pestText(product))}${general || notes.length ? ' · Hinweis der App: ' + [general, ...notes].filter(Boolean).join(' ') : ''}`;
+}
+
+/* All tents share one room, so pests next door matter for a single tent too */
+function aiRoomText(env) {
+  const tents = otherTents(env).map(other => [other, aiPests(other, true), aiPests(other, false)]).filter(([, sure, suspected]) => sure.length || suspected.length);
+  return tents.length ? 'Schädlinge im selben Raum: ' + tents.map(([other, sure, suspected]) => `${other.name} (${[sure.length && 'bestätigt: ' + aiNames(sure), suspected.length && 'Verdacht: ' + aiNames(suspected)].filter(Boolean).join('; ')})`).join(', ') : '';
+}
+
 /* Products and beneficial insects further back than the diary, because distance and resistance depend on them */
 function aiTreatmentText(env) {
   const used = currentTentLogs(env).filter(log => log.pest?.name && log.date.slice(0, 10) >= addDays(ymd(), -RESIST_DAYS));
@@ -228,7 +260,7 @@ function aiTentText(env, logs, memo) {
     current && `Düngeplan: ${current.plan.name}${current.stage ? ' · heute ' + aiStageText(current.plan, current.stage) : ''}${planPct(env) === 100 ? '' : ` · Stärke ${planPct(env)} %, schon eingerechnet`}`,
     ...addonsOf(env).map(addon => { const {last, active} = addonStatus(env, addon); return `Zusatz: ${addon.name} · ${intText(addon.interval || 7)} · ${last ? 'zuletzt ' + aiDate(last.date) : 'noch nie erfasst'}${active ? '' : ' · derzeit nicht aktiv'}`; }),
     aiDrainText(env),
-    ...openFindings(env).map(({pest, sure, level, date, ids}) => `Offener Befund: ${findingText({result: sure ? 'sure' : 'suspect', pests: [pest], level})} · seit ${aiDate(date)} · ${aiCount(ids.length, 'Pflanze', 'Pflanzen')}`),
+    ...openFindings(env).map(finding => aiFindingText(env, finding)),
     inspection && 'Letzte Schädlingskontrolle: ' + aiDate(inspection.date),
     aiTreatmentText(env),
     ...activeReleases(env).map(log => `Nützling im Einsatz: ${log.pest.name} seit ${aiDate(log.date)}`),
@@ -274,7 +306,12 @@ function aiTaskHints(task) {
   const warnings = importantWarnings(taskWarnings(task));
   return warnings.length ? ' · Hinweis der App: ' + warnings.map(({title, text}) => `${sentence(title)} ${text}`).join(' ') : '';
 }
-const aiTaskText = task => `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[aiLine(task.title), get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`].filter(Boolean).join(' · ')}${aiTaskHints(task)}`;
+/* The title alone often says no more than „Abwehrmittel“ */
+function aiTaskSubject(task) {
+  const name = task.act === 'pest' ? beneficial(task.beneficial)?.name || plannedAgent(task) : task.act === 'feed' ? get(task.mixId)?.name : '';
+  return name && !task.title?.includes(name) ? aiLine(name) : '';
+}
+const aiTaskText = task => `- ${task.due ? aiDate(task.due) : 'ohne Datum'}: ${[aiLine(task.title), aiTaskSubject(task), get(task.envId)?.name, task.repeat && `alle ${task.repeat} Tage`].filter(Boolean).join(' · ')}${aiTaskHints(task)}`;
 
 /* Phase day of the plants on a photo, so that growth can be compared. On the day of the harvest a photo
    from the grow tent still shows them in flower, because the phase dates have no time. */
@@ -295,22 +332,27 @@ const aiMicroscopy = envId => sortMicroscopy(all('microscopy')).map(entry => {
 
 /* Takes turns between the tents, so that one does not crowd out the others. Within a tent the newest day comes first,
    but earlier days get a photo too: enough to judge today and to compare. A photo of a finding moves up by one day.
-   Microscope pictures count as a tent of their own and only while the plants are in flower. They lead when it is about the harvest. */
-function aiPickPhotos(logs, microscopy, count, memo, microscopeFirst = false) {
+   Microscope pictures count as a tent of their own and only while the plants are in flower. They lead when it is about the harvest.
+   Tents without plants only get what is left, except when it is about the next run. */
+function aiPickPhotos(logs, microscopy, count, memo, topic = '') {
   const groups = new Map(), seen = new Set(), picked = [];
   const add = (key, id, entry, up) => {
     if (!id || seen.has(id)) return;
     seen.add(id);
     const group = groups.get(key) || groups.set(key, {days: new Map(), photos: []}).get(key), day = entry.date.slice(0, 10), sameDay = group.days.get(day) || {index: group.days.size, count: 0};
-    group.photos.push({id, entry, rank: sameDay.index + .6 * sameDay.count - (up ? 1 : 0)});
+    group.photos.push({id, entry, rank: sameDay.index + sameDay.count - (up ? 1 : 0)});
     group.days.set(day, {...sameDay, count: sameDay.count + 1});
   };
   for (const log of logs) for (const id of log.photos || []) add(log.envId, id, log, log.problems?.length || ['suspect', 'sure'].includes(findingOf(log)?.result));
   for (const entry of microscopy) if (entry.plants.some(plant => curPhase(plant).k === 'flower')) add('microscope:' + entry.envId, entry.original, entry, false);
   const microscope = ([key]) => String(key).startsWith('microscope:'), turns = [...groups];
-  if (microscopeFirst) turns.sort((a, b) => microscope(b) - microscope(a));
+  const empty = turn => topic !== 'run' && !microscope(turn) && !plantsIn(turn[0]).length;
+  if (topic === 'harvest') turns.sort((a, b) => microscope(b) - microscope(a));
   for (const [, {photos}] of turns) photos.sort((a, b) => a.rank - b.rank);
-  for (let round = 0; picked.length < Math.min(count, seen.size); round++) for (const [, {photos}] of turns) if (photos[round] && picked.length < count) picked.push(photos[round]);
+  for (const part of [turns.filter(turn => !empty(turn)), turns.filter(empty)]) {
+    const rounds = Math.max(0, ...part.map(([, {photos}]) => photos.length));
+    for (let round = 0; round < rounds; round++) for (const [, {photos}] of part) if (photos[round] && picked.length < count) picked.push(photos[round]);
+  }
   return picked.map(({id, entry}) => ({id, date: entry.date, note: entry.note, tent: get(entry.envId)?.name || entry.envName || 'Ohne Zelt', stage: entry.type === 'microscopy' ? 'Mikroskop, ' + entry.strain : aiPhotoStage(entry, memo)}))
     .sort((a, b) => a.tent.localeCompare(b.tent, 'de') || b.date.localeCompare(a.date));
 }
@@ -321,21 +363,24 @@ const aiPhotoLabel = (photo, index) => `Foto ${index + 1}: ${[photo.tent, aiDate
 const aiPackage = choice => withViewCache(() => {
   const {envId, days, photos: count} = choice, topic = aiTopic(choice.topic), memo = gpwMemo(), today = ymd(), since = days ? addDays(today, 1 - days) : '';
   const recent = ({date}) => typeof date === 'string' && date.slice(0, 10) >= since && date.slice(0, 10) <= today;
-  const tents = aiTents(envId), jars = envId ? [] : jarPlants(), grows = tents.filter(env => env.kind !== 'dry' && !isDomeEnv(env)), used = list => [...new Set(grows.flatMap(list).filter(Boolean))];
-  const logs = (envId ? logsOfEnv(envId, true) : all('log')).filter(recent).sort(byDate), microscopy = aiMicroscopy(envId).filter(recent), photos = aiPickPhotos(logs, microscopy, count, memo, topic.key === 'harvest');
-  const strainNames = new Set([...tents.flatMap(env => plantsIn(env.id)), ...jars].map(plant => (plant.strain || '').trim().toLowerCase()));
+  const tents = aiTents(envId), jars = envId ? [] : jarPlants(), grows = tents.filter(env => env.kind !== 'dry' && !isDomeEnv(env));
+  /* The next run starts with the plants that are still growing up elsewhere */
+  const coming = topic.key === 'run' ? envs().filter(env => !tents.includes(env) && (isNurseryEnv(env) || isDomeEnv(env)) && plantsIn(env.id).length) : [], used = list => [...new Set([...grows, ...coming].flatMap(list).filter(Boolean))];
+  const logs = (envId ? logsOfEnv(envId, true) : all('log')).filter(recent).sort(byDate), microscopy = aiMicroscopy(envId).filter(recent), photos = aiPickPhotos(logs, microscopy, count, memo, topic.key);
+  const strainNames = new Set([...[...tents, ...coming].flatMap(env => plantsIn(env.id)), ...jars].map(plant => (plant.strain || '').trim().toLowerCase()));
   const runs = allHarvestRuns().filter(run => run.date && run.date.slice(0, 10) <= today && (!envId || run.envId === envId || runPlantIds(run, runHarvestLogs(run)).some(id => get(id)?.envId === envId))).sort(byDate).slice(0, AI_RUNS);
   const section = (title, rows) => rows.length ? ['## ' + title, ...rows] : [];
   const learned = aiLearnedLines(envId), history = aiHistory(envId), reminders = all('task').filter(task => !task.ai && (!envId || task.envId === envId));
-  const lines = [...aiTask({topic, question: aiLine(choice.question), grows: grows.length, domes: tents.some(isDomeEnv), history: learned.length || history.lines.length, followUp: history.lines.length}).split('\n'), '# Daten',
+  const lines = [...aiTask({topic, question: aiLine(choice.question), grows: grows.length, domes: tents.some(isDomeEnv), single: tents.length === 1, history: learned.length || history.lines.length, followUp: history.lines.length}).split('\n'), '# Daten',
     `Stand: ${new Date().toLocaleDateString('de-DE', {weekday: 'long'})}, ${aiDate(nowLocal())} · Zeitraum: ${days ? `letzte ${days} Tage` : 'alle Einträge'} · ${envId ? 'nur ' + tents[0]?.name : 'alle Zelte'}`,
     ...section('Gelernt über diesen Grow (in Klammern das Kürzel)', learned),
-    '## Zelte heute', ...tents.flatMap(env => aiTentText(env, logs, memo)),
+    '## Zelte heute', ...tents.flatMap(env => aiTentText(env, logs, memo)), ...(envId ? tents.map(aiRoomText).filter(Boolean) : []),
+    ...coming.flatMap(env => [`### ${env.name}: Pflanzen für die nächsten Durchgänge`, ...aiPlantGroups(plantsIn(env.id))]),
     ...jars.length ? ['### Gläser (Curing)', ...aiPlantGroups(jars)] : [],
     ...section('Zugeordnete Düngepläne', used(planOf).flatMap(aiPlanText)),
     ...section('Zugeordnete Zusatzpläne', used(addonsOf).map(aiAddonText)),
     ...section('Düngemischungen', grows.length ? mixes().map(mix => `- ${mix.name}: ${(mix.items || []).map(item => item.name + (item.dose == null ? '' : ` ${fmtN(num(item.dose), 2)} ${item.unit || 'ml/L'}`)).join(', ')}${mix.ph ? ' · pH ' + fmtN(num(mix.ph), 2) : ''}`) : []),
-    ...section('Eingetragene Abwehrmittel', grows.length ? pestProducts().map(product => '- ' + aiPlain(pestText(product))) : []),
+    ...section('Eingetragene Abwehrmittel', grows.length ? pestProducts().map(product => aiAgentText(product, grows.filter(env => plantsIn(env.id).length))) : []),
     ...section('Sorten', strains().filter(strain => strainNames.has(strain.name.trim().toLowerCase())).map(strain => aiStrainText(strain, memo))),
     ...section('Frühere Durchgänge', runs.map(run => aiRunText(run, memo))),
     ...section('Mikroskopie', [...new Set(microscopy.filter(entry => entry.note).map(entry => `- ${aiDate(entry.date)} · ${get(entry.envId)?.name || 'Ohne Zelt'} · ${entry.strain}: ${aiLine(entry.note)}`))]),
@@ -483,12 +528,13 @@ async function aiPdf(pack, onPhoto = () => true, copies = new Map()) {
 
 /* ---------- Sheet ---------- */
 
-function openAiShare(envId = '') {
+function openAiShare(envId = '', topic = '') {
   const choice = {envId, topic: AI_TOPICS[0].key, question: '', days: AI_TOPICS[0].days, photos: 12}, copies = new Map();
   const chips = (key, label, options) => `<div class="lbl">${label}</div><div class="chips" role="group" aria-label="${label}">${options.map(([value, text]) => `<button type="button" class="chip" data-ai-choice="${key}" data-value="${value}">${text}</button>`).join('')}</div>`;
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Auswertung starten</b><span style="width:70px"></span></div><div class="sbody"><div class="in ai-share">
     <label class="field"><span>Zelt</span><select data-ai-env><option value="">Alle Zelte</option>${envs().map(env => `<option value="${esc(env.id)}" ${env.id === envId ? 'selected' : ''}>${esc(env.name)}</option>`).join('')}</select></label>
     ${chips('topic', 'Worum geht es?', AI_TOPICS.map(topic => [topic.key, topic.label]))}
+    <p class="muted small" data-ai-why data-user-text></p>
     <label class="field"><span>Eigene Frage (optional)</span><input data-ai-question maxlength="300" autocomplete="off" placeholder="z. B. Warum rollen sich die Blätter ein?"></label>
     <details class="ai-fold"><summary>Zeitraum und Fotos <span class="muted" data-ai-scope></span></summary>${chips('days', 'Zeitraum', AI_PERIODS)}${chips('photos', 'Fotos', AI_PHOTOS)}</details>
     <p class="small" data-ai-status role="status"></p>
@@ -503,7 +549,10 @@ function openAiShare(envId = '') {
     <p class="muted small">Die Einschätzung kann falsch sein. Prüfe sie an der Pflanze, bevor du etwas änderst.</p></div></div>`);
   const status = $('[data-ai-status]', sheet), share = $('[data-ai-share]', sheet), save = $('[data-ai-save]', sheet);
   let run = 0, file = null, typing = 0;
+  let ownTopic = false;
   const pickTopic = key => { choice.topic = key; choice.days = aiTopic(key).days; };
+  const suggested = () => get(choice.envId) && aiSuggestion(get(choice.envId));
+  pickTopic(topic || suggested()?.topic || choice.topic);
   /* Ready before the tap: Safari opens the share menu only directly after it */
   const prepare = async () => {
     const mine = ++run, current = () => mine === run && sheet.isConnected;
@@ -518,6 +567,8 @@ function openAiShare(envId = '') {
       chip.setAttribute('aria-pressed', on);
       chip.hidden = key === 'topic' && !topics.includes(value);
     });
+    const why = suggested();
+    $('[data-ai-why]', sheet).textContent = why && why.topic === choice.topic ? 'Passt gerade: ' + why.why : '';
     $('[data-ai-scope]', sheet).textContent = `${AI_PERIODS.find(([days]) => days === choice.days)[1]} · ${choice.photos ? `${choice.photos} Fotos` : 'keine Fotos'}`;
     try {
       const pack = aiPackage(choice), content = `${aiCount(pack.entries, 'Eintrag', 'Einträge')} und ${aiCount(pack.photos.length, 'Foto', 'Fotos')}`;
@@ -534,10 +585,14 @@ function openAiShare(envId = '') {
       if (current()) status.textContent = 'Das PDF konnte nicht erstellt werden. Schließ das Fenster und versuch es noch einmal.';
     }
   };
-  $('[data-ai-env]', sheet).onchange = event => { choice.envId = event.target.value; prepare(); };
+  $('[data-ai-env]', sheet).onchange = event => {
+    choice.envId = event.target.value;
+    if (!ownTopic) pickTopic(suggested()?.topic || AI_TOPICS[0].key);
+    prepare();
+  };
   $$('[data-ai-choice]', sheet).forEach(chip => chip.onclick = () => {
     const {aiChoice: key, value} = chip.dataset;
-    if (key === 'topic') pickTopic(value);
+    if (key === 'topic') { ownTopic = true; pickTopic(value); }
     else choice[key] = Number(value);
     prepare();
   });
@@ -550,8 +605,13 @@ function openAiShare(envId = '') {
     typing = setTimeout(prepare, 350);
   };
   $('[data-ai-take]', sheet).onclick = () => openAiAnswer(sheet);
-  /* From now on the page asks for the answer */
-  const sent = () => { ls.set('gwj.aiShared', nowLocal()); if (R.v === 'ai') render(); };
+  /* From now on the sheet and the page ask for the answer */
+  const sent = () => {
+    ls.set('gwj.aiShared', nowLocal());
+    share.classList.remove('primary');
+    $('[data-ai-take]', sheet).classList.add('primary');
+    if (R.v === 'ai') render();
+  };
   share.onclick = async () => {
     try { await navigator.share({files: [file]}); sent(); status.textContent = 'Geteilt. Schreib in Claude „Bitte auswerten“ und sende es ab. Danach hier die Antwort übernehmen.'; }
     catch (error) { if (error?.name !== 'AbortError') status.textContent = 'Teilen hat nicht geklappt. Nimm „PDF sichern“.'; }

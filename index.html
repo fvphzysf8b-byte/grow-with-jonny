@@ -161,6 +161,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .task{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:6px}
 .chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--faint);flex:none;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--accentInk)}
 .chk.on{background:var(--accent);border-color:var(--accent)}
+.task .tt{overflow-wrap:anywhere}
 .task.done .tt{text-decoration:line-through;color:var(--faint)}
 .due{font-size:12px;color:var(--muted)}.due.late{color:var(--danger)}
 /* calendar */
@@ -1048,42 +1049,42 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=174">
-<link rel="stylesheet" href="microscopy.css?v=174">
-<link rel="stylesheet" href="dome.css?v=174">
-<link rel="stylesheet" href="beneficials.css?v=174">
-<link rel="stylesheet" href="compat.css?v=174">
-<link rel="stylesheet" href="knowledge.css?v=174">
-<link rel="stylesheet" href="mixing.css?v=174">
-<link rel="stylesheet" href="ai-share.css?v=174">
+<link rel="stylesheet" href="inventory.css?v=175">
+<link rel="stylesheet" href="microscopy.css?v=175">
+<link rel="stylesheet" href="dome.css?v=175">
+<link rel="stylesheet" href="beneficials.css?v=175">
+<link rel="stylesheet" href="compat.css?v=175">
+<link rel="stylesheet" href="knowledge.css?v=175">
+<link rel="stylesheet" href="mixing.css?v=175">
+<link rel="stylesheet" href="ai-share.css?v=175">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=174"></script>
-<script src="stock-editor.js?v=174"></script>
-<script src="microscopy.js?v=174"></script>
-<script src="product-icons.js?v=174"></script>
-<script src="prices.js?v=174"></script>
-<script src="maintenance.js?v=174"></script>
-<script src="harvest-runs.js?v=174"></script>
-<script src="room-todos.js?v=174"></script>
-<script src="room-log.js?v=174"></script>
-<script src="room-hints.js?v=174"></script>
-<script src="room-equipment.js?v=174"></script>
-<script src="room-climate.js?v=174"></script>
-<script src="dome.js?v=174"></script>
-<script src="pest-data.js?v=174"></script>
-<script src="compat.js?v=174"></script>
-<script src="beneficials.js?v=174"></script>
-<script src="mixing.js?v=174"></script>
-<script src="coco.js?v=174"></script>
-<script src="knowledge.js?v=174"></script>
-<script src="ai-share.js?v=174"></script>
-<script src="ai-tips.js?v=174"></script>
+<script src="inventory.js?v=175"></script>
+<script src="stock-editor.js?v=175"></script>
+<script src="microscopy.js?v=175"></script>
+<script src="product-icons.js?v=175"></script>
+<script src="prices.js?v=175"></script>
+<script src="maintenance.js?v=175"></script>
+<script src="harvest-runs.js?v=175"></script>
+<script src="room-todos.js?v=175"></script>
+<script src="room-log.js?v=175"></script>
+<script src="room-hints.js?v=175"></script>
+<script src="room-equipment.js?v=175"></script>
+<script src="room-climate.js?v=175"></script>
+<script src="dome.js?v=175"></script>
+<script src="pest-data.js?v=175"></script>
+<script src="compat.js?v=175"></script>
+<script src="beneficials.js?v=175"></script>
+<script src="mixing.js?v=175"></script>
+<script src="coco.js?v=175"></script>
+<script src="knowledge.js?v=175"></script>
+<script src="ai-share.js?v=175"></script>
+<script src="ai-tips.js?v=175"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.89';
-const APP_BUILD=174;
+const APP_VERSION='1.0.90';
+const APP_BUILD=175;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2109,9 +2110,9 @@ async function toggleTask(id){let t=get(id);if(!t)return;
    if(choice!=='keep'&&choice!=='drop')return;dropLog=choice==='drop';t=get(id);if(!t||!t.done)return}
   try{const log=dropLog&&get(t.logId);if(log)await deleteDiaryEntry(log);else{const removeIds=new Set(),record=reopenReminder(t,removeIds);await putFormItems([record],[],[...removeIds])}render()}catch(e){saveErr(e)}return
   }finally{reopeningInProgress.delete(id)}}
- if(!t.act)return completeTask(t);
- if(!t.envId||!get(t.envId)){toast('Bitte zuerst ein vorhandenes Zelt für diese Aktion wählen');return}
  const finish=l=>{const current=get(id);if(current&&!current.done&&l.envId===current.envId)return completeTask(current,l.id)};
+ if(!t.act)return t.ai?tickAiStep(t,finish):completeTask(t);
+ if(!t.envId||!get(t.envId)){toast('Bitte zuerst ein vorhandenes Zelt für diese Aktion wählen');return}
  if(t.act==='env')return quickClimate(t.envId,finish);
  if(t.act==='light')return editLighting(t.envId,finish);
  if(t.act==='clean'){
