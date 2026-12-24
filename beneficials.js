@@ -532,7 +532,8 @@ function editRelease(envId, seed = {}) {
   });
   const form = $('form', sheet);
   const control = name => $(`[name=${name}]`, form);
-  form.insertAdjacentHTML('afterbegin', `<p class="muted small" data-user-text>${esc(env.name)} · ${plants.length} ${plants.length === 1 ? 'Pflanze' : 'Pflanzen'}${area ? ` · ${fmtN(area, 1)} m²` : ''}</p>`);
+  form.insertAdjacentHTML('afterbegin', `<p class="muted small" data-user-text>${esc(env.name)} · ${plants.length} ${plants.length === 1 ? 'Pflanze' : 'Pflanzen'}${area ? ` · ${fmtN(area, 1)} m²` : ''}</p>${
+    seed.from ? `<p class="small" data-release-moved data-user-text>Die Pflanzen sind aus ${esc(get(seed.from).name)} hierher umgezogen.</p>` : ''}`);
   control('unit').closest('.grid2').insertAdjacentHTML('afterend', '<div class="small pest-release-info" data-release-info></div>');
   control('date').closest('.field').insertAdjacentHTML('afterend', '<div data-release-compat></div>');
   if (nextCheck()) control('check').closest('.grid2').insertAdjacentHTML('afterend', `<p class="muted small">Am ${fmtShort(nextCheck())} steht schon eine Kontrolle an.</p>`);
@@ -561,7 +562,8 @@ function editRelease(envId, seed = {}) {
     }
     const conditions = tentConditions(env), {late, blocks} = speciesFit(species, conditions, level);
     const lastDay = lastUsefulDay(species, conditions.harvest, conditions.young.length > 0);
-    control('repeat').value = lastDay && addDays(ymd(), plan.repeat) > lastDay ? 0 : plan.repeat;
+    const second = species.twice && currentTentLogs(env).some(log => log.pest?.key === species.key && dayDiff(log.date.slice(0, 10), ymd()) <= 2 * species.repeat);
+    control('repeat').value = second || lastDay && addDays(ymd(), plan.repeat) > lastDay ? 0 : plan.repeat;
     $('[data-release-info]', form).innerHTML = `<p>${plan.sachets ? 'Richtwert 1 Tütchen je Pflanze.' : `Richtwert ${amountText(species)}.`} Die Angabe auf der Packung geht vor. ${packText(species, plan)}</p>
       ${late || blocks.length ? `<p class="st bad">${late ? 'So kurz vor der Ernte wirkt dieser Nützling nur noch unsicher.' : `Passt gerade nicht: ${blocks.join(', ')}.`}</p>` : ''}
       <details class="pest-help"><summary>Anleitung</summary><p>${species.use}</p>${guideHTML(species, env)}</details>`;
@@ -583,6 +585,17 @@ function editRelease(envId, seed = {}) {
   control('date').addEventListener('change', drawCompat);
   drawSpecies(seed.against);
   return sheet;
+}
+
+/* A reminder is meant for the plants treated before or, in a tent that is empty by now, for those moved out since it was made.
+   When they all grow in one other tent, the form opens there. */
+function openReleaseTask(task) {
+  const growIn = ids => envs().filter(env => growingPlants(env.id).some(plant => ids.includes(plant.id))).map(env => env.id);
+  const treated = growIn(logsOfEnv(task.envId).find(log => log.pest?.key === task.beneficial)?.plantIds || []);
+  const moved = growingPlants(task.envId).length ? [] : all('log').filter(log => log.move?.from === task.envId && log.move.at >= task.created).flatMap(log => log.plantIds);
+  const tents = treated.length ? treated : growIn(moved);
+  const envId = tents.length === 1 ? tents[0] : task.envId;
+  return editRelease(envId, {key: task.beneficial, against: task.against, taskId: task.id, from: envId === task.envId ? '' : task.envId});
 }
 
 /* ---------- Suggestions in the tent ---------- */
@@ -788,10 +801,12 @@ function previousPests(env) {
   return [...new Set(all('log').filter(log => log.envId === env.id && log.finding?.result === 'sure' && log.date.slice(0, 10) >= since).flatMap(log => log.finding.pests || []))].filter(key => PEST_INFO[key]);
 }
 
-/* Last day of the break for a tent that was emptied recently. */
-function fallowUntil(env) {
-  const harvested = tentRuns(env.id)[0]?.date;
-  return harvested && addDays(harvested.slice(0, 10), FALLOW_DAYS);
+/* Break of an empty tent: day of the harvest that emptied it, the cleaning since then and the last day of the break. */
+function tentBreak(env) {
+  const emptied = tentRuns(env.id)[0]?.date.slice(0, 10);
+  if (!emptied) return {};
+  const cleaned = logsOfEnv(env.id).find(log => log.acts?.includes('clean') && log.date.slice(0, 10) >= emptied)?.date.slice(0, 10);
+  return {emptied, cleaned, until: addDays(emptied, FALLOW_DAYS)};
 }
 
 /* Predatory mites need humid air. rh: measured mean, unknown on the catalogue page. */
@@ -803,13 +818,13 @@ function humidityTip({humidity}, rh) {
 function preventionTips(env, stage) {
   const prone = [...new Set(plantsIn(env.id).map(plant => plant.strain).filter(name => name && strainByName(name)?.mildew === 'prone'))];
   const previous = stage === 'empty' ? previousPests(env) : [];
-  const until = stage === 'empty' ? fallowUntil(env) : '';
+  const {emptied, cleaned, until} = stage === 'empty' ? tentBreak(env) : {};
   return [
     ...(previous.length ? [`Im letzten Durchgang gefunden: ${pestNames(previous)}. Beim nächsten Mal ab dem ersten Tag vorbeugen.`] : []),
-    ...(until > ymd() ? [`Leer seit ${fmtShort(addDays(until, -FALLOW_DAYS))}, zwei Wochen sind am ${fmtShort(until)} um.`] : []),
+    ...(until > ymd() ? [`Leer seit ${fmtShort(emptied)}${cleaned ? ` und gereinigt am ${fmtShort(cleaned)}` : ''}, zwei Wochen sind am ${fmtShort(until)} um.`] : []),
     ...(prone.length ? [`${namesHTML(prone)}: anfällig für Mehltau. Blätter mitkontrollieren und Luft im Bestand bewegen.`] : []),
     ...humidityTip(PREVENTION[stage], recentClimate(env).rh),
-    ...PREVENTION[stage].tips
+    ...PREVENTION[stage].tips.filter(tip => !cleaned || tip !== CLEAN_TIP)
   ];
 }
 

@@ -129,6 +129,7 @@ const RARE_PESTS = [
    pack: smallest usual package. days: earliest visible effect. rhMin: down to here it still hunts but hardly breeds.
    sachet: also sold as sachets for prevention, one per plant. soil: works in the substrate, so only its time until it works counts before harvest.
    support: pests it cannot control alone. slow: better in place before the pest. dark: release with the lights off.
+   twice: two doses are enough, the second one suggests no further reminder.
    scatter: loose material on the leaves, replaced by FLOWER_PLACE in flower. place: any other way to release.
    Order = first choice first. */
 const SACHET_DAYS = 28;
@@ -158,7 +159,7 @@ const BENEFICIALS = [
     use: 'Wirkt langsam, aber wochenlang. Alle 6 bis 8 Wochen erneuern.',
     keep: 'Bei etwa 15 °C, nicht im Kühlschrank, höchstens 1 bis 2 Tage.', place: 'Auf das feuchte Substrat streuen, nicht untermischen. Untersetzer leer halten, stehendes Wasser verträgt sie nicht.',
     success: 'Kleine hellbraune Milben laufen über das Substrat, auf den Gelbtafeln kleben weniger Mücken.'},
-  {key: 'feltiae', name: 'Steinernema feltiae', kind: 'SF-Nematoden', pests: ['fungusGnats'], temp: [8, 28], soil: true, dark: true, perLiter: [5000, 10000], perPot: .1, unit: 'Mio.', pack: 3, repeat: 14, days: 14,
+  {key: 'feltiae', name: 'Steinernema feltiae', kind: 'SF-Nematoden', pests: ['fungusGnats'], temp: [8, 28], soil: true, dark: true, perLiter: [5000, 10000], perPot: .1, unit: 'Mio.', pack: 3, repeat: 14, twice: true, days: 14,
     packNote: 'Eine Packung (meist ab 3 Mio.) reicht für rund 250 Liter Substrat. Den Rest gleich auf die anderen Töpfe im Raum verteilen, er hält sich nicht.',
     use: 'Wirkt am schnellsten gegen Larven. Nach 14 Tagen mit einer neuen Packung wiederholen, dazwischen feucht halten und möglichst wenig ablaufen lassen.',
     keep: 'Im Kühlschrank bei 2 bis 6 °C. Angebrochene Packungen und angerührte Nematoden halten nicht.', place: 'Nur in klares Wasser mit 15 bis 20 °C rühren, nicht in Nährlösung. Feine Filter entfernen. Etwa 250 ml je Topf auf das feuchte Substrat gießen, dabei umrühren. Unten soll nichts herauslaufen. Muss gespült werden, dann vorher.',
@@ -263,13 +264,16 @@ const COMBINE_TIPS = [
 
 /* ---------- Prevention and powdery mildew ---------- */
 
+/* No longer shown once the empty tent has been cleaned. */
+const CLEAN_TIP = 'Alte Tütchen, Klebetafeln und Pflanzenreste entsorgen, danach gründlich reinigen.';
+
 /* humidity: only in the vegetative phase, in flower moist air brings mould and mildew. */
 const PREVENTION = {
   young: {l: 'Anzucht und Vegetation', humidity: 60, tips: ['Neue Pflanzen mit der Lupe prüfen, fremde Stecklinge mindestens zwei Wochen getrennt halten.', 'Tütchen schattig an ein Blatt hängen und nach 4 Wochen erneuern.', 'Vor dem Umzug ins Blütezelt kontrollieren, nur befallsfreie Pflanzen umstellen.'], species: ['scimitus', 'californicus']},
   early: {l: 'Blütewoche 1 und 2', tips: ['Tütchen jetzt aufhängen, später werden die Pflanzen klebrig.', 'Bodenraubmilben im Substrat erneuern.', 'Klebetafeln einmal pro Woche vergleichen.'], species: ['californicus', 'swirskii', 'scimitus']},
   middle: {l: 'Blütewoche 3 bis 5', tips: ['Alle 3 Tage kontrollieren, vor allem unten an den Blattunterseiten.', 'Ab Blütewoche 4 nicht mehr in die Blüten sprühen.', 'Nützlinge nur noch bei einem Befund einsetzen, auf Blättern bis 4 Wochen vor der Ernte.'], species: []},
   late: {l: 'Ab Blütewoche 6', tips: ['Nichts mehr auf die Blüten sprühen oder streuen.', 'Befallene Blätter entfernen und in einer Tüte entsorgen.', 'Stark befallene Pflanzen später getrennt trocknen.'], species: []},
-  empty: {l: 'Leeres Zelt', tips: ['Alte Tütchen, Klebetafeln und Pflanzenreste entsorgen.', 'Gründlich reinigen und möglichst zwei Wochen leer lassen, vier sind besser.', 'Substrat nach Thripsen, Trauermücken oder Wurzelläusen nicht wiederverwenden.'], species: []}
+  empty: {l: 'Leeres Zelt', tips: [CLEAN_TIP, 'Möglichst zwei Wochen leer lassen, vier sind besser.', 'Substrat nach Thripsen, Trauermücken oder Wurzelläusen nicht wiederverwenden.'], species: []}
 };
 
 const MILDEW_STEPS = {

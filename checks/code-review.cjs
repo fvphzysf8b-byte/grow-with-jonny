@@ -3806,7 +3806,27 @@ test('Beneficials 1.0.87: neighbouring tents and domes react to fungus gnats, pr
  assert.match(await tips('a',52),/Ø 52 % Luftfeuchte ist für Raubmilben zu trocken\. Etwa 60 % anstreben und Tütchen aus Folie nehmen\./);assert.match(await tips('a',62),/Etwa 60 % Luftfeuchte halten/);assert.doesNotMatch(await tips('bz',45),/Raubmilben/,'In der Blüte wird nicht befeuchtet');
  const rest=ago=>page.evaluate(async ago=>{await putFormItems([{id:'run:b:1',type:'tentRun',envId:'b',sequence:1,date:addDays(ymd(),-ago)+'T20:00',logId:'x'}]);const tip=preventionTips(get('b'),'empty').find(text=>text.startsWith('Leer seit'));return tip&&[tip.includes(fmtShort(addDays(ymd(),-ago))),tip.includes(fmtShort(addDays(ymd(),14-ago)))]},ago);
  assert.deepEqual([await rest(6),await rest(13),await rest(14)],[[true,true],[true,true],undefined]);
+ const clean=ago=>page.evaluate(async ago=>{await putFormItems([{id:'run:b:1',type:'tentRun',envId:'b',sequence:1,date:addDays(ymd(),-6)+'T20:00',logId:'x'},{id:'putz',type:'log',envId:'b',plantIds:[],date:addDays(ymd(),-ago)+'T19:00',acts:['clean'],photos:[]}]);const tips=preventionTips(get('b'),'empty');return[tips.includes(CLEAN_TIP),tips.some(tip=>tip.includes('und gereinigt am '+fmtShort(addDays(ymd(),-ago))+','))]},ago);
+ assert.deepEqual([await clean(9),await clean(5)],[[true,false],[false,true]],'Nur eine Reinigung nach der Ernte zählt');
  await page.evaluate(()=>putFormItems([{...get('a'),lightOn:'13:00',lightOff:'07:00'}]));await openTent(page,'a');await openFold(page,'[data-prevention]');await openFold(page,'[data-prevent=feltiae]');for(const theme of ['light','dark']){await page.setViewportSize({width:320,height:800});await page.evaluate(theme=>{setTheme(theme);render()},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+': kein horizontaler Überlauf')}
+}));
+test('Beneficials 1.0.87: the reminder for the next dose follows plants that moved',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);
+ const seed=change=>page.evaluate(async change=>{const yesterday=new Date(Date.now()-864e5).toISOString();await putFormItems([{id:'anz',type:'env',kind:'nursery',name:'Anzucht <9>',medium:'Coco'},
+  ...['j1','j2'].map(id=>({id,type:'plant',name:id,envId:'anz',phases:{veg:addDays(ymd(),-20)}})),
+  {id:'gabe',type:'log',envId:'anz',plantIds:['j1','j2'],date:addDays(ymd(),-14)+'T10:00',acts:['pest'],pest:{name:'Steinernema feltiae',key:'feltiae',dose:3,unit:'Mio.',method:'Nützlinge',against:''},photos:[]},
+  {id:'zwei',type:'task',title:'Steinernema feltiae erneut einsetzen',envId:'anz',act:'pest',beneficial:'feltiae',against:'',due:ymd(),done:false,repeat:0,created:yesterday}]);
+  if(change)await putFormItems(change.map(item=>({...get(item.id),...item})))},change);
+ const open=async()=>{await page.evaluate(()=>{$$('.overlay').forEach(node=>node.remove());return toggleTask('zwei')});return page.locator('.overlay form').innerText()};
+ await seed();let form=await open();assert.match(form,/Anzucht <9> · 2 Pflanzen/);assert.equal(await page.locator('[data-release-moved]').count(),0);
+ await seed([{id:'j1',envId:'bz'}]);assert.match(await open(),/Anzucht <9> · 1 Pflanze/,'Steht eine Pflanze noch dort, bleibt es beim Zelt der Erinnerung');
+ await seed([{id:'j1',envId:'bz'},{id:'j2',envId:'bz'}]);form=await open();assert.match(form,/Blühzelt 9 · 4 Pflanzen/);assert.match(form,/Die Pflanzen sind aus Anzucht <9> hierher umgezogen\./);
+ const repeat=page.locator('.overlay [name=repeat]');assert.equal(await repeat.inputValue(),'0','Zwei Gaben Nematoden reichen');await repeat.selectOption('14');
+ await page.locator('.overlay [data-s]').click();await page.locator('.overlay').waitFor({state:'detached'});
+ assert.deepEqual(await page.evaluate(()=>{const task=get('zwei'),log=get(task.logId);return[task.done,task.envId,log.envId,log.plantIds.sort(),get(task.nextId)?.envId]}),[true,'anz','bz',['b1','b2','j1','j2'],'bz'],'Der Eintrag und der nächste Termin gehören zum neuen Zelt, die alte Erinnerung bleibt unverändert');
+ const planned=at=>page.evaluate(async at=>{await putFormItems([{...get('zwei'),done:false,logId:null,nextId:null},{id:'um',type:'log',envId:'anz',plantIds:['j1','j2'],date:nowLocal(),acts:['move'],move:{from:'anz',to:'bz',at:new Date(Date.now()+at).toISOString()},photos:[]}],[],['gabe'])},at);
+ await planned(0);assert.match(await open(),/Blühzelt 9 · 4 Pflanzen/,'Eine vorgemerkte erste Gabe folgt dem Umzug danach');
+ await planned(-2*864e5);await page.evaluate(()=>{$$('.overlay').forEach(node=>node.remove());return toggleTask('zwei')});await page.getByText('Keine wachsenden Pflanzen in diesem Zelt',{exact:true}).waitFor();assert.equal(await page.locator('.overlay').count(),0);
 }));
 test('Beneficials 1.0.87: the mildew page checks the air with the lights off',()=>isolated(async page=>{
  await BENEFICIAL_SEED(page);const rows=(id,rh,light,onlyWarnings)=>page.evaluate(async([id,rh,light,onlyWarnings])=>{await putFormItems([{id:'bk',type:'log',envId:id,plantIds:[],date:addDays(ymd(),-1)+'T12:00',acts:['env'],env:{temp:24,rh,lightState:light},photos:[]}]);const box=document.createElement('div');box.innerHTML=mildewClimateHTML(get(id),onlyWarnings);return[...box.querySelectorAll('li')].map(node=>node.textContent)},[id,rh,light,onlyWarnings]);

@@ -2117,7 +2117,7 @@ async function toggleTask(id){let t=get(id);if(!t)return;
   return;
  }
  if(t.act==='inspect')return completeInspection(t);
- if(t.act==='pest'&&beneficial(t.beneficial))return editRelease(t.envId,{key:t.beneficial,against:t.against,taskId:t.id});
+ if(t.act==='pest'&&beneficial(t.beneficial))return openReleaseTask(t);
  const r=buildQuick(t.act,t.envId,t.plantIds,{mixId:t.mixId,pestId:t.pestId,date:nowLocal()});
  if(r.err){toast(r.err);return}
  if(r.editor){toast(r.msg);return editLog({...r.editor,onSave:finish})}

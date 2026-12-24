@@ -28,7 +28,7 @@ Tütchen trocknen bei solcher Luft aus. In einem Versuch mit swirskii gaben sie 
 
 ## Trauermücken in Coco
 
-Der übliche Rat, das Substrat oben abtrocknen zu lassen, gilt für Erde. In Coco steigt beim Abtrocknen der EC, darum nennt die App ihn dort nicht. Nematoden kommen in klares Wasser, nach einer nötigen Spülung und bei Licht aus. Danach soll möglichst wenig ablaufen. Alle Töpfe im Raum gehören gleichzeitig behandelt, denn die Mücken fliegen von Zelt zu Zelt. Am meisten leiden Keimlinge, Stecklinge und Jungpflanzen. Darum weisen die anderen Zelte und der Dome auf einen bestätigten Befund hin.
+Der übliche Rat, das Substrat oben abtrocknen zu lassen, gilt für Erde. In Coco steigt beim Abtrocknen der EC, darum nennt die App ihn dort nicht. Nematoden kommen in klares Wasser, nach einer nötigen Spülung und bei Licht aus. Danach soll möglichst wenig ablaufen. Alle Töpfe im Raum gehören gleichzeitig behandelt, denn die Mücken fliegen von Zelt zu Zelt. Am meisten leiden Keimlinge, Stecklinge und Jungpflanzen. Darum weisen die anderen Zelte und der Dome auf einen bestätigten Befund hin. Ziehen die behandelten Pflanzen bis zur zweiten Gabe um, öffnet die Erinnerung das Formular in ihrem neuen Zelt. Bei der zweiten Gabe schlägt es keine weitere vor.
 
 ## Zeitpunkt vor der Ernte
 
@@ -53,7 +53,7 @@ Belegt sind an Cannabis Kaliumhydrogencarbonat und Bacillus subtilis QST 713 als
 - Gelbtafeln flach auf den Töpfen gegen Trauermücken. Belegt sind Tafeln am Substrat zum Fangen und Vergleichen.
 - Reihenfolge der Schädlinge je Anzeichen, 5 Blätter je Pflanze, Kontrolle alle 3 Tage nach einem Befund, Hinweis auf Salz ab dem 1,5-fachen EC im Runoff.
 - 21 Tage Gültigkeit eines Befunds, 42 Tage Rückblick beim Vergleich vor und nach einem Einsatz, 60 Tage Rückblick auf den letzten Durchgang im leeren Zelt, 28 Tage für Klebetafeln.
-- Zwei Wochen Pause im leeren Zelt als Ziel (`FALLOW_DAYS`). Eine Beratungsstelle rät zu vier Wochen, zwei helfen auch.
+- Zwei Wochen Pause im leeren Zelt als Ziel (`FALLOW_DAYS`). Eine Beratungsstelle rät zu vier Wochen, zwei helfen auch. Ist seit der Ernte eine Reinigung eingetragen, entfällt der Tipp dazu.
 - Eine einheitliche Grenze von 28 Tagen für alle Arten auf den Blättern und im Substrat die Wirkungszeit plus 7 Tage (`SOIL_USE_DAYS`), die mit jungen Pflanzen in anderen Zelten entfallen.
 - Keine Spritzung in die Blüten ab Blütewoche 4.
 - Eine Art, die wegen eines Mittels länger als 3 Tage warten müsste, rückt im Vorschlag hinter eine, die sofort eingesetzt werden kann (`SHORT_WAIT_DAYS`). Bei Gleichstand zählt, welcher Art weniger Luftfeuchte fehlt.
