@@ -374,11 +374,15 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Bestimmen: Stehen mehrere Schädlinge im Verdacht, vergleicht das Formular sie mit Bild und Prüftipp. Andere Schädlinge und die Suche nach Anzeichen (`PEST_SIGNS`) sind eingeklappt. Einen Befund speichert nur die Auswahl des Nutzers. „Nur gelbe Ränder“ verweist auf den Runoff-EC statt auf einen Schädling.
 - Am Zelt steht nur der nächste Schritt mit **einem** Knopf (Nutzer wählte „Kürzer und klarer“): Verdacht → „Jetzt bestimmen“, bestätigter Befund → „Jetzt tun“ und „Kontrolle eintragen“, ohne Befund → „Kontrolle eintragen“. Bestätigte Befunde stehen vor Verdacht, nur der erste Block ist offen.
 - Alles Weitere ist eingeklappt: Vorschlag samt Begründung, laufende vorbeugende Einsätze, Vorbeugetipps, „Nützling eintragen“ und der Katalog. Sofortschritte kurz halten, am Handy höchstens zwei Zeilen.
-- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung plus eine Woche. Danach steht am Zelt „Für Nützlinge ist es jetzt zu spät“, „Trotzdem möglich“ sperrt nichts.
-- Vorbeugend ein Tütchen je Pflanze (4 Wochen), bei Befall Tiere pro m². Nach einem Einsatz vergleicht die App die Stärke vor dem Einsatz mit der letzten Kontrolle.
+- Auf Blättern enden Vorschläge 4 Wochen vor dem Blüteziel, im Substrat zählt die Zeit bis zur Wirkung plus eine Woche. Die Woche entfällt, solange in anderen Zelten oder Domes junge Pflanzen stehen. Danach steht am Zelt „Für Nützlinge ist es jetzt zu spät“, „Trotzdem möglich“ sperrt nichts.
+- Vorbeugend ein Tütchen je Pflanze (4 Wochen), bei Befall Tiere pro m². SF-Nematoden zählen nach dem Substrat in den Töpfen, nie nach der Zeltfläche. Nach einem Einsatz vergleicht die App die Stärke vor dem Einsatz mit der letzten Kontrolle.
 - Ab Blütewoche 4 weist die App auf geplante Spritzungen hin. Erinnerungen ändert nur der Nutzer.
 - „Jetzt bestimmen“ beantwortet den Verdacht für alle betroffenen Pflanzen (`finding.checked`), auch wenn nur einzelne als befallen gewählt werden. Kontrollen einzelner Pflanzen schließen einen Befund Pflanze für Pflanze.
-- Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase. Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
+- Vorbeugetipps stehen eingeklappt am Zelt und richten sich nach der Phase.
+- Nutzerwunsch (24.12.2026): „Prüfe alle Informationen besonders im Bezug auf die persönlichen grow Umgebungen“. Seit 1.0.87 passen Tipps und Vorschläge zu Coco, Topfgröße, Luftfeuchte und Lichtzeiten der Zelte. Werte in `pest-data.js` nur zusammen mit ihrer Quelle in `docs/nuetzlinge.md` ändern, eigene Annahmen dort als solche eintragen.
+- In Coco nie raten, das Substrat abtrocknen zu lassen, dabei steigt der EC. Feuchtere Luft für Raubmilben nur in der Vegetation empfehlen, nie in der Blüte.
+- Sind Trauermücken in einem Zelt bestätigt, steht bei den anderen Zelten und im Dome je eine Zeile dazu. Einen eigenen Schädlingsblock bekommt der Dome nicht.
+- Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
 
 ## Kombinationen, Abstände und Resistenz (23.12.2026)
 - Nutzerwunsch: „Baue ein System ein das uns vor Kombinationen von nützlingen und u deren Abwehrmitteln warnt zeitlicher Abstand Resistenz vorbeugende Maßnahmen“. Alle Prüfungen stehen in `compat.js` (`compat.css`), die Daten in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`), Quellen und Annahmen in `docs/kombinationen.md`. Neue Mittel oder Paare nur dort ergänzen und mit der Doku gemeinsam ändern.
