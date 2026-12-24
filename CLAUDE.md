@@ -337,6 +337,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Steht ein Lagerartikel offen auf der Bestellliste, öffnet die Lagerkarte diesen Einkauf („Einkauf ansehen“), statt einen zweiten anzulegen.
 - „Nachkaufen“ schlägt immer das Dreifache des Mindestbestands als Kaufmenge vor (Wunsch des Nutzers, 23.12.2026), zuzüglich einer offenen Fehlmenge. Die Menge bleibt änderbar.
 - „Gekauft“ und „Archiv“ bleiben nach Buchungen aufgeklappt; die Suche zeigt Treffer beider Gruppen mit passender Anzahl.
+- Mengen zeigen Flasche/Flaschen, Sack/Säcke und Packung/Packungen passend zur Zahl (`countUnit`). Gespeichert bleibt die eingetragene Einheit.
+- Ein ins Lager übernommener Einkauf gehört über seinen Wareneingang zum Lagerartikel, auch wenn dieser umbenannt wurde (eine gemeinsame Preisliste).
 - Unlesbare Zahleneingaben stoppen das Speichern mit Hinweis (`unreadableNumber` in `saveAction`), statt den alten Wert still zu löschen.
 - Ertrag nach Sorte zählt gleiche Sorten unabhängig von Groß-/Kleinschreibung zusammen.
 
@@ -438,6 +440,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Eigene Erinnerungen ohne Tagebucheintrag stehen ebenfalls im PDF, offene und im Zeitraum erledigte.
 - Mit „ersetzt <Kürzel>“ ändert Claude auch offene Schritte und laufende Tipps, statt sie zu verdoppeln. Erinnerungen mit Aktion oder Wiederholung hat der Nutzer selbst angepasst, sie bekommen kein Kürzel.
 - Erkennt die App das Zelt einer Zeile nicht, wählt es der Nutzer im Fenster „Übernehmen“. Nichts raten.
+- Dieselbe Antwort zweimal übernehmen ändert nichts: Bereits Übernommenes ist gesperrt, auch wenn es heute schon erledigt wurde. Ersetzt Claude einen Schritt, gehört ein altes Ergebnis nicht mehr dazu.
 - Nach dem Teilen hebt die Seite „Antwort übernehmen“ zwei Tage lang hervor (`gwj.aiShared`, nur auf dem Gerät).
 - Geänderte Zeilenformate immer in `AI_LINES`, `aiReadAnswer` und `aiTask` gemeinsam anpassen. Alte Schreibweisen weiter annehmen.
 

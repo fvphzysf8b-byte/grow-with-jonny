@@ -104,10 +104,15 @@ function aiReadAnswer(text, assigned = new Map()) {
     const read = aiReadTent(name), envId = read || assigned.get(line) || null, unknown = !envId && name && !/^allgemein$/i.test(name) ? name : '', entry = {kind, envId, line, open: !read, text: (unknown ? unknown + ': ' : '') + words};
     const sign = extra.match(/ersetzt\W+(\w{4})\b/i)?.[1].toLowerCase(), old = sign && aiReplaceable[kind]().find(record => aiSign(record) === sign);
     const same = record => (record.envId || null) === envId && sameStockName(record.text ?? record.title, entry.text), moved = record => record !== old && same(record);
-    if (kind === 'task') Object.assign(entry, {old, due: days[0] ? laterDay(days[0], today) : null, known: all('task').some(task => !task.done && moved(task)) && 'schon als Erinnerung eingetragen', hint: aiSprayHint(words, envId, days[0] || today)});
+    /* The same answer read a second time must not reset a rating or bring back what is done */
+    const taken = dates => old && same(old) && Object.entries(dates).every(([key, value]) => (old[key] || null) === value);
+    if (kind === 'task') {
+      const due = days[0] ? laterDay(days[0], today) : null;
+      Object.assign(entry, {old, due, known: (taken({due}) || all('task').some(task => (!task.done || task.ai === today) && moved(task))) && 'schon als Erinnerung eingetragen', hint: aiSprayHint(words, envId, days[0] || today)});
+    }
     if (kind === 'tip') {
       const from = days[0] || today, until = days[1] >= from ? days[1] : addDays(from, AI_TIP_DAYS);
-      Object.assign(entry, {old, from, until, known: aiNotes('tip').some(moved) ? 'schon übernommen' : until < today && 'schon vorbei', hint: aiSprayHint(words, envId, from)});
+      Object.assign(entry, {old, from, until, known: taken({from, until}) || aiNotes('tip').some(moved) ? 'schon übernommen' : until < today && 'schon vorbei', hint: aiSprayHint(words, envId, from)});
     }
     if (kind === 'fact') Object.assign(entry, {old, known: aiFacts().some(same) && 'schon übernommen'});
     const key = [kind, envId, entry.text.toLowerCase()].join('|');
@@ -121,7 +126,7 @@ const aiPeriod = ({from, until}) => until < ymd() ? 'bis ' + fmtShort(until) : `
 function aiEntryHTML(entry, index, checked) {
   const meta = [{task: entry.due ? fmtDay(entry.due) : 'Ohne Datum', tip: entry.from && aiPeriod(entry)}[entry.kind], !entry.open && aiTentName(entry)].filter(Boolean).join(' · ');
   return `<div class="ai-entry" data-ai-entry="${entry.kind}"><label><input type="checkbox" value="${index}" ${entry.known ? 'disabled' : checked ? 'checked' : ''}><span data-user-text><b>${esc(entry.text)}</b><span class="muted small">${[esc(meta), entry.known].filter(Boolean).join(' · ')}</span>
-    ${entry.old ? `<span class="small">Ersetzt: ${esc(entry.old.text ?? entry.old.title)}</span>` : ''}${entry.hint ? `<span class="small ai-hint" data-ai-hint>Hinweis der App: ${esc(entry.hint)}</span>` : ''}</span></label>
+    ${entry.old && !entry.known ? `<span class="small">Ersetzt: ${esc(entry.old.text ?? entry.old.title)}</span>` : ''}${entry.hint ? `<span class="small ai-hint" data-ai-hint>Hinweis der App: ${esc(entry.hint)}</span>` : ''}</span></label>
     ${entry.open ? `<select data-ai-assign="${index}" aria-label="${esc('Zelt für: ' + entry.text)}"><option value="">Allgemein, kein bestimmtes Zelt</option>${envs().map(env => `<option value="${esc(env.id)}" ${env.id === entry.envId ? 'selected' : ''}>${esc(env.name)}</option>`).join('')}</select>` : ''}</div>`;
 }
 const AI_GROUPS = [['task', 'Erinnerungen', 'Erinnerung'], ['tip', 'Tipps', 'Tipp'], ['fact', 'Gelernt', 'Erkenntnis']];
@@ -170,7 +175,7 @@ function openAiAnswer(parent = null) {
     const picked = chosen(), today = ymd(), created = new Date().toISOString();
     await putFormItems(picked.map(({kind, text, envId, due, from, until, old}) => {
       const tent = get(envId) ? envId : null, current = old && get(old.id), kept = current && (kind === 'fact' || aiActive(current)) ? current : null;
-      if (kind === 'task') return {...(kept || {id: uid(), type: 'task', repeat: 0, act: null, mixId: null, pestId: null, done: false, created}), title: text, envId: tent, due, plantIds: kept?.envId === tent && kept.plantIds || null, ai: today};
+      if (kind === 'task') return {...(kept || {id: uid(), type: 'task', repeat: 0, act: null, mixId: null, pestId: null, done: false, created}), title: text, envId: tent, due, plantIds: kept?.envId === tent && kept.plantIds || null, ai: today, result: null};
       if (kind === 'tip') return {...(kept || {id: uid(), type: 'aiNote', kind, created}), text, envId: tent, from, until, rating: null, source: today};
       return {...(kept || {id: uid(), type: 'aiNote', kind, created}), text, envId: tent, source: today};
     }));
