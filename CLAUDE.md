@@ -389,6 +389,12 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Resistenz: Dieselbe Wirkung ist zweimal hintereinander in Ordnung, beim dritten Mal rät die App zum Wechsel. Klebetafeln und Purolyte zählen nicht als Wechsel.
 - Am Zelt und in Heute steht nur die wichtigste Warnung einer Erinnerung in einer Zeile. Alles Weitere steht auf der Seite „Kombinationen prüfen“ (Pflanzenschutz, Wissen und am Zelt unter „Nützlinge & Vorbeugen“). Ein leeres Zelt zeigt dort nur Tipps zum Reinigen.
 - Gespeicherte Einträge zeigen erst nach einer Änderung einen Hinweis.
+- Nutzerwunsch (23.12.2026): „Prüfe kritisch recherchiere genau im persönlichen growumgebung“. Seit 1.0.86 sind alle Werte gegen Quellen und die eigenen Zelte geprüft. Wo zwei Quellen abweichen, gilt der vorsichtigere Wert, und beide stehen in der Doku.
+- Nikotin steht überall zuerst mit „Sehr giftig, nicht verwenden“, auch beim Vergleichen. Es bleibt auswählbar, gesperrt wird nichts.
+- „Hilft kaum gegen …“ (`reachWarning`, `SOIL_PESTS`) erscheint nur bei bestätigtem Befund, wenn alle Schädlinge im Substrat leben. Nematoden erst nach dem Spülen, schädliche Mittel frühestens 3 Tage danach, Nematoden frühestens 2 Wochen nach dem Mittel.
+- Neemöl und Azadirachtin sind zwei Mittel. Beide in den letzten 2 Wochen vor dem Blüteziel nicht mehr gießen (`uptake`, eigene Vorsicht). Schwefel und Öl: 30 Tage Abstand.
+- Nützlinge unterbrechen eine Resistenzreihe nicht. Bleibt die Wirkung aus, rät die App erst zum Prüfen („Noch keine Wirkung zu sehen“), dann zum Wechsel.
+- Paare mit `mild` („Passt bedingt“) sind nur ein Hinweis und fragen nie nach.
 
 ## Wissen (23.12.2026)
 - Nutzerwunsch: Der Düngervergleich steht als Wissensdatenbank in der App (Mehr → Wissen, `knowledge.js`, `knowledge.css`). Artikel sind fest mitgeliefert, offline lesbar und legen keine Datensätze an. Neue Artikel kommen in `KNOWLEDGE`.
