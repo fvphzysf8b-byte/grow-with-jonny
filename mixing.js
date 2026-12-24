@@ -351,13 +351,18 @@ function potLiters(text) {
   return match ? num(match[1] || match[2]) : null;
 }
 
-/* Liters for all pots and, when they are the same size, for each of them. Pots without a size count like the average of the others. */
+/* Average and total size of all pots in liters, 0 when no size is known. Pots without a size count like the average of the others. */
+function potVolume(env) {
+  const plants = growingPlants(env.id), sizes = plants.map(plant => potLiters(plant.pot)).filter(size => size > 0);
+  const size = sizes.length ? sizes.reduce((sum, value) => sum + value, 0) / sizes.length : 0;
+  return {pots: plants.length, size, total: size * plants.length, mixed: new Set(sizes).size > 1};
+}
+
+/* Liters for all pots and, when they are the same size, for each of them. */
 function flushVolume(env) {
-  const pots = growingPlants(env.id), sizes = pots.map(plant => potLiters(plant.pot)).filter(size => size > 0);
-  if (!sizes.length) return null;
-  const total = sizes.reduce((sum, size) => sum + size, 0) / sizes.length * pots.length, step = total < 40 ? 1 : 10;
-  return {pots: pots.length, liters: FLUSH_SHARE.map(share => Math.max(step, Math.round(total * share / step) * step)),
-    each: new Set(sizes).size === 1 ? FLUSH_SHARE.map(share => Math.round(sizes[0] * share * 2) / 2) : null};
+  const {pots, size, total, mixed} = potVolume(env), step = total < 40 ? 1 : 10;
+  return total ? {pots, liters: FLUSH_SHARE.map(share => Math.max(step, Math.round(total * share / step) * step)),
+    each: mixed ? null : FLUSH_SHARE.map(share => Math.round(size * share * 2) / 2)} : null;
 }
 
 /* Flush mix for one full tank. Suggestion: the calcium product and Epsom salt of the plan, otherwise its feed weakened to about the same EC.

@@ -86,16 +86,16 @@ function wateringHours(env) {
 /* Feeding every day, every two and every three days: what a pot loses until then and how much has to be mixed for all of them.
    best is the longest gap that can still work, gap the average of the last two weeks. */
 function cocoRhythm(env) {
-  const plants = growingPlants(env.id), sizes = plants.map(plant => potLiters(plant.pot)).filter(size => size > 0), area = tentArea(env);
+  const {pots, size, mixed} = potVolume(env), area = tentArea(env);
   const fed = [...new Set(recentLogs(env).filter(isFeed).map(log => log.date.slice(0, 10)))];
   const gap = fed.length > 2 ? Math.round(dayDiff(fed.at(-1), fed[0]) / (fed.length - 1)) : null;
-  if (!area || !sizes.length) return {env, gap, rows: []};
-  const size = sizes.reduce((sum, value) => sum + value, 0) / sizes.length, limit = COCO_DUE[1] * size;
+  if (!area || !size) return {env, gap, rows: []};
+  const limit = COCO_DUE[1] * size;
   const rows = [1, 2, 3].map(days => {
-    const lost = COCO_USE.map(use => use * area * days / plants.length);
-    return {days, lost, mix: lost.map(value => value * plants.length / (1 - COCO_RUNOFF)), fit: lost[1] <= limit ? 'ja' : lost[0] <= limit ? 'vielleicht' : 'eher nicht'};
+    const lost = COCO_USE.map(use => use * area * days / pots);
+    return {days, lost, mix: lost.map(value => value * pots / (1 - COCO_RUNOFF)), fit: lost[1] <= limit ? 'ja' : lost[0] <= limit ? 'vielleicht' : 'eher nicht'};
   });
-  return {env, gap, rows, size, limit, pots: plants.length, mixed: new Set(sizes).size > 1, best: rows.filter(row => row.fit !== 'eher nicht').at(-1)?.days ?? 0};
+  return {env, gap, rows, size, limit, pots, mixed, best: rows.filter(row => row.fit !== 'eher nicht').at(-1)?.days ?? 0};
 }
 
 const cocoTents = () => envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env) && (!env.medium || env.medium === 'Coco') && tentConditions(env).flowerWeek >= COCO_GROWN).map(cocoRhythm);
