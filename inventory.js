@@ -18,7 +18,10 @@ const stockBalance=(id,place)=>place===undefined?Math.max(0,stockLedgerBalance(i
 const stockDeficit=id=>Math.max(0,-stockLedgerBalance(id));
 const stockPlaces=id=>[...(stockIndex().get(id)?.places.keys()||[])].sort();
 const invCall=(name,...args)=>esc(name+'('+args.map(a=>JSON.stringify(a)).join(',')+')');
-const stockQty=(n,u)=>fmtN(n,3)+' '+esc(u||'Stück');
+/* "1 Flasche", "2 Flaschen", also at the start of a longer unit such as "Säcke 50 l". The stored unit stays as entered. */
+const UNIT_FORMS=[['Flasche','Flaschen'],['Sack','Säcke'],['Packung','Packungen']];
+const countUnit=(n,u)=>{const [word,...rest]=(u||'Stück').split(' '),forms=UNIT_FORMS.find(f=>f.includes(word));return [forms?forms[Math.abs(n)===1?0:1]:word,...rest].join(' ')};
+const stockQty=(n,u)=>fmtN(n,3)+' '+esc(countUnit(n,u));
 /* Minimum stock only suggests a purchase; nothing is booked or ordered automatically. */
 const STOCK_COUNT_UNITS=['Stück','Flaschen','Säcke','Packungen'];
 const openBuyItems=()=>viewCached('openBuyItems',()=>buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id))).slice();
@@ -36,7 +39,7 @@ function stockReminderRows(){const conflicts=stockProducts().filter(p=>stockDefi
 /* Shopping groups follow the free-text shop field; items without a shop come last. */
 function shopGroups(items){const groups=new Map();for(const x of items){const key=(x.shop||'').trim().toLocaleLowerCase('de');if(!groups.has(key))groups.set(key,{key,label:(x.shop||'').trim()||'Ohne Shop',items:[]});groups.get(key).items.push(x)}
  return [...groups.values()].sort((a,b)=>(a.key?0:1)-(b.key?0:1)||a.label.localeCompare(b.label,'de'))}
-function shoppingText(groups){const items=groups.flatMap(g=>g.items),summary=priceSummary(items);return ['Bestellliste · '+fmtDay(ymd()),...groups.map(g=>(groups.length>1||g.key?g.label+'\n':'')+g.items.map(x=>{const p=purchasePrice(x);return '• '+x.name+' · '+fmtN(x.quantity,3)+' '+(x.unit||'Stück')+(x.note?' · '+x.note.replace(/\s+/g,' '):'')+(hasPurchasePrice(p)?' · '+priceMoney(p.totalCents):'')}).join('\n')),priceSummaryText(items)+(summary.missing?' · Preise fehlen für '+summary.missing+' Position'+(summary.missing===1?'':'en'):'')].join('\n\n')}
+function shoppingText(groups){const items=groups.flatMap(g=>g.items),summary=priceSummary(items);return ['Bestellliste · '+fmtDay(ymd()),...groups.map(g=>(groups.length>1||g.key?g.label+'\n':'')+g.items.map(x=>{const p=purchasePrice(x);return '• '+x.name+' · '+fmtN(x.quantity,3)+' '+countUnit(x.quantity,x.unit)+(x.note?' · '+x.note.replace(/\s+/g,' '):'')+(hasPurchasePrice(p)?' · '+priceMoney(p.totalCents):'')}).join('\n')),priceSummaryText(items)+(summary.missing?' · Preise fehlen für '+summary.missing+' Position'+(summary.missing===1?'':'en'):'')].join('\n\n')}
 async function shareShopping(key){const groups=shopGroups(openBuyItems()).filter(g=>key===undefined||g.key===key);if(!groups.length){toast('Keine offenen Artikel auf der Bestellliste');return}
  const text=shoppingText(groups);
  if(navigator.share){try{await navigator.share({title:'Bestellliste',text});return}catch(e){if(e?.name==='AbortError')return}}
@@ -99,7 +102,7 @@ function receivePurchase(id){const buy=get(id);if(!buy||!buy.bought||buy.archive
  // The purchased quantity is only suggested in the stock unit when both units are convertible (kg/g, L/ml). Bags or bottles are never converted.
  const update=()=>{const p=get($('[name=product]',o).value),unit=p?.unit||$('[name=unit]',o).value;shownUnit=unit;shownRevision=stockRevision(p);$('[data-new-product]',o).hidden=!!p;
   const from=priceUnit(buy.unit),to=priceUnit(unit),fits=from.kind===to.kind;if(amountField.value===suggested)amountField.value=suggested=fits?String(stockRound(buy.quantity*from.factor/to.factor)):'';
-  $('[data-receive-unit]',o).textContent=!fits?'Bitte die Menge in '+unit+' eintragen. Von „'+buy.unit+'“ kann die App nicht automatisch umrechnen.':'Menge in '+unit+' bestätigen.'+(from.factor!==to.factor?' Aus '+fmtN(buy.quantity,3)+' '+buy.unit+' umgerechnet.':'')};update();$('[name=product]',o).onchange=update;$('[name=unit]',o).onchange=update;
+  $('[data-receive-unit]',o).textContent=!fits?'Bitte die Menge in '+unit+' eintragen. Von „'+buy.unit+'“ kann die App nicht automatisch umrechnen.':'Menge in '+unit+' bestätigen.'+(from.factor!==to.factor?' Aus '+fmtN(buy.quantity,3)+' '+countUnit(buy.quantity,buy.unit)+' umgerechnet.':'')};update();$('[name=product]',o).onchange=update;$('[name=unit]',o).onchange=update;
  $('[data-s]',o).onclick=saveAction(o,async()=>{const current=get(id);if(!current||!current.bought||current.archived||stockReceipt(id)){toast('Dieser Einkauf wurde inzwischen geändert oder bereits übernommen');return}
   if(!invCurrent(id,buy.updated))return;
   const amount=num($('[name=amount]',o).value),productId=$('[name=product]',o).value,existing=get(productId),name=$('[name=productName]',o).value.trim();

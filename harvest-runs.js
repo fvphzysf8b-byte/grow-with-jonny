@@ -238,7 +238,7 @@ function reviewCuringBatch(ids){
  openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>Ernte bewerten</b></div><div class="sbody"><div class="in">${logs.map(l=>`<button class="btn block" style="margin-bottom:8px" onclick="${invCall('reviewHarvest',l.id)}">${esc(fmtDay(l.date)+' · '+harvestStrains(l).map(p=>p.strain).join(', '))}</button>`).join('')}</div></div>`);
 }
 function vCuring(){
- const ps=activePlants().filter(activeCuringPlant),groups=new Map();
+ const ps=activePlants().filter(activeCuringPlant).sort(byName),groups=new Map();
  for(const p of ps){const l=curingBatch(p).log,key=l?.id||p.id;if(!groups.has(key))groups.set(key,{log:l,plants:[]});groups.get(key).plants.push(p)}
  return head('Curing-Chargen')+`<div class="wrap">${[...groups.values()].map(({log,plants})=>{
   const ids=plants.map(p=>p.id),t=curingReminderFor(plants[0]),weight=log?num(log.harvest?.dry):batchWeight(plants,'dry');
