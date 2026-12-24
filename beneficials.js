@@ -243,7 +243,7 @@ const plannedAgent = task => plannedTreatment(task)?.name || '';
 /* ---------- Identification by signs (entry form and catalogue page) ---------- */
 
 /* traps: date of the sticky traps that already hang in the tent. */
-const stepText = (step, traps) => !step.hang ? step : traps ? `Klebetafeln vom ${fmtShort(traps)} vergleichen: ${step.check}` : step.hang;
+const stepText = (step, traps) => !step.hang ? step.text || step : traps ? `Klebetafeln vom ${fmtShort(traps)} vergleichen: ${step.check}` : step.hang;
 const stepsHTML = (steps, traps = '') => `<ol class="pest-tips">${steps.map(step => `<li>${stepText(step, traps)}</li>`).join('')}</ol>`;
 const pestPicture = (pest, size = 76) => `<img class="pest-picture" src="assets/pests/${pest}.svg" width="${size}" height="${size}" alt="">`;
 
@@ -654,7 +654,8 @@ function hangingTraps(env) {
 function firstSteps(env, pest) {
   const info = PEST_INFO[pest];
   const week = tentConditions(env).flowerWeek;
-  return [...(week && info.flower || info.now), ...(week >= LATE_FLOWER_WEEK && info.harvest ? [info.harvest] : [])];
+  return [...(week && info.flower || info.now), ...(week >= LATE_FLOWER_WEEK && info.harvest ? [info.harvest] : [])]
+    .map(step => env.medium === 'Coco' && step.coco || step);
 }
 
 const reasons = ({species, fit, support, warnings}) => [support && `Nur als Ergänzung${species.soil ? ' im Substrat' : ''}`, ...fit.blocks, fit.late && 'Zu kurz vor der Ernte', delayText(warnings), ...fit.cautions].filter(Boolean).join('. ').replaceAll('..', '.');
@@ -863,7 +864,7 @@ function pestCard(env) {
   const check = growing && (!panels.length || panels[0].sure);
   return `<section class="card pest-card" data-pest-card aria-label="Schädlinge und Nützlinge"><h5>${picsartIcon('defense', '🐞')} Schädlinge & Nützlinge</h5>
     ${growing ? checkStatusHTML(env) : ''}
-    ${affected.length ? `<p class="small st bad" data-tent-order>Befund oder Verdacht in ${namesHTML(affected)}. Hier immer zuerst arbeiten, danach dort.${tentsWith(env, 'fungusGnats').length ? ' Wegen der Trauermücken die Töpfe hier gleich mitbehandeln.' : ''}</p>` : ''}
+    ${affected.length ? `<p class="small st bad" data-tent-order>Befund oder Verdacht in ${namesHTML(affected)}. Hier immer zuerst arbeiten${tentsWith(env, 'fungusGnats').length ? ' und wegen der Trauermücken die Töpfe mitbehandeln' : ', danach dort'}.</p>` : ''}
     ${panels.map((panel, index) => panel.html(!index)).join('')}
     ${check ? `<button class="btn block" data-color="pest" data-inspect onclick="${invCall('inspectTent', env.id)}">${picsartIcon('inspect', '🔍')} Kontrolle eintragen</button>` : ''}
     ${plannedWarningsHTML(env)}

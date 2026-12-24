@@ -10,7 +10,7 @@ const FINDING_LEVELS = [
 ];
 
 /* look: how it appears through a lens. test: how to be sure. now: first steps, "flower" replaces them in flower.
-   Steps with sticky traps have a second text for tents where traps already hang.
+   Steps with sticky traps have a second text for tents where traps already hang, "coco" replaces the text in tents with coco.
    harvest: extra step shortly before harvest. extra: background for choosing a species. */
 const PEST_INFO = {
   spiderMites: {
@@ -43,7 +43,7 @@ const PEST_INFO = {
     signs: 'Kleine schwarze Mücken am Topfrand und auf Gelbtafeln, glasige Larven mit schwarzem Kopf oben im Substrat.',
     look: 'Mücke dunkel, langbeinig, wenige Millimeter groß. Larve glasig, 5 bis 8 mm lang, mit schwarzem Kopf.',
     test: 'Eine rohe Kartoffelscheibe zwei Tage auf das Substrat legen. Larven sammeln sich darunter.',
-    now: ['Untersetzer leeren. Nur Erde abtrocknen lassen, in Coco steigt dabei der EC.', 'Gelbtafeln flach auf die Töpfe legen und jede Woche vergleichen.', 'Abgefallene Blätter vom Substrat sammeln.'],
+    now: [{text: 'Untersetzer leeren. Erde oben abtrocknen lassen, Coco nicht, dort steigt sonst der EC.', coco: 'Untersetzer leeren. Das Coco nicht austrocknen lassen, sonst steigt der EC.'}, 'Gelbtafeln flach auf die Töpfe legen und jede Woche vergleichen.', 'Abgefallene Blätter vom Substrat sammeln.'],
     extra: 'Alle Töpfe im Raum gleichzeitig behandeln, die Mücken fliegen von Zelt zu Zelt. Am meisten leiden Keimlinge, Stecklinge und Jungpflanzen.'
   },
   whitefly: {
@@ -160,7 +160,7 @@ const BENEFICIALS = [
     success: 'Kleine hellbraune Milben laufen über das Substrat, auf den Gelbtafeln kleben weniger Mücken.'},
   {key: 'feltiae', name: 'Steinernema feltiae', kind: 'SF-Nematoden', pests: ['fungusGnats'], temp: [8, 28], soil: true, dark: true, perLiter: [5000, 10000], perPot: .1, unit: 'Mio.', pack: 3, repeat: 14, days: 14,
     packNote: 'Eine Packung (meist ab 3 Mio.) reicht für rund 250 Liter Substrat. Den Rest gleich auf die anderen Töpfe im Raum verteilen, er hält sich nicht.',
-    use: 'Wirkt am schnellsten gegen Larven. Nach 14 Tagen wiederholen, dazwischen feucht halten und möglichst wenig ablaufen lassen.',
+    use: 'Wirkt am schnellsten gegen Larven. Nach 14 Tagen mit einer neuen Packung wiederholen, dazwischen feucht halten und möglichst wenig ablaufen lassen.',
     keep: 'Im Kühlschrank bei 2 bis 6 °C. Angebrochene Packungen und angerührte Nematoden halten nicht.', place: 'Nur in klares Wasser mit 15 bis 20 °C rühren, nicht in Nährlösung. Feine Filter entfernen. Etwa 250 ml je Topf auf das feuchte Substrat gießen, dabei umrühren. Unten soll nichts herauslaufen. Muss gespült werden, dann vorher.',
     success: 'Nach 2 bis 3 Wochen sitzen unter einer Kartoffelscheibe deutlich weniger Larven.'},
   {key: 'chrysoperla', name: 'Chrysoperla carnea', kind: 'Florfliegenlarven', pests: ['aphids'], temp: [12, 35], amount: [5, 50], unit: 'Larven', pack: 350, repeat: 14, days: 14,
