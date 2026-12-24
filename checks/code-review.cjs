@@ -2401,7 +2401,7 @@ test('Lager 13.12: Bestellliste nach Shop gruppiert und als Text teilbar',()=>is
  assert.ok(text.startsWith('Bestellliste · '));assert.ok(text.includes('baumarkt\n• Töpfe · 5 Stück\n• Coco · 2 Säcke · Je 50 L'));assert.ok(text.includes('Ohne Shop\n• Klebeband · 1 Stück'));
  await page.locator('[data-shop-group=growshop] [data-share-shop]').click();assert.ok(!(await page.evaluate(()=>window.shared.text)).includes('Coco'));
  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('blockiert'))}});});
- await page.locator('[data-share-list]').click();assert.ok((await page.locator('.overlay [data-share-text]').inputValue()).includes('Growshop\n• Enzyme · 1 Flaschen'));await page.locator('.overlay [data-x]').click();
+ await page.locator('[data-share-list]').click();assert.ok((await page.locator('.overlay [data-share-text]').inputValue()).includes('Growshop\n• Enzyme · 1 Flasche'));await page.locator('.overlay [data-x]').click();
  await page.evaluate(async()=>{for(const id of ['s1','s2','s4'])await putFormItems([{...get(id),bought:true}]);render()});assert.equal(await page.locator('[data-shop-group]').count(),0,'Ohne Shopangaben keine Gruppenköpfe');
  for(const width of [390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'inventory'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
 }));
@@ -3581,6 +3581,8 @@ test('Sync 1.0.61: rejected photos, full storage and paging lose nothing',()=>tw
  const ctx=await device(browser,cloud);contexts.push(ctx);const C=await ctx.tab();assert.equal(await C.evaluate(()=>all('log').length),1201);
 }));
 test('Sync 1.0.61: a second window keeps its own progress and a dead request times out',()=>twoDevices(async(A,B,cloud,contexts)=>{
+ // Der verzögerte Abgleich von A darf den zurückgestellten Merker nicht wieder vorstellen
+ await A.evaluate(async()=>{clearTimeout(syncTimer);while(syncing)await new Promise(done=>setTimeout(done,20))});
  const old=n=>new Date(Date.now()-n*60e3).toISOString();for(const row of cloud.rows.values())row.updated_at=old(60);
  await A.evaluate(v=>ls.set('gwj.pullSince',v),old(60));await A.reload();await A.locator('.tabbar').waitFor();await A.waitForFunction(()=>cloudReady&&!syncing);
  const second=await contexts[0].tab();
@@ -4376,6 +4378,29 @@ test('AI evaluations 1.0.84: reminders and tips stay with their tent and evaluat
  const [moved,tip,added,today]=[await state('s-ccc3'),await state('t-eee5'),await page.evaluate(()=>all('task').find(task=>task.title==='Umluft prüfen')),await day(0)];
  assert.deepEqual([moved.title,moved.due,moved.ai,tip.from,tip.until,tip.source,added.envId,added.ai],['Tafeln nur unten tauschen',await day(3),today,today,await day(9),today,'b',today]);assert.match(await page.locator('[data-ai-next]').innerText(),/Letzte Auswertung am/);
  await page.evaluate(()=>go({v:'env',id:'b'}));assert.equal(await page.locator('[data-ai-tent] [data-ai-step]').count(),2);await page.evaluate(()=>go({v:'cal'}));assert.doesNotMatch(await page.locator('#app').innerText(),/undefined|NaN|null/);
+}));
+
+test('Review 1.0.85: units follow the quantity, renamed purchases keep one price list, a repeated answer adds nothing',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const created=new Date().toISOString();
+  await putFormItems([{id:'cz',type:'stockProduct',name:'CANNAZYM',unit:'Flaschen',category:'Zusätze',created},{id:'coco',type:'stockProduct',name:'Coco',unit:'Säcke 50 l',category:'Substrat',minStock:1,created},
+   {id:'m1',type:'stockMove',productId:'cz',amount:1,place:'',unit:'Flaschen',reason:'in',created},{id:'m2',type:'stockMove',productId:'coco',amount:2,place:'',unit:'Säcke 50 l',reason:'in',created},
+   {id:'plugs',type:'shopping',name:'Eezy Plugs',quantity:100,unit:'Stück',bought:true,created},{id:'product:plugs',type:'stockProduct',name:'Eezy Plugs Anzuchtblöcke',unit:'Stück',category:'Sonstiges',created},
+   {id:'receipt:plugs',type:'stockMove',productId:'product:plugs',purchaseId:'plugs',amount:100,place:'',unit:'Stück',reason:'purchase',created},{id:'price',type:'productPrice',name:'Eezy Plugs',productId:'product:plugs',cents:2600,quantity:100,unit:'Stück',shop:'',date:ymd()},
+   ...['Glas 10','Glas 2','Glas 1'].map((name,index)=>({id:'g'+index,type:'plant',name,strain:'A',envId:null,phases:{flower:addDays(ymd(),-80),drying:addDays(ymd(),-10),curing:addDays(ymd(),-3)}})),{id:'glas',type:'log',envId:null,plantIds:['g0','g1','g2'],date:addDays(ymd(),-3)+'T10:00',acts:['harvest','phase'],phase:'curing',harvest:{n:3,dry:90},photos:[]}]);
+  go({v:'inventory',tab:'stock'});
+ });
+ assert.equal(await page.locator('[data-product-id=cz] .inventory-balance').innerText(),'1 Flasche');assert.equal(await page.locator('[data-product-id=coco] .inventory-balance').innerText(),'2 Säcke 50 l');assert.match(await page.locator('[data-product-id=coco] [data-stock-min]').innerText(),/1 Sack 50 l/);
+ assert.deepEqual(await page.evaluate(()=>[countUnit(3,'Flasche'),countUnit(-1,'Packungen'),countUnit(1,'Stück'),countUnit(1,''),countUnit(1,'Sackkarre'),get('cz').unit]),['Flaschen','Packung','Stück','Stück','Sackkarre','Flaschen'],'Gespeicherte Einheit bleibt');
+ await page.evaluate(()=>go({v:'inventory',tab:'prices'}));const plugs=page.locator('.inventory-card',{hasText:'Eezy Plugs'});assert.equal(await plugs.count(),1);assert.match(await plugs.innerText(),/Anzuchtblöcke[^]*Preisliste · 1/);
+ await page.evaluate(()=>go({v:'curing'}));assert.match(await page.locator('[data-curing-batch=glas]').innerText(),/Glas 1, Glas 2, Glas 10/);
+
+ const day=await page.evaluate(()=>addDays(ymd(),2)),answer=`Erinnerung | ${day} | Zelt A | Runoff messen\nErinnerung | ${day} | Zelt A | Lampe auf 60 % stellen | ersetzt aaaa`;
+ await page.evaluate(async()=>{await putFormItems([{id:'a',type:'env',kind:'grow',name:'Zelt A',order:0},{id:'step-aaaa',type:'task',title:'Lampe auf 50 % stellen',envId:'a',due:ymd(),repeat:0,act:null,done:false,ai:addDays(ymd(),-3),result:'Blätter hängen nicht mehr'}]);go({v:'ai'})});
+ const paste=async()=>{await page.locator('[data-ai-answer]').click();await page.locator('[data-ai-text]').fill(answer)};
+ await paste();await saveSheet(page);assert.deepEqual(await page.evaluate(()=>[get('step-aaaa').title,get('step-aaaa').result]),['Lampe auf 60 % stellen',null],'Das Ergebnis gehörte zum alten Schritt');
+ await page.evaluate(()=>toggleTask(all('task').find(task=>task.title==='Runoff messen').id));await paste();
+ assert.deepEqual(await page.locator('[data-ai-entry] input').evaluateAll(boxes=>boxes.map(box=>box.disabled)),[true,true]);assert.match(await page.locator('[data-ai-entry]').first().innerText(),/schon als Erinnerung eingetragen/);
 }));
 
 test('Microscopy 1.0.83: curing batches and the archive show each strain picture once',()=>isolated(async page=>{
