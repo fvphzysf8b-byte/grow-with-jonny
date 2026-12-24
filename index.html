@@ -1048,42 +1048,42 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=172">
-<link rel="stylesheet" href="microscopy.css?v=172">
-<link rel="stylesheet" href="dome.css?v=172">
-<link rel="stylesheet" href="beneficials.css?v=172">
-<link rel="stylesheet" href="compat.css?v=172">
-<link rel="stylesheet" href="knowledge.css?v=172">
-<link rel="stylesheet" href="mixing.css?v=172">
-<link rel="stylesheet" href="ai-share.css?v=172">
+<link rel="stylesheet" href="inventory.css?v=174">
+<link rel="stylesheet" href="microscopy.css?v=174">
+<link rel="stylesheet" href="dome.css?v=174">
+<link rel="stylesheet" href="beneficials.css?v=174">
+<link rel="stylesheet" href="compat.css?v=174">
+<link rel="stylesheet" href="knowledge.css?v=174">
+<link rel="stylesheet" href="mixing.css?v=174">
+<link rel="stylesheet" href="ai-share.css?v=174">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=172"></script>
-<script src="stock-editor.js?v=172"></script>
-<script src="microscopy.js?v=172"></script>
-<script src="product-icons.js?v=172"></script>
-<script src="prices.js?v=172"></script>
-<script src="maintenance.js?v=172"></script>
-<script src="harvest-runs.js?v=172"></script>
-<script src="room-todos.js?v=172"></script>
-<script src="room-log.js?v=172"></script>
-<script src="room-hints.js?v=172"></script>
-<script src="room-equipment.js?v=172"></script>
-<script src="room-climate.js?v=172"></script>
-<script src="dome.js?v=172"></script>
-<script src="pest-data.js?v=172"></script>
-<script src="compat.js?v=172"></script>
-<script src="beneficials.js?v=172"></script>
-<script src="mixing.js?v=172"></script>
-<script src="coco.js?v=172"></script>
-<script src="knowledge.js?v=172"></script>
-<script src="ai-share.js?v=172"></script>
-<script src="ai-tips.js?v=172"></script>
+<script src="inventory.js?v=174"></script>
+<script src="stock-editor.js?v=174"></script>
+<script src="microscopy.js?v=174"></script>
+<script src="product-icons.js?v=174"></script>
+<script src="prices.js?v=174"></script>
+<script src="maintenance.js?v=174"></script>
+<script src="harvest-runs.js?v=174"></script>
+<script src="room-todos.js?v=174"></script>
+<script src="room-log.js?v=174"></script>
+<script src="room-hints.js?v=174"></script>
+<script src="room-equipment.js?v=174"></script>
+<script src="room-climate.js?v=174"></script>
+<script src="dome.js?v=174"></script>
+<script src="pest-data.js?v=174"></script>
+<script src="compat.js?v=174"></script>
+<script src="beneficials.js?v=174"></script>
+<script src="mixing.js?v=174"></script>
+<script src="coco.js?v=174"></script>
+<script src="knowledge.js?v=174"></script>
+<script src="ai-share.js?v=174"></script>
+<script src="ai-tips.js?v=174"></script>
 <script>
 "use strict";
-const APP_VERSION='1.0.87';
-const APP_BUILD=172;
+const APP_VERSION='1.0.89';
+const APP_BUILD=174;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1130,6 +1130,8 @@ const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const z2=n=>String(n).padStart(2,'0');
+/* „13:00“ und 12 Stunden später: „01:00“ */
+const clockPlus=(time,hours)=>{const[h,m]=time.split(':').map(Number);return z2((h+hours)%24)+':'+z2(m)};
 const ymd=(d=new Date())=>d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate());
 const nowTime=()=>{const d=new Date();return z2(d.getHours())+':'+z2(d.getMinutes())};
 const nowLocal=()=>ymd()+'T'+nowTime();
@@ -1735,7 +1737,10 @@ async function nextPhase(pid){const p=get(pid),ci=PHASES.indexOf(curPhase(p)),nx
  if(!await confirmDlg(`${esc(p.name)} ab heute in „${nx.l}“?`,'Phase wechseln'))return;
  const now=get(pid);if(!now||now.archived||PHASES.indexOf(curPhase(now))!==ci){toast('Pflanze wurde inzwischen geändert. Bitte neu öffnen');render();return}
  try{await putFormItems([{...now,phases:{...now.phases,[nx.k]:ymd()}},{id:uid(),type:'log',envId:now.envId,plantIds:[pid],date:nowLocal(),acts:['phase'],phase:nx.k,photos:[]}])}catch(e){saveErr(e);return}
- if(nx.k==='flower'){const e=get(now.envId);if(e&&e.schedule!=='12/12'&&!/auto/i.test(now.ptype||'')&&await confirmDlg(`Lichtzyklus von „${esc(e.name)}“ auf 12/12 umstellen?`,'Auf 12/12 stellen')){const cur=get(e.id);if(cur)put({...cur,schedule:'12/12'})}}
+ if(nx.k==='flower'){const e=get(now.envId);if(e&&e.schedule!=='12/12'&&!/auto/i.test(now.ptype||'')){
+  /* Mit eingetragener Uhrzeit rückt „Licht aus“ mit, sonst rechnet die App weiter mit den alten Stunden */
+  const off=e=>e.lightOn&&e.lightOff?clockPlus(e.lightOn,12):e.lightOff,times=e.lightOn&&e.lightOff?` Licht an ${esc(e.lightOn)}, aus ${off(e)}.`:'';
+  if(await confirmDlg(`Lichtzyklus von „${esc(e.name)}“ auf 12/12 umstellen?${times}`,'Auf 12/12 stellen')){const cur=get(e.id);if(cur)put({...cur,schedule:'12/12',lightOff:off(cur)})}}}
  render()}
 function finishPlant(pid){return editHarvestArchive(pid,true)}
 function restorePlant(pid){const p=get(pid);p.archived=false;if(p.phases)delete p.phases.done;
@@ -2280,7 +2285,7 @@ const tankOf=(e,a)=>(planOf(e)||{}).tank||a.tank||40;
 function addonLast(e,a){const names=(a.options||[]).map(o=>o.name.toLowerCase());
  return logsOfEnv(e.id).find(l=>(l.addons||[]).some(x=>x.id===a.id)||(l.nutrients||[]).some(n=>names.includes((n.name||'').toLowerCase())))||null}
 function envFlowerWeek(e){let w=0;plantsIn(e.id).forEach(p=>{const x=ageAt(p);if(x.ph.k==='flower'&&x.pweek>w)w=x.pweek});return w}
-function addonStatus(e,a){const ph=envPhase(e),k=ph==='germination'?'seedling':ph;let act=!a.phases||!a.phases.length||!k||a.phases.includes(k);
+function addonStatus(e,a){const ph=envPhase(e),k=ph==='germination'?'seedling':ph;let act=growingPlants(e.id).length>0&&(!a.phases||!a.phases.length||!k||a.phases.includes(k));
  if(act&&a.maxFlowerWeek&&k==='flower'&&envFlowerWeek(e)>a.maxFlowerWeek)act=false;
  const last=addonLast(e,a),days=last?dayDiff(last.date.slice(0,10),ymd()):null,iv=a.interval||7;
  const lastOpt=last?(a.options||[]).findIndex(o=>(last.nutrients||[]).some(n=>(n.name||'').toLowerCase()===o.name.toLowerCase())):-1;
@@ -2301,14 +2306,14 @@ function addonLine(e){const as=addonsOf(e);if(!as.length)return'';
 function addonBox(e){const as=addonsOf(e);if(!as.length)return'';const L=calcL();
  return as.map(a=>{const st=addonStatus(e,a),T=tankOf(e,a),two=L!==T;
   const head=`<div class="small">🧫 <b>${esc(a.name)}</b> · ${intText(a.interval||7)}${(a.options||[]).length>1?' · entweder–oder':''}</div>`;
-  const stat=!st.active?'<div class="muted small" style="margin-top:4px">In der aktuellen Phase pausiert.</div>':st.due?`<div class="st bad" style="margin-top:4px">⚠︎ fällig${st.last?' – zuletzt vor '+st.days+' Tagen':''}</div>`:`<div class="st ok" style="margin-top:4px">✓ gegeben ${st.days===0?'heute':'vor '+st.days+' Tagen'} · nächste in ${st.next} Tag${st.next===1?'':'en'}</div>`;
+  const stat=!st.active?`<div class="muted small" style="margin-top:4px">${growingPlants(e.id).length?'In der aktuellen Phase pausiert.':'Pausiert, solange hier keine Pflanzen wachsen.'}</div>`:st.due?`<div class="st bad" style="margin-top:4px">⚠︎ fällig${st.last?' – zuletzt vor '+st.days+' Tagen':''}</div>`:`<div class="st ok" style="margin-top:4px">✓ gegeben ${st.days===0?'heute':'vor '+st.days+' Tagen'} · nächste in ${st.next} Tag${st.next===1?'':'en'}</div>`;
   const tab=`<table class="atab"><tr><th></th><th>${fmtN(T,0)} L</th>${two?`<th class="calc">${fmtN(L,1)} L</th>`:''}</tr>${(a.options||[]).map((o,i)=>`<tr><td>${i?'<span class="muted tiny">oder</span> ':''}${esc(o.name)}<div class="muted tiny" style="font-weight:500">${fmtN(o.dose,2)} ml/L</div></td><td>${fmtN(o.dose*T,0)} ml</td>${two?`<td class="calc">${fmtN(o.dose*L,1)} ml</td>`:''}</tr>`).join('')}</table>`;
   return `<div class="card" style="margin-top:10px;padding:10px 12px">${head}${stat}${histHTML(addonHist(e,a))}${tab}</div>`}).join('')}
 function vAddon(){const a=get(R.id),tents=envs().filter(e=>e.kind!=='dry'&&!isDomeEnv(e));
  let h=head(a.name,'addonMenu()')+`<div class="wrap"><div class="card"><div class="kv"><span class="k">Rhythmus</span><span>${intText(a.interval||7)}</span><span class="k">Phasen</span><span>${(a.phases&&a.phases.length?a.phases.map(k=>(ADD_PH.find(x=>x[0]===k)||[k,k])[1]):['alle']).map(esc).join(', ')}</span>${a.maxFlowerWeek?`<span class="k">Bis</span><span>Blütewoche ${a.maxFlowerWeek}</span>`:''}<span class="k">Auswahl</span><span>${(a.options||[]).length>1?'entweder–oder':'ein Produkt'}</span></div>${a.notes?`<div class="enote" style="margin-top:10px">${esc(a.notes)}</div>`:''}</div>
  <div class="h2">Zelte mit diesem Zusatzplan</div><div class="chips">${tents.map(e=>`<button class="chip ${(e.addonIds||[]).includes(a.id)?'on':''}" onclick="toggleAddonEnv('${a.id}','${e.id}')">⛺ ${esc(e.name)}</button>`).join('')}</div>
  <div class="h2">Produkte & Mengen</div>${calcInput()}<div class="card"><table class="atab"><tr><th></th><th>${fmtN(a.tank||40,0)} L</th>${calcL()!==(a.tank||40)?`<th class="calc">${fmtN(calcL(),1)} L</th>`:''}</tr>${(a.options||[]).map((o,i)=>`<tr><td>${i?'<span class="muted tiny">oder</span> ':''}${esc(o.name)}<div class="muted tiny" style="font-weight:500">${fmtN(o.dose,2)} ml/L</div></td><td>${fmtN(o.dose*(a.tank||40),0)} ml</td>${calcL()!==(a.tank||40)?`<td class="calc">${fmtN(o.dose*calcL(),1)} ml</td>`:''}</tr>`).join('')}</table></div>`;
- const st=tents.filter(e=>(e.addonIds||[]).includes(a.id));if(st.length)h+=`<div class="h2">Status</div>`+st.map(e=>{const x=addonStatus(e,a);return `<div class="card small" style="margin-bottom:6px">⛺ <b>${esc(e.name)}</b>: ${!x.active?'pausiert (Phase)':x.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ vor ${x.days} T · nächste in ${x.next} T</span>`}</div>`}).join('');
+ const st=tents.filter(e=>(e.addonIds||[]).includes(a.id));if(st.length)h+=`<div class="h2">Status</div>`+st.map(e=>{const x=addonStatus(e,a);return `<div class="card small" style="margin-bottom:6px">⛺ <b>${esc(e.name)}</b>: ${!x.active?`pausiert (${growingPlants(e.id).length?'Phase':'keine Pflanzen'})`:x.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ vor ${x.days} T · nächste in ${x.next} T</span>`}</div>`}).join('');
  return h+`</div>`}
 function toggleAddonEnv(aid,eid){const e=get(eid),l=e.addonIds||[];e.addonIds=l.includes(aid)?l.filter(x=>x!==aid):[...l,aid];put(e);render()}
 async function addonMenu(){const a=get(R.id);const k=await sheetMenu([['edit','Zusatzplan bearbeiten'],['del','Zusatzplan löschen','danger']]);
@@ -2639,7 +2644,7 @@ function editEnv(e){
  if(addons().length){const pr=$('[name=planPct]',fo).closest('.grid2'),cur=(e&&e.addonIds)||[];
   pr.insertAdjacentHTML('afterend',`<div style="margin-bottom:10px"><div class="lbl" style="margin-top:0">🧫 Zusatzpläne <span class="muted" style="font-weight:400">· mehrere möglich</span></div><div class="chips">${addons().map(a=>`<label class="chip ${cur.includes(a.id)?'on':''}" style="cursor:pointer"><input type="checkbox" name="ad_${a.id}" ${cur.includes(a.id)?'checked':''} style="display:none" onchange="this.parentNode.classList.toggle('on',this.checked)">🧫 ${esc(a.name)}</label>`).join('')}</div></div>`)}
  {const on=$('[name=lightOn]',fo),off=$('[name=lightOff]',fo),sc=$('[name=schedule]',fo);let auto=!off.value;
-  const fill=()=>{const h=parseInt((sc.value||'').split('/')[0]);if(auto&&on.value&&h>=0&&h<24){const[a,b]=on.value.split(':').map(Number),m=(a*60+b+h*60)%1440;off.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}};
+  const fill=()=>{const h=parseInt((sc.value||'').split('/')[0]);if(auto&&on.value&&h>=0&&h<24)off.value=clockPlus(on.value,h)};
   on.addEventListener('input',fill);sc.addEventListener('change',fill);off.addEventListener('input',()=>{auto=!off.value})}
  if(eps.length){const form=$('form',fo);form.insertAdjacentHTML('beforeend',`<div class="lbl" style="margin-top:18px">Phasen für alle ${eps.length} Pflanzen im Zelt</div><div class="card">${PHASES.map(x=>`<div class="row" style="margin-bottom:8px"><span style="width:26px">${x.i}</span><span class="grow1">${x.l}${common[x.k]===null?' <span class="muted tiny">(unterschiedlich)</span>':''}</span><input type="date" name="ph_${x.k}" aria-label="Startdatum ${x.l}" style="width:168px" value="${common[x.k]||''}"></div>`).join('')}<div class="muted tiny">Ein Datum hier setzt diese Phase bei allen Pflanzen im Zelt. Felder, die du nicht änderst, bleiben unangetastet.</div></div>`)}}
 function editPlant(p,envId){
@@ -2949,7 +2954,9 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
   if(acts.has('water')){out.water=pack({amount:val('w_amount'),ph:val('w_ph'),ecin:val('w_ecin'),ec:val('w_ec'),rph:val('w_rph'),rec:val('w_rec')})||{};
    for(const [key,label,max] of [['ph','pH',14],['rph','Runoff-pH',14],['ecin','Ausgangs-EC',Infinity],['ec','EC',Infinity],['rec','Runoff-EC',Infinity],['amount','Wassermenge',Infinity]]){const value=out.water[key],field=$('[name=w_'+key+']',o);if(field?.validity.badInput||!validFeedValue(value,max)&&(!ex||value!==e0.water?.[key])){toast(label+(max===14?' muss zwischen 0 und 14 liegen':' muss bei 0 oder höher liegen'));return}}
   }
-  if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(keptStage())out.planStage=structuredClone(e0.planStage);else if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));if(ad.length)out.addons=ad}
+  if(acts.has('feed')){out.nutrients=readRows(o);if(mixName)out.mixName=mixName;const pl=curPlan(),st=curStage();if(keptStage())out.planStage=structuredClone(e0.planStage);else if(pl&&st)out.planStage=stageRef(pl,st);const ad=addonsOf(get(eid)).filter(a=>addSel[a.id]!=null&&a.options[addSel[a.id]]).map(a=>({id:a.id,name:a.name,product:a.options[addSel[a.id]].name}));
+   /* Zusätze von damals bleiben im Eintrag, auch wenn der Zusatzplan inzwischen nicht mehr zum Zelt gehört */
+   ad.push(...(e0.addons||[]).filter(x=>!ad.some(a=>a.id===x.id)&&out.nutrients.some(n=>n.name===x.product)));if(ad.length)out.addons=ad}
   if(acts.has('env')){
    const temp=val('v_temp'),rh=val('v_rh'),old=e0.env||{};
    if(!validClimate(temp,rh))return;
@@ -2960,13 +2967,17 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
     Object.assign(out.env,light);
    }
   }
-  if(out.env||out.water){const name=(ex&&out.envId===e0.envId?e0.envName:null)||get(out.envId)?.name;if(name)out.envName=name}
+  if(out.env||out.water||e0.envName){const name=(ex&&out.envId===e0.envId?e0.envName:null)||get(out.envId)?.name;if(name)out.envName=name}
   if(acts.has('measure')){const h=val('height');if(h!=null)out.height=h}
   if(acts.has('train'))out.training=$$('[data-multi=training] .chip.on',o).map(b=>b.dataset.v);
   if(acts.has('pest')){const n=$('[name=p_name]',o).value.trim();if(n){const m=$('[data-single=pmethod] .chip.on',o);out.pest={name:n,dose:val('p_dose'),unit:$('[name=p_unit]',o).value,method:m?m.dataset.v:null,...(isRelease(e0)&&n===e0.pest.name?{key:e0.pest.key,against:e0.pest.against}:{})}}}
   if(acts.has('inspect')){const finding=readFinding(o,e0.finding?.checked),problem=findingProblem(finding,seed.inspection);if(problem){toast(problem);return}if(finding)out.finding=finding}
   if(acts.has('problem'))out.problems=$$('[data-multi=problems] .chip.on',o).map(b=>b.dataset.v);
-  if(acts.has('transplant')){const pot=$('[name=pot]',o).value.trim();if(pot){out.pot=pot;sel.forEach(pid=>{const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.pot=pot;if(!writes.includes(p))writes.push(p)}})}}
+  if(acts.has('transplant')){const pot=$('[name=pot]',o).value.trim();if(pot){out.pot=pot;
+   /* Der Topf der Pflanze folgt nur dem neuesten Umtopfen. Wer einen alten Eintrag nur ergänzt, ändert ihn nicht. */
+   const potted=ex&&(e0.acts||[]).includes('transplant')&&e0.pot===pot&&e0.date===out.date?new Set(e0.plantIds||[]):new Set();
+   for(const pid of sel){if(potted.has(pid)||logsOfPlant(pid).some(l=>l.id!==out.id&&l.pot&&l.date>out.date))continue;
+    const p=writes.find(x=>x.id===pid)||structuredClone(get(pid));if(p){p.pot=pot;if(!writes.includes(p))writes.push(p)}}}}
   if(acts.has('phase')){out.phase=$('[name=phase]',o).value;
    /* Beim Bearbeiten nur nachziehen, was sich geändert hat: sonst blieben spätere Korrekturen am Phasendatum nicht erhalten */
    const oldIds=new Set(ex?ex.plantIds||[]:[]),phaseMoved=!ex||!(e0.acts||[]).includes('phase')||out.phase!==e0.phase||out.date.slice(0,10)!==(e0.date||'').slice(0,10);
@@ -3475,8 +3486,8 @@ function watchForUpdates(){
  if(!('serviceWorker'in navigator)||location.protocol!=='https:')return;
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const chk=()=>reg.update().catch(()=>{});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,30*60e3);chk()}).catch(()=>{});
- /* Neue Version aktiv → neu laden, aber nie mitten in einer Eingabe */
- let pending=false;const busy=()=>$('.overlay')||$('.dlgbg')||typingInView(),doReload=()=>{if(busy())pending=true;else location.reload()};
+ /* Neue Version aktiv → neu laden, aber nie mitten in einer Eingabe oder einem Backup */
+ let pending=false;const busy=()=>$('.overlay')||$('.dlgbg')||typingInView()||exportingBackup||importingBackup,doReload=()=>{if(busy())pending=true;else location.reload()};
  const hadController=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)doReload()});
  document.addEventListener('click',()=>{if(pending)setTimeout(()=>{if(pending&&!busy())location.reload()},400)},true);
