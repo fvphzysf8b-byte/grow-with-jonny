@@ -54,7 +54,7 @@ Töpfe mit 15 bis 20 L für drei Tage Abstand: 3 × 4 bis 6 L je m² bei vier T�
 
 ## Abweichungen zwischen den Quellen
 
-- **EC der Gabe:** Plagron geht für Coco bis 2600, Athena bis 3000. Die Pläne in der App bleiben darunter. Im Versuch von Frontiers 2025 (gleiche Daten wie die Arbeit der Utah State University im Düngervergleich) brachte EC 4000 nicht mehr Blüten als EC 2000, und 15 mg/L Phosphor reichten.
+- **EC der Gabe:** Plagron geht für Coco bis 2600, Athena bis 3000. Die Pläne in der App bleiben darunter. Im Versuch von Frontiers 2025 (gleiche Daten wie die Arbeit der Utah State University im Düngervergleich) brachte EC 4000 nicht mehr Blüten als EC 2000, und 15 mg/L Phosphor reichten. [PMC8320666](https://pmc.ncbi.nlm.nih.gov/articles/PMC8320666/) rät zu mindestens 30. Die Pläne liegen in der Blüte mit dem pH-Minus bei rund 45 bis 60 (Rechenweg in `duengervergleich.md`).
 - **Drain-EC:** Die App warnt ab 500 über der Gabe und spült ab 1500. NC State nennt im Wachstum 2000 bis 3000 im Ablauf noch normal, die University of Florida ±1000 zur Gabe und Spülen ab 3000 bis 4000 darüber, bei anderen Kulturen. FloraFlex und Hydrobuilder sind strenger. Die App bleibt bei den Werten aus den Düngeplänen.
 - **Ablauf:** 10 bis 20 % (University of Florida, Hanf-Magazin), 10 bis 25 % (Athena), 15 bis 30 % (Hydrobuilder), etwa 30 % mit Tropfbewässerung (Netafim). Die App bleibt bei 15 bis 20 %.
 - **pH im Ablauf:** 5,8 bis 6,2 ist laut NC State ideal, 5,5 bis 6,5 noch in Ordnung. CANNA nennt 5,5 bis 6,2 im Auszug.

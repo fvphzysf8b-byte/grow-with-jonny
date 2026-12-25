@@ -60,7 +60,7 @@ function cocoBasicsArticle() {
     ],
     folds: [
       ['Bringt mehr Dünger mehr Ertrag?', `<p>Nur bis zu einer gewissen Stärke. Plagron geht in Coco bis EC 2600, Athena bis 3000. In einem ${knowledgeLink('https://www.frontiersin.org/articles/10.3389/fpls.2025.1433985/full', 'Versuch')} brachte EC 4000 aber nicht mehr Blüten als EC 2000. Die Pläne hier in der App bleiben deshalb darunter.</p>
-        <p>Ein PK-Booster ist auch nicht nötig. Dein pH-Minus ist Phosphorsäure und bringt schon rund 70 mg/L Phosphor mit. Im selben Versuch reichten 15.</p>`],
+        <p>Ein PK-Booster ist auch nicht nötig. Peters oder Athena und dein pH-Minus bringen in der Blüte zusammen rund 45 bis 60 mg/L Phosphor. Im selben Versuch reichten 15, eine ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC8320666/', 'andere Studie')} rät zu mindestens 30.</p>`],
     ],
     more: ['coco-rhythmus', 'mischen'],
     sources: [
@@ -282,7 +282,7 @@ function cocoLeavesArticle() {
         '<b>Nur eine Sache ändern</b> und etwa eine Woche warten. Sonst weißt du nicht, was geholfen hat.',
         '<b>Neue Blätter beurteilen.</b> Alte Schäden bleiben sichtbar, auch wenn die Ursache weg ist.',
         '<b>Nichts einzeln nachkippen.</b> CalMag oder PK verschieben das Verhältnis und bringen noch mehr Salz in den Topf.',
-        '<b>Phosphor fehlt kaum.</b> Davon bringt schon dein pH-Minus viel mit.',
+        '<b>Phosphor fehlt kaum.</b> Peters und Athena bringen genug mit, dazu kommt etwas aus dem pH-Minus.',
       ]) + cocoNote('Die Bilder sind Zeichnungen. Echte Blätter zeigen oft mehrere Zeichen gleichzeitig.'))],
     ],
     more: ['mischen', 'blatt-mikroskop'],

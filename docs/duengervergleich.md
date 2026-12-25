@@ -44,7 +44,8 @@ Athena Core besteht aus Kalksalpeter mit Spurenelementen. Reiner Kalksalpeter (1
 
 ## Annahmen
 
-- Phosphor enthält rund 70 mg/L aus Phosphorsäure als pH-Minus, gerechnet aus der KH. Konzentration und Verbrauch des pH-Minus sind nicht bekannt.
+- Phosphor enthält rund 13 mg/L aus dem pH-Minus (korrigiert am 25.12.2026, vorher 70 mg/L aus der KH geschätzt). Grundlage ist die Messung des Nutzers: 10 ml auf 40 L senken pH 7,4 auf 6,0. Phosphorsäure ist sicher, die 15 % stammen aus seiner Erinnerung, das Etikett fehlt. 10 ml × 1,08 g/ml × 15 % ÷ 40 L ergeben 0,41 mmol/L oder 13 mg/L P. Bei einer stärkeren Säure wäre es entsprechend mehr, bei 59 % etwa 65 mg/L.
+- Phosphor aus dem Dünger allein, in mg/L bei 100 %: Peters 14, 19, 25, 31, 35 und 32 (Stufen 1 bis 6), Athena in der Blüte 33 bis 50, Hakaphos 3 bis 10. Dazu kommen jeweils die 13 mg/L. Die Mengen in den Plänen bleiben deshalb unverändert.
 - Kalksalpeter ersetzt Core mit rund 10 % weniger Gramm. Calcium und Stickstoff bleiben damit nahezu gleich.
 - Athena zeigt die Mengen des 40-L-Plans in der App. Bei der stärkeren Herstellerdosierung wäre der Stickstoff höher.
 - Hakaphos Basis 2: Der Hersteller nennt 3-6-40 mit 4 % MgO, Händler teils noch 3-9-40. Das ändert den Phosphor um etwa 5 mg/L.
@@ -56,6 +57,7 @@ Athena Core besteht aus Kalksalpeter mit Spurenelementen. Reiner Kalksalpeter (1
 - Stickstoff: [Industrial Crops and Products](https://www.sciencedirect.com/science/article/abs/pii/S0926669021002806) (Ertrag steigt bis 160 mg/L, THCA sinkt von 30 auf 320 mg/L um 69 %), [PMC8635921](https://pmc.ncbi.nlm.nih.gov/articles/PMC8635921/) (Optimum 194 mg/L in Hydrokultur)
 - Düngestärke: [Frontiers in Plant Science](https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2023.1233232/full). Hier wurden alle Hauptnährstoffe gemeinsam verändert, nicht nur Stickstoff. 80 und 160 unterschieden sich nicht in jeder Woche deutlich.
 - Salzgehalt und Phosphor: [Utah State University](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=1187&context=etd2023)
+- Phosphor in der Blüte: [Frontiers in Plant Science 2025](https://www.frontiersin.org/articles/10.3389/fpls.2025.1433985/full) (15 mg/L reichten für den vollen Ertrag), [PMC8320666](https://pmc.ncbi.nlm.nih.gov/articles/PMC8320666/) (mindestens 30 mg/L empfohlen, bis 90 nicht giftig)
 - Magnesium: [PMC12739851](https://pmc.ncbi.nlm.nih.gov/articles/PMC12739851) (Blüte, 35 mg/L), [PMC10386616](https://pmc.ncbi.nlm.nih.gov/articles/PMC10386616/) (Wachstum, 35–70 mg/L)
 - Eisen: [Cannabis Business Times](https://www.cannabisbusinesstimes.com/article/iron-rate-fertility-cannabis-cultivation-plant-nutrition)
 - Inhaltsstoffe: [Athena Core](https://www.htgsupply.com/wp-content/uploads/2024/10/PRO_CORE_LABEL.pdf), [Athena Core, anderes Etikett](https://growershouse.com/cdn/shop/files/Athena_Pro__Core__Label.pdf), [Athena Bloom](https://cdn.shopify.com/s/files/1/0910/5912/6550/files/Athena-Pro-Bloom-Product-Label.pdf), [Calcinit](https://www.duengerexperte.de/de/YaraTera-Calcinit.html), [Hakaphos Hersteller](https://compo-expert.com/de-DE/produkte/hakaphos-basis-2-3-6-404), [Hakaphos Datenblatt](https://www.duengerexperte.de/media/products/NS_Hakaphos_basis_2.pdf), [Fetrilon 13 %](https://www.myagrar.de/pub/media/MyAGRAR/documents/62360-05/Gebrauchsanweisung_62360-05_Fetrilon_13_2024-02-13.pdf)

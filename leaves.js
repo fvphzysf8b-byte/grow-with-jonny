@@ -153,7 +153,7 @@ const LEAF_CAUSES = {
   },
   phosphorus: {
     l: 'Phosphor fehlt', problem: 'Phosphormangel', signs: {bronze: 3}, where: {low: 1, top: -2},
-    clues: () => [[-1, 'Selten, auch pH-Minus aus Phosphorsäure liefert Phosphor']],
+    clues: () => [[-1, 'Selten, Peters und Athena enthalten genug Phosphor']],
     todo: () => ['pH der Gabe auf 5,8 bis 6,0 einstellen.', 'Töpfe nicht auf kaltem Boden stehen lassen. Kalte Wurzeln nehmen wenig Phosphor auf.', 'Keinen PK-Booster geben.'],
   },
   surplus: {
