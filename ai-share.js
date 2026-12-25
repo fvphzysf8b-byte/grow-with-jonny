@@ -496,7 +496,7 @@ const aiPackage = choice => withViewCache(() => {
     ...section('Zugeordnete Düngepläne', used(planOf).flatMap(aiPlanText)),
     ...section('Zugeordnete Zusatzpläne', used(addonsOf).map(aiAddonText)),
     ...section('Düngemischungen', grows.length ? mixes().map(mix => `- ${mix.name}: ${(mix.items || []).map(item => item.name + (item.dose == null ? '' : ` ${fmtN(num(item.dose), 2)} ${item.unit || 'ml/L'}`)).join(', ')}${mix.ph ? ' · pH ' + fmtN(num(mix.ph), 2) : ''}`) : []),
-    ...section('Eingetragene Abwehrmittel', grows.length ? pestProducts().map(product => aiAgentText(product, grows.filter(env => plantsIn(env.id).length))) : []),
+    ...section('Eingetragene Abwehrmittel', grows.length ? pestProducts().filter(({id}) => get(id)).map(product => aiAgentText(product, grows.filter(env => plantsIn(env.id).length))) : []),
     ...section('Sorten', strains().filter(strain => strainNames.has(strain.name.trim().toLowerCase())).map(strain => aiStrainText(strain, memo))),
     ...section('Frühere Durchgänge', runs.map(run => aiRunText(run, memo))),
     ...section('Trichome unter dem Mikroskop, neueste zuerst', aiMicroscopyText(microscopy, memo)),
