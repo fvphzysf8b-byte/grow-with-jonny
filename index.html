@@ -1051,49 +1051,49 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=201">
-<link rel="stylesheet" href="microscopy.css?v=201">
-<link rel="stylesheet" href="trichomes.css?v=201">
-<link rel="stylesheet" href="dome.css?v=201">
-<link rel="stylesheet" href="beneficials.css?v=201">
-<link rel="stylesheet" href="compat.css?v=201">
-<link rel="stylesheet" href="knowledge.css?v=201">
-<link rel="stylesheet" href="mixing.css?v=201">
-<link rel="stylesheet" href="leaves.css?v=201">
-<link rel="stylesheet" href="ai-share.css?v=201">
+<link rel="stylesheet" href="inventory.css?v=202">
+<link rel="stylesheet" href="microscopy.css?v=202">
+<link rel="stylesheet" href="trichomes.css?v=202">
+<link rel="stylesheet" href="dome.css?v=202">
+<link rel="stylesheet" href="beneficials.css?v=202">
+<link rel="stylesheet" href="compat.css?v=202">
+<link rel="stylesheet" href="knowledge.css?v=202">
+<link rel="stylesheet" href="mixing.css?v=202">
+<link rel="stylesheet" href="leaves.css?v=202">
+<link rel="stylesheet" href="ai-share.css?v=202">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=201"></script>
-<script src="stock-editor.js?v=201"></script>
-<script src="microscopy.js?v=201"></script>
-<script src="trichomes.js?v=201"></script>
-<script src="product-icons.js?v=201"></script>
-<script src="prices.js?v=201"></script>
-<script src="maintenance.js?v=201"></script>
-<script src="harvest-runs.js?v=201"></script>
-<script src="room-todos.js?v=201"></script>
-<script src="room-log.js?v=201"></script>
-<script src="room-hints.js?v=201"></script>
-<script src="room-equipment.js?v=201"></script>
-<script src="room-climate.js?v=201"></script>
-<script src="dome.js?v=201"></script>
-<script src="pest-data.js?v=201"></script>
-<script src="sprays.js?v=201"></script>
-<script src="compat.js?v=201"></script>
-<script src="beneficials.js?v=201"></script>
-<script src="mixing.js?v=201"></script>
-<script src="coco.js?v=201"></script>
-<script src="guides.js?v=201"></script>
-<script src="leaves.js?v=201"></script>
-<script src="knowledge.js?v=201"></script>
-<script src="tutorials.js?v=201"></script>
-<script src="ai-share.js?v=201"></script>
-<script src="ai-tips.js?v=201"></script>
+<script src="inventory.js?v=202"></script>
+<script src="stock-editor.js?v=202"></script>
+<script src="microscopy.js?v=202"></script>
+<script src="trichomes.js?v=202"></script>
+<script src="product-icons.js?v=202"></script>
+<script src="prices.js?v=202"></script>
+<script src="maintenance.js?v=202"></script>
+<script src="harvest-runs.js?v=202"></script>
+<script src="room-todos.js?v=202"></script>
+<script src="room-log.js?v=202"></script>
+<script src="room-hints.js?v=202"></script>
+<script src="room-equipment.js?v=202"></script>
+<script src="room-climate.js?v=202"></script>
+<script src="dome.js?v=202"></script>
+<script src="pest-data.js?v=202"></script>
+<script src="sprays.js?v=202"></script>
+<script src="compat.js?v=202"></script>
+<script src="beneficials.js?v=202"></script>
+<script src="mixing.js?v=202"></script>
+<script src="coco.js?v=202"></script>
+<script src="guides.js?v=202"></script>
+<script src="leaves.js?v=202"></script>
+<script src="knowledge.js?v=202"></script>
+<script src="tutorials.js?v=202"></script>
+<script src="ai-share.js?v=202"></script>
+<script src="ai-tips.js?v=202"></script>
 <script>
 "use strict";
-const APP_VERSION='1.8';
-const APP_BUILD=201;
+const APP_VERSION='1.8.1';
+const APP_BUILD=202;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2015,8 +2015,8 @@ function chartLocalTicks(min,max,step){
  return ticks;
 }
 function drawCharts(){if(!window.Chart||!window._cd)return;const cs=getComputedStyle(document.documentElement),light=document.documentElement.dataset.theme==='light',text=cs.getPropertyValue('--text').trim(),muted=cs.getPropertyValue('--muted').trim(),card=cs.getPropertyValue('--card').trim(),line=cs.getPropertyValue('--line').trim(),colors=light?['#2165ad','#b55520']:['#8dbdf1','#f0b484'];
- window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,pointHitRadius:9,tension:0,spanGaps:false}));
- if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,pointHitRadius:9,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1});
+ window._cd.forEach((d,i)=>{const canvas=document.getElementById('ch'+i);if(!canvas)return;const sets=d.sets.map((s,j)=>({label:s.label,data:chartGappedData(s.data),borderColor:colors[j%2],backgroundColor:colors[j%2],pointBorderColor:card,pointBorderWidth:2,borderWidth:2,pointRadius:4,pointHoverRadius:7,pointHitRadius:9,clip:8,tension:0,spanGaps:false}));
+ if(d.events.length)sets.push({label:'Pflege',type:'scatter',isCare:true,yAxisID:'events',data:d.events,pointStyle:'triangle',pointRadius:6,pointHoverRadius:8,pointHitRadius:9,backgroundColor:light?'#775b0b':'#e6d18b',pointBorderColor:card,pointBorderWidth:1,clip:8});
  const timeScale=chartTimeScale(d),valueScale=chartValueScale(d),grid={color:light?'#25364a10':'#ffffff12'};
  charts.push(new Chart(canvas,{type:'line',data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:true},onClick:(event,elements,chart)=>{const el=elements[0];if(!el)return;const set=chart.data.datasets[el.datasetIndex],point=set.data[el.index];if(set.isCare)showChartEventDay(point);else if(point?.logId)(d.openPoint||showChartMeasurement)(point.logId)},
  scales:{x:{type:'linear',...timeScale,ticks:{...timeScale.ticks,color:muted},grid,border:{color:line}},y:{...valueScale,ticks:{...valueScale.ticks,color:muted},grid,border:{display:false}},events:{axis:'y',display:false,min:0,max:20}},

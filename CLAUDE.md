@@ -225,6 +225,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Phasenleiste der Pflanze zeigt Phasensymbole statt abgeschnittener Wörter; Name für Screenreader bleibt.
 - Temperaturdiagramm zeigt standardmäßig 15–30 °C (Schritte 5 °C); Werte außerhalb erweitern die Achse.
 - Bestätigt 20.12.2026: Temperatur bleibt fest 15–30 °C, auch nach den neuen Diagramm-Skalen (gilt auch für Raumklima). Verlaufszeiträume enden mit dem heutigen Tag, später datierte Einträge von heute bleiben sichtbar; Zeitachse auf Ortszeit (00/06/12/18 Uhr, Mitternacht).
+- Growraum-Klima (25.12.2026, Nutzer meldete den Graf als fehlerhaft): Die Seite öffnet mit dem kürzesten Zeitraum, der mindestens zwei Messungen zeigt, statt fest mit 24 Stunden und einem einzelnen Punkt. Ein selbst gewählter Zeitraum gilt weiter. Punkte am Rand werden in allen Diagrammen ganz gezeichnet.
 - „Zuletzt“ in Heute: pro Tag eine Spalte je Zelt (Zeltreihenfolge, Spaltenkopf in Zeltfarbe). Alle Tage zeigen dieselben Zeltspalten; leere Spalten „Keine Einträge“. Mobil sind die Spalten wischbar (eine Spalte ~86 % breit) und alle Tage wischen gemeinsam; die Position bleibt beim Neuaufbau erhalten. Desktop zeigt die Spalten nebeneinander.
 - In der Zeltspalte stehen reine Klimamessungen (ohne Notiz, Foto, Pflanzen) eines Tages als ein Block „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Andere Einträge bleiben eigene Karten. Die Anzeige-Grenze (5, dann +10) zählt einen Klimablock als einen Eintrag.
 - KPI-Kacheln im Kopfbereich mobil einheitlich: Wert oben, Beschriftung darunter.

@@ -2855,7 +2855,10 @@ test('Room climate: rolling periods, room log events and compact layouts',()=>is
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  const period=name=>page.getByRole('group',{name:'Zeitraum',exact:true}).getByRole('button',{name,exact:true});
+ assert.equal(await page.locator('[data-chart-period="7"]').getAttribute('aria-pressed'),'true','One measurement in 24 hours opens the week');
+ await period('24 Stunden').click();
  assert.equal(await page.locator('[data-room-measurement]').count(),1);
+ assert.match(await page.locator('.room-climate-ranges').innerText(),/^Temperatur\s+25 °C/);
  const ticks=await page.evaluate(()=>charts[0].scales.x.ticks.map(tick=>String(tick.label)));
  assert.ok(ticks.length>=2&&new Set(ticks).size===ticks.length,'The 24-hour chart distinguishes the start and end dates');
  assert.equal(await page.locator('[data-room-climate-event]').count(),1);
@@ -2870,6 +2873,24 @@ test('Room climate: rolling periods, room log events and compact layouts',()=>is
  assert.equal(await page.locator('[data-room-measurement]').count(),3);
  await period('Gesamter Verlauf').click();
  assert.equal(await page.locator('[data-room-measurement]').count(),4);
+}));
+
+test('Room climate: opens with a readable trend and draws points at the edges completely',()=>isolated(async page=>{
+ const opened=hours=>page.evaluate(async hours=>{
+  const old=all('roomClimate').map(m=>m.id);
+  await putFormItems(hours.map((h,i)=>{const d=new Date(Date.now()-h*36e5);return {id:'edge'+i,type:'roomClimate',date:ymd(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes()),temp:20+i,rh:60}}),[],old.filter(id=>+id.slice(4)>=hours.length));
+  go({v:'roomClimate'});return $('[data-chart-period][aria-pressed=true]').dataset.chartPeriod;
+ },hours);
+ assert.equal(await opened([]),'1');
+ assert.equal(await opened([2]),'1');
+ assert.equal(await opened([2,5]),'1');
+ assert.equal(await opened([2,50]),'7');
+ assert.equal(await opened([2,300]),'30');
+ assert.equal(await opened([2000]),'0');
+ assert.equal(await opened([2,2000]),'0');
+ // The oldest measurement sits exactly on the left edge; its left half must be painted too.
+ const alpha=await page.evaluate(()=>{const c=charts[0],p=c.getDatasetMeta(0).data[0],r=c.currentDevicePixelRatio;return [p.x-c.chartArea.left,c.ctx.getImageData(Math.round((p.x-2)*r),Math.round(p.y*r),1,1).data[3]]});
+ assert.ok(Math.abs(alpha[0])<1&&alpha[1]===255,JSON.stringify(alpha));
 }));
 
 test('Unified stock: legacy locations aggregate without migration and old routes show one inventory',()=>isolated(async page=>{
