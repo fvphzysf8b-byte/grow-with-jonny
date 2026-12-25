@@ -39,6 +39,7 @@ Stand 25.12.2026. Die App rechnet die zuletzt gemessene Menge auf die Liter um u
 - Zwischen Ausgangs-pH 7,0 und 8,0 ändert sich der Bedarf nur um etwa 10 %. Die Karbonathärte wirkt dagegen direkt: doppelte Härte, doppelte Säure.
 - Die letzten 0,2 von pH 6,0 auf 5,8 kosten noch einmal rund 14 %.
 - Mit Phosphorsäure entspricht das für 40 L bis pH 6,0 rechnerisch etwa 20 ml bei 30 %, 8 bis 9 ml bei 59 % und 5 ml bei 81 %. Nur zum Prüfen gemessener Werte, die App zeigt das nicht an. Dünger verändert den pH zusätzlich.
+- Gemessen am 25.12.2026: 10 ml auf 40 L senken pH 7,4 auf 6,0. Bei Phosphorsäure mit 15 % (Angabe aus der Erinnerung, Etikett fehlt) entspricht das einer Karbonathärte von knapp 2 °dH statt 8. Die App rechnet mit der gemessenen Menge, deshalb ändert das nichts an ihrem Vorschlag.
 - 80 % zuerst, die Hälfte bei verändertem Wasser und die Grenzen dafür (EC ab 100 µS/cm, pH ab 0,5) sind eigene, vorsichtige Annahmen.
 - Der Wert gilt nur für dasselbe Produkt, weil die Konzentration je nach Flasche stark abweicht.
 
