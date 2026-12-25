@@ -6,3 +6,6 @@
 .micro-card>.row{flex-wrap:wrap}.micro-card .grow1{flex:999 0 auto;display:flex;align-items:center;gap:6px;min-height:44px;white-space:nowrap}.micro-card .row .btn{flex:1 0 auto;padding-inline:8px}
 .micro-card [data-micro-select]{flex:none;width:22px;height:22px;margin:0;padding:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
 .micro-live{max-width:900px;margin:0 auto}.micro-live .micro-viewport{height:min(48vh,600px);border-radius:12px}.micro-live p{margin:8px 0;overflow-wrap:anywhere}.micro-live .field{display:block;margin-top:12px}.micro-live [data-live-cameras][hidden]{display:none}.micro-live video{width:100%;height:100%;object-fit:contain}.micro-live-entry{margin-bottom:12px}.photos[data-live-shots]{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.photos[data-live-shots]:not(:empty){margin-top:10px}
+
+.micro-live [data-live-key]{align-self:center}
+@media (hover:none){.micro-live [data-live-key]{display:none}}

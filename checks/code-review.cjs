@@ -4849,6 +4849,23 @@ test('Schädlings-Mikroskopie 1.2: a suspicion is taken along, discarding asks, 
  assert.equal(await page.locator('.overlay .shead b').last().innerText(),'Trichom-Mikroskopie');assert.equal(await page.locator('.micro-live [data-head]').count(),3);assert.equal(await page.locator('[data-scope-pest]').count(),0);
 }));
 
+test('Live-Mikroskop 1.2.1: the space bar takes pictures, 1280 × 720 is the default and can be changed',()=>isolated(async page=>{
+ await FAKE_SCOPE(page);await page.evaluate(()=>{window.asked=[];const ask=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=c=>{asked.push([c.video.width.ideal,c.video.height.ideal,c.video.resizeMode.ideal]);return ask(c)};go({v:'env',id:'a'})});
+ const ready=()=>page.locator('[data-live-shot]:enabled').waitFor(),shots=page.locator('.micro-live .ph');
+ await page.locator('[data-pest-card] [data-leaf-scope]').click();await ready();assert.deepEqual(await page.evaluate(()=>asked),[[1280,720,'none']]);
+ await page.keyboard.press('Space');await shots.nth(0).waitFor();await ready();
+ // Also after another control was clicked, which must not react to the key
+ const pest=page.locator('[data-scope-pest=spiderMites]');await pest.locator('summary').click();await page.keyboard.press('Space');await shots.nth(1).waitFor();await ready();assert.equal(await pest.evaluate(n=>n.open),true);
+ await page.locator('.overlay [data-x]').last().focus();await page.keyboard.press('Space');await shots.nth(2).waitFor();await ready();assert.equal(await page.locator('.micro-live').count(),1,'Die Leertaste schließt nicht');
+ // One picture per press, even when the key is held
+ await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');await shots.nth(3).waitFor();await page.waitForTimeout(200);assert.equal(await shots.count(),4);
+ await page.locator('[data-live-size]').selectOption('max');await page.waitForFunction(()=>asked.length===2);await ready();assert.deepEqual(await page.evaluate(()=>asked[1]),[2560,1920,'none']);assert.equal(await shots.count(),4,'Die Aufnahmen bleiben beim Umschalten');
+ await page.keyboard.press('Escape');await page.locator('.overlay #phs .ph').nth(3).waitFor();
+ // Outside the live window the space bar writes as usual
+ await page.locator('.overlay [name=note]').fill('a');await page.locator('.overlay [name=note]').press('End');await page.keyboard.press('Space');assert.equal(await page.locator('.overlay [name=note]').inputValue(),'a ');
+ await page.locator('[data-form-scope]').click();await ready();assert.equal(await page.locator('[data-live-size]').inputValue(),'max','Die Wahl bleibt auf dem Gerät');
+}));
+
 test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();

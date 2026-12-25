@@ -75,11 +75,15 @@ function paintLiveShots(list) {
  }
  for(const button of $$('[data-live-shot]'))button.disabled = !button.dataset.ready || list.files.length >= list.max;
 }
+/* 1280 × 720 runs smoothly. Many USB microscopes only scale their larger pictures up. */
+const LIVE_SIZES = {smooth:{width:{ideal:1280},height:{ideal:720}},max:{width:{ideal:2560},height:{ideal:1920}}};
+const liveSize = () => ls.get('gwj.microSize') === 'max' ? 'max' : 'smooth';
 /* view: title, reference beside the picture, hint for glare and onDone(files) for forms that take the shots over. */
 const TRICHOME_VIEW = {title:'Trichom-Mikroskopie',aside:()=>trichomeReference()+trichomeTipsFold()};
 function openLiveMicroscope(list, view = TRICHOME_VIEW) {
- const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>'+view.title+'</b></div><div class="sbody"><div class="micro-live"><div><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div>'+liveMeter()+'<p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label></div><aside>'+view.aside()+'</aside></div></div>');
- const video=$('video',o),state=$('[data-live-state]',o),select=$('[data-live-camera]',o),shoot=$('[data-live-shot]',o),retry=$('[data-live-retry]',o);
+ const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>'+view.title+'</b></div><div class="sbody"><div class="micro-live"><div><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div>'+liveMeter()+'<p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><span class="muted small" data-live-key>oder Leertaste</span><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label><label class="field"><span>Auflösung</span><select data-live-size><option value="smooth">Flüssig (1280 × 720)</option><option value="max">Höchste der Kamera</option></select></label></div><aside>'+view.aside()+'</aside></div></div>');
+ const video=$('video',o),state=$('[data-live-state]',o),select=$('[data-live-camera]',o),shoot=$('[data-live-shot]',o),retry=$('[data-live-retry]',o),size=$('[data-live-size]',o);
+ size.value=liveSize();
  let stream=null,connecting=false,run=0,count=0,endHints=()=>{};
  const end = media => media?.getTracks().forEach(track => track.stop());
  const stop = () => {run++;endHints();endHints=()=>{};end(stream);stream=null;video.srcObject=null;delete shoot.dataset.ready;shoot.disabled=true};
@@ -90,10 +94,11 @@ function openLiveMicroscope(list, view = TRICHOME_VIEW) {
   $('[data-live-cameras]',o).hidden = found.length < 2;
  };
  const start = async id => {
+  // resizeMode: Der Browser soll das Bild nicht auf 16:9 beschneiden
   // Safari erlaubt nur eine laufende Aufnahme: erst beenden, dann neu verbinden
   stop();const mine=run;connecting=true;retry.hidden=true;state.textContent='Verbinde … Der Browser fragt eventuell nach der Kamera.';
   try {
-   const media = await navigator.mediaDevices.getUserMedia({audio:false,video:{...(id?{deviceId:{exact:id}}:{}),width:{ideal:2560},height:{ideal:1920}}});
+   const media = await navigator.mediaDevices.getUserMedia({audio:false,video:{...(id?{deviceId:{exact:id}}:{}),...LIVE_SIZES[liveSize()],resizeMode:{ideal:'none'}}});
    if(mine !== run)return end(media);
    stream = media;
    const track = media.getVideoTracks()[0], active = track.getSettings().deviceId, found = await cameras();
@@ -144,9 +149,17 @@ function openLiveMicroscope(list, view = TRICHOME_VIEW) {
   if(!shoot.disabled)shoot.focus({preventScroll:true});
  };
  select.onchange = () => {ls.set('gwj.microCamera',select.selectedOptions[0].textContent);start(select.value)};
+ size.onchange = () => {ls.set('gwj.microSize',size.value);start(stream?.getVideoTracks()[0].getSettings().deviceId)};
  retry.onclick = () => start();
+ // Die Leertaste löst immer aus, auch wenn zuletzt etwas anderes angeklickt wurde. Enter bedient weiter den gewählten Knopf.
+ const spaceKey = event => {
+  if(event.code !== 'Space' || !shoot.dataset.ready || $$('.overlay').pop() !== o || $('.dlgbg,.lb') || event.target.closest?.('select'))return;
+  event.preventDefault();
+  if(event.type === 'keydown' && !event.repeat)shoot.click();
+ };
+ for(const type of ['keydown','keyup'])document.addEventListener(type,spaceKey);
  navigator.mediaDevices.addEventListener('devicechange',changed);
- $('[data-x]',o).onclick = () => {navigator.mediaDevices.removeEventListener('devicechange',changed);stop();closeOverlay(o);view.onDone?.(list.files)};
+ $('[data-x]',o).onclick = () => {navigator.mediaDevices.removeEventListener('devicechange',changed);for(const type of ['keydown','keyup'])document.removeEventListener(type,spaceKey);stop();closeOverlay(o);view.onDone?.(list.files)};
  paintLiveShots(list);start();
 }
 
