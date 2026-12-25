@@ -361,10 +361,10 @@ function aiSummary(records) {
 /* One closed row in the tent, only while something from Claude is open there */
 function aiTentTips(env) {
   const evaluations = aiEvaluations(record => record.envId === env.id && aiActive(record));
-  return evaluations.length ? `<details class="card ai-fold ai-tent" data-ai-tent ${foldState(env.id + ':ai', false)}><summary>${picsartIcon('inspect', '🔍')}<span>Von Claude <span class="muted small">${aiSummary(evaluations.flatMap(({records}) => records))}</span></span></summary>${evaluations.map(aiEvaluationHTML).join('')}</details>` : '';
+  return evaluations.length ? `<details class="card ai-fold ai-tent" data-ai-tent ${foldState(env.id + ':ai', false)}><summary>${picsartIcon('ai')}<span>Von Claude <span class="muted small">${aiSummary(evaluations.flatMap(({records}) => records))}</span></span></summary>${evaluations.map(aiEvaluationHTML).join('')}</details>` : '';
 }
 
-const aiTentIcon = env => picsartIcon(env.kind === 'dry' ? 'dryingTent' : isCuttingDome(env) ? 'seedling' : isDomeEnv(env) ? 'germination' : 'tent', envIcon(env));
+const aiTentIcon = env => picsartIcon(env.kind === 'dry' ? 'dryingTent' : isDomeEnv(env) ? 'dome' : 'tent', envIcon(env));
 
 /* The newest evaluation and everything with something open stay in view, the rest folds away */
 function aiTentCard({id, name, icon, evaluations, facts}, open) {

@@ -5,9 +5,9 @@ const KNOWLEDGE = [
   {id: 'coco', group: 'Coco-Anbau', icon: 'cocoBag', title: 'Coco verstehen', teaser: 'Fünf Regeln, Zielwerte und was meist schiefgeht.', body: cocoBasicsArticle},
   {id: 'coco-rhythmus', group: 'Coco-Anbau', icon: 'water', title: 'Gießmenge und Rhythmus', teaser: 'Nach Topfgewicht gießen, mit Rechnung für deine Zelte.', body: cocoRhythmArticle},
   {id: 'coco-topf', group: 'Coco-Anbau', icon: 'transplant', title: 'Töpfe füllen und umtopfen', teaser: 'Vom Eazy Plug bis zum 11-L-Topf.', body: cocoPotArticle},
-  {id: 'coco-blaetter', group: 'Coco-Anbau', icon: 'inspect', title: 'Blätter lesen', teaser: 'Ränder, Spitzen und Flecken: was dahintersteckt.', body: cocoLeavesArticle},
+  {id: 'coco-blaetter', group: 'Coco-Anbau', icon: 'leafCheck', title: 'Blätter lesen', teaser: 'Ränder, Spitzen und Flecken: was dahintersteckt.', body: cocoLeavesArticle},
   {id: 'coco-ernte', group: 'Coco-Anbau', icon: 'harvest', title: 'Vor und nach der Ernte', teaser: 'Spülen vor der Ernte und Coco wiederverwenden.', body: cocoHarvestArticle},
-  {id: 'dome', group: 'Anzucht', icon: 'seedling', title: 'Stecklinge und Samen im Dome', teaser: 'Klima, Licht und Lüften vom ersten Tag bis zum Umzug.', body: domeArticle},
+  {id: 'dome', group: 'Anzucht', icon: 'dome', title: 'Stecklinge und Samen im Dome', teaser: 'Klima, Licht und Lüften vom ersten Tag bis zum Umzug.', body: domeArticle},
   {id: 'mischen', group: 'Düngen', icon: 'feed', title: 'Nährlösung mischen', teaser: 'Reihenfolge, Drain-EC messen und Töpfe spülen.', body: mixingArticle},
   {id: 'duengervergleich', group: 'Düngen', icon: 'feed', title: 'Düngervergleich', teaser: 'Peters, Athena und Hakaphos: Kosten, Nährstoffe und Empfehlung.', body: fertilizerArticle},
   {id: 'messgeraete', group: 'Düngen', icon: 'meter', title: 'Messgeräte pflegen und kalibrieren', teaser: 'Damit pH und EC stimmen, bevor du etwas änderst.', body: metersArticle},
@@ -16,11 +16,11 @@ const KNOWLEDGE = [
   {id: 'mikroskop-mac', group: 'Mikroskopie', icon: 'device', title: 'Mikroskop am Mac anschließen', teaser: 'Kamera freigeben, scharf stellen und Hilfe, wenn kein Bild kommt.', body: microscopeSetupArticle},
 ];
 const KNOWLEDGE_PAGES = [
-  {route: 'beneficials', group: 'Pflanzenschutz', icon: 'defense', title: 'Nützlinge & Vorbeugen', teaser: 'Schädlinge erkennen, vorbeugen und Nützlinge einsetzen.'},
-  {route: 'mildew', group: 'Pflanzenschutz', icon: 'problem', title: 'Mehltau', teaser: 'Erkennen, vorbeugen und Schritte je Phase.'},
-  {route: 'compat', group: 'Pflanzenschutz', icon: 'inspect', title: 'Kombinationen prüfen', teaser: 'Was sich verträgt, Abstände und Resistenz.'},
-  {route: 'tutorials', group: 'Die App', icon: 'photo', title: 'Tutorials', teaser: 'Kurze Filme zu den wichtigsten Funktionen.'},
-  {route: 'ai', group: 'Die App', icon: 'inspect', title: 'KI-Auswertung', teaser: 'Tagebuch und Fotos mit Claude auswerten.'},
+  {route: 'beneficials', group: 'Pflanzenschutz', icon: 'beneficial', title: 'Nützlinge & Vorbeugen', teaser: 'Schädlinge erkennen, vorbeugen und Nützlinge einsetzen.'},
+  {route: 'mildew', group: 'Pflanzenschutz', icon: 'mildew', title: 'Mehltau', teaser: 'Erkennen, vorbeugen und Schritte je Phase.'},
+  {route: 'compat', group: 'Pflanzenschutz', icon: 'compat', title: 'Kombinationen prüfen', teaser: 'Was sich verträgt, Abstände und Resistenz.'},
+  {route: 'tutorials', group: 'Die App', icon: 'tutorials', title: 'Tutorials', teaser: 'Kurze Filme zu den wichtigsten Funktionen.'},
+  {route: 'ai', group: 'Die App', icon: 'ai', title: 'KI-Auswertung', teaser: 'Tagebuch und Fotos mit Claude auswerten.'},
 ];
 const knowledgeArticle = id => KNOWLEDGE.find(article => article.id === id);
 

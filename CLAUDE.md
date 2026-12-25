@@ -389,7 +389,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch (24.12.2026): „Prüfe alle Informationen besonders im Bezug auf die persönlichen grow Umgebungen“. Seit 1.0.87 passen Tipps und Vorschläge zu Coco, Topfgröße, Luftfeuchte und Lichtzeiten der Zelte. Werte in `pest-data.js` nur zusammen mit ihrer Quelle in `docs/nuetzlinge.md` ändern, eigene Annahmen dort als solche eintragen.
 - In Coco nie raten, das Substrat abtrocknen zu lassen, dabei steigt der EC. Feuchtere Luft für Raubmilben nur in der Vegetation empfehlen, nie in der Blüte.
 - Sind Trauermücken in einem Zelt bestätigt, steht bei den anderen Zelten und im Dome je eine Zeile dazu. Einen eigenen Schädlingsblock bekommt der Dome nicht.
-- Das Symbol für Nützlinge erstellt der Nutzer; bis dahin `defense`.
+- Nützlinge zeigen das eigene Symbol `beneficial`.
 
 ## Kombinationen, Abstände und Resistenz (23.12.2026)
 - Nutzerwunsch: „Baue ein System ein das uns vor Kombinationen von nützlingen und u deren Abwehrmitteln warnt zeitlicher Abstand Resistenz vorbeugende Maßnahmen“. Alle Prüfungen stehen in `compat.js` (`compat.css`), die Daten in `pest-data.js` (`AGENTS`, `AGENT_PAIRS`, `SPECIES_PAIRS`), Quellen und Annahmen in `docs/kombinationen.md`. Neue Mittel oder Paare nur dort ergänzen und mit der Doku gemeinsam ändern.
@@ -406,7 +406,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nur eine Wissensrubrik: Vorhandene Seiten (Nützlinge & Vorbeugen, Mehltau, Kombinationen prüfen) werden über `KNOWLEDGE_PAGES` verlinkt, ihre Inhalte nicht kopiert.
 - Empfehlung im Vergleich: bei Peters bleiben, Athena Core aufbrauchen und danach durch Kalksalpeter **plus Eisenchelat** ersetzen. Core enthält Eisen und Spurenelemente, Kalksalpeter nicht; diesen Hinweis nie weglassen. Preise und Studien tragen ein Datum; Annahmen und Rechenweg in `docs/duengervergleich.md`. Werte dort und im Artikel gemeinsam ändern.
 - Artikel ändern keine Düngepläne und ordnen nichts zu. „Plan vorhanden“ erscheint nur, wenn ein passender Plan vorhanden ist.
-- Wissen zeigt vorerst das Notiz-Symbol, ein Artikel das Symbol seines Themas.
+- Wissen zeigt das Buch, ein Artikel das Symbol seines Themas.
 - Coco-Anbau (Nutzerwunsch: „Wissensdatenbank erweitern um coco Anbau, nützliche Informationen mit Bezug zu meiner Anbaumethode“): fünf Artikel in `coco.js`, Quellen, Rechenweg und Abweichungen in `docs/coco-anbau.md`. Gleicher Aufbau: Kurz gesagt, Abschnitte, eingeklappter Hintergrund, Weiterlesen, Quellen, Stand. Kurz halten.
 - Grenzen für Drain-EC, Ablauf, pH und Spülen in Artikeln immer aus `mixing.js` und den Düngeplänen übernehmen, keine abweichenden Werte einführen.
 - „Dein Blühzelt“ im Artikel „Gießmenge und Rhythmus“ rechnet aus Zeltgröße, Topfgröße, Pflanzenzahl und Düngetagen auf dem Gerät. Persönliche Zahlen nie in den Code schreiben. Es ist eine Schätzung: Entscheidend bleibt das Topfgewicht (11-L-Topf etwa 2 bis 2,5 kg leichter). Den Abstand ändert nur der Nutzer, die Studienlage dazu ist bei Cannabis gemischt.
@@ -554,3 +554,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die Reiter im Zelt haben dunkel dieselbe Zuordnung wie hell, nicht mehr die Zeltfarben nach Reihenfolge.
 - Ernten, Ins Glas und Abschließen sind überall gold. „Im Ziel“ und „Im Zielbereich“ sind grün. Hinzufügen-Knöpfe sind dunkelblau (`primary`), dunkel wie die übrigen Hauptknöpfe.
 - Vorhandene Motive für Produkte: Kalibrierlösungen und Wassertests `meter`, Befeuchter `hum`, Lampen und Zubehör `growLight`, Töpfe `transplant`. Der Artikel „Blätter mikroskopieren“ zeigt das Mikroskop.
+- 15 neue 3D-Symbole, mit Blender aus `design-review/icons-3d-20261225/icons3d.py` gerendert und vom Nutzer gewünscht: Nützlinge, Spruzit, KI-Auswertung („Von Claude“), Blätter prüfen, Kombinationen, Mehltau, Wissen, Tutorials, Dome, Pulverdünger, Mineralsalz, Wurzelzusatz, Anzuchtwürfel, Spritze, Wanne. Das löst die früheren Übergangssymbole ab (Notiz für Wissen, Abwehrmittel für Nützlinge).
+- `feed` steht bei Produkten für Flüssigdünger, `fertilizerPowder` für Peters, Athena Pro und Hakaphos. Beide Domes zeigen `dome`, die Phase Keimung behält ihr Symbol. Die Lupe `inspect` steht nur noch für Schädlingskontrolle.

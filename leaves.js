@@ -233,7 +233,7 @@ function leafSection(entry, guided) {
     <div class="lbl">Wo fängt es an?</div><div class="chips">${LEAF_WHERE.map(([key, label]) => leafChip('where', key, label, where)).join('')}</div>
     ${Object.entries({pot, under}).map(([name, current]) => `<div data-leaf-ask="${name}" hidden><div class="lbl">${LEAF_ASKS[name].l}</div><div class="chips">${LEAF_ASKS[name].options.map(([key, label]) => leafChip(name, key, label, current)).join('')}</div></div>`).join('')}
     <div data-leaf-result aria-live="polite"></div></div>`;
-  return guided ? `<h4>${picsartIcon('inspect', '🔍')} Blätter</h4>${guide}
+  return guided ? `<h4>${picsartIcon('leafCheck', '🌿')} Blätter</h4>${guide}
       <details class="pest-help" data-leaf-names><summary>Ursache selbst wählen</summary>${chips}</details>
       <label class="field" data-leaf-remind><span>An neue Blätter erinnern</span><select name="leafLook">${[[0, 'Nicht erinnern'], [3, 'In 3 Tagen'], [LEAF_LOOK_DAYS, 'In 7 Tagen'], [14, 'In 14 Tagen']].map(([days, label]) => `<option value="${days}" ${days === LEAF_LOOK_DAYS ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`
     : `<h4>🐛 Problem</h4>${chips}<details class="pest-help" data-leaf-fold ${signs.length ? 'open' : ''}><summary>Unsicher? Blätter mit Bildern vergleichen</summary>${guide}</details>`;
@@ -417,17 +417,17 @@ function leafPanel(env, finding, open) {
 function leafCard(env) {
   if (!leafTent(env) || !growingPlants(env.id).length) return '';
   const findings = openLeafFindings(env), risk = findings.length ? '' : leafRisk(env), title = `<h5>${picsartIcon('veg', '🌿')} Blätter & Nährstoffe</h5>`;
-  return `<section class="card pest-card leaf-card" data-leaf-card aria-label="Blätter und Nährstoffe">${findings.length ? title : `<div class="leaf-row"><div class="grow1">${title}${risk ? '' : '<p class="small muted">Gelb, fleckig oder hängend?</p>'}</div><button class="btn" data-color="pest" data-leaf-check aria-label="Blätter prüfen" onclick="${invCall('editLeafCheck', env.id)}">${picsartIcon('inspect', '🔍')} Prüfen</button></div>`}
+  return `<section class="card pest-card leaf-card" data-leaf-card aria-label="Blätter und Nährstoffe">${findings.length ? title : `<div class="leaf-row"><div class="grow1">${title}${risk ? '' : '<p class="small muted">Gelb, fleckig oder hängend?</p>'}</div><button class="btn" data-color="pest" data-leaf-check aria-label="Blätter prüfen" onclick="${invCall('editLeafCheck', env.id)}">${picsartIcon('leafCheck', '🌿')} Prüfen</button></div>`}
     ${findings.map((finding, index) => leafPanel(env, finding, !index)).join('')}
     ${risk ? `<p class="small leaf-risk" data-leaf-risk>${risk}</p>` : ''}</section>`;
 }
 
-const plantLeafButton = plant => leafTent(get(plant.envId)) && !['drying', 'curing'].includes(curPhase(plant).k) ? `<button class="btn block" data-color="pest" data-leaf-check style="margin-top:10px" onclick="${invCall('editLeafCheck', plant.envId, [plant.id])}">${picsartIcon('inspect', '🔍')} Blätter prüfen</button>` : '';
+const plantLeafButton = plant => leafTent(get(plant.envId)) && !['drying', 'curing'].includes(curPhase(plant).k) ? `<button class="btn block" data-color="pest" data-leaf-check style="margin-top:10px" onclick="${invCall('editLeafCheck', plant.envId, [plant.id])}">${picsartIcon('leafCheck', '🌿')} Blätter prüfen</button>` : '';
 
 /* The article belongs to no tent: start where a finding is open, otherwise in the first one with growing plants. */
 function leafArticleButton() {
   const tents = envs().filter(env => leafTent(env) && growingPlants(env.id).length), tent = tents.find(env => openLeafFindings(env).length) || tents[0];
-  return tent ? `<button class="btn block" data-color="pest" data-leaf-check onclick="${invCall('editLeafCheck', tent.id)}">${picsartIcon('inspect', '🔍')} Meine Blätter prüfen</button>` : '';
+  return tent ? `<button class="btn block" data-color="pest" data-leaf-check onclick="${invCall('editLeafCheck', tent.id)}">${picsartIcon('leafCheck', '🌿')} Meine Blätter prüfen</button>` : '';
 }
 
 /* For the report to Claude: what is open and what the app advises. */

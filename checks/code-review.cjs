@@ -1300,7 +1300,7 @@ test('Pest icons: six images stay distinct across themes, lists, reminders and h
  for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);go({v:'pests'})},theme);
   const icons=page.locator('.pest-product-name>.ui-symbol');await icons.evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
-  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol).filter(key=>key!=='defense'))).size,6);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
+  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol).filter(key=>key!=='defense'))).size,7);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(width===665)await page.screenshot({path:require('node:os').tmpdir()+'/gwj-pest-icons-'+theme+'.png',fullPage:true});
  }
@@ -3375,7 +3375,7 @@ test('Icons 1.0.57: every list, reminder and diary line carries one matching bun
   await page.evaluate(v=>go({v}),route);
   assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
  }
- for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'compat'},'inspect'],[{v:'knowledge'},'note'],[{v:'tutorials'},'photo'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'beneficial'],[{v:'mildew'},'mildew'],[{v:'compat'},'compat'],[{v:'knowledge'},'knowledge'],[{v:'tutorials'},'tutorials'],[{v:'ai'},'ai'],[{v:'knowledge',id:'dome'},'dome'],[{v:'knowledge',id:'coco-blaetter'},'leafCheck'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
   await page.evaluate(r=>go(r),route);
   assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
  }
@@ -5517,6 +5517,15 @@ test('Product symbols 1.9.1: measuring, humidifier, lamp and pots use existing p
  assert.deepEqual(await page.evaluate(names=>names.map(n=>productSymbolKey(n)),names),['meter','meter','meter','hum','note','growLight','transplant','note']);
  assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
  assert.equal(await page.evaluate(()=>knowledgeEntries().find(x=>x.id==='blatt-mikroskop').icon),'microscope');
+}));
+
+test('New symbols 1.9.2: products and pests pick their own picture, chosen ones stay',()=>isolated(async page=>{
+ const expected={'Peters Professional Blossom Booster':'fertilizerPowder','Athena Pro Core':'fertilizerPowder','Flüssigdünger':'feed',Bittersalz:'mineralSalt','Betta Roots':'rootBooster','Eezy Plugs Anzuchtblöcke':'plug','500 ml Spritze mit Schlauch':'syringe',
+  'Flache Wanne':'tray',Abtropfwanne:'tray','Phytoseiulus persimilis':'beneficial','Steinernema feltiae':'beneficial','Neudorff Spruzit Schädlingsfrei':'pestSpruzit','Peters Bloom':'fertilizerPowder',Petersilie:'note'};
+ assert.deepEqual(await page.evaluate(names=>Object.fromEntries(names.map(n=>[n,productSymbolKey(n)])),Object.keys(expected)),expected);
+ assert.equal(await page.evaluate(()=>productSymbolKey({name:'Abtropfwanne',iconKey:'tools'})),'tools');
+ assert.deepEqual(await page.evaluate(()=>['Spruzit Konzentrat','Phytoseiulus persimilis','Unbekannt'].map(pestSymbolKey)),['pestSpruzit','beneficial','defense']);
+ assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
 }));
 
 (async () => {
