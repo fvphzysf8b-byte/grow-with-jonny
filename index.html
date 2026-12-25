@@ -1050,48 +1050,48 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=192">
-<link rel="stylesheet" href="microscopy.css?v=192">
-<link rel="stylesheet" href="trichomes.css?v=192">
-<link rel="stylesheet" href="dome.css?v=192">
-<link rel="stylesheet" href="beneficials.css?v=192">
-<link rel="stylesheet" href="compat.css?v=192">
-<link rel="stylesheet" href="knowledge.css?v=192">
-<link rel="stylesheet" href="mixing.css?v=192">
-<link rel="stylesheet" href="leaves.css?v=192">
-<link rel="stylesheet" href="ai-share.css?v=192">
+<link rel="stylesheet" href="inventory.css?v=193">
+<link rel="stylesheet" href="microscopy.css?v=193">
+<link rel="stylesheet" href="trichomes.css?v=193">
+<link rel="stylesheet" href="dome.css?v=193">
+<link rel="stylesheet" href="beneficials.css?v=193">
+<link rel="stylesheet" href="compat.css?v=193">
+<link rel="stylesheet" href="knowledge.css?v=193">
+<link rel="stylesheet" href="mixing.css?v=193">
+<link rel="stylesheet" href="leaves.css?v=193">
+<link rel="stylesheet" href="ai-share.css?v=193">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=192"></script>
-<script src="stock-editor.js?v=192"></script>
-<script src="microscopy.js?v=192"></script>
-<script src="trichomes.js?v=192"></script>
-<script src="product-icons.js?v=192"></script>
-<script src="prices.js?v=192"></script>
-<script src="maintenance.js?v=192"></script>
-<script src="harvest-runs.js?v=192"></script>
-<script src="room-todos.js?v=192"></script>
-<script src="room-log.js?v=192"></script>
-<script src="room-hints.js?v=192"></script>
-<script src="room-equipment.js?v=192"></script>
-<script src="room-climate.js?v=192"></script>
-<script src="dome.js?v=192"></script>
-<script src="pest-data.js?v=192"></script>
-<script src="compat.js?v=192"></script>
-<script src="beneficials.js?v=192"></script>
-<script src="mixing.js?v=192"></script>
-<script src="coco.js?v=192"></script>
-<script src="guides.js?v=192"></script>
-<script src="leaves.js?v=192"></script>
-<script src="knowledge.js?v=192"></script>
-<script src="tutorials.js?v=192"></script>
-<script src="ai-share.js?v=192"></script>
-<script src="ai-tips.js?v=192"></script>
+<script src="inventory.js?v=193"></script>
+<script src="stock-editor.js?v=193"></script>
+<script src="microscopy.js?v=193"></script>
+<script src="trichomes.js?v=193"></script>
+<script src="product-icons.js?v=193"></script>
+<script src="prices.js?v=193"></script>
+<script src="maintenance.js?v=193"></script>
+<script src="harvest-runs.js?v=193"></script>
+<script src="room-todos.js?v=193"></script>
+<script src="room-log.js?v=193"></script>
+<script src="room-hints.js?v=193"></script>
+<script src="room-equipment.js?v=193"></script>
+<script src="room-climate.js?v=193"></script>
+<script src="dome.js?v=193"></script>
+<script src="pest-data.js?v=193"></script>
+<script src="compat.js?v=193"></script>
+<script src="beneficials.js?v=193"></script>
+<script src="mixing.js?v=193"></script>
+<script src="coco.js?v=193"></script>
+<script src="guides.js?v=193"></script>
+<script src="leaves.js?v=193"></script>
+<script src="knowledge.js?v=193"></script>
+<script src="tutorials.js?v=193"></script>
+<script src="ai-share.js?v=193"></script>
+<script src="ai-tips.js?v=193"></script>
 <script>
 "use strict";
 const APP_VERSION='1.4';
-const APP_BUILD=192;
+const APP_BUILD=193;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -3028,9 +3028,9 @@ async function exportData(){
  try{
   toast('Backup wird erstellt …');const items=structuredClone([...mem.items.values()]),ids=[...backupPhotoIds(items)],parts=[],missingPhotos=[];
   for(const [i,id] of ids.entries()){
-   try{const b=await getPhoto(id);if(!b)throw new Error('Foto fehlt');const b64=await blobToB64(b);parts.push(new Blob([(parts.length?',\n':'')+JSON.stringify(id)+':'+JSON.stringify(b64)]))}catch(e){missingPhotos.push(id)}
+   try{let b=await getPhoto(id);if(b&&!b.size)b=await cloudPhoto(id);if(!b?.size||!b.type.startsWith('image/'))throw new Error('Foto fehlt oder ist nicht lesbar');const b64=await blobToB64(b);parts.push(new Blob([(parts.length?',\n':'')+JSON.stringify(id)+':'+JSON.stringify(b64)]))}catch(e){missingPhotos.push(id)}
    if(i%20===19)toast(`Backup wird erstellt … ${i+1} von ${ids.length} Fotos`)}
-  if(missingPhotos.length&&!await confirmDlg(`${missingPhotos.length} Foto${missingPhotos.length===1?' fehlt':'s fehlen'}. Prüfe Internet und Cloud-Synchronisierung und versuche es erneut. Unvollständiges Backup trotzdem exportieren?`,'Unvollständig exportieren')){toast('Backup abgebrochen');return false}
+  if(missingPhotos.length&&!await confirmDlg(`${missingPhotos.length} Foto${missingPhotos.length===1?' fehlt oder ist':'s fehlen oder sind'} nicht lesbar. Prüfe Internet und Cloud-Synchronisierung und versuche es erneut. Unvollständiges Backup trotzdem exportieren?`,'Unvollständig exportieren')){toast('Backup abgebrochen');return false}
   const info={id:BACKUP_ID,type:'backupInfo',at:nowLocal(),photoCount:parts.length,updated:stamp(get(BACKUP_ID)?.updated)};
   const saved=missingPhotos.length?items:[...items.filter(o=>o.id!==BACKUP_ID),info];
   const head=JSON.stringify({app:'growbuch',version:2,exported:new Date().toISOString(),items:saved,...(missingPhotos.length?{missingPhotos}:{}),photos:{}}).slice(0,-2);
@@ -3046,27 +3046,34 @@ async function exportData(){
 function checkBackup(d){
  if(!d||d.app!=='growbuch'||!Array.isArray(d.items)||d.items.some(o=>!o||typeof o.id!=='string'||!o.id||typeof o.type!=='string'||!o.type||o.photos!=null&&(!Array.isArray(o.photos)||o.photos.some(id=>typeof id!=='string'))||o.cover!=null&&typeof o.cover!=='string')||new Set(d.items.map(o=>o.id)).size!==d.items.length||d.photos!=null&&(typeof d.photos!=='object'||Array.isArray(d.photos)))throw new Error('Ungültiges Backup');
  return d}
-/* Liest neue Backups zeilenweise (Foto für Foto), ältere einzeilige Dateien wie bisher am Stück. */
-async function readBackup(file,onPhoto){
- if(await file.slice(-3).text()!=='\n}}'){const d=checkBackup(JSON.parse(await file.text()));for(const [id,b64] of Object.entries(d.photos||{}))await onPhoto(id,b64);return d}
+/* Liest neue Backups zeilenweise (Foto für Foto), ältere einzeilige Dateien wie bisher am Stück.
+   Ein unlesbares Foto oder ein abgeschnittenes Ende sperrt nicht die ganze Datei: onDamage meldet es, der Rest bleibt lesbar. */
+async function readBackup(file,savePhoto,onDamage){
+ const onPhoto=async(id,b64)=>{try{await savePhoto(id,b64)}catch(e){onDamage()}};
+ let whole=null;if(await file.slice(-3).text()!=='\n}}')try{whole=JSON.parse(await file.text())}catch(e){onDamage()}
+ if(whole){const d=checkBackup(whole);for(const [id,b64] of Object.entries(d.photos||{}))await onPhoto(id,b64);return d}
  const reader=file.stream().getReader(),decoder=new TextDecoder();let d=null,rest=[];
  const line=async text=>{if(!d){if(!text.endsWith('"photos":{'))throw new Error('Ungültiges Backup');d=checkBackup(JSON.parse(text+'}}'));return}
-  if(!text||text==='}}')return;for(const [id,b64] of Object.entries(JSON.parse('{'+text.replace(/,$/,'')+'}')))await onPhoto(id,b64)};
+  if(/^\}*$/.test(text))return;let photos;try{photos=JSON.parse('{'+text.replace(/,$/,'')+'}')}catch(e){onDamage();return}for(const [id,b64] of Object.entries(photos))await onPhoto(id,b64)};
  for(;;){const{done,value}=await reader.read(),text=done?decoder.decode():decoder.decode(value,{stream:true}),lines=text.split('\n');
-  for(let i=0;i<lines.length-1;i++){rest.push(lines[i]);const full=rest.join('');rest=[];await line(full)}
+  for(let i=0;i<lines.length-1;i++){rest.push(lines[i]);const full=rest.join('').replace(/\r$/,'');rest=[];await line(full)}
   rest.push(lines[lines.length-1]);if(done)break}
  await line(rest.join(''));if(!d)throw new Error('Ungültiges Backup');return d}
 let importingBackup=false;
 async function importData(file){if(!file||importingBackup)return;importingBackup=true;try{
- const photoIds=new Set(),photoWrites=[],missing=[];
- // Prepare all image files before opening the transaction; no partial restore when reading fails.
- const d=await readBackup(file,async(id,b64)=>{photoIds.add(id);if(typeof b64!=='string'||!b64.startsWith('data:image/'))throw new Error('Ungültige Bilddatei');if(mem.photos.has(id)||await req('photos','readonly',s=>s.get(id)))return;const response=await fetch(b64);if(!response.ok)throw new Error('Bild konnte nicht gelesen werden');const blob=await response.blob();if(!blob.size)throw new Error('Leere Bilddatei');photoWrites.push([id,blob])});
+ const photoIds=new Set(),photoWrites=[],missing=[];let damaged=false;
+ // Prepare all image files before opening the transaction, so that saving is all or nothing.
+ const local=async id=>{const b=mem.photos.get(id)||await req('photos','readonly',s=>s.get(id));return b?.size?b:null};
+ const d=await readBackup(file,async(id,b64)=>{if(typeof b64!=='string'||!b64.startsWith('data:image/'))throw new Error('Ungültige Bilddatei');if(await local(id)){photoIds.add(id);return}const response=await fetch(b64);if(!response.ok)throw new Error('Bild konnte nicht gelesen werden');const blob=await response.blob();if(!blob.size)throw new Error('Leere Bilddatei');photoIds.add(id);photoWrites.push([id,blob])},()=>{damaged=true});
  const referenced=backupPhotoIds(d.items);
- for(const id of referenced)if(!photoIds.has(id)&&!mem.photos.has(id)&&!await req('photos','readonly',s=>s.get(id)))missing.push(id);
- const warning=missing.length?` Achtung: ${missing.length} referenzierte Fotos fehlen im Backup und im lokalen Speicher.`:'';
- if(!await confirmDlg(`Backup mit ${d.items.filter(o=>o.type==='plant').length} Pflanzen und ${photoIds.size} Fotos importieren? Was hier neuer ist, bleibt erhalten.${warning}`,'Importieren'))return;
+ for(const id of referenced)if(!photoIds.has(id)&&!await local(id))missing.push(id);
+ const warning=damaged?` Achtung: Die Datei ist beschädigt oder unvollständig. ${missing.length?(missing.length===1?'1 Foto fehlt':missing.length+' Fotos fehlen')+' danach, alles':'Alles'} Lesbare wird übernommen.`:missing.length?` Achtung: ${missing.length} referenzierte Fotos fehlen im Backup und im lokalen Speicher.`:'';
+ if(!await confirmDlg(`Backup mit ${d.items.filter(o=>o.type==='plant').length} Pflanzen und ${photoIds.size} Fotos importieren? Was hier neuer ist, bleibt erhalten.${warning}`,damaged?'Lesbares übernehmen':'Importieren'))return;
  const records=[];let alt=0,bad=0;
- for(const o of d.items){if(!usableRecord(o)){bad++;continue}const cur=get(o.id);if(cur&&(+cur.updated||0)>=(+o.updated||0)){alt++;continue}records.push(migratedRecord(o))}
+ for(const o of d.items){if(!usableRecord(o)){bad++;continue}if(damaged&&o.id===BACKUP_ID)continue;const cur=get(o.id);if(cur&&(+cur.updated||0)>=(+o.updated||0)){alt++;continue}records.push(migratedRecord(o))}
+ // Fotos, die nur noch auf diesem Gerät liegen, können in der Cloud gelöscht sein: mit den Einträgen wieder hochladen
+ const writing=new Set(photoWrites.map(([id])=>id));
+ for(const id of backupPhotoIds(records))if(!writing.has(id)){const blob=await local(id);if(blob)photoWrites.push([id,blob])}
  try{await putFormItems(records,photoWrites,[],{restore:true})}catch(e){toast('Backup konnte nicht gespeichert werden. Es wurde nichts übernommen.');return}
  render();toast(`Import abgeschlossen · ${records.length} übernommen${alt?', '+alt+' hier schon aktueller':''}${bad?' · '+bad+' beschädigte übersprungen':''}${missing.length?' · '+missing.length+' Fotos fehlen':''}`);tab('today')
  }catch(e){toast('Datei ist kein gültiges oder vollständig lesbares Backup')}finally{importingBackup=false}}
