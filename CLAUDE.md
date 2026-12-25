@@ -106,7 +106,6 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Ohne fällige Aufgaben/Zusätze zeigt Heute eine schmale Statuszeile mit „+ Erinnerung“. Fällige Aufgaben und kommende Erinnerungen bleiben vollständig erhalten.
 - Zeltkarten bündeln Klima, Messzeitpunkt und Enzymstatus in einer gemeinsamen, passend getönten ruhigen Innenfläche. Stoffstruktur bleibt um die Fläche sichtbar; Hell-/Dunkel- und silbrige Trockenzeltgestaltung beachten.
 - Klimawerte in eigenen Spalten für Temperatur, Luftfeuchte und VPD; Trockenzelte zeigen nur Temperatur und Luftfeuchte. Vorhandene Warnlogik bleibt erhalten, Hinweise stehen beim betroffenen Wert. Fehlende Werte als Gedankenstrich.
-- Zelt-Metadaten: Lichtplan und aktueller Lichtzustand in einer Zeile, Größe/LED/Medium darunter. Alle vorhandenen Angaben erhalten.
 - Die drei Aktionsknöpfe der Zeltkarten bleiben auch mobil gleich groß in einer gemeinsamen Reihe; Funktionsfarben und Picsart-Motive erhalten.
 
 ## Speicherprüfung (07.12.2026)
@@ -136,10 +135,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 
 ## Blüteziel-Anzeige (07.12.2026)
-- In der Blüteanzeige „11× Blüte · T23/60“ und darunter ein ungefähres Datum („Blüteziel ca. 13. Jan. 2027“) zeigen, keinen Resttage-Countdown.
+- In der Blüteanzeige „11× Blüte · T23/60“ und dazu ein ungefähres Datum zeigen, keinen Resttage-Countdown. Auf den Zeltkarten seit 1.9 kurz „Ziel ca. 13. Jan.“, sonst „Blüteziel ca. 13. Jan. 2027“.
 - Vorrang: positive individuelle Pflanzenangabe `plant.flowerDays`, sonst positive Sortenangabe `strain.flowerWeeks` × 7 (auf Tage gerundet), sonst 60 Tage. Leeres individuelles Feld übernimmt Sorte/Standard.
 - Nutzer hat gemeinsame Blütestarts. Bestehende Phasendaten nicht ändern. Gleiche Starts/Zieldauern gruppieren, abweichende Sortendauern getrennt anzeigen.
-- Der erste Blütetag ist T1; das Zieldatum ist Startdatum + Zieldauer − 1. Bei Jahreswechsel das Jahr mit anzeigen.
+- Der erste Blütetag ist T1; das Zieldatum ist Startdatum + Zieldauer − 1. Bei Jahreswechsel das Jahr mit anzeigen, außer auf den Zeltkarten.
 - Das Blüteziel bleibt eine Planungshilfe. Beim Erreichen nur „Blüteziel erreicht“ anzeigen; keine automatische Ernte, Archivierung oder Phasenänderung auslösen.
 
 ## Blüteinfos in Kopfbereichen (07.12.2026)
@@ -168,7 +167,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Große UI-Prüfung (08.12.2026)
 - Bestehende Picsart-Motive und Schriftfamilie beibehalten; alle Symboldefinitionen lokal/offline verfügbar. Thermometer und Tropfen gemeinsam gut erkennbar darstellen.
-- Auf Übersichtskarten die komplette Größen-/Medium-/Lampenzeile entfernen; unter dem Namen nur Lichtzeiten zeigen. Lampenleistung/Dimmung im einklappbaren Lichtbereich belassen. Größen-/Mediumangaben im Formular und der Zelt-Detailansicht behalten.
+- Auf Übersichtskarten die komplette Größen-/Medium-/Lampenzeile entfernen; unter dem Namen Lichtzeiten und Gesamtleistung zeigen (seit 1.9). Einzelne Lampen und Dimmung stehen im einklappbaren Lichtbereich des geöffneten Zelts. Größen-/Mediumangaben im Formular und der Zelt-Detailansicht behalten.
 - Aktionsauswahl und Plus-Menü mit kleineren Abständen und gut lesbaren Symbolen/Texten. Auf schmalen Displays drei statt vier Spalten; Eingabespalten mit `minmax(0,1fr)` gegen Überlauf.
 - Funktionsfarben auch in dunklen Untermenüs verwenden. Kontrast für Löschknöpfe, Kalenderwochentage und aktive Zelt-Reiter verstärken.
 - Kalenderzellen auf 44–58 px Höhe begrenzen, sekundäre Listenzeilen kompakter darstellen. Kleinen Text nicht zur Platzersparnis weiter verkleinern.
@@ -210,7 +209,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Kompakter Infobereich der Übersichtskarten (08.12.2026)
 - Klima, Messzeitpunkt, Status, Enzyme und Licht in den Übersichtskarten mit kleineren Innen- und Zeilenabständen darstellen. Auf `.ecard` begrenzen, beide Farbmodi berücksichtigen.
-- Vorhandene Schrift- und Symbolgrößen erhalten. Alle Werte, Hinweise und Zusatzstatus sichtbar lassen; Licht bleibt aufklappbar und seine Bedienfläche mindestens 44 px hoch.
+- Vorhandene Schrift- und Symbolgrößen erhalten. Alle Werte, Hinweise und Zusatzstatus sichtbar lassen.
 
 ## Blätterdach in der Heute-Ansicht (09.12.2026)
 - Im Hellmodus von Heute das freigegebene Picsart-Blätterdach mit einem Übergang aus Blattschatten hinter „Deine Zelte“ verbinden. Die Nahaufnahme der Blattadern für die Kartenköpfe in der jeweiligen Zeltfarbe tönen.
@@ -219,7 +218,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die Kopfzeile der Zelt-Detailansicht zeigt das ausgewählte Picsart-Motiv „Growzelt von innen“. Es gilt für die Zeltansicht `env` und wird in beiden Farbmodi so getönt, dass Titel und Kennzahlen lesbar bleiben.
 
 ## Design-Korrekturen (09.12.2026)
-- Meist 1, höchstens 2 Sorten pro Zelt. Blüteziel-Pillen bleiben je Gruppe getrennt; reicht der Platz nicht, rutschen sie unter den Zeltnamen, der Name bricht nicht um.
+- Meist 1, höchstens 2 Sorten pro Zelt. Blüteziele bleiben je Gruppe getrennt; reicht der Platz nicht, rutschen sie unter den Zeltnamen, der Name bricht nicht um.
 - Einheitliche Begriffe: **„Düngen“** (nicht „Nährstoffe“) und **„Abwehrmittel“** (nicht „Abwehr“). Pflanzen-Knopf heißt „Notiz“ statt „Pflanzenlog“.
 - Düngen-Formular mobil: Produkt in eigener Zeile, darunter Menge und Einheit, damit „Menge“ lesbar bleibt.
 - Phasenleiste der Pflanze zeigt Phasensymbole statt abgeschnittener Wörter; Name für Screenreader bleibt.
@@ -230,7 +229,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - In der Zeltspalte stehen reine Klimamessungen (ohne Notiz, Foto, Pflanzen) eines Tages als ein Block „Klima · N Messungen“, jede Zeile öffnet die Einzelmessung. Andere Einträge bleiben eigene Karten. Die Anzeige-Grenze (5, dann +10) zählt einen Klimablock als einen Eintrag.
 - KPI-Kacheln im Kopfbereich mobil einheitlich: Wert oben, Beschriftung darunter.
 - Formulare setzen den Startfokus auf den Titel, nicht auf „Abbrechen“.
-- Zelt-Detailansicht (Reihenfolge, doppelte Aktionen) vorerst **nicht** umbauen.
+- Die Zelt-Detailansicht wurde mit 1.9 auf Wunsch des Nutzers umgebaut, siehe „Dichtere Zeltkarten“.
 
 ## Ertrag pro Watt und Sortenbewertung (09.12.2026)
 - Nutzer hat aus dem Feature-Plan nur diese beiden Punkte gewählt; Strom/Kosten, Push, Fotovergleich usw. nicht ungefragt einbauen.
@@ -540,3 +539,11 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nie eine Wartezeit für Cannabis nennen, es gibt keine geprüfte.
 - Nutzerwunsch (1.5.1): Spruzit steht ohne Anlegen in derselben Liste wie die anderen Mittel, kein eigener Knopf. `pestProducts()` ergänzt es mit der festen ID `spray-spruzit`, einzelne Mittel immer über `pestProduct(id)` holen. Gespeichert wird es erst, wenn der Nutzer es bearbeitet; ein selbst angelegtes Spruzit ersetzt es.
 - Hat das Mittel keine feste Menge, öffnet eine Erinnerung das Formular, statt still zu buchen.
+
+## Dichtere Zeltkarten (25.12.2026)
+- Der Nutzer fand die Zeltkarte „sehr überladen“. Vorschläge, die Angaben hinter Antippen oder Reiter verstecken, hat er abgelehnt: „Zu wenig im Blick“. Gewählt hat er „alles bleibt sichtbar, nur Doppeltes und Leerraum weg“. Neue Angaben auf der Karte bekommen deshalb eine schmale Zeile, nie einen eigenen Kasten und nie einen Aufklapper.
+- Übersichtskarte: oben Name und Phase, darunter Licht (Plan, Uhrzeiten, Leistung) und Blüteziel. Sonne oder Mond zeigt den Zustand jetzt. „~720 W“ ist berechnet, ohne Tilde gemessen, „Leistung offen“ heißt Dimmung nicht erfasst. Mehrere Blüteziele oder Phasen bekommen je eine Zeile (`tentGroups`).
+- Im Infobereich Klima mit einer Zeile für Zeitpunkt, Licht und Zielbereich, danach je Thema eine Zeile (`.tent-line`): Spülen, Befund, Zusätze, Plan. Leere Zelte zeigen keinen Infobereich.
+- Geöffnetes Zelt: Pflanzenzahl, Blütetag und Ziel stehen im Seitenkopf und nur bei mehreren Gruppen noch einmal darunter. Alle acht Aktionen liegen in einem Raster (`tentActions`), der Kasten „Sofortmaßnahmen“ entfällt dort und bleibt nur auf der Pflanzenseite.
+- Planblock: Ziel-EC und pH in einer Zeile, Ausgangs-EC und Stärke nebeneinander. „Blätter & Nährstoffe“ ist ohne Befund eine Zeile. „Runs“ und „Mikroskopie“ stehen nebeneinander.
+- Pflanzen im Zelt zweispaltig: Die Sorte steht nur da, wenn sie nicht schon im Namen steckt, die Phase nur bei gemischten Phasen.

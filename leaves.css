@@ -23,4 +23,8 @@
 .leaf-choice [data-clue=for] > :first-child {color:var(--accent);font-weight:700}
 .leaf-choice [data-clue=against] > :first-child {color:var(--warn);font-weight:700}
 .leaf-choice .btn + .btn {margin-top:8px}
+.leaf-row {display:flex;align-items:center;gap:10px}
+.leaf-row h5 {margin:0}
+.leaf-row p {margin:2px 0 0}
+.leaf-row .btn {flex:none;min-height:44px}
 .leaf-card .pest-tips {margin-bottom:4px}
