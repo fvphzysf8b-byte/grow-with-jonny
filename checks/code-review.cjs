@@ -4766,7 +4766,7 @@ test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolat
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
  assert.equal(await page.locator('h1').innerText(),'Tutorials');
- assert.equal(await page.locator('[data-tutorial]').count(),6);assert.equal(await page.locator('button[data-tutorial]').count(),0,'Ohne Ordner keine toten Knöpfe');
+ assert.equal(await page.locator('[data-tutorial]').count(),7);assert.equal(await page.locator('button[data-tutorial]').count(),0,'Ohne Ordner keine toten Knöpfe');
  // Foreign and lookalike addresses are refused
  await page.locator('[data-tutorial-link]').click();
  for(const bad of ['https://example.com/s/'+share,'https://jottacloud.com.example.com/s/'+share,'javascript:alert(1)','https://app.jottacloud.com/s/kurz']){
@@ -4776,14 +4776,14 @@ test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolat
  // A pasted message or the address of a single film works as well
  await page.locator('[name=folder]').fill('Schau mal: https://www.jottacloud.com/s/'+share+'/thumbs/film.mp4');await saveSheet(page);
  assert.equal(await page.evaluate(()=>get('tutorials').folder),'https://app.jottacloud.com/s/'+share);
- assert.equal(await page.locator('button[data-tutorial]').count(),6);
+ assert.equal(await page.locator('button[data-tutorial]').count(),7);
  assert.equal(await page.locator('[data-tutorial-folder]').getAttribute('href'),'https://app.jottacloud.com/s/'+share);
  for(const theme of ['light','dark'])for(const width of [320,390,1280]){
   await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);document.querySelector('.wrap details').open=true},theme);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);
  }
  // The record survives a reload, clearing removes the link
- await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('button[data-tutorial]').count(),6);
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('button[data-tutorial]').count(),7);
  await page.locator('[data-tutorial-link]').click();await page.locator('[name=folder]').fill('');await saveSheet(page);
  assert.equal(await page.locator('button[data-tutorial]').count(),0);
  // The private link must never be part of the published files
@@ -4814,7 +4814,8 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
  },share);
  const state=text=>page.waitForFunction(text=>document.querySelector('[data-tutorial-state]')?.textContent.includes(text),text);
  const tap=n=>page.locator('button[data-tutorial]').nth(n).click(),close=()=>page.locator('.overlay [data-x]').click();
- const films=await page.evaluate(()=>[...TUTORIALS,TUTORIALS_ALL].map(f=>[f.file,f.title,f.length]));
+ const films=await page.evaluate(()=>tutorialFilms().map(f=>[f.file,f.title,f.length]));
+ assert.deepEqual(films.map(f=>f[1].slice(0,7)),['Trailer','01 Welc','02 Die ','03 Plan','04 Erke','05 Ernt','Alle Fo']);
  for(const [i,[file,title,length]] of films.entries()){
   await tap(i);await state(length);
   assert.equal(await page.locator('.overlay .shead b').innerText(),title);
@@ -4827,7 +4828,7 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
  for(const [mode,text] of [['missing','noch nicht in deinem Jotta-Ordner'],['pending','ob der Upload fertig ist'],['share','gilt nicht mehr'],['down','nicht abspielen'],['foreign','nicht abspielen']]){
   await page.evaluate(mode=>{jotta.mode=mode;jotta.played=''},mode);await tap(0);await state(text);
   assert.equal(await page.evaluate(()=>jotta.played),'',mode);assert.equal(await page.locator('.tutorial-player video').isVisible(),false);assert.equal(await page.locator('[data-tutorial-page]').isVisible(),true);
-  await page.evaluate(()=>{jotta.mode='ok'});await page.locator('[data-tutorial-retry]').click();await state('1:30');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
+  await page.evaluate(()=>{jotta.mode='ok'});await page.locator('[data-tutorial-retry]').click();await state('2:32');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
   assert.equal(await page.locator('[data-tutorial-retry]').isVisible(),false);await close();
  }
  await page.evaluate(()=>{jotta.play='NotAllowedError'});await tap(0);await state('auf Wiedergabe');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);

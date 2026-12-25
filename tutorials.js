@@ -1,6 +1,7 @@
 /* Tutorial-Filme: Die Videos liegen beim Nutzer in Jottacloud. Der Ordnerlink steht nur in seinen eigenen Daten, nie im Code.
    Die Jotta-Seite lässt sich nicht einbetten. Der Player holt sich deshalb bei jedem Start eine frische Streaming-Adresse,
    über dieselbe Schnittstelle wie die Jotta-Seite. Sie ist nicht offiziell dokumentiert, darum bleibt „Bei Jotta öffnen“ als Ausweg. */
+const TUTORIAL_TRAILER = {icon: 'photo', title: 'Trailer', about: 'Grow with Jonny als kurzer Film', length: '2:32', file: 'grow-with-jonny_display_echte-screens.mp4'};
 const TUTORIALS = [
   {icon: 'veg', title: '01 Welcome to Grow with Jonny', about: 'Worum es geht', length: '1:30', file: 'jonny-pilot_v4-allgemein.mp4'},
   {icon: 'today', title: '02 Die wichtigsten Funktionen', about: 'Der schnelle Überblick', length: '1:48', file: 'grow-with-jonny_tutorial_v3_3D.mp4'},
@@ -9,6 +10,7 @@ const TUTORIALS = [
   {icon: 'harvest', title: '05 Ernten und organisieren', about: 'Ernte, Curing und Ordnung', length: '2:27', file: 'grow-with-jonny_folge-05_ernten-und-organisieren_3D.mp4'},
 ];
 const TUTORIALS_ALL = {icon: 'photo', title: 'Alle Folgen am Stück', about: 'Mit Kapiteln und Untertiteln', length: '10:28', file: 'grow-with-jonny_alle-folgen_01-05_kompakt.mp4'};
+const tutorialFilms = () => [TUTORIAL_TRAILER, ...TUTORIALS, TUTORIALS_ALL];
 /* Aus eingefügtem Text nur die Freigabe selbst übernehmen, ohne angehängten Dateinamen. */
 const jottaShare = text => /https:\/\/(?:app\.|www\.)?jottacloud\.com\/s\/([0-9a-z]{16,80})(?![0-9a-z])/i.exec(String(text || ''))?.[1] || '';
 const tutorialFolder = () => {
@@ -25,10 +27,11 @@ function vTutorials() {
   const folder = tutorialFolder();
   return head('Tutorials') + `<div class="wrap">
     ${folder ? '' : '<div class="card"><b>Noch kein Ordner verknüpft</b><p class="muted small">Lege die Filme in einen Ordner bei Jottacloud, gib ihn per Link frei und füge den Link hier ein. Danach startet jede Folge mit einem Tipp.</p><button class="btn primary" data-tutorial-link onclick="editTutorials()">Jotta-Link einfügen</button></div>'}
+    <div class="h2">Trailer</div><div>${tutorialRow(TUTORIAL_TRAILER, folder)}</div>
     <div class="h2">Folgen</div><div>${TUTORIALS.map(film => tutorialRow(film, folder)).join('')}</div>
     <div class="h2">Gesamtfilm</div><div>${tutorialRow(TUTORIALS_ALL, folder)}</div>
     ${folder ? `<p class="muted small">Die Filme kommen direkt aus deinem Jotta-Ordner und brauchen Internet.</p><div class="row" style="flex-wrap:wrap"><a class="btn" data-tutorial-folder href="${esc(folder)}" target="_blank" rel="noopener noreferrer">Ordner öffnen</a><button class="btn" data-tutorial-link onclick="editTutorials()">Link ändern</button></div>` : ''}
-    <details class="card small" style="margin-top:14px"><summary>Dateinamen im Ordner</summary><p class="muted">Die App findet eine Folge über genau diesen Namen:</p><ul class="tutorial-files">${[...TUTORIALS, TUTORIALS_ALL].map(film => `<li>${film.file}</li>`).join('')}</ul></details>
+    <details class="card small" style="margin-top:14px"><summary>Dateinamen im Ordner</summary><p class="muted">Die App findet einen Film über genau diesen Namen:</p><ul class="tutorial-files">${tutorialFilms().map(film => `<li>${film.file}</li>`).join('')}</ul></details>
   </div>`;
 }
 
@@ -51,14 +54,14 @@ async function tutorialStream(film, folder) {
   return url;
 }
 const TUTORIAL_ERRORS = {
-  missing: 'Diese Folge liegt noch nicht in deinem Jotta-Ordner oder sie heißt dort anders.',
-  pending: 'Jotta kann diese Folge noch nicht abspielen. Prüfe, ob der Upload fertig ist, und versuche es in ein paar Minuten noch einmal.',
+  missing: 'Dieser Film liegt noch nicht in deinem Jotta-Ordner oder er heißt dort anders.',
+  pending: 'Jotta kann diesen Film noch nicht abspielen. Prüfe, ob der Upload fertig ist, und versuche es in ein paar Minuten noch einmal.',
   share: 'Der Freigabelink gilt nicht mehr. Trage unter „Link ändern“ einen neuen ein.',
   offline: 'Keine Verbindung. Der Film braucht Internet.',
   other: 'Der Film lässt sich hier gerade nicht abspielen. Bei Jotta kannst du ihn trotzdem ansehen.',
 };
 function playTutorial(file) {
-  const film = [...TUTORIALS, TUTORIALS_ALL].find(entry => entry.file === file), folder = tutorialFolder();
+  const film = tutorialFilms().find(entry => entry.file === file), folder = tutorialFolder();
   if (!film || !folder) return;
   const o = openOverlay(`<div class="shead"><button class="btn" data-x>Schließen</button><b>${film.title}</b></div><div class="sbody"><div class="tutorial-player"><video controls playsinline aria-label="${film.title}"></video><p class="muted small" role="status" data-tutorial-state>Film wird geladen …</p><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-tutorial-retry hidden>Erneut versuchen</button><a class="btn" data-tutorial-page href="${esc(tutorialPage(film, folder))}" target="_blank" rel="noopener noreferrer">Bei Jotta öffnen</a></div></div></div>`);
   const video = $('video', o), state = $('[data-tutorial-state]', o), retry = $('[data-tutorial-retry]', o);
