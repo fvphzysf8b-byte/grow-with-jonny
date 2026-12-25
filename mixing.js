@@ -88,7 +88,7 @@ function drainDue(env) {
 /* One line on the overview card, only while the pots have to be flushed. */
 function drainLine(env) {
   const drain = drainState(env);
-  return drain?.state === 'flush' ? `<div class="drain-line small" data-drain-line>${picsartIcon('water', '💧')}<span><b>Spülen nötig:</b> <span class="nowrap">Drain-EC ${ecText(drain.ec)}</span></span></div>` : '';
+  return drain?.state === 'flush' ? `<div class="tent-line small" data-drain-line>${picsartIcon('water', '💧')}<span><b>Spülen nötig:</b> <span class="nowrap">Drain-EC ${ecText(drain.ec)}</span></span></div>` : '';
 }
 
 const drainReading = drain => `Drain-EC ${ecText(drain.ec)} am ${fmtShort(drain.log.date)}, die Gabe hatte${drain.planned ? ' laut Plan' : ''} ${fmtN(drain.base, 0)}.`;

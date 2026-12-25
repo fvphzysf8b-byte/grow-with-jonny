@@ -936,7 +936,7 @@ function pestLine(env) {
   const findings = openFindings(env);
   if (!findings.length) return '';
   const names = sure => pestNames(findings.filter(finding => finding.sure === sure).map(({pest}) => pest));
-  return `<div class="pest-line small" data-pest-line>${picsartIcon('problem', '🐛')}<span>${[names(true) && `<b>Befund:</b> ${names(true)}`, names(false) && `<b>Verdacht:</b> ${names(false)}`].filter(Boolean).join(' · ')}</span></div>`;
+  return `<div class="tent-line small" data-pest-line>${picsartIcon('problem', '🐛')}<span>${[names(true) && `<b>Befund:</b> ${names(true)}`, names(false) && `<b>Verdacht:</b> ${names(false)}`].filter(Boolean).join('<br>')}</span></div>`;
 }
 
 /* ---------- Catalogue page ---------- */

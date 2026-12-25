@@ -416,11 +416,10 @@ function leafPanel(env, finding, open) {
 /* The next step with one button, like the block for pests. */
 function leafCard(env) {
   if (!leafTent(env) || !growingPlants(env.id).length) return '';
-  const findings = openLeafFindings(env), risk = findings.length ? '' : leafRisk(env);
-  return `<section class="card pest-card leaf-card" data-leaf-card aria-label="Blätter und Nährstoffe"><h5>${picsartIcon('veg', '🌿')} Blätter & Nährstoffe</h5>
+  const findings = openLeafFindings(env), risk = findings.length ? '' : leafRisk(env), title = `<h5>${picsartIcon('veg', '🌿')} Blätter & Nährstoffe</h5>`;
+  return `<section class="card pest-card leaf-card" data-leaf-card aria-label="Blätter und Nährstoffe">${findings.length ? title : `<div class="leaf-row"><div class="grow1">${title}${risk ? '' : '<p class="small muted">Gelb, fleckig oder hängend?</p>'}</div><button class="btn" data-color="pest" data-leaf-check aria-label="Blätter prüfen" onclick="${invCall('editLeafCheck', env.id)}">${picsartIcon('inspect', '🔍')} Prüfen</button></div>`}
     ${findings.map((finding, index) => leafPanel(env, finding, !index)).join('')}
-    ${risk ? `<p class="small leaf-risk" data-leaf-risk>${risk}</p>` : findings.length ? '' : '<p class="small muted">Gelb, fleckig oder hängend? Hier findest du die wahrscheinliche Ursache.</p>'}
-    ${findings.length ? '' : `<button class="btn block" data-color="pest" data-leaf-check onclick="${invCall('editLeafCheck', env.id)}">${picsartIcon('inspect', '🔍')} Blätter prüfen</button>`}</section>`;
+    ${risk ? `<p class="small leaf-risk" data-leaf-risk>${risk}</p>` : ''}</section>`;
 }
 
 const plantLeafButton = plant => leafTent(get(plant.envId)) && !['drying', 'curing'].includes(curPhase(plant).k) ? `<button class="btn block" data-color="pest" data-leaf-check style="margin-top:10px" onclick="${invCall('editLeafCheck', plant.envId, [plant.id])}">${picsartIcon('inspect', '🔍')} Blätter prüfen</button>` : '';

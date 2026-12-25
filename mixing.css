@@ -5,8 +5,14 @@
 .mix-fields {align-items:end;margin:12px 0 4px}
 .mix-fields input {min-height:44px}
 .water-note {margin:8px 0;padding:8px 10px;border-left:4px solid var(--accent);border-radius:10px;background:var(--card2);line-height:1.45}
-.plan-water {display:flex;align-items:center;gap:10px;margin-top:10px}
-.plan-water input {width:96px;min-height:44px;text-align:right}
+/* Two equal fields below the amounts */
+.plan-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));align-items:end;gap:10px;margin-top:12px}
+.plan-fields > * {min-width:0}
+.plan-fields > * > span:first-child {display:block;margin-bottom:4px;color:var(--muted);font-size:12px;font-weight:600}
+.plan-fields .row {display:flex;align-items:center;gap:6px;font-size:14px}
+.plan-water input {flex:1;width:0;min-width:0;min-height:44px}
+.plan-strength b {flex:1;text-align:center;white-space:nowrap}
+.plan-strength .btn {flex:none;width:44px;min-height:44px;padding:0}
 .feed-water {margin-bottom:10px}
 .mix-steps {margin:0;padding:0;list-style:none}
 .mix-steps li {border-top:1px solid var(--line)}
@@ -54,9 +60,7 @@
 .drain-box > b {display:flex;align-items:center;gap:7px}
 .drain-box p {margin:4px 0 0;line-height:1.5}
 .drain-box .btn {margin-top:10px;min-height:44px}
-.drain-line {display:flex;align-items:center;gap:6px;margin-top:6px}
-.drain-line > span {min-width:0;overflow-wrap:anywhere}
-.drain-line .ui-symbol,.drain-box .ui-symbol {flex:none;width:22px;height:22px}
+.drain-box .ui-symbol {flex:none;width:22px;height:22px}
 .drain-hint {margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;line-height:1.5}
 .drain-hint p {margin:0}
 .drain-hint .btn {margin-top:8px;min-height:44px}

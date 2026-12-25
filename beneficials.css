@@ -68,9 +68,6 @@
 .pest-other .btn {flex:none;min-height:44px}
 .pest-active {margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .pest-alert {margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;line-height:1.5}
-.pest-line {display:flex;align-items:center;gap:6px;margin-top:6px}
-.pest-line > span {min-width:0;overflow-wrap:anywhere}
-.pest-line .ui-symbol {flex:none;width:20px;height:20px}
 
 /* Catalogue and mildew pages */
 .pest-page .card {margin-bottom:10px}

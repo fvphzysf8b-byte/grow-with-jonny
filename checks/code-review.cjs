@@ -102,7 +102,7 @@ test('Quick feeding opens a prefilled form and saves only on confirmation', () =
    acts:['water','feed'],nutrients:[{name:'Testmix',dose:2,unit:'ml/L'}],mixName:'Letzter Mix',photos:[]});
   go({v:'env',id:'a',tab:'plants'});
  });
- const button=page.locator('.qa4 [data-action=feed]');
+ const button=page.locator('.tent-actions [data-action=feed]');
  const count=()=>page.evaluate(() => all('log').filter(l=>l.acts.includes('feed')).length);
  await button.click();
  assert.equal(await page.locator('.overlay [name=nname]').inputValue(),'Testmix');
@@ -922,7 +922,7 @@ test('Flower target date follows day-one counting across year, leap day and DST'
  assert.equal(result.example.day,23);assert.equal(result.example.date,'2027-01-13');assert.equal(result.leap.date,'2024-02-29');assert.equal(result.dst.date,'2026-04-08');assert.equal(result.one.date,'2026-12-07');assert.equal(result.one.reached,true);assert.match(result.format,/2027/);
 }));
 test('Shared flower starts group by target duration without changing phase dates',()=>isolated(async page=>{
- const result=await page.evaluate(async()=>{await put({id:'s9',type:'strain',name:'Long Flower',flowerWeeks:9});const start=addDays(ymd(),-22),ps=[{id:'one',phases:{flower:start}},{id:'two',phases:{flower:start}},{id:'three',strain:'Long Flower',phases:{flower:start}}],before=JSON.stringify(ps),root=document.createElement('div');root.innerHTML=phasePills(ps);return {count:root.querySelectorAll('.flower-pill').length,texts:[...root.querySelectorAll('.flower-pill-main')].map(n=>n.textContent),dates:[...root.querySelectorAll('time')].map(n=>n.dateTime),unchanged:JSON.stringify(ps)===before,expected:[addDays(start,59),addDays(start,62)]};});
+ const result=await page.evaluate(async()=>{await put({id:'s9',type:'strain',name:'Long Flower',flowerWeeks:9});const start=addDays(ymd(),-22),ps=[{id:'one',phases:{flower:start}},{id:'two',phases:{flower:start}},{id:'three',strain:'Long Flower',phases:{flower:start}}],before=JSON.stringify(ps),root=document.createElement('div');root.innerHTML=tentGroups(phaseGroups(ps));return {count:root.querySelectorAll('.tent-goal').length,texts:[...root.querySelectorAll('.tent-phase')].map(n=>n.textContent),dates:[...root.querySelectorAll('time')].map(n=>n.dateTime),unchanged:JSON.stringify(ps)===before,expected:[addDays(start,59),addDays(start,62)]};});
  assert.equal(result.count,2);assert.match(result.texts[0],/2× Blüte · T23\/60/);assert.match(result.texts[1],/1× Blüte · T23\/63/);assert.deepEqual(result.dates,result.expected);assert.equal(result.unchanged,true);
 }));
 test('Flower target is only shown during active flowering and never harvests automatically',()=>isolated(async page=>{
@@ -948,9 +948,10 @@ test('Flower target badges and plant details show dates without countdown on mob
  for(const width of [320,390,665,899,900,1280])for(const theme of ['light','dark'])for(const route of [{v:'today'},{v:'garden',gt:'envs'},{v:'env',id:'a',tab:'plants'}]){
   await page.setViewportSize({width,height:844});await page.evaluate(({theme,route})=>{setTheme(theme);go(route);},{theme,route});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Flower badge fits '+width+' '+theme+' '+route.v);
-  if(await page.locator('.flower-pill').count()){
-   assert.match(await page.locator('.flower-pill').first().innerText(),/T23\/60/);assert.equal(await page.locator('.flower-pill time').first().getAttribute('datetime'),await page.evaluate(()=>addDays(ymd(),37)));
-   assert.equal(await page.locator('.flower-pill').first().innerText().then(s=>/verbleibend|bis zum|in \d+ Tagen/.test(s)),false);
+  /* Im geöffneten Zelt stehen Blütetag und Ziel schon im Seitenkopf */
+  if(route.v!=='env'){
+   assert.match(await page.locator('.ecard .ehead').first().innerText(),/T23\/60/);assert.equal(await page.locator('.tent-goal time').first().getAttribute('datetime'),await page.evaluate(()=>addDays(ymd(),37)));
+   assert.equal(await page.locator('.ecard .ehead').first().innerText().then(s=>/verbleibend|bis zum|in \d+ Tagen/.test(s)),false);
   }
   if(route.v==='today'&&[390,665].includes(width)){await page.locator('.ui-symbol').evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));await page.screenshot({path:require('node:os').tmpdir()+'/flower-'+theme+'-'+width+'.png'});}
  }
@@ -983,14 +984,14 @@ test('Empty flowering tents show lights off and restore the climate display when
   tab('today');
  });
  const tent=page.locator('.ecard').filter({hasText:'Blühzelt 1'});
- assert.match(await tent.innerText(),/Licht aus · Zelt leer/);
+ assert.match(await tent.innerText(),/Zelt leer · Licht aus/);
  assert.equal(await tent.locator('.clim,.lamp-summary').count(),0);
  assert.equal(await page.locator('.ecard').filter({hasText:'Anzuchtzelt'}).locator('.clim').count(),1);
  await page.evaluate(()=>tab('garden'));
  await page.getByRole('button',{name:/Umgebungen/}).click();
- assert.match(await tent.innerText(),/Licht aus · Zelt leer/);
+ assert.match(await tent.innerText(),/Zelt leer · Licht aus/);
  await tent.locator('.ehead').click();
- assert.match(await page.locator('.tent-info').innerText(),/Licht aus · Zelt leer/);
+ assert.match(await page.locator('.tent-info').innerText(),/Zelt leer · Licht aus/);
  assert.equal(await page.locator('.tent-info .clim,.tent-info .lamp-summary').count(),0);
  await page.evaluate(async()=>{await put({...get('plant'),archived:false});render()});
  assert.equal(await page.locator('.tent-info .clim').count(),1);
@@ -1258,13 +1259,14 @@ test('UI audit: keyboard stays in menus, Escape closes only the phase picker fir
  const trigger=overlay.locator('.phase-trigger');await trigger.click();await page.keyboard.press('Escape');assert.equal(await overlay.count(),1);assert.equal(await trigger.getAttribute('aria-expanded'),'false');
  await page.keyboard.press('Escape');assert.equal(await overlay.count(),0);assert.ok(await page.evaluate(()=>document.activeElement.closest('.header-actions')!==null));
 }));
-test('UI audit: tent heading avoids duplicate lamp specs while settings remain visible',()=>isolated(async page=>{
+test('UI audit: tent heading shows light plan and power in one line, lamp settings stay in the open tent',()=>isolated(async page=>{
  await page.evaluate(async()=>{await put({...get('a'),size:'120x240x200',medium:'Coco',lightOn:'17:00',lightOff:'05:00',lamps:[{id:'led',name:'LED 720',maxWatt:720,dimmable:true,percent:100,enabled:true}]});go({v:'today'});});
- const card=page.locator('.ecard').first(),meta=await card.locator('.ehead').innerText();assert.doesNotMatch(meta,/120x240x200|Coco|720|Lampe/);assert.match(meta,/18\/6/);assert.match(await card.locator('.lamp-summary').innerText(),/720/);assert.equal(await card.locator('.lamp-summary button').count(),1);
+ const card=page.locator('.ecard').first(),meta=await card.locator('.ehead').innerText();assert.doesNotMatch(meta,/120x240x200|Coco|Lampe/);assert.match(meta,/18\/6 · 17:00–05:00 · ~720 W/);assert.equal(await card.locator('.lamp-summary').count(),0);
+ await card.locator('.ehead').click();assert.match(await page.locator('.lamp-summary').innerText(),/720/);assert.equal(await page.locator('.lamp-summary button').count(),1);
 }));
 
 test('UI audit: lamp panel collapses, remembers its state and still opens the lighting editor',()=>isolated(async page=>{
- await page.evaluate(async()=>{await put({...get('a'),lamps:[{id:'one',maxWatt:240,enabled:true,dimmable:false},{id:'two',maxWatt:300,enabled:false,dimmable:true,percent:100}]});go({v:'today'});});const panel=()=>page.locator('.lamp-summary').first();
+ await page.evaluate(async()=>{await put({...get('a'),lamps:[{id:'one',maxWatt:240,enabled:true,dimmable:false},{id:'two',maxWatt:300,enabled:false,dimmable:true,percent:100}]});go({v:'env',id:'a',tab:'plants'});});const panel=()=>page.locator('.lamp-summary').first();
  assert.equal(await panel().getAttribute('open'),null);assert.equal(await panel().locator('button').isVisible(),false);
  await panel().locator('summary').click();await page.waitForFunction(()=>expandedLampPanels.has('a'));assert.equal(await panel().locator('button').isVisible(),true);
  await page.evaluate(()=>render());assert.equal(await panel().locator('button').isVisible(),true);
@@ -3027,7 +3029,7 @@ test('Microscopy tent: one upload per strain applies to its current plants',()=>
   await putFormItems([{...p,strain:'Coco'},{...p,id:'second',name:'Zweite',strain:' coco '},{...p,id:'other',name:'Andere',strain:'Andere Sorte'}]);
   go({v:'env',id:'a'});
  });
- await page.getByRole('button',{name:'Mikroskopie nach Sorte'}).click();
+ await page.getByRole('button',{name:'Mikroskopie'}).click();
  const group=page.locator('section.micro-section').filter({has:page.getByRole('heading',{name:'Coco',exact:true})});
  assert.match(await group.textContent(),/2 aktive Pflanzen/);
  await group.getByRole('button',{name:'+ Aufnahmen'}).click();
@@ -3641,7 +3643,7 @@ test('Start 1.0.61: the open app moves on to the next day and damaged records ne
   await page.evaluate(async()=>{await putFormItems([{id:'e1',type:'env',kind:'grow',name:'Zelt',schedule:'12/12',lightOn:'17:00',lightOff:'05:00',colorTone:'teal'},{id:'p1',type:'plant',name:'P1',envId:'e1',phases:{flower:'2026-12-01'}}]);render()});
   const text=()=>page.locator('#app').innerText();assert.match(await text(),/22\. Dez/);assert.match(await text(),/T22/);
   await page.evaluate(()=>{editPlant(get('p1'))});await page.clock.runFor(8*3600e3);assert.match(await text(),/22\. Dez/,'Während einer Eingabe bleibt die Ansicht stehen');
-  await page.locator('.overlay [data-x]').click();await page.clock.runFor(21e3);assert.match(await text(),/23\. Dez/);assert.match(await text(),/T23/);assert.match(await text(),/jetzt\s+aus/);
+  await page.locator('.overlay [data-x]').click();await page.clock.runFor(21e3);assert.match(await text(),/23\. Dez/);assert.match(await text(),/T23/);assert.match(await text(),/Licht\s+aus/);
   const bad={id:'kaputt',type:'log',envId:'e1',plantIds:[],acts:['env'],env:{temp:20,rh:50},photos:[],updated:1};
   await page.evaluate(bad=>{window.importPromise=importData(new File([JSON.stringify({app:'growbuch',version:2,items:[bad,{...bad,id:'heil',date:'2026-12-20T10:00'}],photos:{}})],'b.json'))},bad);
   await answerDialog(page,'ok');await page.getByText('1 beschädigte übersprungen').waitFor();assert.ok(await page.evaluate(()=>get('heil')&&!get('kaputt')));
@@ -4274,7 +4276,7 @@ test('Flush 1.8: flushing is an action of its own and follows the tap water, als
  const rows=()=>page.locator('.nrow').evaluateAll(list=>list.map(row=>row.querySelector('[name=nname]').value+' '+row.querySelector('[name=ndose]').value)),on=()=>page.locator('.act.on').evaluateAll(list=>list.map(button=>button.dataset.act)),act=key=>page.locator(`.overlay [data-act=${key}]`).click(),card=async()=>(await page.locator('[data-flush-card]').innerText()).replace(/\s+/g,' '),water=value=>page.locator('.overlay [name=w_ecin]').fill(value),close=()=>page.locator('.overlay [data-x]').last().click();
  const plain=['Bittersalz 4','Athena Core 12'],plan=['Blossom Booster 5','Grow Mix 11','Athena Core 15','Bittersalz 8'];
  /* Schnellaktion am Zelt, auch ohne hohen Drain-EC */
- await page.locator('.quick-care [data-action=flush]').click();assert.deepEqual([await on(),await rows()],[['flush'],plain]);assert.match(await page.locator('[data-feed-title]').innerText(),/Spülen/);assert.equal(await page.locator('.overlay [data-mix]').isVisible(),false);assert.equal(await page.locator('.overlay [data-stage]').count(),0);
+ await page.locator('.tent-actions [data-action=flush]').click();assert.deepEqual([await on(),await rows()],[['flush'],plain]);assert.match(await page.locator('[data-feed-title]').innerText(),/Spülen/);assert.equal(await page.locator('.overlay [data-mix]').isVisible(),false);assert.equal(await page.locator('.overlay [data-stage]').count(),0);
  assert.match(await card(),/aus dem Plan „Peters <Test>“ 4 g Bittersalz und 12 g Athena Core auf 40 L, EC etwa 900 µS\. Rechne mit etwa 7–11 L für einen Topf\. Spülanleitung$/);
  await water('600');assert.deepEqual(await rows(),['Bittersalz 3','Athena Core 9'],'Der EC der Mischung bleibt bei 900');assert.match(await page.locator('.overlay [data-water-note]').innerText(),/100 µS über dem Plan \(500\), deshalb 25 % weniger/);
  /* Wechsel zwischen Düngen und Spülen */
@@ -5423,6 +5425,65 @@ test('Leaves 1.3: pictures, layouts, contrast and offline files',()=>isolated(as
   await page.locator('.overlay [data-x]').click();
  }
  await page.evaluate(()=>go({v:'knowledge',id:'coco-blaetter'}));await page.locator('[data-leaf-check]').click();assert.equal(await page.locator('.overlay .shead b').innerText(),'Blätter prüfen');
+}));
+
+/* Dichtere Zeltkarten: alles bleibt sichtbar, jede Angabe steht nur einmal */
+const denseTent=async page=>page.evaluate(async plan=>{
+ const phases={flower:addDays(ymd(),-22)};
+ await putFormItems([plan,{...get('a'),name:'Blühzelt 1',planId:'mp',planPct:70,size:'120x240x200',medium:'Coco',schedule:'12/12',lightOn:'17:00',lightOff:'05:00',lamps:[{id:'l',name:'LED',maxWatt:720,dimmable:true,percent:100,enabled:true}]},
+  {...get('plant'),name:'White Berry 1',strain:'White Berry',breeder:'',phases},{id:'p2',type:'plant',name:'Nummer 2',strain:'Black Cherry Punch',breeder:'Haus <b>',envId:'a',phases},
+  {id:'cl',type:'log',envId:'a',date:addDays(ymd(),-2)+'T18:00',acts:['env'],plantIds:[],env:{temp:25,rh:49},photos:[]},
+  {id:'fd',type:'log',envId:'a',date:addDays(ymd(),-4)+'T18:00',acts:['water','feed'],plantIds:['plant','p2'],nutrients:[{name:'Grow Mix',dose:40,unit:'%'}],water:{ec:1200,ph:5.8,rec:4400},photos:[]},
+  {id:'fi',type:'log',envId:'a',date:addDays(ymd(),-1)+'T18:00',acts:['inspect'],plantIds:['plant','p2'],finding:{result:'sure',pests:['fungusGnats'],checked:['plant','p2']},photos:[]}]);
+},mixPlan());
+test('Tent 1.9: the overview card keeps every fact visible and names it once',()=>isolated(async page=>{
+ await denseTent(page);await page.evaluate(()=>go({v:'today'}));
+ const card=page.locator('.ecard').first(),text=(await card.innerText()).replace(/\s+/g,' ');
+ for(const part of [/2× Blüte · T23\/60/,/12\/12 · 17:00–05:00 · ~720 W/,/Ziel ca\. \d+\. \S+/,/25 °C/,/49 %/,/kPa/,/vor 2 Tagen · Licht an/,/Spülen nötig: Drain-EC 4\.400 µS/,/Befund: Trauermücken/,/70 % EC [\d.–]+ µS · pH 5,8/])assert.match(text,part);
+ assert.equal(text.match(/Blüte · T/g).length,1);assert.equal(text.match(/Ziel ca\./g).length,1);
+ assert.equal(await card.locator('.lamp-summary,details').count(),0,'Nichts ist hinter Antippen versteckt');
+ assert.deepEqual(await card.locator('.eqa button').evaluateAll(all=>all.map(b=>b.textContent.trim())),['Düngen','Klima','Foto']);
+ /* Lichtzustand am Symbol und für Screenreader */
+ await page.evaluate(async()=>{await put({...get('a'),lightOn:'00:00',lightOff:'23:59'});render()});assert.equal(await card.locator('.tent-light [data-symbol=lightOn]').count(),1);assert.match(await card.locator('.tent-light').innerText(),/Licht an/);
+ await page.evaluate(async()=>{const [h,m]=nowTime().split(':').map(Number),at=d=>{const t=(h*60+m+d+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};await put({...get('a'),lightOn:at(60),lightOff:at(-60)});render()});assert.equal(await card.locator('.tent-light [data-symbol=lightOff]').count(),1);assert.match(await card.locator('.tent-light').innerText(),/Licht aus/);
+ /* Gemessene Watt sind keine Schätzung, unbekannte Dimmung wird nicht erfunden */
+ await page.evaluate(async()=>{await put({...get('a'),lamps:[{id:'l',name:'LED',maxWatt:720,dimmable:true,percent:100,enabled:true,measuredWatt:698}]});render()});assert.match(await card.locator('.tent-light').innerText(),/· 698 W/);
+ await page.evaluate(async()=>{await put({...get('a'),lamps:[{id:'l',name:'LED',maxWatt:720,dimmable:true,percent:null,enabled:true}]});render()});assert.match(await card.locator('.tent-light').innerText(),/Leistung offen/);
+}));
+test('Tent 1.9: several flower goals and mixed phases get one line each',()=>isolated(async page=>{
+ await denseTent(page);await page.evaluate(async()=>{await putFormItems([{...get('p2'),flowerDays:63},{id:'p3',type:'plant',name:'Mutter',strain:'',envId:'a',phases:{veg:addDays(ymd(),-30)}}]);go({v:'today'})});
+ const groups=async root=>(await root.locator('.tent-group').allInnerTexts()).map(text=>text.replace(/\s+/g,' ').trim());
+ const card=await groups(page.locator('.ecard').first());assert.equal(card.length,3);assert.match(card[0],/^1× Wachstum · T31$/);assert.match(card[1],/^1× Blüte · T23\/60 Ziel ca\./);assert.match(card[2],/^1× Blüte · T23\/63 Ziel ca\./);
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));assert.deepEqual(await groups(page.locator('.tent-surface')),card);
+ assert.match(await page.locator('.pcard').filter({hasText:'Mutter'}).locator('.pmeta').innerText(),/Sorte unbekannt\s+Wachstum · Tag 31/);
+ await page.evaluate(async()=>{await putFormItems([{...get('plant'),phases:{flower:addDays(ymd(),-80)}},{...get('p2'),archived:true},{...get('p3'),archived:true}]);go({v:'today'})});
+ assert.match(await page.locator('.ecard .tent-goal').first().innerText(),/· erreicht$/);
+}));
+test('Tent 1.9: the open tent has one action grid, one plan block and compact plants',()=>isolated(async page=>{
+ await denseTent(page);await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));
+ assert.deepEqual(await page.locator('.tent-actions button').evaluateAll(all=>all.map(b=>b.dataset.action)),['feed','flush','pest','prune','climate','photo','reminder','action']);
+ assert.equal(await page.locator('.qa4').count(),0);assert.equal(await page.locator('.tent-group').count(),0,'Blütetag und Ziel stehen im Seitenkopf');
+ assert.match(await page.locator('.header-facts').innerText(),/T23\/60[\s\S]*ca\./);
+ for(const [action,title] of [['prune',/Eintrag/],['climate',/Klima/],['reminder',/Erinnerung/]]){await page.locator(`.tent-actions [data-action=${action}]`).click();assert.match(await page.locator('.overlay .shead').innerText(),title);await page.locator('.overlay [data-x]').click();}
+ const plants=await page.locator('.pcard').evaluateAll(all=>all.map(n=>n.querySelector('.pmeta').innerText.replace(/\s+/g,' ')));
+ assert.match(plants[0]+plants[1],/Black Cherry Punch · Haus <b>/);assert.doesNotMatch(plants.join(' '),/White Berry/);for(const text of plants)assert.match(text,/Tag 23 · Alter 23 T Gedüngt vor 4 T/);
+ const strength=page.locator('.plan-strength');await strength.getByRole('button',{name:'Stärke erhöhen'}).click();assert.match(await strength.innerText(),/75 %/);
+ await page.locator('[data-water-ec]').fill('400');await page.locator('[data-water-ec]').press('Tab');assert.equal(await page.evaluate(()=>get('tap-water').ec),400);
+ await page.evaluate(async()=>{await putFormItems(['plant','p2'].map(id=>({...get(id),archived:true})));render()});
+ assert.deepEqual(await page.locator('.tent-actions button').evaluateAll(all=>all.map(b=>b.dataset.action)),['climate','photo','reminder','action']);
+}));
+test('Tent 1.9: cards and tent fit every width in both themes',()=>isolated(async page=>{
+ await denseTent(page);await page.evaluate(async()=>{await putFormItems([{...get('b'),name:'Blühzelt hinten links',colorTone:'indigo'},{id:'dp',type:'plant',name:'Trocknend',envId:'dry',phases:{flower:addDays(ymd(),-60),drying:addDays(ymd(),-4)}}])});
+ for(const theme of ['light','dark'])for(const width of [320,360,375,390,665,900,1280]){
+  await page.setViewportSize({width,height:844});
+  for(const route of [{v:'today'},{v:'garden',gt:'envs'},{v:'env',id:'a',tab:'plants'},{v:'env',id:'dry',tab:'plants'}]){
+   await page.evaluate(({theme,route})=>{setTheme(theme);go(route)},{theme,route});const name=[theme,width,route.v,route.id].join(' ');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
+   const boxes=await page.locator('.tent-surface,.pcard').evaluateAll(all=>all.flatMap(card=>[card,...card.querySelectorAll('button:not(.ehead),.tent-row>*,.tent-line,.plan-fields>*')]).map(n=>({text:n.textContent.trim().slice(0,25),over:n.scrollWidth-n.clientWidth,button:n.matches('button'),height:n.getBoundingClientRect().height,inline:getComputedStyle(n).display==='inline'})));
+   assert.deepEqual(boxes.filter(b=>!b.inline&&b.over>1||b.button&&b.height<43.5),[],name);
+   assert.ok(await page.locator('.tent-actions button,.tent-surface>.eqa button,.tent-line,.tent-phase,.tent-goal,.tent-light,.climate-stamp,.pmeta').evaluateAll(all=>all.every(n=>parseFloat(getComputedStyle(n).fontSize)>=12)),name);
+  }
+ }
 }));
 
 (async () => {
