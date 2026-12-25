@@ -52,13 +52,23 @@ function editRoomMeasurement(id) {
   }
 }
 
+// A single dot is not a trend: start with the shortest period that shows two measurements.
+function roomClimatePeriod(entries) {
+  const wanted = Math.min(2, entries.length);
+  return CHART_PERIODS.map(([days]) => days).find(days => {
+    const range = chartPeriod(days, entries);
+    return entries.filter(entry => chartInPeriod(entry, range)).length >= wanted;
+  }) ?? 0;
+}
+
 function roomClimateRange(measurements, key, label, unit) {
   let low = Infinity, high = -Infinity;
   for (const m of measurements) {
     low = Math.min(low, m[key]);
     high = Math.max(high, m[key]);
   }
-  return `<div><b>${label}</b><span>${measurements.length ? `${fmtN(low, 2)} bis ${fmtN(high, 2)} ${unit}` : '—'}</span></div>`;
+  const values = low === high ? fmtN(low, 2) : `${fmtN(low, 2)} bis ${fmtN(high, 2)}`;
+  return `<div><b>${label}</b><span>${measurements.length ? `${values} ${unit}` : '—'}</span></div>`;
 }
 
 function roomClimateRow(entry) {
@@ -76,10 +86,10 @@ function roomClimateRow(entry) {
 }
 
 function vRoomClimate() {
-  const days = chartSelectedPeriod(1);
   const metric = R.chartMetric === 'rh' ? 'rh' : 'temp';
   const {title, unit} = CHART_METRICS[metric];
   const roomEntries = roomMeasurements();
+  const days = chartSelectedPeriod(roomClimatePeriod(roomEntries));
   const logEntries = roomLogEntries().filter(entry => !entry.cancelled && !entry.archived);
   const range = chartPeriod(days, [...roomEntries, ...logEntries]);
   const measurements = roomEntries.filter(entry => chartInPeriod(entry, range));
