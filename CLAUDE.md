@@ -474,7 +474,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch: Die Tutorial-Folgen in die App integrieren, die Videos liegen in seiner Jottacloud. Seite unter Mehr → Tutorials (`tutorials.js`).
 - Die Filme sind nicht zur Veröffentlichung gedacht: Weder Videos noch der Freigabelink gehören ins öffentliche Repository, auch nicht in Tests oder PR-Texte. Der Link steht nur im Datensatz `tutorials` und läuft über den normalen Abgleich.
 - Ein Ordnerlink reicht. Die App hängt den Dateinamen an (`/thumbs/<Datei>`), neue Folgen kommen in `TUTORIALS`.
-- Jotta verbietet das Einbetten der Seite, und die Streaming-Adressen laufen nach Stunden ab. Deshalb öffnet sich der Film bei Jotta statt in der App.
+- Nutzerwunsch: „beim klicken in der App das er einen Player mit dem richtigen Video startet“. `playTutorial` holt bei jedem Start eine frische Streaming-Adresse bei Jotta, weil sie nach Stunden abläuft. Videos bleiben bei Jotta, in Supabase liegt nur der Link.
+- Die Schnittstelle ist die der Jotta-Webseite und nicht dokumentiert. Ändert Jotta sie, erscheint eine Meldung, und „Bei Jotta öffnen“ führt weiter zum Film.
+- Der Stream ist HLS: Safari (iPhone, Mac) und aktuelles Chrome spielen ihn ohne Zusatzbibliothek, Firefox bekommt den Weg über Jotta.
 
 ## Trichome am Mikroskop beurteilen (25.12.2026)
 - Nutzerwunsch: „optimiere trichom miskroskopie mit visuellen Hinweisen beim Mikroskopieren“. Alles in `trichomes.js`/`trichomes.css`, Quellen und Annahmen in `docs/trichome.md`, dort und im Artikel „Trichome lesen“ gemeinsam ändern.
