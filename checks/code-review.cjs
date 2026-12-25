@@ -4615,6 +4615,38 @@ test('Review 1.0.89: add-ons rest in tents without growing plants, 12/12 moves t
  assert.deepEqual(reloads,[0,0,1],'Eine neue Version wartet, bis Export oder Import fertig sind');
 }));
 
+test('Anzeige 1.0.92: photo captions stay readable on black, microscope cards keep their controls whole',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=80;c.height=60;c.getContext('2d').fillRect(0,0,80,60);
+  const id=await putPhoto(await new Promise(done=>c.toBlob(done,'image/jpeg')));
+  for(const n of [1,2])await put({id:'mic'+n,type:'microscopy',plantId:'plant',original:id,thumb:id,captured:nowLocal(),created:nowLocal(),magnification:'60×',filename:n+'.jpg'});
+  window.shot=id;
+ });
+ for(const theme of ['light','dark']){
+  await page.evaluate(theme=>{setTheme(theme);lightbox([{id:shot,cap:'25. Dez. · Zelt A'},{id:shot,cap:'Zwei'}],0)},theme);
+  // Contrast against the black viewer, WCAG formula
+  for(const contrast of await page.locator('.lb .cap,.lb .tiny').evaluateAll(els=>els.map(el=>{
+   const [r,g,b]=getComputedStyle(el).color.match(/[\d.]+/g).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+   return(.2126*r+.7152*g+.0722*b+.05)/.05;
+  })))assert.ok(contrast>=4.5,`${theme}: Kontrast ${contrast.toFixed(1)}`);
+  await page.locator('.lb [data-c]').click();
+  for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:844});await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));
+   const cards=await page.locator('.micro-card').evaluateAll(cards=>cards.map(card=>{
+    const range=document.createRange();
+    const [box,label,button]=['[data-micro-select]','label','[data-micro-del]'].map(s=>card.querySelector(s));
+    const l=label.getBoundingClientRect(),b=button.getBoundingClientRect(),c=card.getBoundingClientRect();
+    range.selectNode(label.lastChild);const word=range.getClientRects().length;
+    range.selectNode(button.lastChild);
+    return{word,del:range.getClientRects().length,box:[box.offsetWidth,box.offsetHeight],native:getComputedStyle(box).appearance,tall:l.height>=44&&b.height>=44,inside:l.left>=c.left&&l.right<=c.right&&b.right<=c.right,apart:l.right<=b.left||l.bottom<=b.top};
+   }));
+   assert.equal(cards.length,2);
+   for(const card of cards)assert.deepEqual(card,{word:1,del:1,box:[22,22],native:'auto',tall:true,inside:true,apart:true},`${theme} ${width}`);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+ }
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
