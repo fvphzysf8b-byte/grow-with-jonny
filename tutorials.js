@@ -45,7 +45,9 @@ async function askJotta(method, value, token) {
   return new TextDecoder('latin1').decode(await answer.arrayBuffer());
 }
 async function tutorialStream(film, folder) {
-  const token = /eyJ[\w-]+\.[\w-]+\.[\w-]+/.exec(await askJotta('sharing.v2.PublicSharingService/LookupShare', jottaShare(folder)))?.[0];
+  // „Nicht gefunden“ meint hier die Freigabe selbst, nicht die Folge
+  const share = await askJotta('sharing.v2.PublicSharingService/LookupShare', jottaShare(folder)).catch(error => { throw error.message === 'missing' ? new Error('share') : error; });
+  const token = /eyJ[\w-]+\.[\w-]+\.[\w-]+/.exec(share)?.[0];
   if (!token) throw new Error('share');
   const url = /https:\/\/[\w-]+\.jottacloud\.com\/variantPlaylist\/[\w.-]+/.exec(await askJotta('VideoService/GetPlaylistLink', '/' + film.file, token))?.[0];
   if (!url) throw new Error('jotta');
