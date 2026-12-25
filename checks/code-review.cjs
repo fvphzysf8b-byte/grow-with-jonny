@@ -4124,7 +4124,7 @@ test('Plan 1.0.70: the strength rises in small steps from the last feed',()=>iso
  await set('e',55);assert.equal(await kind(),'start');assert.match(await hint.innerText(),/Zuletzt EC 900\. Zum Einstieg passen hier 70 %/);
  await page.evaluate(()=>planPicker('a'));assert.deepEqual(await page.locator('[data-pct]').allInnerTexts(),['100 %','70 %','55 %']);assert.match(await page.locator('.overlay').innerText(),/Zuletzt EC 900\. Zum Einstieg passen hier 70 %/);await page.locator('[data-pct="70"]').click();await page.locator('.overlay [data-x]').click();assert.deepEqual([await pct(),await kind()],[70,null]);
  await saveFeeds(page,planFeed('eins',2,'e',70));assert.equal(await kind(),null,'Eine Gabe reicht noch nicht');
- await saveFeeds(page,planFeed('zwei',1,'e',70,990));assert.equal(await kind(),'up');assert.match(await hint.innerText(),/Zweimal mit etwa EC 990 gedüngt\. Sind Blätter und Drain-EC gut, weiter erhöhen/);
+ await saveFeeds(page,planFeed('zwei',1,'e',70,990));assert.equal(await kind(),'up');assert.match(await hint.innerText(),/Zweimal mit etwa EC 990 gedüngt\. Sind Blätter und Drain-EC gut, weiter erhöhen/);assert.match(await page.evaluate(()=>aiTentText(get('a'),[],gpwMemo()).join('\n')),/Vorschlag der App zur Stärke: Zweimal mit etwa EC 990 gedüngt\. .* Passend wären 85 %\.\n/,'Claude kennt denselben Vorschlag');
  await set('e',60);assert.equal(await kind(),null,'Wer schwächer stellt, wird nicht wieder hochgeschickt');await set('e',70);await hint.locator('button').click();assert.deepEqual([await pct(),await kind()],[85,null]);
  await set('e',130);assert.equal(await kind(),'jump');await hint.locator('button').click();assert.equal(await pct(),85,'In der ersten Woche höchstens 85 %');
  await saveFeeds(page,planFeed('zwei',1,'e',100,1175));await set('',100);assert.equal(await kind(),null,'Die Schritte des Plans selbst sind in Ordnung');await set('',120);assert.equal(await kind(),'jump');await hint.locator('button').click();assert.equal(await pct(),90,'Höchstens 150 mehr als zuletzt');
@@ -4324,9 +4324,9 @@ test('AI share 1.0.77: trends, plan rules, harvests and gaps are named, a dome g
  });
  const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:4,...choice});return{...p,text:p.lines.join('\n')}},choice),tent=await pack({envId:'a'}),dome=await pack({envId:'dome'}),all=await pack({});
  for(const part of [/Klima bei Licht an, Mittel aus 2 Messungen: 24,5 °C \(24 bis 25\)/,/1 von 2 Messungen außerhalb/,/65 % Licht an \(RLF zu hoch\)/,/3 Gaben, im Mittel alle 3 Tage, zuletzt vor 2 Tagen/,/EC 1\.200, pH 5,8; .*EC 1\.400/,/heute Blüte: Core 10 g auf 40 L · EC 1\.\d+–1\.\d+ µS/,
-  /Kein PK-Booster/,/42 mg\/L Calcium/,/Spülmischung: /,/letzten 60 Tage: .*Neemöl \(Sprühen\)/,/Fehlt: .*Klima bei Licht aus/,/Ertrag bisher Ø 80 g je Pflanze/,/anfällig für Mehltau/,/Run 1, geerntet .*Blüte Ø 60 Tage.*trocken 80 g/,/Kush: Milchig/,/Neem sprühen · Neemöl · Zelt A · alle 7 Tage · Hinweis der App: Nicht in die Blüten/])assert.match(tent.text,part);
+  /Kein PK-Booster/,/42 mg\/L Calcium/,/Spülmischung: /,/letzten 60 Tage: .*Neemöl \(Sprühen\)/,/Fehlt: .*Klima bei Licht aus/,/Ertrag bisher Ø 80 g je Pflanze/,/anfällig für Mehltau/,/Run 1, geerntet .*Blüte Ø 60 Tage.*trocken 80 g/,/Zelt A · Kush: [\d.]+ Blüte Tag 18, Einschätzung des Nutzers: Milchig/,/Neem sprühen · Neemöl · Zelt A · alle 7 Tage · Hinweis der App: Nicht in die Blüten/])assert.match(tent.text,part);
  assert.doesNotMatch(tent.text,/Belüftung montieren|In Domes|: 24 °C · 65 % RLF/);assert.match(all.text,/Belüftung montieren/);assert.match(all.text,/Den EC nur in kleinen Schritten[\s\S]*In Domes wird nur befeuchtet/);
- assert.deepEqual(tent.photos.map(photo=>photo.id).sort(),['frueher','neu4','neu5','trichome'].sort());assert.match(tent.text,/Zelt A, .* 21:05, Blüte Tag 20/);assert.match(tent.text,/Mikroskop, Kush · Milchig/);
+ assert.deepEqual(tent.photos.map(photo=>photo.id).sort(),['frueher','neu4','neu5','trichome'].sort());assert.match(tent.text,/Zelt A, .* 21:05, Blüte Tag 20/);assert.match(tent.text,/Mikroskop \(Trichome\), Kush, Blüte Tag 18 · Einschätzung des Nutzers: Milchig/);
  assert.match(dome.text,/1 von 2 Messungen außerhalb/);assert.match(dome.text,/86 % \(RLF zu hoch\)/);assert.match(dome.text,/Richtwerte der App: Licht: .* Luft: /);assert.match(dome.text,/Substrat und Lampe \(in der App nicht erfasst\)/);assert.match(dome.text,/In Domes wird nur befeuchtet/);
  assert.doesNotMatch(dome.text,/kleinen Schritten|Testmix|Testplan|Neemöl|Licht aus/);for(const {text} of [tent,dome,all])assert.doesNotMatch(text,/Geheim|undefined|null|NaN|Infinity|\[object/);
 }));
@@ -4358,7 +4358,7 @@ test('AI share 1.0.82: topic and own question shape the task, only fitting topic
  for(const {text}of[plain,problem,harvest,run]){assert.match(text,/Erinnerung \| JJJJ-MM-TT \| Zelt \| Schritt/);assert.doesNotMatch(text,/undefined|NaN|null|\[object|\\n/)}
  await page.evaluate(()=>{window.shared=null;navigator.canShare=()=>true;navigator.share=async x=>{window.shared=x};openAiShare('a')});
  const ready=page.locator('[data-ai-share]:not([disabled])'),shown=()=>page.locator('[data-ai-choice=topic]').evaluateAll(chips=>chips.filter(chip=>chip.offsetParent).map(chip=>chip.dataset.value+(chip.classList.contains('on')?'*':'')));
- await ready.waitFor();assert.deepEqual(await shown(),['overview*','problem','feeding','harvest','run']);
+ await ready.waitFor();assert.deepEqual(await shown(),['overview','problem','feeding','harvest','micro*','run'],'Neue Mikroskop-Aufnahmen schlagen ihr Thema vor');
  await page.locator('[data-value=run]').click();await ready.waitFor();assert.equal(await page.locator('[data-ai-scope]').innerText(),'Alles · 12 Fotos');
  await page.locator('[data-ai-env]').selectOption('dome');await ready.waitFor();assert.deepEqual(await shown(),['overview*','problem'],'Im Dome weder Düngung noch Ernte');assert.match(await page.locator('[data-ai-scope]').innerText(),/^30 Tage/);
  await page.locator('[data-ai-question]').fill('Wann lüften?');assert.ok(await page.locator('[data-ai-share]').isDisabled(),'Beim Tippen geht kein alter Stand hinaus');await ready.click();
@@ -4503,6 +4503,73 @@ test('AI optimised 1.0.90: a copied answer is filled in on opening, anything els
  await clip('Mein Passwort');await open();assert.equal(await input.inputValue(),'');assert.equal(await page.locator('[data-ai-found]').innerText(),'');await close();
  await clip(null);await open();assert.equal(await input.inputValue(),'');assert.equal(await page.locator('.toast.show').count(),0);await close();
  await clip('Gelernt | Zelt A | Nachts wird es feucht.');await open();assert.equal(await page.locator('[data-ai-entry]').count(),1);assert.equal(await page.evaluate(()=>all('aiNote').length),0,'Gespeichert wird erst mit Sichern');await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>all('aiNote').length===1);
+}));
+
+const microSeed=page=>page.evaluate(async()=>{
+ const day=n=>addDays(ymd(),-n),at=(n,time='18:00')=>day(n)+'T'+time,plant=(id,envId,strain,phases,x)=>({id,type:'plant',name:id,envId,strain,phases,...x}),shot=(id,n,plantIds,x)=>({id,type:'microscopy',envId:'a',plantIds,strain:get(plantIds[0])?.strain,strainKey:'',captured:at(n),created:at(n)+':00',note:'',original:id,thumb:id+'-klein',...x}),log=(id,envId,n,x)=>({id,type:'log',envId,date:at(n),acts:[],plantIds:[],photos:[],...x});
+ await putFormItems([{id:'dry',type:'env',kind:'dry',name:'Trockenzelt'},plant('reif','a','Kush',{veg:day(80),flower:day(50)}),plant('glas',null,'Haze',{veg:day(90),flower:day(65),drying:day(7),curing:day(2)}),plant('haengt','dry','Skunk',{veg:day(90),flower:day(65),drying:day(3)}),plant('archiv',null,'Lemon',{flower:day(90),drying:day(28),curing:day(20),done:day(4)},{archived:true})]);
+ await putFormItems([shot('kush-neu',1,['reif'],{ripeness:'mostly-milky',note:'Oben',magnification:'60×'}),shot('kush-neu2',1,['reif'],{ripeness:'mostly-milky',note:'Oben',magnification:'60×'}),shot('kush-alt',9,['reif'],{ripeness:'clear-milky'}),shot('haze',7,['glas']),shot('lemon',28,['archiv'],{ripeness:'mostly-amber'}),{...shot('skunk',4,['haengt']),envId:undefined,plantIds:undefined,plantId:'haengt'},
+  ...[1,2,3,4,5].map(i=>log('foto'+i,'a',i,{photos:['p'+i]})),log('anderes','b',1,{photos:['b1']}),
+  log('kontrolle','a',2,{acts:['inspect'],plantIds:['reif'],photos:['blatt1','blatt2','normal'],scoped:['blatt1','blatt2'],finding:{result:'suspect',pests:['spiderMites']}}),
+  log('ernte','dry',7,{acts:['harvest','phase'],phase:'drying',plantIds:['glas'],harvest:{n:1},fromEnvs:{a:['glas']}}),log('ernte2','dry',3,{acts:['harvest','phase'],phase:'drying',plantIds:['haengt'],harvest:{n:1},fromEnvs:{a:['haengt']}}),{id:'run:a:1',type:'tentRun',sequence:1,envId:'a',envName:'Zelt A',logId:'ernte',date:at(7),plantIds:['glas'],harvestLogIds:['ernte']}]);
+});
+test('AI microscope 1.4: trichomes reach the PDF after the harvest too, per strain, with day and assessment',()=>isolated(async page=>{
+ await microSeed(page);const pack=choice=>page.evaluate(choice=>{const p=aiPackage({envId:'',days:30,photos:12,topic:'overview',...choice});return{...p,text:p.lines.join('\n'),ids:p.photos.map(({id})=>id),shots:p.photos.filter(({micro})=>micro).map(({id})=>id).sort(),labels:Object.fromEntries(p.photos.map(photo=>[photo.id,photo.stage+' | '+photo.note]))}},choice);
+ const all=await pack({}),harvest=await pack({topic:'harvest'}),micro=await pack({topic:'micro'}),feeding=await pack({topic:'feeding'}),tent=await pack({envId:'a',topic:'problem'}),dry=await pack({envId:'dry',topic:'harvest'}),run=await pack({envId:'a',topic:'run',days:0});
+ assert.deepEqual(all.shots,['blatt1','blatt2','haze','kush-neu','skunk'],'Höchstens ein Viertel Trichome, je Sorte eine');assert.deepEqual(feeding.shots.filter(id=>!id.startsWith('blatt')),['kush-alt','kush-neu','kush-neu2'],'Geerntetes hilft bei der Düngung nicht');assert.ok(tent.shots.includes('blatt1'));
+ assert.deepEqual(micro.shots,['blatt1','blatt2','haze','kush-alt','kush-neu','kush-neu2','lemon','skunk']);assert.equal(micro.micro,8);assert.equal(micro.ids.length,11,'Dazu höchstens drei Fotos der Pflanzen');assert.ok(!micro.ids.includes('b1'),'Nur Zelte mit Mikroskop-Aufnahmen');
+ assert.ok(micro.photos.slice(0,8).every(photo=>photo.micro)&&harvest.photos[0].micro,'Sie stehen vorn');assert.deepEqual(dry.shots,['skunk']);assert.ok(run.shots.includes('haze'));
+ assert.equal(micro.labels['kush-neu'],'Mikroskop (Trichome), Kush, Blüte Tag 50 | Einschätzung des Nutzers: Meist milchig · Oben · 60×');assert.equal(micro.labels.haze,'Mikroskop (Trichome), Haze, Blüte Tag 59 | ','Am Erntetag noch Blüte');assert.equal(micro.labels.blatt1,'Mikroskop (Blatt), Blüte Tag 49 | Verdacht: Spinnmilben');assert.equal(all.labels.normal??'Blüte Tag 49 | Verdacht: Spinnmilben','Blüte Tag 49 | Verdacht: Spinnmilben');
+ assert.match(micro.text,/- Zelt A · Kush: [\d.]+ Blüte Tag 50, Einschätzung des Nutzers: Meist milchig · Oben, 60× \(2 Aufnahmen\); [\d.]+ Blüte Tag 42, Einschätzung des Nutzers: Klar und milchig\n/);assert.match(micro.text,/- Zelt A · Haze · geerntet [\d.]+: [\d.]+ Blüte Tag 59, ohne Einschätzung/);assert.match(micro.text,/- Zelt A · Skunk · geerntet/,'Das Zelt vom Tag der Aufnahme, nicht das heutige');
+ assert.match(micro.text,/Thema Mikroskopie/);assert.match(micro.text,/Urteile zuerst selbst/);assert.match(micro.text,/Harzdrüsen sind Köpfchen/);assert.match(micro.text,/geernteter Pflanzen/);assert.match(micro.text,/3 Fotos, davon 2 vom Mikroskop/);assert.doesNotMatch(feeding.text,/geernteter Pflanzen/);
+ assert.doesNotMatch((await pack({envId:'b'})).text,/Urteile zuerst selbst|Harzdrüsen sind/,'Ohne solche Fotos keine Regeln dazu');
+ await page.evaluate(()=>putFormItems([{...get('haze'),ripeness:'milky-amber'}]));assert.match((await pack({envId:'a',topic:'run',days:0})).text,/Run 1.*Trichome vor der Ernte laut Nutzer: Haze am [\d.]+ Milchig, wenig Bernstein/);
+ assert.doesNotMatch(tent.text,/Mikroskop-Aufnahmen der Trichome aus/);await page.evaluate(()=>{for(const id of ['kush-neu','kush-neu2'])del(id)});assert.match((await pack({envId:'a'})).text,/Fehlt: .*Mikroskop-Aufnahmen der Trichome aus den letzten 7 Tagen \(Kush\)/);
+ for(const {text}of[all,harvest,micro,feeding,tent,dry,run])assert.doesNotMatch(text,/undefined|null|NaN|\[object/);
+}));
+test('AI microscope 1.4: topic, button and suggestion lead there, wide pictures fill a page in landscape',()=>isolated(async page=>{
+ await microSeed(page);await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{const make=async(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').fillRect(0,0,w,h);return new Promise(done=>c.toBlob(done,'image/jpeg'))},wide=await make(1280,720),tall=await make(600,800);for(const id of ['kush-neu','kush-neu2','kush-alt','haze','lemon','skunk','blatt1','blatt2'])await putPhoto(wide,id);for(const id of ['p1','p2','p3','p4','p5','normal','b1'])await putPhoto(tall,id);
+  await putFormItems([{...get('reif'),strain:'Kush mit einem sehr langen Sortennamen aus zwei Eltern und noch einem Zusatz '.repeat(2).trim()},{...get('kush-neu'),strain:'Kush mit einem sehr langen Sortennamen aus zwei Eltern und noch einem Zusatz '.repeat(2).trim()}]);window.shared=null;navigator.canShare=()=>true;navigator.share=async x=>{window.shared=x};go({v:'env',id:'a',tab:'micro'})});
+ /* Chromium turns a canvas into a file only when idle and otherwise waits up to seven seconds */const button=page.locator('[data-ai-micro]');assert.equal(await button.count(),1);for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});assert.ok(await button.evaluate(node=>node.offsetHeight>=44&&document.documentElement.scrollWidth<=innerWidth))}
+ await button.click();const ready=page.locator('[data-ai-share]:not([disabled])');await ready.waitFor({timeout:30000});assert.equal(await page.locator('[data-ai-choice=topic].on').getAttribute('data-value'),'micro');assert.match(await page.locator('[data-ai-status]').innerText(),/^Bereit: \d+ Einträge und 11 Fotos, davon 8 vom Mikroskop/);
+ await ready.click();const data=await page.evaluate(async()=>{const bytes=new Uint8Array(await shared.files[0].arrayBuffer());let text='';for(const byte of bytes)text+=String.fromCharCode(byte);return btoa(text)}),buffer=Buffer.from(data,'base64'),pdf=readPdf(buffer),raw=buffer.toString('latin1');
+ assert.equal(pdf.images,11);assert.equal(raw.match(/MediaBox \[0 0 842 595\]/g).length,8);assert.equal(raw.match(/MediaBox \[0 0 595 842\]/g).length,pdf.pages-8);assert.match(raw,/q 794\.0 0 0 446\.6 24\.0/,'Quer fast so breit wie die Seite');
+ assert.ok(pdf.rows.some(row=>/^Foto \d+: Zelt A.*Mikroskop/.test(row.text)&&!/Blüte Tag/.test(row.text)),'Eine lange Zeile bricht um');await page.locator('.overlay [data-x]').click();
+ const suggest=()=>page.evaluate(()=>aiSuggestion(get('a'))),last=n=>page.evaluate(n=>putFormItems([{id:'tipp',type:'aiNote',kind:'tip',text:'x',envId:'a',from:'2026-01-01',until:'2026-01-02',rating:null,created:'',source:addDays(ymd(),-n)}]),n);
+ assert.equal((await suggest()).topic,'problem','Ein neuer Befund geht vor');await page.evaluate(()=>del('kontrolle'));assert.match((await suggest()).why,/^Blüteziel ca\. .*, Mikroskop-Aufnahmen vom /);
+ await last(3);assert.equal((await suggest()).topic,'micro','Neue Aufnahmen lohnen sich auch bald nach der letzten Auswertung');await last(1);assert.equal(await suggest(),null,'Was sie schon kannte, ist kein Anlass');
+ await page.evaluate(()=>go({v:'plant',id:'glas',tab:'micro'}));await page.locator('[data-ai-micro]').click();await ready.waitFor({timeout:30000});assert.deepEqual([await page.locator('[data-ai-env]').inputValue(),await page.locator('[data-ai-choice=topic].on').getAttribute('data-value')],['','micro'],'Im Glas gehört die Pflanze zu keinem Zelt');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>go({v:'env',id:'b',tab:'micro'}));assert.equal(await button.count(),0);
+}));
+test('AI microscope 1.4: ticking off opens the trichome form, leaf shots stay marked when the check is edited',()=>isolated(async page=>{
+ await microSeed(page);const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);return c.toDataURL('image/png').split(',')[1]}),file={name:'mikroskop.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
+ await page.evaluate(async()=>{const task=(id,envId,title)=>({id,type:'task',title,envId,due:ymd(),repeat:0,act:null,done:false,created:'',ai:addDays(ymd(),-1)});await putFormItems([task('reife','a','Trichome mit dem Mikroskop aufnehmen'),task('fotos','a','Fotos der Trichome machen'),task('blatt','a','Blattunterseiten mikroskopieren'),task('leer','b','Trichome ansehen'),{id:'zwei',type:'plant',name:'zwei',envId:'a',strain:'Zweite <b>',phases:{flower:addDays(ymd(),-50)}}]);go({v:'ai'})});
+ const form=id=>page.evaluate(id=>aiForm(get(id))?.label||'',id),tick=id=>page.evaluate(id=>{toggleTask(id)},id);assert.deepEqual(await Promise.all(['reife','fotos','blatt','leer'].map(form)),['Trichome aufnehmen','Trichome aufnehmen','Kontrolle eintragen','']);
+ await tick('reife');await page.locator('.dlg [data-k=form]').click();await page.locator('.dlg [data-k="1"]').waitFor();assert.deepEqual((await page.locator('.dlg [data-user-text]').allInnerTexts()).sort(),['Kush','Zweite <b>']);await answerDialog(page,'""');assert.equal(await page.evaluate(()=>get('reife').done),false);
+ await tick('reife');await page.locator('.dlg [data-k=form]').click();await page.locator('.dlg button',{hasText:'Kush'}).click();await page.locator('.overlay [name=files]').setInputFiles([file]);await page.locator('.overlay [data-ripeness=milky-amber]').click();await saveSheet(page);await page.waitForFunction(()=>get('reife').done);
+ assert.deepEqual(await page.evaluate(()=>{const shot=all('microscopy').find(entry=>entry.filename==='mikroskop.png');return[get('reife').result,shot.strain,shot.envId,shot.plantIds.join()]}),['Milchig, wenig Bernstein','Kush','a','reif']);
+ assert.match(await page.evaluate(()=>aiPackage({envId:'a',days:30,photos:0}).lines.join('\n')),/Trichome mit dem Mikroskop aufnehmen · erledigt am [\d.]+ · nicht bewertet · Ergebnis: Milchig, wenig Bernstein/);
+ await page.evaluate(()=>{editLog(get('kontrolle'))});await page.locator('.overlay #phs .x').first().click();await saveSheet(page);assert.deepEqual(await page.evaluate(()=>[get('kontrolle').photos,get('kontrolle').scoped]),[['blatt2','normal'],['blatt2']]);
+}));
+
+test('AI areas 1.4: estimates and hints of the app, harvest ratings, granulate, calibration and earlier work are in the PDF',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const day=n=>addDays(ymd(),-n),log=(id,envId,n,x)=>({id,type:'log',envId,date:day(n)+'T10:00',acts:[],plantIds:['plant'],photos:[],...x}),created=new Date().toISOString();
+  await putFormItems([{...get('a'),medium:'Coco',size:'120x120x200'},{...get('plant'),strain:'Kush',ptype:'Autoflower',pot:'11 L',phases:{veg:day(60),flower:day(30)}},{id:'zwei',type:'plant',name:'Zwei',envId:'a',strain:'Haze',ptype:'Feminisiert (photo)',pot:'11 L',phases:{veg:day(60),flower:day(30)}},
+   {id:'weg',type:'plant',name:'Weg',envId:null,strain:'Kush',archived:true,phases:{flower:day(130),drying:day(70),done:day(50)}},{id:'harvest-archive:weg',type:'harvestArchive',plantId:'weg',plantName:'Weg',date:day(50),note:'Etwas zu früh\ngeschnitten'},
+   {id:'kush',type:'strain',name:'Kush',ptype:'Autoflower',thc:22.5,cbd:0.1,rating:4,rSmell:5,rTaste:3,again:'ja',created},{id:'review-schnitt-kush',type:'harvestReview',logId:'schnitt',strainId:'kush',rSmell:4,rEffect:5,again:'vielleicht'},
+   log('schnitt','a',70,{plantIds:['weg'],acts:['harvest','phase'],phase:'drying',harvest:{n:1},fromEnvs:{a:['weg']}}),{id:'run:a:1',type:'tentRun',sequence:1,envId:'a',envName:'Zelt A',logId:'schnitt',date:day(70)+'T10:00',plantIds:['weg'],harvestLogIds:['schnitt']},
+   ...[1,4,7].map(n=>log('gabe'+n,'a',n,{plantIds:['plant','zwei'],acts:['water','feed'],water:{ec:1200,ph:5.8,ecin:500},nutrients:[{name:'Blossom Booster',dose:20,unit:'g'}]})),
+   log('schere','a',35,{acts:['training'],training:['Entlauben'],height:62}),log('notiz','a',36,{note:'Nur ein Gedanke'}),log('uralt','a',100,{acts:['training'],training:['Topping']}),
+   {id:'zaehler',type:'filterService',envId:'a',mode:'adjust',date:day(5),baseRuns:3,coveredRuns:['run:a:1'],note:'',created},{id:'todo',type:'roomTodo',title:'Abluft montieren',category:'Montage',priority:'high',due:'',note:'',material:'Geheimes Rohr',done:false,archived:false,created}]);
+ });
+ const text=(choice={})=>page.evaluate(choice=>aiPackage({envId:'',days:30,photos:0,...choice}).lines.join('\n'),choice),all=await text(),run=await text({envId:'a',topic:'run',days:0}),dry=await text({envId:'b'});
+ for(const part of [/Rechnung der App zum Gießabstand: für 2 Töpfe mit 11 L passt etwa .*, zuletzt war es etwa alle 3 Tage\. Geschätzt/,/Hinweis der App zu den Blättern: In den letzten 3 Gaben steht kein Calcium/,/Aktivkohle-Granulat: 3 von 3 Runs, Wechsel fällig\n/,/- pH- und EC-Messgerät: keine Kalibrierung eingetragen/,/ohne Datum: Abluft montieren · wichtig/,/- 1× Kush, Autoflower, Blüte Tag 31/,/- 1× Haze, Blüte Tag 31/,/- Kush · Autoflower · THC 22,5 %, CBD 0,1 % .*Bewertung \(von 5\): Gesamt 4, Geruch 5, Geschmack 3 · wieder anbauen: Ja/,/Vor diesem Zeitraum, neueste zuerst: [\d.]+ .*(Entlauben.*62|62.*Entlauben)[^;\n]*\n/])assert.match(all,part);
+ assert.match(run,/Run 1.*Bewertung dieser Ernte, Kush: Geruch 4\/5, Wirkung 5\/5, Wieder anbauen: Vielleicht, Abschlussnotiz: Etwas zu früh \/ geschnitten/);assert.doesNotMatch(run,/Vor diesem Zeitraum/,'Alles steht schon im Tagebuch');assert.doesNotMatch(dry,/Aktivkohle|Gießabstand|Vor diesem/);
+ for(const value of [all,run,dry])assert.doesNotMatch(value,/Geheim|undefined|null|NaN|\[object|<b>/);
+ await page.evaluate(()=>putFormItems([{id:'wechsel',type:'filterService',envId:'a',mode:'replace',date:ymd(),baseRuns:0,coveredRuns:['run:a:1'],note:''},{id:'eich',type:'roomLog',title:'Messgeräte kalibrieren',category:'Messgeräte',date:addDays(ymd(),-2)+'T09:00',note:'',cancelled:false}]));
+ const later=await text();assert.match(later,/pH- und EC-Messgerät: zuletzt kalibriert am \d\d\.\d\d\.\d{4}/);assert.doesNotMatch(later,/Aktivkohle-Granulat/,'Nach dem Wechsel ist nichts zu sagen');
 }));
 
 test('Review 1.0.85: units follow the quantity, renamed purchases keep one price list, a repeated answer adds nothing',()=>isolated(async page=>{
@@ -4826,8 +4893,8 @@ test('Schädlings-Mikroskopie 1.2: from the pest block to a saved check with pho
  await page.locator('.overlay [data-s]').click();assert.equal(await page.locator('.overlay').count(),1);
  await page.keyboard.press('Escape');assert.match(await page.locator('.dlg').textContent(),/2 Mikroskop-Aufnahmen sind noch nicht gesichert/);await answerDialog(page,'no');
  await page.locator('[data-finding-result=sure]').click();await page.locator('[data-finding-pest=spiderMites]').first().click();await saveSheet(page);
- const saved=await page.evaluate(async()=>{const log=all('log').find(l=>l.finding),bitmap=await createImageBitmap(await getPhoto(log.photos[0]));return[log.finding.result,log.finding.pests,log.photos.length,log.plantIds,bitmap.width,all('microscopy').length,get('due').done]});
- assert.deepEqual(saved,['sure',['spiderMites'],2,['plant'],640,0,true]);
+ const saved=await page.evaluate(async()=>{const log=all('log').find(l=>l.finding),bitmap=await createImageBitmap(await getPhoto(log.photos[0]));return[log.finding.result,log.finding.pests,log.photos.length,log.plantIds,bitmap.width,all('microscopy').length,get('due').done,log.scoped.join()===log.photos.join()]});
+ assert.deepEqual(saved,['sure',['spiderMites'],2,['plant'],640,0,true,true]);
  assert.equal(await page.locator('[data-finding=spiderMites]').count(),1,'Der Befund steht am Zelt');
 }));
 
@@ -4984,7 +5051,7 @@ test('Trichome 1.0.96: ripeness is picked by picture, optional, changeable later
  await page.locator('.overlay [data-x]').click();
  await shoot();await choose('mostly-clear');await choose('milky-amber');assert.equal(await page.locator('.overlay [aria-pressed=true]').count(),1);await saveSheet(page);
  assert.deepEqual((await saved()).sort(),['','milky-amber']);
- assert.deepEqual(await page.evaluate(()=>aiMicroscopy('').map(m=>m.note).filter(Boolean)),['Milchig, wenig Bernstein']);
+ assert.deepEqual(await page.evaluate(()=>aiMicroscopy().map(aiRipeness).filter(Boolean)),['Milchig, wenig Bernstein']);
  assert.equal(await page.evaluate(()=>all('task').length+all('log').length),1,'Keine Erinnerung und kein Eintrag');
  // A failed save keeps the old choice
  await page.locator('.micro-image').first().click();const before=await saved();
@@ -5082,7 +5149,7 @@ test('Leaves 1.3: ripening, products and lamps count only when the diary shows t
  await leafFeed(page,0,{rec:1500,rph:5.1},[{name:'Peters Grow Mix'},{name:'Athena Core'}]);await leafEnv(page);assert.match(await page.locator('[data-leaf-risk]').innerText(),/Drain-pH 5,1.*zu niedrig/);
  await leafFeed(page,0,{rec:3900,rph:5.1});await leafEnv(page);assert.equal(await page.locator('[data-leaf-risk]').count(),0,'Muss gespült werden, steht nur das am Zelt');assert.equal(await page.locator('[data-drain=flush]').count(),1);
  const lamps=pct=>[{id:'l',name:'LED',maxWatt:720,dimmable:true,percent:pct,enabled:true}];
- const brighter=await page.evaluate(([before,after])=>{const e=get('bz'),log={id:'li',type:'log',envId:'bz',plantIds:[],date:addDays(ymd(),-2)+'T12:00',acts:['light'],lighting:{before,after},photos:[]};return [lampTotal(before),lampTotal(after),putFormItems([log]).then(()=>!!leafFacts(e).brighter)]},[lamps(50),lamps(80)]).then(all=>all.slice(0,2));
+ const brighter=await page.evaluate(async([before,after])=>{const log={id:'li',type:'log',envId:'bz',plantIds:[],date:addDays(ymd(),-2)+'T12:00',acts:['light'],lighting:{before,after},photos:[]};await putFormItems([log]);return [lampTotal(before),lampTotal(after)]},[lamps(50),lamps(80)]);
  assert.ok(brighter[1]>brighter[0],JSON.stringify(brighter));assert.equal(await page.evaluate(()=>!!leafFacts(get('bz')).brighter),true);
 }));
 test('Leaves 1.3: check saves only what was chosen, with one reminder, and can be edited',()=>isolated(async page=>{

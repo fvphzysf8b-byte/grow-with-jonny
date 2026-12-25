@@ -14,7 +14,7 @@ const AI_KINDS = {erinnerung: 'task', tipp: 'tip', gelernt: 'fact'};
 const AI_WORD = /^(Erinnerung|Tipp|Gelernt)(\s*\d+)?:?$/i;
 const AI_RATINGS = {helped: 'hat geholfen', wrong: 'passt nicht'};
 const AI_TIP_DAYS = 14, AI_HISTORY_DAYS = 90;
-const AI_HARVEST_DAYS = 14, AI_AGAIN_DAYS = 7, AI_EMPTY_DAYS = 45;
+const AI_HARVEST_DAYS = 14, AI_AGAIN_DAYS = 7, AI_SHOT_DAYS = 14, AI_EMPTY_DAYS = 45;
 
 const aiNotes = kind => all('aiNote').filter(note => note.kind === kind);
 const aiFacts = () => aiNotes('fact').sort((a, b) => (a.created || '').localeCompare(b.created || ''));
@@ -52,13 +52,15 @@ function aiSuggestion(env) {
     return run && fresh(run.date) && run.date.slice(0, 10) >= addDays(today, -AI_EMPTY_DAYS) ? {topic: 'run', why: `Zelt leer, zuletzt geerntet am ${fmtShort(run.date)}`} : null;
   }
   const drain = needsFlush(env) ? drainState(env) : null, sure = aiPests(env, true), suspected = aiPests(env, false), harvest = expectedHarvest(env);
+  const shot = aiMicroscopy(env.id).find(({date, plants}) => fresh(date) && date.slice(0, 10) > addDays(today, -AI_SHOT_DAYS) && date.slice(0, 10) <= today && plants.some(plant => plant.envId === env.id)), shots = shot && 'Mikroskop-Aufnahmen vom ' + fmtShort(shot.date);
   if (drain && fresh(drain.log.date) || openFindings(env).some(({date}) => fresh(date)))
     return {topic: 'problem', why: [drain && `Drain-EC ${ecText(drain.ec)}`, sure.length && aiNames(sure) + ' bestätigt', suspected.length && 'Verdacht auf ' + aiNames(suspected)].filter(Boolean).join(', ')};
+  if (last <= addDays(today, -AI_AGAIN_DAYS) && harvest && harvest <= addDays(today, AI_HARVEST_DAYS)) return {topic: 'harvest', why: [harvest <= today ? 'Blüteziel erreicht' : `Blüteziel ca. ${fmtFlowerTarget(harvest)}`, shots].filter(Boolean).join(', ')};
+  if (shots) return {topic: 'micro', why: shots};
   if (last > addDays(today, -AI_AGAIN_DAYS)) return null;
-  if (harvest && harvest <= addDays(today, AI_HARVEST_DAYS)) return {topic: 'harvest', why: harvest <= today ? 'Blüteziel erreicht' : `Blüteziel ca. ${fmtFlowerTarget(harvest)}`};
   return last ? {topic: 'overview', why: `Letzte Auswertung ${roomDaysAgo(dayDiff(last, today))}`} : null;
 }
-const AI_URGENCY = ['problem', 'harvest', 'run', 'overview'];
+const AI_URGENCY = ['problem', 'harvest', 'micro', 'run', 'overview'];
 const aiSuggestions = () => withViewCache(() => envs().map(env => ({env, ...aiSuggestion(env)})).filter(({topic}) => topic)
   .sort((a, b) => AI_URGENCY.indexOf(a.topic) - AI_URGENCY.indexOf(b.topic)).slice(0, 3));
 
@@ -224,18 +226,31 @@ function openAiAnswer(parent = null) {
 
 /* The words of a reminder tell which form belongs to it, the first match counts: "Temperatur bei Licht aus messen" is about the climate.
    A tent only gets the forms it has elsewhere too, so no feeding in a dome. */
+const AI_LEAF_WORD = /blatt|blätt|schädling|milbe|thrips|laus|läuse|mehltau/i;
 const aiGrows = env => env.kind !== 'dry' && !isDomeEnv(env);
 const aiPlanted = env => aiGrows(env) && growingPlants(env.id).length;
 const AI_FORMS = [
+  {label: 'Trichome aufnehmen', tent: env => aiPlanted(env) && strainGroups(env.id, plantsIn(env.id)).length, fits: title => /trichom/i.test(title) || /mikroskop/i.test(title) && !AI_LEAF_WORD.test(title), open: tickTrichomes},
   {label: 'Fotos eintragen', fits: title => /foto|nahaufnahme/i.test(title), open: ({envId}, onSave) => editLog({envId, acts: ['photo'], onSave})},
   {label: 'Düngen eintragen', tent: aiPlanted, fits: title => /spül|runoff|drain|düng|\bgabe\b/i.test(title), open: ({envId}, onSave) => editLog({...needsFlush(get(envId)) ? flushEntry(envId) : {envId, acts: ['feed']}, onSave})},
   {label: 'Messwert eintragen', fits: title => /temperatur|luftfeucht|klima|\brlf\b/i.test(title) && /mess|ables|prüf|notier/i.test(title), open: ({envId}, onSave) => quickClimate(envId, onSave)},
   {label: 'Licht einstellen', tent: aiGrows, fits: title => /lampe|\bled\b|dimm|licht.*%/i.test(title), open: ({envId}, onSave) => editLighting(envId, onSave)},
-  {label: 'Kontrolle eintragen', tent: aiPlanted, fits: title => /kontrolle\b|schädling|\blupe|blattunterseite|(milben|läuse|mücken|thripse).*(prüf|kontroll|such)/i.test(title), open: step => editInspection({envId: step.envId}, step)},
+  {label: 'Kontrolle eintragen', tent: aiPlanted, fits: title => /kontrolle\b|schädling|\blupe|mikroskop|blattunterseite|(milben|läuse|mücken|thripse).*(prüf|kontroll|such)/i.test(title), open: step => editInspection({envId: step.envId}, step)},
 ];
 function aiForm(step) {
   const env = get(step.envId), title = step.title || '';
   return env && !/\b(nicht|kein\w*)\b/i.test(title) && AI_FORMS.find(({fits, tent = () => true}) => fits(title) && tent(env));
+}
+
+/* Trichomes belong to a strain, not to the diary. The assessment becomes the result of the reminder. */
+async function tickTrichomes(step) {
+  const strains = strainGroups(step.envId, plantsIn(step.envId)), named = strains.filter(({name}) => step.title.toLowerCase().includes(name.toLowerCase())), choices = named.length ? named : strains;
+  const pick = choices.length === 1 ? 0 : await dialog(`<p><b>Welche Sorte?</b></p>${choices.map(({name}, index) => `<button class="btn" data-user-text data-k="${index}">${esc(name)}</button>`).join('')}<button class="btn" data-k="">Abbrechen</button>`);
+  if (!choices[pick]) return;
+  editMicroscopy(null, choices[pick], false, async entry => {
+    const current = get(step.id);
+    if (current && !current.done) await completeTask({...current, result: aiRipeness(entry) || current.result || null});
+  });
 }
 
 /* Values that are entered reach the diary and the next evaluation. Nothing is booked by itself. */

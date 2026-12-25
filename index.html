@@ -1050,48 +1050,48 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=191">
-<link rel="stylesheet" href="microscopy.css?v=191">
-<link rel="stylesheet" href="trichomes.css?v=191">
-<link rel="stylesheet" href="dome.css?v=191">
-<link rel="stylesheet" href="beneficials.css?v=191">
-<link rel="stylesheet" href="compat.css?v=191">
-<link rel="stylesheet" href="knowledge.css?v=191">
-<link rel="stylesheet" href="mixing.css?v=191">
-<link rel="stylesheet" href="leaves.css?v=191">
-<link rel="stylesheet" href="ai-share.css?v=191">
+<link rel="stylesheet" href="inventory.css?v=192">
+<link rel="stylesheet" href="microscopy.css?v=192">
+<link rel="stylesheet" href="trichomes.css?v=192">
+<link rel="stylesheet" href="dome.css?v=192">
+<link rel="stylesheet" href="beneficials.css?v=192">
+<link rel="stylesheet" href="compat.css?v=192">
+<link rel="stylesheet" href="knowledge.css?v=192">
+<link rel="stylesheet" href="mixing.css?v=192">
+<link rel="stylesheet" href="leaves.css?v=192">
+<link rel="stylesheet" href="ai-share.css?v=192">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=191"></script>
-<script src="stock-editor.js?v=191"></script>
-<script src="microscopy.js?v=191"></script>
-<script src="trichomes.js?v=191"></script>
-<script src="product-icons.js?v=191"></script>
-<script src="prices.js?v=191"></script>
-<script src="maintenance.js?v=191"></script>
-<script src="harvest-runs.js?v=191"></script>
-<script src="room-todos.js?v=191"></script>
-<script src="room-log.js?v=191"></script>
-<script src="room-hints.js?v=191"></script>
-<script src="room-equipment.js?v=191"></script>
-<script src="room-climate.js?v=191"></script>
-<script src="dome.js?v=191"></script>
-<script src="pest-data.js?v=191"></script>
-<script src="compat.js?v=191"></script>
-<script src="beneficials.js?v=191"></script>
-<script src="mixing.js?v=191"></script>
-<script src="coco.js?v=191"></script>
-<script src="guides.js?v=191"></script>
-<script src="leaves.js?v=191"></script>
-<script src="knowledge.js?v=191"></script>
-<script src="tutorials.js?v=191"></script>
-<script src="ai-share.js?v=191"></script>
-<script src="ai-tips.js?v=191"></script>
+<script src="inventory.js?v=192"></script>
+<script src="stock-editor.js?v=192"></script>
+<script src="microscopy.js?v=192"></script>
+<script src="trichomes.js?v=192"></script>
+<script src="product-icons.js?v=192"></script>
+<script src="prices.js?v=192"></script>
+<script src="maintenance.js?v=192"></script>
+<script src="harvest-runs.js?v=192"></script>
+<script src="room-todos.js?v=192"></script>
+<script src="room-log.js?v=192"></script>
+<script src="room-hints.js?v=192"></script>
+<script src="room-equipment.js?v=192"></script>
+<script src="room-climate.js?v=192"></script>
+<script src="dome.js?v=192"></script>
+<script src="pest-data.js?v=192"></script>
+<script src="compat.js?v=192"></script>
+<script src="beneficials.js?v=192"></script>
+<script src="mixing.js?v=192"></script>
+<script src="coco.js?v=192"></script>
+<script src="guides.js?v=192"></script>
+<script src="leaves.js?v=192"></script>
+<script src="knowledge.js?v=192"></script>
+<script src="tutorials.js?v=192"></script>
+<script src="ai-share.js?v=192"></script>
+<script src="ai-tips.js?v=192"></script>
 <script>
 "use strict";
-const APP_VERSION='1.3';
-const APP_BUILD=191;
+const APP_VERSION='1.4';
+const APP_BUILD=192;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -3003,6 +3003,8 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
     if(['drying','curing'].includes(out.phase)){toast('Ernte- und Curing-Daten bitte über die Erntebuchung korrigieren');return}
     const p=writes.find(x=>x.id===pid)||structuredClone(before);p.phases={...p.phases,[out.phase]:out.date.slice(0,10)};if(!harvestPhaseDateValid(p,out.phase,out.date.slice(0,10))){toast('Das Datum muss innerhalb der Phasenfolge liegen und darf nicht in der Zukunft sein');return}if(!writes.includes(p))writes.push(p)
    }}
+  /* Welche Fotos vom Mikroskop stammen, sieht man ihnen später nicht an */
+  const scoped=photos.filter(id=>liveShots.has(id)||(e0.scoped||[]).includes(id));if(scoped.length)out.scoped=scoped;
   if(e0.lighting)out.lighting=structuredClone(e0.lighting);
   if(e0.harvest)out.harvest=e0.harvest;
   if(e0.fromEnvs)out.fromEnvs=e0.fromEnvs;

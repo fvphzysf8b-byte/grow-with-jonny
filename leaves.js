@@ -432,4 +432,8 @@ function leafArticleButton() {
 }
 
 /* For the report to Claude: what is open and what the app advises. */
-const aiLeafText = env => leafTent(env) ? openLeafFindings(env).map(finding => `Offenes Blattproblem: ${aiPlain(problemText(finding.log))} · seit ${aiDate(finding.since)} · ${aiCount(finding.ids.length, 'Pflanze', 'Pflanzen')}${finding.causes.length ? ` · Rat der App: ${aiPlain(LEAF_CAUSES[finding.causes[0]].todo(leafFacts(env)).join(' '))}` : ''}`) : [];
+function aiLeafText(env) {
+  if (!leafTent(env) || !growingPlants(env.id).length) return [];
+  const findings = openLeafFindings(env), risk = findings.length ? '' : leafRisk(env);
+  return risk ? ['Hinweis der App zu den Blättern: ' + aiPlain(risk)] : findings.map(finding => `Offenes Blattproblem: ${aiPlain(problemText(finding.log))} · seit ${aiDate(finding.since)} · ${aiCount(finding.ids.length, 'Pflanze', 'Pflanzen')}${finding.causes.length ? ` · Rat der App: ${aiPlain(LEAF_CAUSES[finding.causes[0]].todo(leafFacts(env)).join(' '))}` : ''}`);
+}
