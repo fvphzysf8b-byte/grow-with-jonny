@@ -447,9 +447,10 @@ function flushVolume(env) {
 }
 
 /* Flush mix for one full tank. Suggestion: the calcium product and Epsom salt of the plan, otherwise its feed weakened to about the same EC.
-   plan.flush replaces single values, 0 leaves a product out. The amounts stay, only the resulting EC follows the tap water. ec is null when it cannot be estimated, open means that no amounts are known. */
+   plan.flush replaces single values, 0 leaves a product out. Like the stages, the amounts belong to the tap water of the plan: with other water the EC of the mix stays
+   and the products fill up the rest, water says by how much. ec is null when it cannot be estimated, then nothing is converted. open means that no amounts are known. */
 function flushMix(plan, stage, water = waterEc(plan)) {
-  const products = inMixOrder(plan?.products?.length ? plan.products : FLUSH_PRODUCTS), own = plan?.flush || {}, tank = plan?.tank || FLUSH_TANK, base = plan?.baseEc ?? DEF_ECIN;
+  const products = flushProducts(plan), own = plan?.flush || {}, tank = plan?.tank || FLUSH_TANK, base = plan?.baseEc ?? DEF_ECIN;
   const salt = name => FLUSH_SALTS.find(item => item.match.test(name)), feed = item => item?.ec ? middle(item.ec) - base : 0;
   const calcium = products.find(name => salt(name)?.calcium), epsom = products.find(name => salt(name) && !salt(name).calcium);
   const weak = calcium ? null : feed(stage) > 0 ? stage : (plan.stages || []).filter(item => feed(item) > 0).sort((a, b) => feed(a) - feed(b))[0];
@@ -458,11 +459,25 @@ function flushMix(plan, stage, water = waterEc(plan)) {
   const items = products.map(name => ({name, dose: own.amounts?.[name] ?? roundGram(suggested(name))})).filter(item => item.dose > 0);
   const changed = products.some(name => own.amounts?.[name] != null), known = (calcium || changed) && items.every(item => salt(item.name));
   const added = known ? items.reduce((sum, item) => sum + item.dose / tank * salt(item.name).ec, 0) : changed ? NaN : weak ? feed(weak) * share : FLUSH_FEED;
-  return {tank, items, ec: own.ec ?? (Number.isNaN(added) ? null : Math.round((water + added) / 50) * 50), open: !items.length && !changed};
+  const goal = own.ec ?? (Number.isNaN(added) ? null : Math.round((base + added) / 50) * 50), mix = {tank, items, ec: goal, open: !items.length && !changed};
+  if (water == null || water === base || waterUnitWrong(water) || goal == null) return mix;
+  if (!items.length || goal <= base || plan && plan.baseEc == null) return {...mix, ec: own.ec ?? Math.round((water + added) / 50) * 50};
+  const factor = Math.max(0, (goal - water) / (goal - base));
+  return {...mix, items: items.map(item => ({...item, dose: roundGram(item.dose * factor)})).filter(item => item.dose > 0), ec: factor ? goal : Math.round(water / 50) * 50, water: {ec: water, base, factor}};
+}
+const flushProducts = plan => inMixOrder(plan?.products?.length ? plan.products : FLUSH_PRODUCTS);
+/* The mix as written in the plan, without converting it to the tap water. */
+const plainFlushMix = plan => flushMix(plan, null, plan?.baseEc ?? DEF_ECIN);
+function flushWaterHTML(mix, typed) {
+  const {ec, base, factor} = mix.water || {}, percent = Math.round(Math.abs(factor - 1) * 100);
+  const text = waterUnitWrong(typed) ? waterNote(null, typed) : !mix.water ? '' : !factor ? `Das Wasser hat mit ${ecText(ec)} schon so viel EC wie die Spülmischung. Bitte weicheres Wasser zumischen.` :
+    `Wasser ${ecText(Math.abs(ec - base))} ${ec > base ? 'über' : 'unter'} dem Plan (${fmtN(base, 0)}), deshalb ${percent ? percent + ' % ' : 'etwas '}${ec > base ? 'weniger' : 'mehr'} Dünger. Der EC der Mischung bleibt.`;
+  return text ? `<p class="small water-note" data-water-note>${text}</p>` : '';
 }
 /* „4 g Bittersalz und 12 g Athena Core auf 40 L“ */
-function flushText(plan) {
-  const {tank, items, open} = flushMix(plan), doses = items.map(({name, dose}) => `${gramText(dose)} ${name}`), last = doses.pop();
+const flushText = plan => flushMixText(plainFlushMix(plan));
+function flushMixText({tank, items, open}) {
+  const doses = items.map(({name, dose}) => `${gramText(dose)} ${name}`), last = doses.pop();
   const mix = doses.length ? `${doses.join(', ')} und ${last}` : last || (open ? 'Stark verdünnter Dünger' : 'Nur Wasser');
   return `${mix} auf ${fmtN(tank)} L`.replace(/(\d) (g|L)\b/g, '$1\u00a0$2');
 }
@@ -480,8 +495,32 @@ function flushSteps({mix, liters, limit, over, each, acid}) {
   ];
 }
 
-const flushMixOf = env => flushMix(planOf(env), env && envStage(env)?.raw);
-const flushEntry = envId => ({envId, acts: ['feed'], mixName: FLUSH_NAME, nutrients: flushMixOf(get(envId)).items.map(item => ({...item, unit: 'g/Tank'}))});
+const flushMixOf = (env, water) => flushMix(planOf(env), env && envStage(env)?.raw, water);
+const flushRows = mix => mix.items.map(item => ({...item, unit: 'g/Tank'}));
+const flushEntry = envId => ({envId, acts: ['feed'], mixName: FLUSH_NAME, nutrients: flushRows(flushMixOf(get(envId)))});
+
+/* „Spülen“ as an action of its own: in the entry form, in the plus menu and among the quick actions. Saved as a feed with the name of the mix. */
+const FLUSH_ACT = {k: 'flush', l: 'Spülen', i: '💧'};
+function startFlush({envId, plantIds, date} = {}) {
+  /* Without a tent in view the one that needs it, otherwise the first one with growing plants */
+  if (envId === undefined) {
+    const tents = envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env));
+    envId = (tents.find(needsFlush) || tents.find(env => growingPlants(env.id).length) || tents[0])?.id;
+    if (!envId) return toast('Lege zuerst ein Growzelt an');
+  }
+  editLog({...flushEntry(envId), plantIds: plantIds?.length ? plantIds : undefined, date});
+}
+
+/* Block of the entry form with the mix for the typed tap water. Amounts that differ, changed by hand or saved earlier, are only replaced with the button. */
+function flushCard(env, water, rows) {
+  const plan = planOf(env), mix = flushMixOf(env, water), names = flushProducts(plan), volume = env && flushVolume(env);
+  const amounts = list => list.filter(({name}) => names.includes(name)).map(({name, dose, unit}) => `${name}|${dose}|${unit}`).sort().join();
+  const differs = !mix.open && amounts(rows) !== amounts(flushRows(mix));
+  return `<div class="card flush-card" data-flush-card><p class="small"><b>💧 Spülmischung</b> <span class="muted">${plan ? `· aus dem Plan „<span data-user-text>${esc(plan.name)}</span>“` : '· Standardmischung ohne Plan'}</span></p>
+    <p class="small" data-flush-mix>${differs ? `Für <span class="nowrap">Ausgangs-EC ${fmtN(water, 0)}</span> wären es ` : ''}${esc(flushMixText(mix))}${mix.ec == null ? '' : `, <span class="nowrap">EC etwa ${ecText(mix.ec)}</span>`}.</p>
+    ${volume ? `<p class="small muted">Rechne mit etwa ${rng(volume.liters, ' L', 0)} für ${volume.pots === 1 ? 'einen Topf' : `${volume.pots} Töpfe`}.</p>` : ''}
+    <div class="plan-actions">${differs ? '<button type="button" class="btn" data-flush-fill>Mengen umrechnen</button>' : ''}<button type="button" class="btn" data-flush-guide>Spülanleitung</button></div></div>`;
+}
 
 /* What follows the flush: back to the plan, not stronger than before. */
 const flushAfter = (env, plan, drain) => [
@@ -491,14 +530,16 @@ const flushAfter = (env, plan, drain) => [
 ];
 
 /* From the tent, the entry form, the plan page and the article. Without a tent the limit stays relative to the last feed. */
-function openFlush(envId, {planId, drain, onUse, fromForm} = {}) {
-  const env = get(envId), plan = planId ? get(planId) : planOf(env), mix = env ? flushMixOf(env) : flushMix(plan), volume = env && flushVolume(env);
+function openFlush(envId, {planId, drain, onUse, fromForm, water, onWater = keepWater} = {}) {
+  const env = get(envId), plan = planId ? get(planId) : planOf(env), volume = env && flushVolume(env);
   drain ||= env && drainState(env);
   openGuide({
-    title: 'Spülanleitung', tank: mix.tank,
+    title: 'Spülanleitung', tank: plan?.tank || FLUSH_TANK, onWater,
+    water: {ph: freshPh(), ...water, ec: water?.ec ?? waterEc(plan)},
     view: (liters, water) => {
+      const mix = env ? flushMixOf(env, water.ec) : flushMix(plan, null, water.ec);
       const tanks = volume?.liters.map(value => Math.max(1, Math.round(value / liters)));
-      return {key: ['flush', envId, plan?.id].join('|'), steps: flushSteps({mix, liters, limit: drain?.limit, over: flushLimit(plan), each: volume?.each, acid: acidPlan(liters, water)}),
+      return {key: ['flush', envId, plan?.id].join('|'), steps: flushSteps({mix, liters, limit: drain?.limit, over: flushLimit(plan), each: volume?.each, acid: acidPlan(liters, water)}), water: flushWaterHTML(mix),
         lead: `${env ? `<p><b data-user-text>${esc(env.name)}</b>${drain?.ec == null ? '' : ` · Drain-EC zuletzt ${ecText(drain.ec)}`}</p>` : ''}<p class="small muted">${plan ? `Mischung aus dem Plan „<span data-user-text>${esc(plan.name)}</span>“.` : 'Ohne Düngeplan am Zelt gilt die Standardmischung.'}${volume ? ` Rechne mit etwa ${rng(volume.liters, ' L', 0)} für ${volume.pots === 1 ? 'einen Topf' : `${volume.pots} Töpfe`}, also ${rng(tanks, '', 0)} ${tanks[1] === 1 ? 'Tank' : 'Tanks'}.` : ''} Das Spülen ersetzt ${env ? 'heute das Düngen' : 'eine normale Gabe'}.</p>`};
     },
     more: mixDetails('Was kommt danach?', flushAfter(env, plan, drain)) + mixDetails('So misst du den Drain-EC', DRAIN_STEPS) + mixDetails('Warum diese Reihenfolge?', MIX_REASONS),
@@ -509,7 +550,7 @@ function openFlush(envId, {planId, drain, onUse, fromForm} = {}) {
 
 /* Section on the plan page. Tents with this plan that have to be flushed now come first. */
 function flushSection(plan) {
-  const mix = flushMix(plan), tents = envs().filter(env => env.planId === plan.id && needsFlush(env)), same = value => value == null ? null : [value, value];
+  const mix = plainFlushMix(plan), tents = envs().filter(env => env.planId === plan.id && needsFlush(env)), same = value => value == null ? null : [value, value];
   const amounts = Object.fromEntries(mix.items.map(({name, dose}) => [name, same(dose)]));
   return `<div class="h2">Spülen bei hohem Drain-EC</div><div class="card drain-plan" data-flush-plan>
     <p class="small">Liegt der Drain-EC mehr als <b class="nowrap">${ecText(flushLimit(plan))}</b> über der Gabe, spülen statt düngen. ${flushLimit(plan) > DRAIN_RAISED ? `Ab ${fmtN(DRAIN_RAISED, 0)} darüber reichen <span class="nowrap">15–20 %</span> Ablauf und <span class="nowrap">10 %</span> weniger Stärke.` : ''}</p>
@@ -527,9 +568,9 @@ function mountFlushFields(form, flush, draft) {
     return Object.values(values).some(value => value != null) ? Object.fromEntries(Object.entries(values).filter(([, value]) => value != null)) : null;
   };
   const suggest = plan => {
-    const own = read(), tap = plan.baseEc ?? DEF_ECIN, mix = flushMix({...plan, flush: null}, null, tap);
+    const own = read(), mix = plainFlushMix({...plan, flush: null});
     $$('[data-flush-dose]', box).forEach(input => { input.placeholder = fmtN(mix.items.find(item => item.name === input.dataset.flushDose)?.dose || 0, 2); });
-    $('[data-flush-ec]', box).placeholder = flushMix({...plan, flush: {amounts: own?.amounts}}, null, tap).ec ?? '';
+    $('[data-flush-ec]', box).placeholder = plainFlushMix({...plan, flush: {amounts: own?.amounts}}).ec ?? '';
     $('[data-flush-state]', form).textContent = own ? 'eigene Werte' : 'Vorschlag';
   };
   const draw = (plan, own) => {
@@ -562,7 +603,7 @@ function mixingArticle() {
   return `<div class="card know-lead"><b>Kurz gesagt</b><p>Erst Wasser, dann pH-Minus, dann die Pulver, Calcium zuletzt. Danach auffüllen, EC messen und den pH fein einstellen.</p></div>
     ${guides.length ? `<div class="h2">Mit Mengen aus deinem Plan</div>${rows('openMixing')}` : ''}
     <div class="h2">Reihenfolge</div><div class="card">${numbered(MIX_STEPS)}<p class="muted small">${MIX_SAFETY}</p></div>
-    <div class="h2">Ausgangs-EC</div><div class="card"><p>Der Ziel-EC enthält das Leitungswasser. Hat dein Wasser mehr EC als im Plan angenommen, passt weniger Dünger hinein, bei weniger EC mehr. Trag den gemessenen Wert am Zelt oder in der Mischanleitung ein, dann rechnet die App die Gramm um. Der Ziel-EC bleibt gleich.</p></div>
+    <div class="h2">Ausgangs-EC</div><div class="card"><p>Der Ziel-EC enthält das Leitungswasser. Hat dein Wasser mehr EC als im Plan angenommen, passt weniger Dünger hinein, bei weniger EC mehr. Trag den gemessenen Wert am Zelt oder in der Mischanleitung ein, dann rechnet die App die Gramm um. Der Ziel-EC bleibt gleich. Das gilt auch für die Spülmischung.</p></div>
     <div class="h2">Wie viel pH-Minus?</div><div class="card"><p>Entscheidend ist die Karbonathärte, denn sie fängt die Säure ab. Der Ausgangs-pH verrät davon fast nichts. Am genauesten ist deshalb deine eigene Messung: Trag beim Düngen die gebrauchten ml ein. Beim nächsten Mal rechnet die Mischanleitung sie auf deine Liter um. Gib erst 80 % davon zu, den Rest in kleinen Schritten mit dem Messgerät. Mit einem anderen pH-Minus neu messen.</p></div>
     <div class="h2">Warum so?</div><div class="card">${knowledgeList(MIX_REASONS)}</div>
 
@@ -570,7 +611,7 @@ function mixingArticle() {
       <dl><dt>Bis ${raised} über der Gabe</dt><dd>Passt, weiter wie bisher.</dd><dt>${raised} bis ${limit} darüber</dt><dd>15–20 % unten ablaufen lassen und 10 % schwächer mischen.</dd><dt>Mehr als ${limit} darüber</dt><dd>Spülen.</dd></dl>
       <p class="muted small">Werte in µS/cm. Das sind Richtwerte. Ab wann gespült wird, lässt sich in jedem Düngeplan ändern.</p></div>
 
-    <div class="h2">Töpfe spülen</div><div class="card"><p>Gespült wird mit einem sehr schwachen Dünger, der Calcium und Magnesium enthält. ${guides.length ? 'Die Mischung steht in jedem Düngeplan.' : `Dafür kommen ${flushText()}. Das ergibt einen EC von etwa ${fmtN(flushMix().ec, 0)} bei pH ${fmtN(DEF_PH)}.`}</p>${numbered([
+    <div class="h2">Töpfe spülen</div><div class="card"><p>Eintragen kannst du es mit der Aktion „Spülen“, am Zelt, an der Pflanze oder über das Plus. Gespült wird mit einem sehr schwachen Dünger, der Calcium und Magnesium enthält. ${guides.length ? 'Die Mischung steht in jedem Düngeplan.' : `Dafür kommen ${flushText()}. Das ergibt einen EC von etwa ${fmtN(plainFlushMix().ec, 0)} bei pH ${fmtN(DEF_PH)}.`}</p>${numbered([
     'Mischen wie oben: Wasser, pH-Minus, Bittersalz, Calcium zuletzt.',
     'Topf für Topf langsam und in Portionen gießen. Ablaufendes Wasser gleich absaugen.',
     `Ein Topf ist fertig, wenn sein frischer Drain weniger als ${limit} über der letzten Gabe liegt.`,

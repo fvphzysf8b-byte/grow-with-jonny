@@ -24,7 +24,7 @@ Beispiel „Normale Vegetation“, Ziel-EC im Mittel 1375: Mit Wasser von 600 st
 - Dass sich Wasser und Dünger im gemessenen EC addieren, beschreibt die [Michigan State University](https://www.canr.msu.edu/news/ensuring-proper-fertilizer-concentration-in-greenhouse-growing). Dort bleibt allerdings die Düngermenge fest und der Ziel-EC steigt mit dem Wasser. Der feste Ziel-EC ist hier gewählt, weil die Pläne Gesamtwerte nennen und in den Töpfen kein Salz aufgebaut werden soll.
 - Alle Produkte des Plans werden gleich stark angepasst, ihr Verhältnis bleibt. Was im Wasser gelöst ist (Calcium, Magnesium, Natrium), sagt der EC nicht. Ab 25 % Abweichung rät die App deshalb, das Wasser auf den Wert des Plans zu mischen. Die Grenze ist eine eigene Annahme.
 - Werte unter 3 gelten als Eingabe in mS/cm und werden nicht verrechnet.
-- Spülmischung: Die Gramm bleiben, nur der erwartete EC folgt dem Wasser.
+- Spülmischung: seit 1.8 dieselbe Umrechnung. Bei EC 900 und Wasser mit 600 statt 500 sind es 300 ÷ 400, also 3 g Bittersalz und 9 g Core statt 4 und 12. Hat das Wasser schon so viel EC wie die Mischung, nennt die App keine Mengen und rät zu weicherem Wasser. Dass der EC der Mischung gleich bleiben soll, ist eine eigene Festlegung: Je niedriger er ist, desto weniger Spülmischung braucht es.
 
 ## pH-Minus
 
