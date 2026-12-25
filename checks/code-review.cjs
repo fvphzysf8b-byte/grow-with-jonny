@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js','tutorials.js','ai-share.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -3964,7 +3964,7 @@ test('Combinations: the ingredient is recognized by name or chosen in the produc
 test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
  const before=await page.evaluate(()=>all('log').length+plans().length);
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
- assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen']);
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Trichome lesen','Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen']);
  for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
   if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
@@ -4750,6 +4750,73 @@ test('Tutorials 1.0.94: one private Jotta folder link opens every episode',()=>i
  assert.equal(await page.locator('a[data-tutorial]').count(),0);
  // The private link must never be part of the published files
  for(const name of ['index.html','sw.js','tutorials.js','CLAUDE.md'])assert.doesNotMatch(fs.readFileSync(path.join(root,name),'utf8'),/jottacloud\.com\/s\/[0-9a-f]{16}/,name);
+}));
+
+test('Trichome 1.0.96: reference, focus and light hints help while the microscope runs',()=>isolated(async page=>{
+ await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');canvas.width=800;canvas.height=600;const x=canvas.getContext('2d');window.cam={blur:0,light:.5};
+  setInterval(()=>{x.filter='none';x.fillStyle=`rgb(${[90,130,80].map(v=>v*2*cam.light)})`;x.fillRect(0,0,800,600);x.filter=`blur(${cam.blur}px)`;x.fillStyle=`rgb(${[215,215,210].map(v=>v*2*cam.light)})`;for(let i=0;i<12;i++){x.beginPath();x.arc(80+i%4*210,90+Math.floor(i/4)*200,45,0,7);x.fill()}},40);
+  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:Object.assign(new EventTarget(),{enumerateDevices:async()=>[],getUserMedia:async()=>window.stream=canvas.captureStream(25)})});
+  go({v:'plant',id:'plant',tab:'micro'});
+ });
+ await page.locator('[data-live-open]').click();await page.locator('[data-live-shot]:enabled').waitFor();
+ assert.deepEqual(await page.locator('.micro-live [data-head] b').allInnerTexts(),['Klar','Milchig','Bernstein']);
+ const hint=text=>page.waitForFunction(text=>document.querySelector('[data-live-hint]').textContent.includes(text),text);
+ const cam=values=>page.evaluate(values=>Object.assign(window.cam,values),values);
+ await hint('Dreh langsam am Fokus');await cam({blur:12});await hint('Eben war es schärfer');
+ const level=await page.locator('.tri-bar').evaluate(bar=>['i','b'].map((tag,i)=>parseFloat(bar.querySelector(tag).style[i?'left':'width'])));assert.ok(level[0]<level[1],'Marke zeigt den besten Wert '+level);
+ await cam({blur:0});await hint('Jetzt aufnehmen');
+ await cam({light:.12});await hint('Zu dunkel');await cam({light:.6});await hint('Zu hell');
+ // Pulled cable: no more hints
+ await page.evaluate(()=>{const track=stream.getVideoTracks()[0];track.stop();track.onended()});
+ assert.equal(await page.locator('[data-live-help]').isVisible(),false);
+}));
+
+test('Trichome 1.0.96: ripeness is picked by picture, optional, changeable later and part of the report',()=>isolated(async page=>{
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);return c.toDataURL('image/png').split(',')[1]});
+ const file={name:'mikroskop.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')},pick=key=>page.locator(`.overlay [data-ripeness=${key}]`),text=()=>page.locator('.overlay [data-ripeness-text]').textContent(),saved=()=>page.evaluate(()=>microscopyOf('plant').map(m=>m.ripeness));
+ // The choice is shown once it is stored
+ const choose=async(key,on=true)=>{await pick(key).click();await page.locator(`.overlay [data-ripeness=${key}][aria-pressed=${on}]`).waitFor()};
+ const shoot=async()=>{await page.getByRole('button',{name:'+ Aufnahmen',exact:true}).click();await page.locator('[name=files]').setInputFiles([file])};
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));
+ await shoot();await saveSheet(page);assert.deepEqual(await saved(),['']);assert.equal(await page.locator('.tri-tag').count(),0,'Ohne Auswahl keine Einschätzung');
+ // Only plants in flower get advice about when to look again
+ await page.locator('.micro-image').click();await choose('clear-milky');assert.equal(await text(),'Reift noch.');assert.deepEqual(await saved(),['clear-milky']);
+ await page.locator('.overlay [data-x]').click();assert.equal(await page.locator('.tri-tag').innerText(),'Klar und milchig');
+ await page.evaluate(async()=>{const p=get('plant');await put({...p,phases:{...p.phases,flower:addDays(ymd(),-10)}});render()});
+ await page.locator('.micro-image').click();assert.equal(await pick('clear-milky').getAttribute('aria-pressed'),'true');assert.match(await text(),/drei bis vier Tagen/);
+ await choose('clear-milky',false);assert.deepEqual([await saved(),await text(),await pick('clear-milky').getAttribute('aria-pressed')],[[''],'','false'],'Zweites Antippen nimmt die Auswahl zurück');
+ await page.locator('.overlay [data-x]').click();
+ await shoot();await choose('mostly-clear');await choose('milky-amber');assert.equal(await page.locator('.overlay [aria-pressed=true]').count(),1);await saveSheet(page);
+ assert.deepEqual((await saved()).sort(),['','milky-amber']);
+ assert.deepEqual(await page.evaluate(()=>aiMicroscopy('').map(m=>m.note).filter(Boolean)),['Milchig, wenig Bernstein']);
+ assert.equal(await page.evaluate(()=>all('task').length+all('log').length),1,'Keine Erinnerung und kein Eintrag');
+ // A failed save keeps the old choice
+ await page.locator('.micro-image').first().click();const before=await saved();
+ await page.evaluate(()=>{window.keep=putFormItems;putFormItems=async()=>{throw new Error('voll')}});await pick('mostly-amber').click();await page.getByText('konnte nicht gespeichert werden').waitFor();
+ assert.deepEqual([await saved(),await pick('mostly-amber').getAttribute('aria-pressed')],[before,'false']);await page.evaluate(()=>{putFormItems=keep});
+}));
+
+test('Trichome 1.0.96: pictures only next to microscope shots, article and layouts work offline',()=>isolated(async page=>{
+ const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}});
+ for(const file of fs.readdirSync(path.join(root,'assets/trichomes')))assert.ok(shell.includes('./assets/trichomes/'+file),file);
+ await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=80;c.height=60;window.shot=await putPhoto(await new Promise(done=>c.toBlob(done,'image/jpeg')));
+  await put({id:'mic',type:'microscopy',plantId:'plant',original:shot,thumb:shot,captured:nowLocal(),created:nowLocal(),ripeness:'mostly-milky',filename:'1.jpg'})});
+ const views=[["openMicroImages([{id:shot,label:'Pflanze'}])",0,0],["openMicroImages([{id:shot,label:'A'},{id:shot,label:'B'}],true)",3,0],["openMicroImages([{id:shot,label:'A'}],'mic')",0,5],["editMicroscopy('plant')",0,5]];
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);
+  for(const [call,heads,choices] of views){
+   await page.evaluate(call=>{(0,eval)(call)},call);const overlay=page.locator('.overlay');
+   assert.deepEqual([await overlay.locator('[data-head]').count(),await overlay.locator('[data-ripeness]').count()],[heads,choices],call);
+   assert.ok(await overlay.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth),`${call} ${theme} ${width}`);
+   assert.ok(await overlay.locator('[data-ripeness] span').evaluateAll(all=>all.every(n=>n.scrollWidth<=n.clientWidth+1)),`Beschriftung ${theme} ${width}`);
+   await overlay.locator('[data-x]').click();
+  }
+  await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));assert.equal(await page.locator('.tri-tag').innerText(),'Meist milchig');
+  await page.locator('.tri-more .lrow').click();assert.equal(await page.locator('h1').innerText(),'Trichome lesen');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.ok(await page.locator('.tri-picture').evaluateAll(async all=>{await Promise.all(all.map(n=>n.decode()));return all.length===12}));
+ }
 }));
 
 (async () => {

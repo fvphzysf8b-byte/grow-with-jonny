@@ -1,12 +1,13 @@
 /* Wissen: fest mitgelieferte Artikel, ohne gespeicherte Datensätze. Annahmen und Rechenweg stehen in docs/duengervergleich.md.
    Neuer Artikel: Eintrag in KNOWLEDGE ergänzen. Vorhandene Seiten der App werden über KNOWLEDGE_PAGES verlinkt, nicht kopiert.
-   Die Artikel zu Coco stehen in coco.js. */
+   Die Artikel zu Coco stehen in coco.js, der zu Trichomen in trichomes.js. */
 const KNOWLEDGE = [
   {id: 'coco', group: 'Coco-Anbau', icon: 'cocoBag', title: 'Coco verstehen', teaser: 'Fünf Regeln, Zielwerte und was meist schiefgeht.', body: cocoBasicsArticle},
   {id: 'coco-rhythmus', group: 'Coco-Anbau', icon: 'water', title: 'Gießmenge und Rhythmus', teaser: 'Nach Topfgewicht gießen, mit Rechnung für deine Zelte.', body: cocoRhythmArticle},
   {id: 'coco-topf', group: 'Coco-Anbau', icon: 'transplant', title: 'Töpfe füllen und umtopfen', teaser: 'Vom Eazy Plug bis zum 11-L-Topf.', body: cocoPotArticle},
   {id: 'coco-blaetter', group: 'Coco-Anbau', icon: 'inspect', title: 'Blätter lesen', teaser: 'Ränder, Spitzen und Flecken: was dahintersteckt.', body: cocoLeavesArticle},
   {id: 'coco-ernte', group: 'Coco-Anbau', icon: 'harvest', title: 'Vor und nach der Ernte', teaser: 'Spülen vor der Ernte und Coco wiederverwenden.', body: cocoHarvestArticle},
+  {id: 'trichome', group: 'Ernte', icon: 'microscope', title: 'Trichome lesen', teaser: 'Klar, milchig oder Bernstein: die Reife am Mikroskop erkennen.', body: trichomeArticle},
   {id: 'mischen', group: 'Düngen', icon: 'feed', title: 'Nährlösung mischen', teaser: 'Reihenfolge, Drain-EC messen und Töpfe spülen.', body: mixingArticle},
   {id: 'duengervergleich', group: 'Düngen', icon: 'feed', title: 'Düngervergleich', teaser: 'Peters, Athena und Hakaphos: Kosten, Nährstoffe und Empfehlung.', body: fertilizerArticle},
 ];

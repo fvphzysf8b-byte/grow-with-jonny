@@ -1,0 +1,45 @@
+/* Visual help for trichome microscopy. */
+.tri-picture {flex:none;display:block;height:auto;border-radius:19%}
+.tri-reference {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.tri-reference li {display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center;font-size:14px;line-height:1.35}
+.tri-reference .tri-picture {width:min(72px,100%)}
+.tri-reference li > span > * {display:block}
+.tri-reference b {font-size:15px}
+.tri-state {color:var(--muted)}
+.tri-tips {display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.tri-tips li {display:flex;align-items:center;gap:12px;font-size:16px;line-height:1.45}
+.tri-tips li > span {min-width:0}
+.tri-tips + p {margin:12px 0 0}
+.tri-fold {margin-top:12px;border-top:1px solid var(--line)}
+.tri-fold summary {min-height:44px;padding:11px 0;font-weight:650;cursor:pointer}
+.tri-picker {min-width:0;margin:14px 0;padding:0;border:0}
+.tri-picker legend {padding:0 0 8px;font-size:14px;font-weight:600}
+.tri-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.tri-choices button {display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:8px 4px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font-size:14px;font-weight:600;line-height:1.3;text-align:center}
+.tri-choices .tri-picture {width:min(76px,100%)}
+.tri-choices [aria-pressed=true] {border-color:var(--accent);background:var(--card2)}
+.tri-picker p {min-height:1.5em;margin:8px 0 0}
+.tri-tag {display:flex;align-items:center;gap:8px;margin:6px 0;font-size:15px;font-weight:600}
+.tri-help {max-width:900px;margin:0 auto;padding:0 10px 10px}
+.micro-viewers:has(+ .tri-help .tri-picker) .micro-viewport {height:min(43vh,600px)}
+.tri-live {margin-top:10px}
+.tri-live[hidden] {display:none}
+.tri-meter {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.tri-bar {position:relative;flex:1;height:12px;border-radius:6px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line)}
+.tri-bar i {display:block;width:0;height:100%;border-radius:6px;background:var(--accent);transition:width .2s}
+.tri-bar b {position:absolute;top:-4px;left:0;width:3px;height:20px;margin-left:-3px;border-radius:2px;background:var(--text);transition:left .2s}
+.micro-live .tri-live p {min-height:3em;margin:6px 0 0;font-weight:600}
+@media (min-width:800px) {
+  .micro-live {display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:20px;max-width:1120px}
+  .micro-live .tri-reference {grid-template-columns:1fr;gap:14px;margin:0}
+  .micro-live .tri-reference li {flex-direction:row;gap:12px;text-align:left}
+  .micro-live .tri-reference .tri-picture {width:80px}
+  .micro-live .tri-live p {min-height:1.5em}
+  .tri-choices {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tri-help .tri-reference li {flex-direction:row;justify-content:center;gap:12px;text-align:left}
+}
+@media (min-width:900px) {
+  .overlay:has(.micro-live) {width:min(1040px,94vw);margin-left:calc(min(1040px,94vw) / -2)}
+  .micro-live .micro-viewport {height:min(52vh,600px)}
+}
+@media (prefers-reduced-motion:reduce) {.tri-bar :is(i,b) {transition:none}}
