@@ -89,14 +89,18 @@ function frameQuality(source, width, height, canvas) {
 /* There is no absolute "sharp", every camera is different. So the bar only compares with the last seconds:
    its marker shows the best value, and "take it now" needs a peak that was passed and found again. */
 function focusTracker() {
-  let seen = [], low = Infinity, high = 0;
+  let seen = [], low = Infinity, high = 0, held = 0;
   return (sharp, now) => {
     seen = seen.filter(entry => now - entry.now < FOCUS_MEMORY);
     seen.push({sharp, now});
     low = Math.min(low, sharp); high = Math.max(high, sharp);
     const best = seen.reduce((a, b) => b.sharp > a.sharp ? b : a), worst = Math.min(...seen.map(entry => entry.sharp));
     const scale = value => high > low * 1.2 ? Math.max(0.04, Math.log(value / low) / Math.log(high / low)) : 0.5;
-    const state = sharp < best.sharp * 0.75 ? 'passed' : best.sharp > worst * 1.5 && now - best.now > 700 ? 'found' : 'search';
+    // Camera noise keeps setting tiny new best values: they neither delay "take it now" nor take it back
+    const since = seen.find(entry => entry.sharp >= best.sharp * 0.96).now;
+    const steady = held && sharp > held * 0.85 && sharp < held * 1.15;
+    const state = steady ? 'found' : sharp < best.sharp * 0.75 ? 'passed' : best.sharp > worst * 1.5 && now - since > 700 ? 'found' : 'search';
+    held = state !== 'found' ? 0 : steady ? held : best.sharp;
     return {level: scale(sharp), best: scale(best.sharp), state};
   };
 }

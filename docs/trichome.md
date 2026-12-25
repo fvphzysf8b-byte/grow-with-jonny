@@ -6,7 +6,7 @@ Code: `trichomes.js`, `trichomes.css`, Zeichnungen in `assets/trichomes/`. Einge
 
 - **Vergleichsbilder:** klar, milchig, Bernstein. Eigene Zeichnungen, keine Fotos.
 - **Reife einschätzen:** fünf Bilder zur Auswahl. Gespeichert wird nur der Schlüssel in `microscopy.ripeness`. Die App erkennt die Farbe nicht selbst und leitet nichts daraus ab.
-- **Schärfebalken im Live-Bild:** mittlerer Betrag des Laplace-Filters in der Bildmitte, geteilt durch die Helligkeit. Einen festen Wert für „scharf“ gibt es nicht, weil jede Kamera anders rauscht. Der Balken vergleicht deshalb nur mit dem bisher gesehenen Bereich, die Marke zeigt den besten Wert der letzten 8 Sekunden. „Jetzt aufnehmen“ erscheint erst, wenn dieser beste Wert überschritten und wiedergefunden wurde.
+- **Schärfebalken im Live-Bild:** mittlerer Betrag des Laplace-Filters in der Bildmitte, geteilt durch die Helligkeit. Einen festen Wert für „scharf“ gibt es nicht, weil jede Kamera anders rauscht. Der Balken vergleicht deshalb nur mit dem bisher gesehenen Bereich, die Marke zeigt den besten Wert der letzten 8 Sekunden. „Jetzt aufnehmen“ erscheint erst, wenn dieser beste Wert überschritten und wiedergefunden wurde. Danach bleibt der Hinweis stehen, solange die Schärfe höchstens 15 % abweicht. Bildrauschen allein ändert ihn nicht.
 - **Lichthinweis:** zu dunkel unter 45 von 255 mittlerer Helligkeit, zu hell ab 8 % reinweißer Fläche. Beides sind eigene Annahmen, geprüft nur mit einem nachgebildeten Kamerabild.
 
 ## Quellen

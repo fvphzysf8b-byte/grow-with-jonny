@@ -50,7 +50,7 @@ async function prepareMicroPhoto(file) {
 
 /* Ein USB-Mikroskop meldet sich am Rechner wie eine Webcam. Die Aufnahmen landen als Dateien im offenen Formular. */
 const canUseLiveMicroscope = () => !!navigator.mediaDevices?.getUserMedia && !/iPhone|iPod|Android.*Mobile/.test(navigator.userAgent);
-const builtInCamera = label => /facetime|iphone|ipad|built-?in|integr|desk ?view|schreibtisch|virtual|obs /i.test(label);
+const builtInCamera = label => /facetime|macbook|\bimac\b|studio display|display.camera|iphone|ipad|built-?in|integr|desk ?view|schreibtisch|virtual|obs /i.test(label);
 function pickMicroscope(cameras) {
  const last = ls.get('gwj.microCamera');
  return cameras.find(c => c.label && c.label === last) || cameras.find(c => /mi[ck]ros[ck]|dino-?lite/i.test(c.label)) || cameras.find(c => c.label && !builtInCamera(c.label)) || null;

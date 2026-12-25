@@ -470,6 +470,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die zuletzt gewählte Kamera merkt sich nur das Gerät (`gwj.microCamera`, nach Name, weil Safari die Geräte-IDs wechselt). Sonst wird ein Mikroskop vor der eingebauten Kamera bevorzugt.
 - „Fertig“ und Escape schalten die Kamera immer ab.
 - Seit 1.0.97: Ein später eingestecktes Mikroskop löst die eingebaute Kamera ab, eine bewusst gewählte Kamera bleibt. Nach einem gezogenen Kabel nie auf die eingebaute Kamera ausweichen. Ungesicherte Live-Aufnahmen nur nach Rückfrage verwerfen.
+- Seit 1.0.101: Live-Bild und Großansicht zeigen in jedem Fenster das ganze Bild, nie einen Ausschnitt. Was der Nutzer sieht, ist das, was gespeichert wird.
 
 ## Tutorials (25.12.2026)
 - Nutzerwunsch: Die Tutorial-Folgen in die App integrieren, die Videos liegen in seiner Jottacloud. Seite unter Mehr → Tutorials (`tutorials.js`).
