@@ -18,11 +18,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Der Athena-Pro-Plan (40 L, Coco) stammt aus dem PDF des Nutzers; EC dort in mS/cm → in der App ×1000.
 - „Späte Blüte“ gilt ab Blütewoche 7. Frühe Vegetation = Woche 1–2, normale ab Woche 3 (Annahme, im Plan nicht festgelegt).
 - Die bisherigen Nährstoff-Mixe (z. B. „Peters Bloom“) bleiben **parallel** bestehen.
-- Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser). Neue Dünge-Einträge sind vorbelegt mit **Ausgangs-EC 500** und **pH 5,8** (`DEF_ECIN`, `DEF_PH`), auch bei Erinnerungen/Sofortmaßnahmen.
+- Beim Düngen gibt es das Feld **Ausgangs-EC** (Leitungswasser). Neue Dünge-Einträge sind vorbelegt mit dem eingestellten **Ausgangs-EC (Standard 500)** und **pH 5,8** (`DEF_ECIN`, `DEF_PH`), auch bei Erinnerungen/Sofortmaßnahmen.
 - Reiter im Zelt bleiben farbig gefüllt (Nutzer wollte sie **nicht** neutral).
 - Pläne werden Zelten **nur vom Nutzer selbst** zugeordnet – nie automatisch oder per Datenbank zuordnen.
 - Ist ein Plan zugeordnet, wechselt die Stufe **automatisch** nach Phase/Blütewoche (so gewollt, bleibt Standard). Auf Wunsch des Nutzers (23.12.2026) lässt sich die Stufe am Zelt und in „Plan wählen“ selbst wählen und jederzeit ändern (`env.stageChoice`). Die Auswahl gilt für diesen Plan und diese Pflanzen bis zur nächsten Phase, danach wieder nach Datum. Phasendaten der Pflanzen ändert sie nicht.
 - Im Dünge-Eintrag folgen unveränderte Mengen der gewählten Stufe. Von Hand geänderte und bereits gespeicherte Mengen bleiben stehen, bis „Mengen laut Plan übernehmen“ gedrückt wird.
+- Nutzerwunsch (25.12.2026): „Ausgangs Ec einstellen können in die düngerberechnung einfließen lassen“. Die Mengen im Plan gelten für seinen `plan.baseEc`. Weicht das Leitungswasser ab, bleibt der Ziel-EC und die Gramm gleichen den Unterschied aus (`waterStage`, Rechenweg in `docs/mischanleitung.md`). Feste Zusätze (ml/L) und die Spülmischung ändern sich nicht. Ohne `baseEc` im Plan wird nicht umgerechnet.
+- Der Ausgangs-EC ist **ein** Wert für alle Zelte (Datensatz `tap-water`, `type:'tapWater'`), einstellbar am Zelt und in der Mischanleitung. Ohne eigene Angabe gilt der Wert des Plans, sonst 500. Im Dünge-Eintrag steht das Feld über den Planmengen und gilt nur für diesen Eintrag. Eigene und gespeicherte Mengen bleiben stehen.
+- Die Planseite zeigt immer die unveränderten Planmengen. Ab 25 % Abweichung weist die App darauf hin, dass das Nährstoffverhältnis nicht mehr genau passt.
 - Mengen werden für den Tank und in einer umrechenbaren zweiten Spalte (Standard 10 L) angezeigt.
 - **Zusatzpläne** (`type:'addon'`, `env.addonIds`): eigenständig, mit Grundplan kombinierbar; Rhythmus (z. B. 1× pro Woche), Produkte entweder–oder, Dosis ml/L, Fälligkeit aus letzter Gabe. Enzyme (CANNAZYM **oder** HESI PowerZyme, 1× pro Woche) gehören hierhin, **nicht** in den Athena-Plan.
 - Feste Zusätze im Grundplan (`plan.additives`) nur für Produkte, die bei **jeder** Gabe dazukommen; vom Stärke-Regler nicht skaliert.

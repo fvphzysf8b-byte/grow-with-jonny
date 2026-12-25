@@ -304,7 +304,7 @@ function aiTentText(env, logs, memo, since = '') {
     ...aiClimateText(env, logs, memo),
     ...aiFeedText(env, logs),
     aiRhythmText(env),
-    current && `Düngeplan: ${current.plan.name}${current.stage ? ' · heute ' + aiStageText(current.plan, current.stage) : ''}${planPct(env) === 100 ? '' : ` · Stärke ${planPct(env)} %, schon eingerechnet`}${current.chosen ? ' · Stufe vom Nutzer gewählt' : ''}`,
+    current && `Düngeplan: ${current.plan.name}${current.stage ? ' · heute ' + aiStageText(current.plan, current.stage) : ''}${planPct(env) === 100 ? '' : ` · Stärke ${planPct(env)} %, schon eingerechnet`}${current.stage?.water ? ` · Mengen auf Leitungswasser mit EC ${ecText(current.stage.water.ec)} umgerechnet (Plan: ${fmtN(current.stage.water.base, 0)}), Ziel-EC gleich` : ''}${current.chosen ? ' · Stufe vom Nutzer gewählt' : ''}`,
     aiPaceText(env),
     ...addonsOf(env).map(addon => { const {last, active} = addonStatus(env, addon); return `Zusatz: ${addon.name} · ${intText(addon.interval || 7)} · ${last ? 'zuletzt ' + aiDate(last.date) : 'noch nie erfasst'}${active ? '' : ' · derzeit nicht aktiv'}`; }),
     aiDrainText(env),
