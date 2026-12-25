@@ -608,24 +608,22 @@ function pdfFile(pages, name) {
 async function aiPhotoCopy(id) {
   const blob = await getPhoto(id);
   if (!blob) throw new Error('Foto fehlt');
-  const url = URL.createObjectURL(blob), canvas = document.createElement('canvas');
+  const url = URL.createObjectURL(blob);
   try {
     const picture = new Image();
     picture.src = url;
     await picture.decode();
     const scale = Math.min(1, AI_PHOTO_EDGE / Math.max(picture.naturalWidth, picture.naturalHeight));
-    canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
-    const context = canvas.getContext('2d'), {width, height} = canvas;
+    const context = photoCanvas(picture.naturalWidth * scale, picture.naturalHeight * scale), {canvas} = context, {width, height} = canvas;
     context.fillStyle = '#fff';
     context.fillRect(0, 0, width, height);
     context.drawImage(picture, 0, 0, width, height);
     const copy = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
+    canvas.width = 0;
     if (!copy) throw new Error('Foto nicht lesbar');
     return {blob: copy, width, height};
   } finally {
     URL.revokeObjectURL(url);
-    canvas.width = 0;
   }
 }
 

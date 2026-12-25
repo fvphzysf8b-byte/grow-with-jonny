@@ -33,10 +33,7 @@ async function prepareMicroPhoto(file) {
   image.src = url;
   await image.decode();
   const ratio = Math.min(1, 640 / Math.max(image.naturalWidth, image.naturalHeight));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-  const context = canvas.getContext('2d');
+  const context = photoCanvas(image.naturalWidth * ratio, image.naturalHeight * ratio), {canvas} = context;
   context.fillStyle = '#fff';
   context.fillRect(0,0,canvas.width,canvas.height);
   context.drawImage(image,0,0,canvas.width,canvas.height);
@@ -78,12 +75,9 @@ function paintLiveShots(list) {
 /* 1280 × 720 runs smoothly. Many USB microscopes only scale their larger pictures up. */
 const LIVE_SIZES = {smooth:{width:{ideal:1280},height:{ideal:720}},max:{width:{ideal:2560},height:{ideal:1920}}};
 const liveSize = () => ls.get('gwj.microSize') === 'max' ? 'max' : 'smooth';
-/* Firefox on the Mac can leave a camera picture black on a canvas in graphics memory, although the video itself runs.
-   So shots use a canvas in main memory, like the focus meter. Returns null instead of a black picture. */
+/* Returns null instead of a black picture. */
 async function captureFrame(video) {
- const canvas = document.createElement('canvas'), {videoWidth:width,videoHeight:height} = video;
- canvas.width = width;canvas.height = height;
- const context = canvas.getContext('2d',{willReadFrequently:true});
+ const {videoWidth:width,videoHeight:height} = video, context = photoCanvas(width,height), {canvas} = context;
  const drawn = source => {
   context.drawImage(source,0,0,width,height);
   const {data} = context.getImageData(0,0,width,height);
