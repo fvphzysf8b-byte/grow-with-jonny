@@ -48,16 +48,112 @@ async function prepareMicroPhoto(file) {
  } finally { URL.revokeObjectURL(url); }
 }
 
-function editMicroscopy(pid, group) {
+/* Ein USB-Mikroskop meldet sich am Rechner wie eine Webcam. Die Aufnahmen landen als Dateien im offenen Formular. */
+const canUseLiveMicroscope = () => !!navigator.mediaDevices?.getUserMedia && !/iPhone|iPod|Android.*Mobile/.test(navigator.userAgent);
+const builtInCamera = label => /facetime|iphone|ipad|built-?in|integr|desk ?view|schreibtisch|virtual|obs /i.test(label);
+function pickMicroscope(cameras) {
+ const last = ls.get('gwj.microCamera');
+ return cameras.find(c => c.label && c.label === last) || cameras.find(c => /mi[ck]ros[ck]|dino-?lite/i.test(c.label)) || cameras.find(c => c.label && !builtInCamera(c.label)) || null;
+}
+const LIVE_ERRORS = {
+ NotAllowedError:'Der Kamerazugriff ist gesperrt. Erlaube ihn in den Browser-Einstellungen für diese Website. Am Mac zusätzlich unter Systemeinstellungen → Datenschutz & Sicherheit → Kamera.',
+ NotFoundError:'Keine Kamera gefunden. Mikroskop per USB anschließen und einschalten.',
+ NotReadableError:'Die Kamera wird gerade von einem anderen Programm benutzt. Schließe es und versuche es erneut.'
+};
+function paintLiveShots(list) {
+ for(const box of $$('[data-live-shots]')) {
+  box.replaceChildren(...list.files.map((file,i) => {
+   const shot = document.createElement('div'), url = URL.createObjectURL(file), name = 'Live-Aufnahme '+(i+1);
+   shot.className = 'ph';
+   shot.innerHTML = '<img alt="'+name+'"><button type="button" class="x" aria-label="'+name+' entfernen">✕</button>';
+   const image = $('img',shot);
+   image.onload = () => URL.revokeObjectURL(url);
+   image.src = url;
+   $('button',shot).onclick = () => {list.files.splice(list.files.indexOf(file),1);paintLiveShots(list)};
+   return shot;
+  }));
+ }
+ for(const button of $$('[data-live-shot]'))button.disabled = !button.dataset.ready || list.files.length >= list.max;
+}
+function openLiveMicroscope(list) {
+ const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>Live-Mikroskop</b></div><div class="sbody"><div class="micro-live"><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div><p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label></div></div>');
+ const video=$('video',o),state=$('[data-live-state]',o),select=$('[data-live-camera]',o),shoot=$('[data-live-shot]',o),retry=$('[data-live-retry]',o);
+ let stream=null,connecting=false,run=0,count=0;
+ const end = media => media?.getTracks().forEach(track => track.stop());
+ const stop = () => {run++;end(stream);stream=null;video.srcObject=null;delete shoot.dataset.ready;shoot.disabled=true};
+ const fail = text => {stop();connecting=false;state.textContent=text;retry.hidden=false};
+ const cameras = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+ const showCameras = (found,active) => {
+  select.replaceChildren(...found.map((c,i) => new Option(c.label||'Kamera '+(i+1),c.deviceId,false,c.deviceId===active)));
+  $('[data-live-cameras]',o).hidden = found.length < 2;
+ };
+ const start = async id => {
+  // Safari erlaubt nur eine laufende Aufnahme: erst beenden, dann neu verbinden
+  stop();const mine=run;connecting=true;retry.hidden=true;state.textContent='Verbinde … Der Browser fragt eventuell nach der Kamera.';
+  try {
+   const media = await navigator.mediaDevices.getUserMedia({audio:false,video:{...(id?{deviceId:{exact:id}}:{}),width:{ideal:2560},height:{ideal:1920}}});
+   if(mine !== run)return end(media);
+   stream = media;
+   const track = media.getVideoTracks()[0], active = track.getSettings().deviceId, found = await cameras();
+   if(mine !== run)return;
+   // Die Namen der Kameras gibt es erst nach der Freigabe, deshalb hier zum Mikroskop wechseln
+   const best = !id && pickMicroscope(found);
+   if(best && best.deviceId !== active)return start(best.deviceId);
+   showCameras(found,active);
+   track.onended = () => {if(stream === media)fail('Die Verbindung zur Kamera ist abgebrochen. Kabel prüfen und erneut verbinden.')};
+   video.srcObject = media;
+   await video.play();
+   if(mine !== run)return;
+   connecting = false;
+   state.textContent = builtInCamera(track.label)
+    ? 'Gerade läuft „'+track.label+'“. '+(found.length>1?'Wähle unter „Kamera“ dein Mikroskop.':'Dein Mikroskop wurde nicht gefunden. Per USB anschließen und einschalten.')
+    : (track.label||'Kamera')+' · '+video.videoWidth+' × '+video.videoHeight+' Pixel';
+   shoot.dataset.ready = '1';paintLiveShots(list);
+   if(!shoot.disabled)shoot.focus({preventScroll:true});
+  } catch(error) {
+   if(mine === run)fail(LIVE_ERRORS[error.name] || 'Das Live-Bild konnte nicht gestartet werden.');
+  }
+ };
+ const changed = async () => {
+  // Während der Freigabe-Frage kann sich die Liste schon ändern: dann nicht noch einmal fragen
+  if(connecting)return;
+  if(!stream)return start();
+  const mine = run, found = await cameras();
+  if(mine === run)showCameras(found,stream.getVideoTracks()[0].getSettings().deviceId);
+ };
+ shoot.onclick = async () => {
+  if(!video.videoWidth)return;
+  shoot.disabled = true;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0);
+  const blob = await new Promise(done => canvas.toBlob(done,'image/jpeg',.95));
+  if(!blob)toast('Aufnahme hat nicht geklappt, bitte noch einmal');
+  else if(list.files.length < list.max) {
+   list.files.push(new File([blob],'mikroskop-'+nowLocal().replace('T','-').replace(':','')+'-'+(++count)+'.jpg',{type:'image/jpeg'}));
+   state.textContent = list.files.length+(list.files.length===1?' Aufnahme':' Aufnahmen')+' bereit. '+(list.files.length>=list.max?'Mehr gehen auf einmal nicht. ':'')+'Gespeichert wird erst im Formular mit „Sichern“.';
+  }
+  paintLiveShots(list);
+  if(!shoot.disabled)shoot.focus({preventScroll:true});
+ };
+ select.onchange = () => {ls.set('gwj.microCamera',select.selectedOptions[0].textContent);start(select.value)};
+ retry.onclick = () => start();
+ navigator.mediaDevices.addEventListener('devicechange',changed);
+ $('[data-x]',o).onclick = () => {navigator.mediaDevices.removeEventListener('devicechange',changed);stop();closeOverlay(o)};
+ paintLiveShots(list);start();
+}
+
+function editMicroscopy(pid, group, live = false) {
  const members=()=>plantsIn(group.envId).filter(p=>microStrainKey(p)===group.key).map(p=>p.id).sort();
  const plantIds=group?members():[];
  if(group?!plantIds.length:get(pid)?.type!=='plant')return;
+ const shots={files:[],max:group?2:20};
  const o = formSheet(group?'Sorte aufnehmen · '+esc(group.name):'Mikroskopie dokumentieren',[
   {n:'captured',l:'Aufnahmezeit · bei Import ggf. korrigieren',t:'datetime-local',d:nowLocal()},
   {n:'magnification',l:'Vergrößerung · optional',ph:'z. B. 60×'},
   {n:'note',l:'Mikroskopische Beobachtung · optional',t:'textarea'}
  ],null,async v => {
-  const files = [...$('[name=files]',o).files,...$('[name=camera]',o).files];
+  const files = [...shots.files,...$('[name=files]',o).files,...$('[name=camera]',o).files];
   if(!files.length || !v.captured){toast('Bitte Bilder und Aufnahmezeit angeben');return false}
   if(group&&files.length>2){toast('Bitte je Sorte eine oder zwei Aufnahmen wählen');return false}
   const entries = [], blobs = [];let converted = 0;
@@ -72,8 +168,12 @@ function editMicroscopy(pid, group) {
   await putFormItems(entries,blobs);
   render();toast(converted?'Mikroskopie gespeichert · '+converted+' Datei'+(converted===1?'':'en')+' als JPEG gespeichert (Format oder Größe passt sonst nicht in die Cloud)':'Mikroskopie gespeichert');
  });
- $('form',o).insertAdjacentHTML('afterbegin','<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>');
+ $('form',o).insertAdjacentHTML('afterbegin',(canUseLiveMicroscope()?'<div class="micro-live-entry"><button type="button" class="btn" data-live>'+picsartIcon('microscope')+' Live vom USB-Mikroskop</button><div class="photos" data-live-shots></div></div>':'')+'<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>');
+ const open=$('[data-live]',o);
+ if(open)open.onclick=()=>openLiveMicroscope(shots);
+ if(live)openLiveMicroscope(shots);
 }
+const liveMicroButton = (pid,group) => canUseLiveMicroscope()?'<button class="btn" data-live-open onclick="'+invCall('editMicroscopy',pid,group,true)+'">'+picsartIcon('microscope')+' Live-Mikroskop</button>':'';
 
 function microscopyCards(entries){
  if(!entries.length)return '<p class="muted small">Noch keine Mikroskopaufnahmen.</p>';
@@ -123,7 +223,7 @@ async function deleteMicroscopy(id){
 }
 function microscopyGrid(p) {
  const entries=microscopyOf(p.id);
- return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button><button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+'</section>';
+ return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(p.id,null)+'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+'</section>';
 }
 function tentMicroscopy(e,plants){
  const groups=new Map();
@@ -138,7 +238,7 @@ function tentMicroscopy(e,plants){
  (unknown?'<p class="muted small">Pflanzen ohne Sortenangabe erscheinen hier, sobald eine Sorte eingetragen ist.</p>':'')+
  ([...groups.values()].map(group=>{
   const entries=strainMicroscopy(e.id,group.key);
-  return '<section class="card micro-section"><h3 data-user-text>'+esc(group.name)+'</h3><p class="muted small">'+group.count+(group.count===1?' aktive Pflanze':' aktive Pflanzen')+'</p><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',null,group)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+(entries.length>=2?'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button>':'')+'</div>'+microscopyCards(entries)+'</section>';
+  return '<section class="card micro-section"><h3 data-user-text>'+esc(group.name)+'</h3><p class="muted small">'+group.count+(group.count===1?' aktive Pflanze':' aktive Pflanzen')+'</p><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',null,group)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(null,group)+(entries.length>=2?'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button>':'')+'</div>'+microscopyCards(entries)+'</section>';
  }).join('')||'<p class="muted small">Keine aktiven Pflanzen mit Sortenangabe.</p>');
 }
 function compareMicroscopy(button){

@@ -4647,6 +4647,81 @@ test('Anzeige 1.0.92: photo captions stay readable on black, microscope cards ke
  }
 }));
 
+test('Live-Mikroskop 1.0.93: USB camera is preferred, shots reach the form and the camera always switches off',()=>isolated(async page=>{
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));
+ assert.equal(await page.locator('[data-live-open]').count(),0,'Ohne Kamerazugriff im Browser kein Knopf');
+ await page.evaluate(()=>{
+  const devices=[['mac','FaceTime HD-Kamera'],['usb','USB Microscope']].map(([deviceId,label])=>({kind:'videoinput',deviceId,label}));
+  const media=Object.assign(new EventTarget(),{tracks:[],error:null,devices,
+   enumerateDevices:async()=>media.devices,
+   getUserMedia:async({video})=>{
+    if(media.error)throw new DOMException('',media.error);
+    const device=media.devices.find(d=>d.deviceId===video.deviceId?.exact)||media.devices[0];
+    const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1200;
+    const context=canvas.getContext('2d');const timer=setInterval(()=>{context.fillStyle=device.deviceId==='usb'?'#2a7':'#a27';context.fillRect(0,0,1600,1200)},30);
+    const stream=canvas.captureStream(20),track=stream.getVideoTracks()[0];
+    Object.defineProperty(track,'label',{value:device.label});track.getSettings=()=>({deviceId:device.deviceId});
+    media.tracks.push({track,timer});return stream;
+   }});
+  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:media});window.media=media;render();
+ });
+ const live=()=>page.evaluate(()=>media.tracks.filter(t=>t.track.readyState==='live').map(t=>t.track.label));
+ const ready=()=>page.locator('[data-live-shot]:enabled').waitFor();
+ const shoot=async n=>{await page.locator('[data-live-shot]').click();await page.locator('.micro-live .ph').nth(n-1).waitFor()};
+ await page.locator('[data-live-open]').click();await ready();
+ assert.deepEqual(await live(),['USB Microscope'],'Mikroskop vor eingebauter Kamera, nur ein Stream');
+ assert.match(await page.locator('[data-live-state]').textContent(),/USB Microscope · 1600 × 1200/);
+ assert.equal(await page.locator('[data-live-retry]').isVisible(),false);
+ await shoot(1);await shoot(2);
+ // Another camera is remembered by its name
+ await page.locator('[data-live-camera]').selectOption('mac');await ready();
+ assert.deepEqual(await live(),['FaceTime HD-Kamera']);assert.match(await page.locator('[data-live-state]').textContent(),/Wähle unter „Kamera“ dein Mikroskop/);
+ await page.locator('[data-live-camera]').selectOption('usb');await ready();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('gwj.microCamera')),'USB Microscope');
+ // A pulled cable is explained, plugging in again reconnects by itself
+ await page.evaluate(()=>{const {track}=media.tracks.at(-1);media.unplugged=media.devices;media.devices=[];media.error='NotFoundError';track.stop();track.onended()});
+ assert.match(await page.locator('[data-live-state]').textContent(),/Kabel prüfen/);assert.equal(await page.locator('[data-live-shot]').isDisabled(),true);
+ await page.locator('[data-live-retry]').click();await page.waitForFunction(()=>/Keine Kamera gefunden/.test(document.querySelector('[data-live-state]').textContent));
+ await page.evaluate(()=>{media.devices=media.unplugged;media.error=null;media.dispatchEvent(new Event('devicechange'))});await ready();
+ await page.keyboard.press('Escape');
+ assert.deepEqual(await live(),[],'Escape schaltet die Kamera ab');
+ assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.locator('.overlay .ph').count(),2);
+ await page.locator('.overlay .ph .x').first().click();
+ assert.equal(await page.locator('.overlay .ph').count(),1);
+ await page.locator('[name=magnification]').fill('60×');await saveSheet(page);
+ const saved=await page.evaluate(async()=>{const list=microscopyOf('plant'),bitmap=await createImageBitmap(await getPhoto(list[0].original));return[list.length,list[0].magnification,bitmap.width,bitmap.height]});
+ assert.deepEqual(saved,[1,'60×',1600,1200]);
+ // Refused access and closing while the browser still asks
+ await page.evaluate(()=>{media.error='NotAllowedError'});await page.locator('[data-live-open]').click();
+ await page.waitForFunction(()=>/Kamerazugriff ist gesperrt/.test(document.querySelector('[data-live-state]').textContent));
+ await page.locator('.overlay [data-x]').last().click();
+ await page.evaluate(()=>{media.error=null;const ask=media.getUserMedia;media.getUserMedia=async options=>{await new Promise(done=>{media.allow=done});return ask(options)}});
+ await page.locator('[data-live]').click();await page.waitForFunction(()=>media.allow);
+ await page.evaluate(()=>{media.first=media.allow;media.dispatchEvent(new Event('devicechange'))});assert.equal(await page.evaluate(()=>media.first===media.allow),true,'Keine zweite Kamera-Abfrage');
+ await page.locator('.overlay [data-x]').last().click();await page.evaluate(()=>media.allow());
+ await page.waitForFunction(()=>media.tracks.every(t=>t.track.readyState==='ended'));
+ await page.evaluate(()=>media.tracks.forEach(t=>clearInterval(t.timer)));
+}));
+
+test('Live-Mikroskop 1.0.93: a strain takes two shots at most and the view fits every width',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  const stream=()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');setInterval(()=>x.fillRect(0,0,640,480),30);return c.captureStream(20)};
+  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:Object.assign(new EventTarget(),{enumerateDevices:async()=>[],getUserMedia:async()=>stream()})});
+  await put({...get('plant'),strain:'Jalapeño'});go({v:'env',id:'a',tab:'micro'});
+ });
+ await page.locator('[data-live-open]').first().click();
+ for(const n of [1,2]){await page.locator('[data-live-shot]:enabled').click();await page.locator('.micro-live .ph').nth(n-1).waitFor()}
+ assert.equal(await page.locator('[data-live-shot]').isDisabled(),true);
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);
+  assert.ok(await page.locator('.sbody').last().evaluate(n=>n.scrollWidth<=n.clientWidth),`${theme} ${width}`);
+  assert.equal(await page.locator('.micro-live .ph .x').first().evaluate(n=>getComputedStyle(n).color),'rgb(255, 255, 255)');
+ }
+ await page.locator('.micro-live .ph .x').first().click();assert.equal(await page.locator('[data-live-shot]').isEnabled(),true);
+ await page.locator('.overlay [data-x]').last().click();await saveSheet(page);
+ assert.equal(await page.evaluate(()=>all('microscopy').filter(m=>m.strain==='Jalapeño'&&m.envId==='a').length),1);
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
