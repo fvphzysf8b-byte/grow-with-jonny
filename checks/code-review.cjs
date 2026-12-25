@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js','ai-share.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js','tutorials.js','ai-share.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -3352,7 +3352,7 @@ test('Icons 1.0.57: every list, reminder and diary line carries one matching bun
   await page.evaluate(v=>go({v}),route);
   assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
  }
- for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'compat'},'inspect'],[{v:'knowledge'},'note'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'compat'},'inspect'],[{v:'knowledge'},'note'],[{v:'tutorials'},'photo'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
   await page.evaluate(r=>go(r),route);
   assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
  }
@@ -4722,7 +4722,7 @@ test('Live-Mikroskop 1.0.93: a strain takes two shots at most and the view fits 
  assert.equal(await page.evaluate(()=>all('microscopy').filter(m=>m.strain==='Jalapeño'&&m.envId==='a').length),1);
 }));
 
-test('Live-Mikroskop 1.0.94: a microscope plugged in later takes over, unsaved shots are not lost silently',()=>isolated(async page=>{
+test('Live-Mikroskop 1.0.95: a microscope plugged in later takes over, unsaved shots are not lost silently',()=>isolated(async page=>{
  await page.evaluate(()=>{
   const camera={mac:'FaceTime HD-Kamera',usb:'USB Microscope'},list=(...ids)=>ids.map(id=>({kind:'videoinput',deviceId:id,label:camera[id]}));
   const media=Object.assign(new EventTarget(),{tracks:[],devices:list('mac'),
@@ -4760,6 +4760,36 @@ test('Live-Mikroskop 1.0.94: a microscope plugged in later takes over, unsaved s
  // Without shots the form closes at once
  await page.evaluate(()=>editMicroscopy('plant'));await page.keyboard.press('Escape');
  assert.equal(await page.locator('.overlay,.dlgbg').count(),0);
+}));
+
+test('Tutorials 1.0.94: one private Jotta folder link opens every episode',()=>isolated(async page=>{
+ const share='0123456789abcdef0123456789abcdef012';
+ await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
+ assert.equal(await page.locator('h1').innerText(),'Tutorials');
+ assert.equal(await page.locator('[data-tutorial]').count(),6);assert.equal(await page.locator('a[data-tutorial]').count(),0,'Ohne Ordner keine toten Links');
+ // Foreign and lookalike addresses are refused
+ await page.locator('[data-tutorial-link]').click();
+ for(const bad of ['https://example.com/s/'+share,'https://jottacloud.com.example.com/s/'+share,'javascript:alert(1)','https://app.jottacloud.com/s/kurz']){
+  await page.locator('[name=folder]').fill(bad);await page.locator('.overlay [data-s]').click();
+  await page.waitForFunction(()=>/kein Freigabelink/.test(document.body.innerText));assert.equal(await page.evaluate(()=>!!get('tutorials')),false,bad);
+ }
+ // A pasted message or the address of a single film works as well
+ await page.locator('[name=folder]').fill('Schau mal: https://www.jottacloud.com/s/'+share+'/thumbs/film.mp4');await saveSheet(page);
+ assert.equal(await page.evaluate(()=>get('tutorials').folder),'https://app.jottacloud.com/s/'+share);
+ const links=await page.locator('a[data-tutorial]').evaluateAll(list=>list.map(a=>[a.href,a.target,a.rel]));
+ assert.equal(links.length,6);assert.equal(new Set(links.map(l=>l[0])).size,6);
+ for(const [href,target,rel] of links){assert.ok(href.startsWith('https://app.jottacloud.com/s/'+share+'/thumbs/')&&href.endsWith('.mp4'),href);assert.equal(target,'_blank');assert.match(rel,/noopener noreferrer/)}
+ assert.equal(await page.locator('[data-tutorial-folder]').getAttribute('href'),'https://app.jottacloud.com/s/'+share);
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);document.querySelector('.wrap details').open=true},theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);
+ }
+ // The record survives a reload, clearing removes the link
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('a[data-tutorial]').count(),6);
+ await page.locator('[data-tutorial-link]').click();await page.locator('[name=folder]').fill('');await saveSheet(page);
+ assert.equal(await page.locator('a[data-tutorial]').count(),0);
+ // The private link must never be part of the published files
+ for(const name of ['index.html','sw.js','tutorials.js','CLAUDE.md'])assert.doesNotMatch(fs.readFileSync(path.join(root,name),'utf8'),/jottacloud\.com\/s\/[0-9a-f]{16}/,name);
 }));
 
 (async () => {
