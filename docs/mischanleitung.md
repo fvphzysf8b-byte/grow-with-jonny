@@ -26,6 +26,22 @@ Beispiel „Normale Vegetation“, Ziel-EC im Mittel 1375: Mit Wasser von 600 st
 - Werte unter 3 gelten als Eingabe in mS/cm und werden nicht verrechnet.
 - Spülmischung: Die Gramm bleiben, nur der erwartete EC folgt dem Wasser.
 
+## pH-Minus
+
+Stand 25.12.2026. Die App rechnet die zuletzt gemessene Menge auf die Liter um und nennt davon erst 80 %. Aus dem Ausgangs-pH rechnet sie nicht. Der Grund, gerechnet mit dem Karbonat-Gleichgewicht (pKs 6,35) für 8 °dH Karbonathärte (2,9 mmol/L):
+
+| Ausgangs-pH | Säure bis pH 6,0 | Säure bis pH 5,8 |
+| --- | --- | --- |
+| 7,0 | 1,78 mmol/L | 2,09 mmol/L |
+| 7,5 | 1,91 mmol/L | 2,18 mmol/L |
+| 8,0 | 1,95 mmol/L | 2,21 mmol/L |
+
+- Zwischen Ausgangs-pH 7,0 und 8,0 ändert sich der Bedarf nur um etwa 10 %. Die Karbonathärte wirkt dagegen direkt: doppelte Härte, doppelte Säure.
+- Die letzten 0,2 von pH 6,0 auf 5,8 kosten noch einmal rund 14 %.
+- Mit Phosphorsäure entspricht das für 40 L bis pH 6,0 rechnerisch etwa 20 ml bei 30 %, 8 bis 9 ml bei 59 % und 5 ml bei 81 %. Nur zum Prüfen gemessener Werte, die App zeigt das nicht an. Dünger verändert den pH zusätzlich.
+- 80 % zuerst, die Hälfte bei verändertem Wasser und die Grenzen dafür (EC ab 100 µS/cm, pH ab 0,5) sind eigene, vorsichtige Annahmen.
+- Der Wert gilt nur für dasselbe Produkt, weil die Konzentration je nach Flasche stark abweicht.
+
 ## Grenzen für den Drain-EC
 
 Unterschied zwischen Drain-EC und EC der letzten normalen Gabe, dieselben Werte wie in den Regeln beider Pläne:
