@@ -4802,7 +4802,7 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
    jotta.calls.push({name,value,frame:body[4]===body.length-5&&body[5]===10&&body[6]===body.length-7,auth:options.headers.authorization||''});
    if(jotta.wait)await jotta.wait;
    if(jotta.mode==='down')throw new TypeError('Failed to fetch');
-   if(name==='LookupShare')return reply(jotta.mode==='share'?'':'xxeyJhbGci.eyJpc3Mi.c2ln\u0010');
+   if(name==='LookupShare')return jotta.mode==='gone'?reply('','5'):reply(jotta.mode==='share'?'':'xxeyJhbGci.eyJpc3Mi.c2ln\u0010');
    if(jotta.mode==='missing')return reply('','5');
    if(jotta.mode==='pending')return reply('','13');
    return reply(jotta.mode==='foreign'?'https://example.com/variantPlaylist/a.m3u8':'https://video-v2.jottacloud.com/variantPlaylist/'+value.slice(1)+'.m3u8\u0010');
@@ -4824,7 +4824,7 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
  }
  const calls=await page.evaluate(()=>jotta.calls.slice(0,2));
  assert.deepEqual(calls,[{name:'LookupShare',value:share,frame:true,auth:''},{name:'GetPlaylistLink',value:'/'+films[0][0],frame:true,auth:'Bearer eyJhbGci.eyJpc3Mi.c2ln'}]);
- for(const [mode,text] of [['missing','noch nicht in deinem Jotta-Ordner'],['pending','ob der Upload fertig ist'],['share','gilt nicht mehr'],['down','nicht abspielen'],['foreign','nicht abspielen']]){
+ for(const [mode,text] of [['missing','noch nicht in deinem Jotta-Ordner'],['pending','ob der Upload fertig ist'],['share','gilt nicht mehr'],['gone','gilt nicht mehr'],['down','nicht abspielen'],['foreign','nicht abspielen']]){
   await page.evaluate(mode=>{jotta.mode=mode;jotta.played=''},mode);await tap(0);await state(text);
   assert.equal(await page.evaluate(()=>jotta.played),'',mode);assert.equal(await page.locator('.tutorial-player video').isVisible(),false);assert.equal(await page.locator('[data-tutorial-page]').isVisible(),true);
   await page.evaluate(()=>{jotta.mode='ok'});await page.locator('[data-tutorial-retry]').click();await state('1:30');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
