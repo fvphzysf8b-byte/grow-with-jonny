@@ -500,6 +500,7 @@ function mixingArticle() {
     '<b>Nach zwei bis drei Gaben erhöhen</b>, wenn die Blätter gesund sind und der Drain-EC passt.',
     '<b>Die Stufe an die Pflanzen anpassen.</b> Sind sie langsamer oder schneller als der Kalender, am Zelt unter „Stufe“ eine andere wählen. Mit der nächsten Phase läuft sie wieder nach Datum.',
   ])}</div>
+    <div class="h2">Weiterlesen</div><div>${knowledgeRows(['messgeraete'])}</div>
 
     <details class="card know-sources"><summary><span class="grow1">Quellen</span></summary>${knowledgeList([
     `Säure vor den Nährsalzen: ${knowledgeLink('https://multisite-assets.icl-growingsolutions.com/wp-content/uploads/sites/26/2024/05/06063602/Mischen-Nahrsalze-Part-2_neu.pdf', 'ICL, Hersteller von Peters')}`,
