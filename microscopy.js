@@ -249,7 +249,7 @@ async function deleteMicroscopy(id){
  if(get(id)?.type!=='microscopy')return;
  del(id);(m.photos||[]).forEach(releasePhoto);render();toast('Aufnahme gelöscht');
 }
-const trichomeRow = () => '<div class="tri-more">'+knowledgeRows(['trichome'])+'</div>';
+const trichomeRow = () => '<div class="tri-more know-more">'+knowledgeRows(['trichome'])+'</div>';
 function microscopyGrid(p) {
  const entries=microscopyOf(p.id);
  return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(p.id,null)+'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+trichomeRow()+'</section>';

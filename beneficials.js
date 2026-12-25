@@ -957,6 +957,7 @@ function vBeneficials() {
   return head('Nützlinge & Vorbeugen') + `<div class="wrap pest-page">
     <div class="h2">Schädling bestimmen</div>
     <div class="card">${leafScopeButton('onclick="scopeLeaves()"')}${identifyHTML(true)}</div>
+    <div class="know-more">${knowledgeRows(['blatt-mikroskop'])}</div>
     <div class="h2">Schädlinge und passende Nützlinge</div>
     ${Object.entries(PEST_INFO).filter(([key]) => key !== 'mildew').map(([key, pest]) => pestGuideHTML(key, pest)).join('')}
     <button class="card pest-summary" onclick="go({v:'mildew'})">${pestPicture('mildew', 48)}<span class="grow1">Mehltau</span><span class="muted small">eigene Seite ›</span></button>

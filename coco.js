@@ -17,8 +17,8 @@ const cocoNote = text => `<p class="muted small">${text}</p>`;
 const cocoFacts = pairs => `<dl>${pairs.map(([term, text]) => `<dt>${term}</dt><dd>${text}</dd>`).join('')}</dl>`;
 /* Tables with words instead of numbers: cells wrap and start on the left. */
 const cocoTable = (head, rows) => `<div class="know-words">${knowledgeTable(head, rows)}</div>`;
-/* „2,5 kg“, „11-L-Topf“ and „Drain-EC“ stay on one line. */
-const keepTogether = html => html.replace(/(\d) (kg|g|L|mg\/L|%|°C|€)(?!\p{L})/gu, '$1\u00a0$2').replace(/[\d–]+-L-\p{L}+|Drain-(?:EC|pH)/gu, '<span class="nowrap">$&</span>');
+/* „2,5 kg“, „11-L-Topf“, „10-fach“ and „Drain-EC“ stay on one line. */
+const keepTogether = html => html.replace(/(\d) (kg|g|L|mg\/L|[µm]S\/cm|mm|cm|%|°C|€)(?!\p{L})/gu, '$1\u00a0$2').replace(/[\d–]+-L-\p{L}+|\d+-fach|Drain-(?:EC|pH)|pH-(?:Sonde|Stift)/gu, '<span class="nowrap">$&</span>');
 
 /* The same frame for every article: short answer, sections, background that opens on demand, where to read on, sources. */
 function cocoArticle({lead, sections, folds = [], more, sources, date = '23.12.2026'}) {
@@ -204,7 +204,7 @@ function cocoPotArticle() {
       ])],
       ['Woran du gutes Coco erkennst', '<p>Auf der Packung steht „gepuffert“. Nur gewaschenes Coco ist zwar salzarm, hält aber anfangs Calcium und Magnesium zurück. Das betrifft vor allem billige Ziegel.</p>'],
     ],
-    more: ['coco-rhythmus', 'coco-ernte'],
+    more: ['dome', 'coco-rhythmus'],
     sources: [
       `Locker füllen und schwach beginnen: ${knowledgeLink('https://floraflex.com/blogs/floraflex-media/coco-transplant-day-fluff-pre-wet-ec-targets', 'FloraFlex, Händler')}`,
       `Zwei Topfgrößen: ${knowledgeLink('https://www.cannabisbusinesstimes.com/article/4-tips-pot-cannabis-crop-container-selection', 'Cannabis Business Times')}`,
@@ -311,7 +311,7 @@ function cocoHarvestArticle() {
         `Mit Nährlösung mit Core durchspülen, bis der Drain-EC höchstens ${fmtN(DRAIN_RAISED, 0)} über der Gabe liegt.`,
       ])],
     ],
-    more: ['coco-topf', 'mischen'],
+    more: ['trichome', 'coco-topf'],
     sources: [
       `Coco wiederverwenden: ${knowledgeLink('https://www.canna-uk.com/re_using_coco_easier_and_safer_you_think', 'CANNA')}. Bei ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC10811249/', 'Erdbeeren')} blieb der Ertrag über drei Durchgänge gleich.`,
       `Spülen ändert die Nährstoffe in der Blüte kaum: auch eine ${knowledgeLink('https://atrium.lib.uoguelph.ca/items/7d550060-3f70-40c8-bb25-610f8af0741c', 'Masterarbeit aus Guelph')}`,

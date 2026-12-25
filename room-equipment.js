@@ -36,6 +36,7 @@ function vRoomEquipment() {
     </div>
     ${devices.length ? `<div class="card">${devices.map(roomEquipmentRow).join('')}</div>` :
       `<p class="empty">${archived ? 'Keine archivierten Geräte.' : 'Noch keine Geräte im Growraum eingetragen.'}</p>`}
+    ${devices.some(device => device.category === 'meter') ? `<div class="know-more">${knowledgeRows(['messgeraete'])}</div>` : ''}
   </div>`;
 }
 
