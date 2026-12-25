@@ -121,6 +121,7 @@ function vDome(e) {
     ${dayActionsEnv(e)}
     <h2 class="h2">${cutting?'Stecklinge im Dome':'Pflanzen im Dome'}</h2>
     ${ps.length?`<div class="card dome-list">${ps.map(p=>domePlantRow(p)).join('')}</div>`:`<div class="empty">${cutting?'Noch keine Stecklinge im Dome.':'Noch keine Samen eingesetzt.'}</div>`}
+    <div class="know-more">${knowledgeRows(['dome'])}</div>
   </div>`;
 }
 

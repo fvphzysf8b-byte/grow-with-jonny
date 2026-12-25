@@ -404,6 +404,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Grenzen für Drain-EC, Ablauf, pH und Spülen in Artikeln immer aus `mixing.js` und den Düngeplänen übernehmen, keine abweichenden Werte einführen.
 - „Dein Blühzelt“ im Artikel „Gießmenge und Rhythmus“ rechnet aus Zeltgröße, Topfgröße, Pflanzenzahl und Düngetagen auf dem Gerät. Persönliche Zahlen nie in den Code schreiben. Es ist eine Schätzung: Entscheidend bleibt das Topfgewicht (11-L-Topf etwa 2 bis 2,5 kg leichter). Den Abstand ändert nur der Nutzer, die Studienlage dazu ist bei Cannabis gemischt.
 - `assets/leaves/*.svg` sind eigene Zeichnungen zum Bestimmen von Mängeln, keine Symbole, und gehören in den Offline-Shell.
+- Nutzerwunsch (25.12.2026): „Wissendatenbank angand neuer Funktion ergänzen“. Vier Artikel in `guides.js` (Blätter mikroskopieren, Mikroskop am Mac, Dome, Messgeräte) mit gleichem Aufbau, Quellen und Annahmen in `docs/wissen-neue-funktionen.md`. Klimaziele im Dome-Artikel kommen immer aus `DOME_CARE`.
+- Bekommt eine neue Funktion einen Artikel, steht dort, wo sie benutzt wird, höchstens eine Zeile dazu (`knowledgeRows` in `.know-more`). Tutorials und KI-Auswertung sind in Wissen nur verlinkt.
+- `assets/leafscope/*.svg` sind eigene Zeichnungen, keine Symbole, und gehören in den Offline-Shell.
 
 ## Mischanleitung und Drain-EC (23.12.2026)
 - Nutzerwunsch: „Anleitung zum mischen in die App einfügen“ und die Kurskorrektur (hoher Drain-EC, Umstellung auf den Plan) in die App einarbeiten. Alles in `mixing.js`/`mixing.css`, Quellen und Rechenweg in `docs/mischanleitung.md`.

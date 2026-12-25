@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte', 'dome', 'messgeraete', 'trichome', 'blatt-mikroskop', 'mikroskop-mac'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -3965,8 +3965,8 @@ test('Combinations: the ingredient is recognized by name or chosen in the produc
 test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
  const before=await page.evaluate(()=>all('log').length+plans().length);
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
- assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Trichome lesen','Nährlösung mischen','Düngervergleich','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen']);
- for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Mehltau','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Stecklinge und Samen im Dome','Nährlösung mischen','Düngervergleich','Messgeräte pflegen und kalibrieren','Trichome lesen','Blätter mikroskopieren','Mikroskop am Mac anschließen','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen','Tutorials','KI-Auswertung']);
+ for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Schritte je Phase','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
   if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
   if(name!=='Düngervergleich')await page.evaluate(()=>back());
@@ -4995,6 +4995,37 @@ test('Trichome 1.0.96: pictures only next to microscope shots, article and layou
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.ok(await page.locator('.tri-picture').evaluateAll(async all=>{await Promise.all(all.map(n=>n.decode()));return all.length===12}));
  }
+}));
+
+test('Wissen 1.2.1: articles for microscope, dome and meters read well, stay offline and store nothing',()=>isolated(async page=>{
+ const before=await page.evaluate(()=>[...mem.items.values()].length),ids=['blatt-mikroskop','mikroskop-mac','dome','messgeraete'],{shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}});
+ for(const theme of ['light','dark'])for(const id of ids){
+  await page.setViewportSize({width:320,height:700});await page.evaluate(({id,theme})=>{setTheme(theme);go({v:'knowledge',id})},{id,theme});const article=page.locator('[data-article]');
+  assert.equal(await page.locator('h1').innerText(),await page.evaluate(id=>knowledgeArticle(id).title,id));assert.match(await article.innerText(),/^Kurz gesagt/);
+  assert.equal(await article.locator('details[open]').count(),0,'Hintergrund bleibt eingeklappt');await article.locator('details').evaluateAll(folds=>folds.forEach(fold=>{fold.open=true}));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.know-page .card')].every(card=>card.scrollWidth<=card.clientWidth+1)),`${id} ${theme}: kein Überlauf bei 320 px`);
+  const text=await article.evaluate(el=>el.textContent);assert.doesNotMatch(text,/PPFD|DLI|CO₂|undefined|NaN|null/);assert.match(text,/Quellen[\s\S]*Stand \d+\.\d+\.\d{4}/);
+  assert.ok(await article.locator('a').evaluateAll(links=>links.length>2&&links.every(a=>a.href.startsWith('https://')&&a.target==='_blank'&&a.rel.includes('noopener'))));
+  const pictures=article.locator('img.pest-picture');assert.ok(await pictures.evaluateAll(async images=>{await Promise.all(images.map(image=>image.decode()));return images.every(image=>image.naturalWidth>0)}),'Alle Zeichnungen laden');
+  assert.equal(await pictures.count(),id==='blatt-mikroskop'?8:0);for(const src of await pictures.evaluateAll(images=>images.map(image=>image.getAttribute('src'))))assert.ok(shell.includes('./'+src),src+' geht auch offline');
+  assert.equal(await article.locator('.lrow').count(),2);for(const row of [0,1]){await page.evaluate(id=>go({v:'knowledge',id}),id);await article.locator('.lrow').nth(row).click();assert.ok(await page.evaluate(id=>R.v!=='knowledge'||R.id!==id&&!!knowledgeArticle(R.id),id))}
+ }
+ for(const file of fs.readdirSync(path.join(root,'assets/leafscope')))assert.ok(shell.includes('./assets/leafscope/'+file),file+' geht auch offline');
+ await page.evaluate(()=>go({v:'knowledge',id:'dome'}));const care=await page.evaluate(()=>Object.values(DOME_CARE).map(c=>[c.l,`${c.t.join('–')} °C`,`${c.h.join('–')} %`]));
+ assert.deepEqual(await page.locator('[data-article] tbody tr').evaluateAll(rows=>rows.map(row=>[...row.cells].map(cell=>cell.textContent.replace(/\s/g,' ')))),care,'Gleiche Ziele wie am Dome');
+ assert.equal(await page.evaluate(()=>[...mem.items.values()].length),before,'Lesen legt nichts an');
+}));
+test('Wissen 1.2.1: each article is one tap away where its function is used',()=>isolated(async page=>{
+ const opens=async(title,scope='.know-more .lrow')=>{const row=page.locator(scope).filter({hasText:title});assert.equal(await row.count(),1,title);await row.click();assert.equal(await page.locator('h1').innerText(),title)};
+ await page.evaluate(()=>putFormItems([{id:'an',type:'env',kind:'nursery',name:'Anzucht'},{id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'an',name:'Stecklinge'},{id:'seed',type:'env',kind:'dome',name:'Samen'}]));
+ for(const id of ['cut','seed']){await page.evaluate(id=>go({v:'env',id,tab:'plants'}),id);await opens('Stecklinge und Samen im Dome')}
+ await page.evaluate(()=>go({v:'beneficials'}));await opens('Blätter mikroskopieren');
+ await page.evaluate(()=>go({v:'knowledge',id:'mischen'}));await opens('Messgeräte pflegen und kalibrieren','.know-page .lrow');
+ const equipment=()=>page.evaluate(()=>go({v:'roomTodos',todoFilter:'equipment'}));await equipment();assert.equal(await page.locator('.know-more').count(),0,'Ohne Messgerät keine Zeile');
+ await page.evaluate(()=>putFormItems([{id:'ph',type:'roomEquipment',category:'meter',name:'pH-Stift',created:nowLocal()}]));await equipment();await opens('Messgeräte pflegen und kalibrieren');
+ const live=page.locator('[data-article] [data-leaf-scope]'),leaves=()=>page.evaluate(()=>go({v:'knowledge',id:'blatt-mikroskop'}));
+ await leaves();assert.equal(await live.count(),0,'Ohne Kamerazugriff kein Knopf');await FAKE_SCOPE(page);await leaves();await live.click();await page.locator('[data-live-shot]:enabled').waitFor();
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>all('log').filter(log=>log.finding).length),0,'Ohne Sichern kein Eintrag');
 }));
 
 (async () => {

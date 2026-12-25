@@ -154,7 +154,7 @@ function trichomeArticle() {
       ]))],
     ],
     folds: [['Macht viel Bernstein müde?', `<p>Das ist nicht belegt. Beim Altern wird aus THC nach und nach CBN, und das gilt als Schlafmittel. Eine ${knowledgeLink('https://pubmed.ncbi.nlm.nih.gov/34468204/', 'Übersichtsarbeit')} fand dafür aber zu wenige Belege. Sicher ist nur, dass THC weniger wird.</p>`]],
-    more: ['coco-ernte'],
+    more: ['mikroskop-mac', 'coco-ernte'],
     sources: [
       `Reife am Bild erkennen, Wirkstoffgehalt gemessen: ${knowledgeLink('https://www.mdpi.com/2077-0472/16/4/460', 'Agriculture 2026')}`,
       `Farben je Blütetag, vier Sorten: ${knowledgeLink('https://www.limswiki.org/index.php/Journal:Characterization_of_trichome_phenotypes_to_assess_maturation_and_flower_development_in_Cannabis_sativa_L._by_automatic_trichome_gland_analysis', 'Sutton und Kollegen 2023')}`,

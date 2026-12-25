@@ -47,6 +47,8 @@
 .know-page summary .pest-picture {margin-block:2px}
 @media (max-width:360px) {.know-table,.know-table th[scope=row] {font-size:13px}.know-table th[scope=col] {padding-inline:2px;font-size:12px}.know-table td {padding:8px 2px}}
 @media (prefers-reduced-motion:reduce) {.know-page summary::after {transition:none}}
+/* A single article at the end of the page it explains. */
+.know-more {margin-top:14px}
 /* Tutorials: Player und Links zu Jotta. */
 a[data-tutorial-folder], a[data-tutorial-page] {color:inherit;text-decoration:none}
 .tutorial-player {max-width:960px;margin:0 auto}
