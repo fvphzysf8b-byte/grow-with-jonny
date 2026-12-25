@@ -4722,6 +4722,46 @@ test('Live-Mikroskop 1.0.93: a strain takes two shots at most and the view fits 
  assert.equal(await page.evaluate(()=>all('microscopy').filter(m=>m.strain==='Jalapeño'&&m.envId==='a').length),1);
 }));
 
+test('Live-Mikroskop 1.0.97: a microscope plugged in later takes over, unsaved shots are not lost silently',()=>isolated(async page=>{
+ await page.evaluate(()=>{
+  const camera={mac:'FaceTime HD-Kamera',usb:'USB Microscope'},list=(...ids)=>ids.map(id=>({kind:'videoinput',deviceId:id,label:camera[id]}));
+  const media=Object.assign(new EventTarget(),{tracks:[],devices:list('mac'),
+   plug:(...ids)=>{media.devices=list(...ids);media.dispatchEvent(new Event('devicechange'))},
+   enumerateDevices:async()=>media.devices,
+   getUserMedia:async({video})=>{
+    const device=media.devices.find(d=>d.deviceId===video.deviceId?.exact)||media.devices[0];
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+    const context=canvas.getContext('2d');setInterval(()=>context.fillRect(0,0,640,480),30);
+    const stream=canvas.captureStream(20),track=stream.getVideoTracks()[0];
+    Object.defineProperty(track,'label',{value:device.label});track.getSettings=()=>({deviceId:device.deviceId});
+    media.tracks.push(track);return stream;
+   }});
+  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:media});window.media=media;go({v:'plant',id:'plant',tab:'micro'});
+ });
+ const runs=label=>page.waitForFunction(label=>{const live=media.tracks.filter(t=>t.readyState==='live');return live.length===1&&live[0].label===label&&!document.querySelector('[data-live-shot]').disabled},label);
+ const settle=()=>page.evaluate(()=>new Promise(done=>setTimeout(done,150)));
+ await page.locator('[data-live-open]').click();await runs('FaceTime HD-Kamera');
+ await page.evaluate(()=>media.plug('mac','usb'));await runs('USB Microscope');
+ assert.match(await page.locator('[data-live-state]').textContent(),/USB Microscope/);
+ // A pulled cable must not end in a picture from the built-in camera
+ await page.evaluate(()=>{const track=media.tracks.at(-1);track.stop();track.onended();media.plug('mac')});await settle();
+ assert.equal(await page.evaluate(()=>media.tracks.some(t=>t.readyState==='live')),false);
+ assert.match(await page.locator('[data-live-state]').textContent(),/Kabel prüfen/);
+ await page.evaluate(()=>media.plug('mac','usb'));await runs('USB Microscope');
+ // A camera the user has chosen stays
+ await page.locator('[data-live-camera]').selectOption('mac');await runs('FaceTime HD-Kamera');
+ await page.evaluate(()=>media.plug('mac','usb'));await settle();await runs('FaceTime HD-Kamera');
+ await page.locator('[data-live-shot]').click();await page.locator('.micro-live .ph').waitFor();
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+ assert.match(await page.locator('.dlg').textContent(),/Die Live-Aufnahme ist noch nicht gesichert/);
+ await answerDialog(page,'no');assert.equal(await page.locator('.overlay .ph').count(),1);
+ await page.keyboard.press('Escape');await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>all('microscopy').length),0);
+ // Without shots the form closes at once
+ await page.evaluate(()=>editMicroscopy('plant'));await page.keyboard.press('Escape');
+ assert.equal(await page.locator('.overlay,.dlgbg').count(),0);
+}));
+
 test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
