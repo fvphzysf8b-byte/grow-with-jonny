@@ -117,9 +117,14 @@ function openLiveMicroscope(list) {
  const changed = async () => {
   // Während der Freigabe-Frage kann sich die Liste schon ändern: dann nicht noch einmal fragen
   if(connecting)return;
-  if(!stream)return start();
   const mine = run, found = await cameras();
-  if(mine === run)showCameras(found,stream.getVideoTracks()[0].getSettings().deviceId);
+  if(mine !== run)return;
+  // Nach einem gezogenen Kabel nicht auf die eingebaute Kamera wechseln, sondern auf das Mikroskop warten
+  if(!stream)return found.some(c => !builtInCamera(c.label)) && start();
+  const active = stream.getVideoTracks()[0], {deviceId} = active.getSettings(), best = pickMicroscope(found);
+  // Später eingesteckt: von der eingebauten Kamera zum Mikroskop wechseln, eine bewusst gewählte Kamera bleibt
+  if(best && best.deviceId !== deviceId && builtInCamera(active.label))return start(best.deviceId);
+  showCameras(found,deviceId);
  };
  shoot.onclick = async () => {
   if(!video.videoWidth)return;
@@ -171,6 +176,12 @@ function editMicroscopy(pid, group, live = false) {
  $('form',o).insertAdjacentHTML('afterbegin',(canUseLiveMicroscope()?'<div class="micro-live-entry"><button type="button" class="btn" data-live>'+picsartIcon('microscope')+' Live vom USB-Mikroskop</button><div class="photos" data-live-shots></div></div>':'')+'<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>');
  const open=$('[data-live]',o);
  if(open)open.onclick=()=>openLiveMicroscope(shots);
+ // Live-Aufnahmen gibt es nur in diesem Formular, anders als Dateien wären sie nach dem Abbrechen weg
+ $('[data-x]',o).onclick=async()=>{
+  const n=shots.files.length;
+  if(n&&!await confirmDlg((n===1?'Die Live-Aufnahme ist':n+' Live-Aufnahmen sind')+' noch nicht gesichert. Trotzdem verwerfen?','Verwerfen',true))return;
+  if(o.isConnected)closeOverlay(o);
+ };
  if(live)openLiveMicroscope(shots);
 }
 const liveMicroButton = (pid,group) => canUseLiveMicroscope()?'<button class="btn" data-live-open onclick="'+invCall('editMicroscopy',pid,group,true)+'">'+picsartIcon('microscope')+' Live-Mikroskop</button>':'';
