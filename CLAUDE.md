@@ -527,4 +527,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - „Gegen“ im Abwehrmittel-Eintrag setzt Menge und Einheit, der offene Befund ist vorgewählt. Von Hand getippte Mengen bleiben, bis ein anderer Schädling gewählt wird. Gespeichert wird der Schädling in `pest.against`.
 - Schädlinge ohne Angabe auf dem Etikett (z. B. Trauermücken) bekommen keine Menge. „Spruzit AF“ ist fertig gemischt und bekommt keine Verdünnung.
 - Nie eine Wartezeit für Cannabis nennen, es gibt keine geprüfte.
-- Das Mittel legt nur der Nutzer an. Hat es keine feste Menge, öffnet eine Erinnerung das Formular, statt still zu buchen.
+- Nutzerwunsch (1.5.1): Spruzit steht ohne Anlegen in derselben Liste wie die anderen Mittel, kein eigener Knopf. `pestProducts()` ergänzt es mit der festen ID `spray-spruzit`, einzelne Mittel immer über `pestProduct(id)` holen. Gespeichert wird es erst, wenn der Nutzer es bearbeitet; ein selbst angelegtes Spruzit ersetzt es.
+- Hat das Mittel keine feste Menge, öffnet eine Erinnerung das Formular, statt still zu buchen.

@@ -16,8 +16,15 @@ const needsSprayTarget = product => {
   return !!label && !isReadyMix(label, product.name);
 };
 
-/* Labels without a product of their own yet. */
-const unusedSprayLabels = () => SPRAY_LABELS.filter(label => !pestProducts().some(product => label.match.test(product.name)));
+/* Labels stand among the products without being saved. Editing one saves it under the same ID, so reminders keep it.
+   A product the user has added for the same label replaces it in the lists. */
+const builtInSpray = id => {
+  const label = SPRAY_LABELS.find(({key}) => id === 'spray-' + key);
+  return label ? {id, type: 'pestp', name: label.name, dose: null, unit: label.unit, method: 'Sprühen'} : null;
+};
+const isBuiltInSpray = id => !!builtInSpray(id);
+const pestProduct = id => get(id) || builtInSpray(id);
+const pestProducts = () => [...all('pestp'), ...SPRAY_LABELS.filter(label => !all('pestp').some(product => label.match.test(product.name))).map(({key}) => builtInSpray('spray-' + key))].sort(byName);
 
 const readyMixHTML = '<p class="small" data-ready-mix><b>Fertigmischung:</b> unverdünnt sprühen und die Angaben auf der Flasche beachten.</p>';
 
