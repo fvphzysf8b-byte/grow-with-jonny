@@ -3,3 +3,5 @@
 .micro-entry{margin:12px 0}.micro-section.card{padding:12px}
 .micro-strains{margin-top:12px}.micro-strains:not(.card){padding-top:12px;border-top:1px solid var(--line)}.micro-strains h3{margin:12px 0 6px;font-size:15px}.micro-shot{min-width:0;overflow-wrap:anywhere}.micro-shot p{margin:4px 0 0}.micro-strains details{margin-top:8px;border-top:1px solid var(--line)}.micro-strains summary{min-height:44px;padding:10px 0;cursor:pointer;overflow-wrap:anywhere}.micro-strains summary>span{display:block}
 @media(min-width:700px){.micro-strains .micro-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.micro-card>.row{flex-wrap:wrap}.micro-card .grow1{flex:999 0 auto;display:flex;align-items:center;gap:6px;min-height:44px;white-space:nowrap}.micro-card .row .btn{flex:1 0 auto;padding-inline:8px}
+.micro-card [data-micro-select]{flex:none;width:22px;height:22px;margin:0;padding:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
