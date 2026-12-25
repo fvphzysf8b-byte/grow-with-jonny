@@ -403,7 +403,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Coco-Anbau (Nutzerwunsch: „Wissensdatenbank erweitern um coco Anbau, nützliche Informationen mit Bezug zu meiner Anbaumethode“): fünf Artikel in `coco.js`, Quellen, Rechenweg und Abweichungen in `docs/coco-anbau.md`. Gleicher Aufbau: Kurz gesagt, Abschnitte, eingeklappter Hintergrund, Weiterlesen, Quellen, Stand. Kurz halten.
 - Grenzen für Drain-EC, Ablauf, pH und Spülen in Artikeln immer aus `mixing.js` und den Düngeplänen übernehmen, keine abweichenden Werte einführen.
 - „Dein Blühzelt“ im Artikel „Gießmenge und Rhythmus“ rechnet aus Zeltgröße, Topfgröße, Pflanzenzahl und Düngetagen auf dem Gerät. Persönliche Zahlen nie in den Code schreiben. Es ist eine Schätzung: Entscheidend bleibt das Topfgewicht (11-L-Topf etwa 2 bis 2,5 kg leichter). Den Abstand ändert nur der Nutzer, die Studienlage dazu ist bei Cannabis gemischt.
-- `assets/leaves/*.svg` sind eigene Zeichnungen zum Bestimmen von Mängeln, keine Symbole, und gehören in den Offline-Shell.
+- `assets/leaves/*.svg` sind eigene Zeichnungen zum Bestimmen von Mängeln, keine Symbole, und gehören in den Offline-Shell. Siehe „Mangelerkennung“.
 - Nutzerwunsch (25.12.2026): „Wissendatenbank angand neuer Funktion ergänzen“. Vier Artikel in `guides.js` (Blätter mikroskopieren, Mikroskop am Mac, Dome, Messgeräte) mit gleichem Aufbau, Quellen und Annahmen in `docs/wissen-neue-funktionen.md`. Klimaziele im Dome-Artikel kommen immer aus `DOME_CARE`.
 - Bekommt eine neue Funktion einen Artikel, steht dort, wo sie benutzt wird, höchstens eine Zeile dazu (`knowledgeRows` in `.know-more`). Tutorials und KI-Auswertung sind in Wissen nur verlinkt.
 - `assets/leafscope/*.svg` sind eigene Zeichnungen, keine Symbole, und gehören in den Offline-Shell.
@@ -497,3 +497,15 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die Reife schätzt der Nutzer über das passende Bild ein (`microscopy.ripeness`, freiwillig, im Formular oder in der Großansicht, zweites Antippen nimmt sie zurück). Die App erkennt keine Farben selbst und leitet daraus keine Ernte, Erinnerung oder Phase ab.
 - Hinweise zum Nachsehen erscheinen nur bei Pflanzen in Blüte. Bei Curing und im Archiv ist die Einschätzung nur lesbar.
 - `assets/trichomes/*.svg` sind eigene Zeichnungen, keine Symbole, und gehören in den Offline-Shell.
+
+## Mangelerkennung (25.12.2026)
+- Nutzerwunsch: „Ein System zur mangelerkennung“. Alles in `leaves.js`/`leaves.css`, Quellen, Gewichte und Annahmen in `docs/mangelerkennung.md`. Werte dort und im Code gemeinsam ändern. Keine automatische Fotoerkennung und keine API.
+- „Blätter prüfen“ steht am Zelt, an der Pflanze und im Artikel „Blätter lesen“. Der Nutzer tippt Bilder an, die App vergleicht mit Drain-EC, Drain-pH, Düngung, Blütewoche, Temperatur und Licht aus dem Tagebuch. In Domes und Trockenzelten gibt es das nicht.
+- Die App ordnet Ursachen nur, höchstens drei, mit Gründen dafür und dagegen. Nie Prozentwerte, nie „erkannt“. Welche Ursache gespeichert wird, wählt der Nutzer. Fehlt ein Messwert, der es entscheiden würde, steht das dabei.
+- Zu hoher Drain-EC spricht immer gegen fehlenden Stickstoff und fehlendes Kalium. Stärker mischen rät die App nur bei passendem Drain-EC und vor Blütewoche 7. Einzelne Nährstoffe (CalMag, PK) empfiehlt sie nie.
+- „Kein Calcium“ und „kein Bittersalz“ nur behaupten, wenn die letzten Gaben Peters enthielten. Bei unbekannten Düngern nichts vermuten.
+- Zeichen und Bilder stehen einmal in `LEAF_SIGNS` (`coco.js`) und gelten für Artikel und Prüfung. Grenzen für den Drain-EC kommen aus `mixing.js`.
+- Gespeichert wird ein Problem-Eintrag mit `leaf:{signs,where,pot,under}`, die Ursache steht wie bisher in `problems`. Alte Einträge mit Mangelnamen zählen mit und werden nicht umgeschrieben. Schädlinge und Mehltau laufen über ihren eigenen Block.
+- Am Zelt steht nur der nächste Schritt mit **einem** Knopf. Nach 7 Tagen neue Blätter beurteilen (`leaf.check`: gesund, besser, unverändert, schlimmer). „Gesund“ schließt ab, sonst läuft es nach 21 Tagen aus. Bei „unverändert“ oder „schlimmer“ zählt die alte Ursache weniger.
+- Die Erinnerung (`act:'leaf'`) entsteht nur mit „Sichern“ und lässt sich dort abwählen. Eine offene wird verschoben, nie verdoppelt.
+- Ohne Befund zeigt das Zelt höchstens einen Hinweis aus den Messwerten (Drain-pH, fehlendes Calcium), nie neben „Spülen nötig“. Nicht in Heute und nicht auf den Übersichtskarten.

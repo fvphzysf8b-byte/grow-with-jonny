@@ -284,7 +284,7 @@ function candidateHTML({pest, hits}, total, {envId, page}, open) {
   const info = PEST_INFO[pest] || NOT_A_PEST;
   return `<details class="pest-choice" data-candidate="${pest}" ${open ? 'open' : ''}><summary>${pestPicture(pest, 64)}<span class="grow1"><b>${info.l}</b>${total > 1 ? `<span class="small muted">passt zu ${hits} von ${total} Anzeichen</span>` : ''}</span></summary>
     <p class="small">${info.look}</p><p class="small"><b>So prüfst du:</b> ${info.test}</p>
-    ${PEST_INFO[pest] ? `<button type="button" class="btn block" data-color="pest" data-take-pest="${pest}" onclick="takePest(this)">${page ? 'Als Verdacht eintragen' : 'Auswählen'}</button>` : runoffHTML(envId)}</details>`;
+    ${PEST_INFO[pest] ? `<button type="button" class="btn block" data-color="pest" data-take-pest="${pest}" onclick="takePest(this)">${page ? 'Als Verdacht eintragen' : 'Auswählen'}</button>` : runoffHTML(envId) + (page ? leafArticleButton() : '')}</details>`;
 }
 
 /* The best match starts open. */

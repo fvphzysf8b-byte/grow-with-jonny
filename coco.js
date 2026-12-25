@@ -220,31 +220,46 @@ function cocoPotArticle() {
 
 /* where: where on the plant it starts. The pictures are own drawings, no photos. */
 const LEAF_SIGNS = [
-  {key: 'edges', picture: 'pests/edges', title: 'Gelbe oder braune Ränder', where: 'Untere Blätter zuerst',
+  {key: 'edges', picture: 'pests/edges', title: 'Gelbe oder braune Ränder', tile: 'Braune Ränder', where: 'Untere Blätter zuerst',
     cause: 'Zu viel Salz im Topf oder zu lange trocken. Seltener fehlt Kalium.', check: 'Drain-EC und Topfgewicht.',
     todo: () => knowledgeList([
       `<b>Drain-EC mehr als ${fmtN(DRAIN_RAISED, 0)} über der Gabe:</b> 15 bis 20 % ablaufen lassen und 10 % schwächer mischen. Ab ${fmtN(DRAIN_FLUSH, 0)} spülen.`,
       '<b>Topf sehr leicht:</b> öfter gießen.',
       '<b>Beides in Ordnung:</b> die Stärke am Zelt um 5 bis 10 % erhöhen.',
     ])},
-  {key: 'tips', picture: 'leaves/tips', title: 'Braune Spitzen', where: 'Viele Blätter, der Rest ist grün',
+  {key: 'tips', picture: 'leaves/tips', title: 'Braune Spitzen', tile: 'Braune Spitzen', where: 'Viele Blätter, der Rest ist grün',
     cause: 'Der Dünger ist etwas zu stark.', check: 'Drain-EC und EC der letzten Gabe.',
     todo: () => 'Sind es nur die äußersten Spitzen, nicht weiter erhöhen und beobachten. Werden es mehr, 10 % schwächer mischen.'},
-  {key: 'between', picture: 'leaves/between', title: 'Gelb zwischen grünen Adern', where: 'Untere Blätter',
+  {key: 'between', picture: 'leaves/between', title: 'Gelb zwischen grünen Adern', tile: 'Gelb zwischen den Adern', where: 'Untere Blätter',
     cause: 'Magnesium fehlt oder kommt nicht an.', check: 'Drain-pH und ob in jeder Gabe Bittersalz war.',
     todo: () => 'pH der Gabe auf 5,8 bis 6,0 einstellen und das Bittersalz wie im Plan geben. Nicht zusätzlich dosieren.'},
-  {key: 'young', picture: 'leaves/young', title: 'Junge Blätter gelb, Adern grün', where: 'Oben, an den Triebspitzen',
+  {key: 'young', picture: 'leaves/young', title: 'Junge Blätter gelb, Adern grün', tile: 'Junge Blätter gelb', where: 'Oben, an den Triebspitzen',
     cause: 'Eisen kommt nicht an. Meist ist der pH im Topf über 6,5 oder der Topf dauernd nass.', check: 'Drain-pH und Topfgewicht.',
     todo: () => 'pH der Gabe auf 5,8 einstellen und den Topf leichter werden lassen. Wer Core durch Kalksalpeter ersetzt, braucht Eisenchelat dazu.'},
-  {key: 'spots', picture: 'leaves/spots', title: 'Braune Flecken mit gelbem Rand', where: 'In der Blüte untere große Blätter, im Wachstum neue Blätter',
+  {key: 'spots', picture: 'leaves/spots', title: 'Braune Flecken mit gelbem Rand', tile: 'Braune Flecken', where: 'In der Blüte untere große Blätter, im Wachstum neue Blätter',
     cause: 'Calcium fehlt oder kommt nicht an. Auch Schädlinge und Pilze machen Flecken.', check: 'Blattunterseite mit der Lupe, Drain-pH und ob in jeder Gabe Core war.',
     todo: () => 'Core nie weglassen und regelmäßig gießen. Alte Flecken bleiben, wichtig ist, dass keine neuen kommen.'},
-  {key: 'even', picture: 'leaves/even', title: 'Ganzes Blatt gleichmäßig gelb', where: 'Untere Blätter',
+  {key: 'even', picture: 'leaves/even', title: 'Ganzes Blatt gleichmäßig gelb', tile: 'Ganzes Blatt gelb', where: 'Untere Blätter',
     cause: 'Stickstoff fehlt. In den letzten Wochen vor der Ernte ist das normal.', check: 'Blütewoche und Drain-EC.',
     todo: () => 'Vor Blütewoche 7 und bei normalem Drain-EC die Stärke um 5 bis 10 % erhöhen. Danach nichts mehr ändern.'},
-  {key: 'droop', picture: 'leaves/droop', title: 'Hängende Blätter', where: 'Die ganze Pflanze',
+  {key: 'droop', picture: 'leaves/droop', title: 'Hängende Blätter', tile: 'Hängt', where: 'Die ganze Pflanze',
     cause: 'Zu nass oder zu trocken. Im Dunkeln hängen Blätter oft etwas, das ist normal.', check: 'Topfgewicht.',
     todo: () => 'Topf schwer: warten, bis er leichter ist. Topf leicht: langsam und in zwei Runden gießen.'},
+  {key: 'claw', picture: 'leaves/claw', title: 'Dunkelgrün, Spitzen nach unten gekrallt', tile: 'Dunkel, gekrallt', where: 'Oft die ganze Pflanze',
+    cause: 'Zu viel Stickstoff oder insgesamt zu stark gedüngt. Auch ein dauernd nasser Topf kann so aussehen.', check: 'Topfgewicht, EC der letzten Gabe und Drain-EC.',
+    todo: () => '10 % schwächer mischen und eine Woche beobachten. Gekrümmte Blätter bleiben so.'},
+  {key: 'curl', picture: 'leaves/curl', title: 'Ränder nach oben gerollt', tile: 'Nach oben gerollt', where: 'Oben, nah an der Lampe',
+    cause: 'Zu warm, zu trockene Luft oder zu wenig Wasser.', check: 'Temperatur an den Triebspitzen und Topfgewicht.',
+    todo: () => 'Abluft erhöhen, sonst Lampe höher hängen oder dimmen. Leichte Töpfe gießen.'},
+  {key: 'pale', picture: 'leaves/pale', title: 'Oben ausgebleicht', tile: 'Oben ausgebleicht', where: 'Triebspitzen direkt unter der Lampe',
+    cause: 'Zu viel Licht. Die Spitzen werden hellgelb bis weiß, der Rest bleibt grün.', check: 'Abstand zur Lampe und ob sie kürzlich heller gestellt wurde.',
+    todo: () => 'Lampe höher hängen oder etwa 10 % dunkler stellen. Ausgebleichte Stellen werden nicht wieder grün.'},
+  {key: 'bronze', picture: 'leaves/bronze', title: 'Dunkle, bronzefarbene Flecken', tile: 'Dunkle Flecken', where: 'Untere Blätter',
+    cause: 'Selten fehlt Phosphor. Violette Stiele allein sind meist nur die Sorte oder Kälte.', check: 'Drain-pH, Temperatur am Topf und Blattunterseite.',
+    todo: () => 'pH der Gabe auf 5,8 bis 6,0 einstellen und den Topf nicht auf kalten Boden stellen. Keinen PK-Booster geben.'},
+  {key: 'twisted', picture: 'leaves/twisted', title: 'Junge Blätter klein und verdreht', tile: 'Klein und verdreht', where: 'Triebspitzen',
+    cause: 'Weichhautmilben oder zu wenig Calcium.', check: 'Triebspitzen mit dem Mikroskop und ob in jeder Gabe Core war.',
+    todo: () => 'Erst Milben ausschließen. Danach Core wie im Plan geben und regelmäßig gießen.'},
 ];
 
 function cocoLeavesArticle() {
@@ -253,7 +268,7 @@ function cocoLeavesArticle() {
   return cocoArticle({
     lead: [
       'Erst messen, dann handeln. Viele Zeichen kommen von Salz, pH oder Wasser, obwohl genug Dünger da ist.',
-      'Fängt es unten an, geht es meist um Salz, Stickstoff, Kalium oder Magnesium. Fängt es oben an, meist um Eisen.',
+      'Fängt es unten an, geht es meist um Salz, Stickstoff, Kalium oder Magnesium. Fängt es oben an, meist um Eisen, Licht oder Hitze.',
     ],
     sections: [
       ['Vier Prüfungen vorab', cocoCard(cocoSteps([
@@ -262,7 +277,7 @@ function cocoLeavesArticle() {
         '<b>Drain-pH:</b> zwischen 5,5 und 6,5?',
         '<b>Blattunterseite mit der Lupe:</b> Punkte, Kot oder Tiere?',
       ]))],
-      ['Was siehst du?', LEAF_SIGNS.map(sign).join('')],
+      ['Was siehst du?', leafArticleButton() + LEAF_SIGNS.map(sign).join('')],
       ['Danach', cocoCard(knowledgeList([
         '<b>Nur eine Sache ändern</b> und etwa eine Woche warten. Sonst weißt du nicht, was geholfen hat.',
         '<b>Neue Blätter beurteilen.</b> Alte Schäden bleiben sichtbar, auch wenn die Ursache weg ist.',
@@ -270,14 +285,18 @@ function cocoLeavesArticle() {
         '<b>Phosphor fehlt kaum.</b> Davon bringt schon dein pH-Minus viel mit.',
       ]) + cocoNote('Die Bilder sind Zeichnungen. Echte Blätter zeigen oft mehrere Zeichen gleichzeitig.'))],
     ],
-    more: ['mischen', 'beneficials'],
+    more: ['mischen', 'blatt-mikroskop'],
     sources: [
       `Mangelzeichen in der Blüte: ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC9920212', 'University of Guelph')}, im Wachstum: ${knowledgeLink('https://www.mdpi.com/2076-3417/9/20/4432', 'NC State University')}`,
       `Braune Ränder unterscheiden: ${knowledgeLink('https://cannabisbusinesstimes.com/columns/cultivation-matters/news/15750558/feel-the-cannabis-leaf-margin-burn', 'NC State University')}`,
       `Zu hoher EC: ${knowledgeLink('https://www.cannabisbusinesstimes.com/nutrition-plant-health/cannabis-plant-nutrition/article/15691348/how-to-diagnose-and-correct-high-electrical-conductivity-ec', 'NC State University')}, braune Spitzen: ${knowledgeLink('https://bluelab.com/blogs/articles/nutrient-burn', 'Bluelab, Hersteller von Messgeräten')}`,
+      `Zu viel Licht: ${knowledgeLink('https://www.cannabisbusinesstimes.com/lighting/growing-with-leds-sponsored-by-fluence/news/15693045/unpacking-photobleaching-with-dr-david-hawley', 'Fluence, Hersteller von Lampen')}`,
+      `Zu viel Stickstoff: ${knowledgeLink('https://www.growweedeasy.com/cannabis-plant-problems/nitrogen-toxicity', 'GrowWeedEasy')}, ein Ratgeber und keine Studie`,
+      `pH im Topf: ${knowledgeLink('https://www.cannabisbusinesstimes.com/nutrition-plant-health/cannabis-plant-nutrition/article/15690403/3-tips-to-avoid-nutrient-lockout', 'NC State University')}`,
       `Eisen: ${knowledgeLink('https://www.cannabisbusinesstimes.com/columns/cultivation-matters/news/15767915/steel-your-cannabis-crops-against-iron-deficiency', 'NC State University')}`,
       `Kalium: Zwischen 60 und 340 mg/L gab es in einem ${knowledgeLink('https://pmc.ncbi.nlm.nih.gov/articles/PMC8635921/', 'Versuch')} keinen Unterschied im Ertrag. Mit Peters sind es rund 80.`,
     ],
+    date: '25.12.2026',
   });
 }
 

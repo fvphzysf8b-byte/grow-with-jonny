@@ -261,6 +261,7 @@ function aiTentText(env, logs, memo) {
     ...addonsOf(env).map(addon => { const {last, active} = addonStatus(env, addon); return `Zusatz: ${addon.name} · ${intText(addon.interval || 7)} · ${last ? 'zuletzt ' + aiDate(last.date) : 'noch nie erfasst'}${active ? '' : ' · derzeit nicht aktiv'}`; }),
     aiDrainText(env),
     ...openFindings(env).map(finding => aiFindingText(env, finding)),
+    ...aiLeafText(env),
     inspection && 'Letzte Schädlingskontrolle: ' + aiDate(inspection.date),
     aiTreatmentText(env),
     ...activeReleases(env).map(log => `Nützling im Einsatz: ${log.pest.name} seit ${aiDate(log.date)}`),
