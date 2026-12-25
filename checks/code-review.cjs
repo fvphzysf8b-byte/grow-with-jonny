@@ -3540,7 +3540,8 @@ test('Sync 1.0.61: offline edits and a harvest on another device are both kept',
  await A.waitForTimeout(20);await A.evaluate(async()=>{await putFormItems([{...get('p1'),notes:'riecht gut',name:'A'}])});
  // Der gemeinsame Ausgangsstand übersteht einen Neustart ohne Netz
  await A.evaluate(async()=>{const op=(await req('outbox','readonly',s=>s.getAll())).find(o=>o.id==='p1');if(JSON.parse(op.base).name!=='P1')throw new Error('Ausgangsstand fehlt')});
- await B.evaluate(async()=>{await putFormItems([{...get('p1'),name:'B, neuer'}])});await B.sync();
+ // Die geschätzten Geräteuhren weichen unter Last einige Millisekunden ab, „neuer“ braucht deshalb echten Abstand
+ await B.waitForTimeout(250);await B.evaluate(async()=>{await putFormItems([{...get('p1'),name:'B, neuer'}])});await B.sync();
  await A.offline(false);await A.sync();await B.sync();
  for(const page of [A,B])assert.deepEqual(await page.evaluate(()=>{const p=get('p1');return[p.envId,p.phases.drying===ymd(),!!p.phases.flower,p.notes,p.name,outbox.size]}),['d1',true,true,'riecht gut','B, neuer',0]);
  // Älterer Bearbeiter, dessen Feld sonst niemand geändert hat, verliert nichts
@@ -4766,7 +4767,7 @@ test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolat
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
  assert.equal(await page.locator('h1').innerText(),'Tutorials');
- assert.equal(await page.locator('[data-tutorial]').count(),7);assert.equal(await page.locator('button[data-tutorial]').count(),0,'Ohne Ordner keine toten Knöpfe');
+ assert.equal(await page.locator('[data-tutorial]').count(),6);assert.equal(await page.locator('button[data-tutorial]').count(),0,'Ohne Ordner keine toten Knöpfe');
  // Foreign and lookalike addresses are refused
  await page.locator('[data-tutorial-link]').click();
  for(const bad of ['https://example.com/s/'+share,'https://jottacloud.com.example.com/s/'+share,'javascript:alert(1)','https://app.jottacloud.com/s/kurz']){
@@ -4776,14 +4777,14 @@ test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolat
  // A pasted message or the address of a single film works as well
  await page.locator('[name=folder]').fill('Schau mal: https://www.jottacloud.com/s/'+share+'/thumbs/film.mp4');await saveSheet(page);
  assert.equal(await page.evaluate(()=>get('tutorials').folder),'https://app.jottacloud.com/s/'+share);
- assert.equal(await page.locator('button[data-tutorial]').count(),7);
+ assert.equal(await page.locator('button[data-tutorial]').count(),6);
  assert.equal(await page.locator('[data-tutorial-folder]').getAttribute('href'),'https://app.jottacloud.com/s/'+share);
  for(const theme of ['light','dark'])for(const width of [320,390,1280]){
   await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);document.querySelector('.wrap details').open=true},theme);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);
  }
  // The record survives a reload, clearing removes the link
- await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('button[data-tutorial]').count(),7);
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('button[data-tutorial]').count(),6);
  await page.locator('[data-tutorial-link]').click();await page.locator('[name=folder]').fill('');await saveSheet(page);
  assert.equal(await page.locator('button[data-tutorial]').count(),0);
  // The private link must never be part of the published files
@@ -4815,7 +4816,7 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
  const state=text=>page.waitForFunction(text=>document.querySelector('[data-tutorial-state]')?.textContent.includes(text),text);
  const tap=n=>page.locator('button[data-tutorial]').nth(n).click(),close=()=>page.locator('.overlay [data-x]').click();
  const films=await page.evaluate(()=>tutorialFilms().map(f=>[f.file,f.title,f.length]));
- assert.deepEqual(films.map(f=>f[1].slice(0,7)),['Trailer','01 Welc','02 Die ','03 Plan','04 Erke','05 Ernt','Alle Fo']);
+ assert.deepEqual(films.map(f=>f[1].slice(0,7)),['Trailer','01 Welc','02 Die ','03 Plan','04 Erke','05 Ernt']);
  for(const [i,[file,title,length]] of films.entries()){
   await tap(i);await state(length);
   assert.equal(await page.locator('.overlay .shead b').innerText(),title);

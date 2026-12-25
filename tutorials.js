@@ -9,8 +9,7 @@ const TUTORIALS = [
   {icon: 'defense', title: '04 Erkennen und schützen', about: 'Pflanzenschutz und Mikroskopie', length: '2:11', file: 'grow-with-jonny_folge-04_erkennen-und-schuetzen_3D.mp4'},
   {icon: 'harvest', title: '05 Ernten und organisieren', about: 'Ernte, Curing und Ordnung', length: '2:27', file: 'grow-with-jonny_folge-05_ernten-und-organisieren_3D.mp4'},
 ];
-const TUTORIALS_ALL = {icon: 'photo', title: 'Alle Folgen am Stück', about: 'Mit Kapiteln und Untertiteln', length: '10:28', file: 'grow-with-jonny_alle-folgen_01-05_kompakt.mp4'};
-const tutorialFilms = () => [TUTORIAL_TRAILER, ...TUTORIALS, TUTORIALS_ALL];
+const tutorialFilms = () => [TUTORIAL_TRAILER, ...TUTORIALS];
 /* Aus eingefügtem Text nur die Freigabe selbst übernehmen, ohne angehängten Dateinamen. */
 const jottaShare = text => /https:\/\/(?:app\.|www\.)?jottacloud\.com\/s\/([0-9a-z]{16,80})(?![0-9a-z])/i.exec(String(text || ''))?.[1] || '';
 const tutorialFolder = () => {
@@ -29,7 +28,6 @@ function vTutorials() {
     ${folder ? '' : '<div class="card"><b>Noch kein Ordner verknüpft</b><p class="muted small">Lege die Filme in einen Ordner bei Jottacloud, gib ihn per Link frei und füge den Link hier ein. Danach startet jede Folge mit einem Tipp.</p><button class="btn primary" data-tutorial-link onclick="editTutorials()">Jotta-Link einfügen</button></div>'}
     <div class="h2">Trailer</div><div>${tutorialRow(TUTORIAL_TRAILER, folder)}</div>
     <div class="h2">Folgen</div><div>${TUTORIALS.map(film => tutorialRow(film, folder)).join('')}</div>
-    <div class="h2">Gesamtfilm</div><div>${tutorialRow(TUTORIALS_ALL, folder)}</div>
     ${folder ? `<p class="muted small">Die Filme kommen direkt aus deinem Jotta-Ordner und brauchen Internet.</p><div class="row" style="flex-wrap:wrap"><a class="btn" data-tutorial-folder href="${esc(folder)}" target="_blank" rel="noopener noreferrer">Ordner öffnen</a><button class="btn" data-tutorial-link onclick="editTutorials()">Link ändern</button></div>` : ''}
     <details class="card small" style="margin-top:14px"><summary>Dateinamen im Ordner</summary><p class="muted">Die App findet einen Film über genau diesen Namen:</p><ul class="tutorial-files">${tutorialFilms().map(film => `<li>${film.file}</li>`).join('')}</ul></details>
   </div>`;
