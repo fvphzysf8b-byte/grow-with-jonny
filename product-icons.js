@@ -1,6 +1,6 @@
 /* Extend this catalogue to offer more product symbols. Keys are local offline assets.
    iconKey is optional on shopping/stock/nutrient records; empty means automatic. */
-const PRODUCT_SYMBOLS={yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',pestTraps:'Gelb- und Blautafeln',cocoBag:'Coco-Sack',substrate:'Substrat',feed:'Dünger',enzyme:'Enzyme',distilledWater:'Destilliertes Wasser',phDown:'pH Down',defense:'Abwehrmittel',pestNeem:'Neemöl',pestGarlic:'Knoblauchsud',pestSulfur:'Netzschwefel',pestNicotine:'Nikotin',pestPurolyte:'Purolyte',transplant:'Töpfe',filter:'Aktivkohle',fan:'Belüftung',tools:'Zubehör',clean:'Reinigung',note:'Sonstiges'};
+const PRODUCT_SYMBOLS={yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',pestTraps:'Gelb- und Blautafeln',cocoBag:'Coco-Sack',substrate:'Substrat',feed:'Dünger',enzyme:'Enzyme',distilledWater:'Destilliertes Wasser',phDown:'pH Down',defense:'Abwehrmittel',pestNeem:'Neemöl',pestGarlic:'Knoblauchsud',pestSulfur:'Netzschwefel',pestNicotine:'Nikotin',pestPurolyte:'Purolyte',transplant:'Töpfe',filter:'Aktivkohle',fan:'Belüftung',hum:'Luftbefeuchter',growLight:'Licht',meter:'Messen und Testen',tools:'Zubehör',clean:'Reinigung',note:'Sonstiges'};
 const validProductSymbol=key=>typeof key==='string'&&Object.hasOwn(PRODUCT_SYMBOLS,key)?key:'';
 const productNameKey=name=>(name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const PRODUCT_SYMBOL_RULES=[
@@ -9,12 +9,14 @@ const PRODUCT_SYMBOL_RULES=[
  ['blueTrap',n=>/blau\s*-?\s*(tafel|kleb)|blue\s*(sticky|trap)/.test(n)],
  ['pestTraps',n=>/klebtafel/.test(n)],
  ['distilledWater',n=>/destilliert|demineralisiert|deionisiert/.test(n)],
+ ['meter',n=>/kalibrier|pufferlos|messgerat|\b(gh|kh|ph|ec)\s*-?\s*test/.test(n)],
  ['phDown',n=>/\bph\s*[-–]?\s*(down|minus|senk)|\bph\s*[-–]\s*$/.test(n)],
  ['enzyme',n=>/enzym|cannazym|powerzyme/.test(n)],
  ['cocoBag',n=>/\bcoco\b|\bcocos\b|kokos/.test(n)],
  ['pestNeem',n=>/neem/.test(n)],['pestGarlic',n=>/knoblauch/.test(n)],
  ['pestSulfur',n=>/schwefel/.test(n)],['pestNicotine',n=>/nikotin|nicotin/.test(n)],
  ['pestPurolyte',n=>/purolyt/.test(n)],['filter',n=>/aktivkohle|kohlegranulat|carbon/.test(n)],
+ ['hum',n=>/befeuchter/.test(n)],['growLight',n=>/lampe|leuchte|\bled\b/.test(n)],['transplant',n=>/topf(e|chen)?\b/.test(n)],
  ['feed',n=>/dunger|fertili[sz]er/.test(n)]
 ];
 function productSymbolKey(product,fallback='note'){

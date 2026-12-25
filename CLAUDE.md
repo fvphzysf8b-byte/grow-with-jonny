@@ -547,3 +547,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Geöffnetes Zelt: Pflanzenzahl, Blütetag und Ziel stehen im Seitenkopf und nur bei mehreren Gruppen noch einmal darunter. Alle acht Aktionen liegen in einem Raster (`tentActions`), der Kasten „Sofortmaßnahmen“ entfällt dort und bleibt nur auf der Pflanzenseite.
 - Planblock: Ziel-EC und pH in einer Zeile, Ausgangs-EC und Stärke nebeneinander. „Blätter & Nährstoffe“ ist ohne Befund eine Zeile. „Runs“ und „Mikroskopie“ stehen nebeneinander.
 - Pflanzen im Zelt zweispaltig: Die Sorte steht nur da, wenn sie nicht schon im Namen steckt, die Phase nur bei gemischten Phasen.
+
+## Farben und Symbole abgeglichen (25.12.2026)
+- Nutzerwunsch: Farben auf Konsistenz prüfen, danach „Farben und vorhandene Symbole“ freigegeben. Jede Funktionsfarbe bedeutet in Hell und Dunkel dasselbe.
+- Farbige Knöpfe zeigen ihre Farbe auch dunkel (Rand `--menu-edge`, Schrift `--menu-ink`). Punkte, Ringe und Haken nehmen `ACOL`, die Werte stehen je Farbmodus als `--dot-…` bei den Farbrollen. Keine festen Farbwerte mehr in `ACOL` eintragen.
+- Die Reiter im Zelt haben dunkel dieselbe Zuordnung wie hell, nicht mehr die Zeltfarben nach Reihenfolge.
+- Ernten, Ins Glas und Abschließen sind überall gold. „Im Ziel“ und „Im Zielbereich“ sind grün. Hinzufügen-Knöpfe sind dunkelblau (`primary`), dunkel wie die übrigen Hauptknöpfe.
+- Vorhandene Motive für Produkte: Kalibrierlösungen und Wassertests `meter`, Befeuchter `hum`, Lampen und Zubehör `growLight`, Töpfe `transplant`. Der Artikel „Blätter mikroskopieren“ zeigt das Mikroskop.

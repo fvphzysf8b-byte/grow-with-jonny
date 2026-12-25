@@ -5486,6 +5486,39 @@ test('Tent 1.9: cards and tent fit every width in both themes',()=>isolated(asyn
  }
 }));
 
+test('Colors 1.9.1: every action keeps its color in both themes',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await clearLocal();await putFormItems([{id:'a',type:'env',name:'Zelt',kind:'grow',colorTone:'teal'},{id:'p',type:'plant',name:'Blühend',envId:'a',phases:{flower:addDays(ymd(),-50)}},
+  {id:'l',type:'log',date:ymd()+'T08:00',envId:'a',plantIds:['p'],acts:['water','feed','pest','prune','transplant']},{id:'t',type:'task',title:'Kontrolle',due:ymd(),envId:'a',act:'inspect',done:false}])});
+ const contrast=()=>page.evaluate(()=>{
+  const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=c=>{cv.clearRect(0,0,1,1);cv.fillStyle=c;cv.fillRect(0,0,1,1);return [...cv.getImageData(0,0,1,1).data]};
+  const lum=c=>{const v=c.map(x=>(x/=255)<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]},ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)};
+  const solid=n=>{for(;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c[3]===255)return c.slice(0,3)}return rgb(getComputedStyle(document.body).backgroundColor).slice(0,3)},css=(n,k)=>rgb(getComputedStyle(n)[k]).slice(0,3);
+  return {dots:$$('.wkd .dots i').map(n=>ratio(css(n,'backgroundColor'),solid(n.parentElement))),checks:$$('.dchk:not(.open)').map(n=>ratio(css(n,'color'),css(n,'backgroundColor'))),
+   tabs:$$('.tabs .tab').map(n=>({key:n.dataset.tab,role:n.dataset.color,text:ratio(css(n,'color'),solid(n)),edge:getComputedStyle(n).borderColor})),
+   buttons:$$('.btn[data-color]:not(.primary)').map(n=>({role:n.dataset.color,text:ratio(css(n,'color'),solid(n)),edge:getComputedStyle(n).borderColor}))}});
+ const roles={};
+ for(const theme of ['light','dark']){
+  await page.evaluate(theme=>{setTheme(theme);go({v:'env',id:'a',tab:'plants'})},theme);await page.waitForTimeout(250);
+  const tent=await contrast();assert.ok(tent.dots.length>=4&&tent.dots.every(x=>x>=3),theme+' dots '+tent.dots);assert.ok(tent.checks.length&&tent.checks.every(x=>x>=4.5),theme+' checks '+tent.checks);
+  assert.ok(tent.tabs.every(x=>x.text>=4.5),theme+JSON.stringify(tent.tabs));roles[theme]=tent.tabs.map(x=>x.key+':'+x.role);
+  const same=new Map();for(const x of [...tent.tabs.slice(1),...tent.buttons]){if(same.has(x.role))assert.equal(x.edge,same.get(x.role),theme+' '+x.role);same.set(x.role,x.edge)}
+  assert.ok(new Set(same.values()).size===same.size);
+  await page.evaluate(()=>go({v:'plant',id:'p'}));await page.waitForTimeout(250);
+  const harvest=page.locator('button[data-color=harvest]').filter({hasText:'Ernten'}).first();assert.equal(await harvest.evaluate(n=>n.classList.contains('primary')),false);
+  assert.equal(await harvest.evaluate(n=>getComputedStyle(n).color),theme==='light'?'rgb(120, 96, 33)':'rgb(230, 210, 148)');
+  assert.ok((await contrast()).buttons.every(x=>x.text>=4.5));
+  await page.evaluate(theme=>{document.body.insertAdjacentHTML('beforeend','<span class="st ok" id="okprobe">ok</span>')},theme);
+  if(theme==='light')assert.equal(await page.locator('#okprobe').evaluate(n=>getComputedStyle(n).color),'rgb(36, 110, 55)');await page.evaluate(()=>$('#okprobe').remove());
+ }
+ assert.deepEqual(roles.light,roles.dark);
+}));
+test('Product symbols 1.9.1: measuring, humidifier, lamp and pots use existing pictures',()=>isolated(async page=>{
+ const names=['EC-Kalibrierlösung 1413 µS/cm','pH-Kalibrierpulver','sera GH-Test','Raumbefeuchter 5L','Entfeuchter','Lampenaufhängung Höhenverstellbar','Stofftöpfe 11 L','Topfen'];
+ assert.deepEqual(await page.evaluate(names=>names.map(n=>productSymbolKey(n)),names),['meter','meter','meter','hum','note','growLight','transplant','note']);
+ assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
+ assert.equal(await page.evaluate(()=>knowledgeEntries().find(x=>x.id==='blatt-mikroskop').icon),'microscope');
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

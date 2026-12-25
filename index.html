@@ -413,16 +413,10 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=dark] #app[data-view=env] .pcard{background:var(--card)!important;border:1.5px solid var(--line)!important}
 :root[data-theme=dark] #app[data-view=today] .entry{background:var(--card)!important;border:1px solid var(--line)!important;border-left:5px solid var(--faint)!important}
 :root[data-theme=dark] #app[data-view=today] .entry .etime{color:var(--text)!important}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab{background:var(--tb)!important;border:1.5px solid var(--tc)!important;color:var(--tc)!important}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(1){--tc:var(--t-teal);--tb:var(--t-teal-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(2){--tc:var(--t-indigo);--tb:var(--t-indigo-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(3){--tc:var(--t-olive);--tb:var(--t-olive-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(4){--tc:var(--t-brown);--tb:var(--t-brown-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(5){--tc:var(--t-steel);--tb:var(--t-steel-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab.on{background:var(--tc)!important;color:#fff!important;box-shadow:0 3px 0 #0002}
+:root[data-theme=dark] #app[data-view=env] .tabs .tab{border:1.5px solid var(--menu-edge)!important;color:var(--menu-ink)!important}
+:root[data-theme=dark] #app[data-view=env] .tabs .tab.on{background:color-mix(in srgb,var(--menu-edge) 62%,#000)!important;color:#fff!important;box-shadow:0 3px 0 #0002}
 :root[data-theme=dark] :is(.eqa,.qa4) button[data-action],:root[data-theme=dark] .ecard[data-tone],:root[data-theme=dark] .card[data-tone],:root[data-theme=dark] #app[data-view=env] .tabs .tab:not(.on){background:var(--card2)!important}
 :root[data-theme=dark] :is(.eqa,.qa4) button[data-action]{filter:brightness(1.35);color:color-mix(in srgb,var(--kc) 45%,white)!important}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:not(.on){color:color-mix(in srgb,var(--tc) 45%,white)!important}
 
 /* Approved shared light-theme color system. */
 :root{--surface-shadow:0 6px 22px #1e32400b}
@@ -485,6 +479,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=light] [data-color="phase"]{--cb:#e1f1f3;--ce:#9ebfc4;--ci:#276a72}
 :root[data-theme=light] [data-color="harvest"]{--cb:#f7edce;--ce:#cabc88;--ci:#786021}
 :root[data-theme=light] [data-color="net"]{--cb:#eef2d6;--ce:#bcc58a;--ci:#5f6a12}
+:root[data-theme=light] .st.ok{color:var(--dot-feed)}
+:root[data-theme=light]{--dot-feed:#246e37;--dot-climate:#175b98;--dot-photo:#a32c5a;--dot-note:#465469;--dot-action:#775b0b;--dot-reminder:#93451e;--dot-pest:#a63838;--dot-prune:#6842a0;--dot-transplant:#7b542c;--dot-measure:#4854a1;--dot-phase:#276a72;--dot-harvest:#786021;--dot-net:#5f6a12}
 @media(max-width:899px){:root[data-theme=light] .hero.big .hname{bottom:92px}}
 
 /* Page-specific headers share a compact, responsive layout. */
@@ -883,7 +879,6 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .cal .dow{font-size:12px;color:var(--muted)}
 :root[data-theme=light] .ib{color:var(--ci,#43566a)}
 :root[data-theme=dark]{--danger:#ff8b8b}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab.on{background:color-mix(in srgb,var(--tc) 78%,#000)!important}
 :root[data-theme=dark] [data-color=feed]{--menu-ink:#a1d3ab;--menu-edge:#4d9d61}
 :root[data-theme=dark] [data-color=climate]{--menu-ink:#99c5ed;--menu-edge:#468fcf}
 :root[data-theme=dark] [data-color=photo]{--menu-ink:#edabc0;--menu-edge:#c36387}
@@ -897,7 +892,9 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 :root[data-theme=dark] [data-color=phase]{--menu-ink:#a2d9d8;--menu-edge:#5b9e9c}
 :root[data-theme=dark] [data-color=harvest]{--menu-ink:#e6d294;--menu-edge:#b0994d}
 :root[data-theme=dark] [data-color=net]{--menu-ink:#d0d99a;--menu-edge:#8f9b59}
-:root[data-theme=dark] :is(.pgrid button,.acts .act)[data-color]{border-color:var(--menu-edge);color:var(--menu-ink)}
+:root[data-theme=dark]{--dot-feed:#4d9d61;--dot-climate:#468fcf;--dot-photo:#c36387;--dot-note:#7e8d9c;--dot-action:#b49b43;--dot-reminder:#c8794b;--dot-pest:#c06565;--dot-prune:#9772cd;--dot-transplant:#a58661;--dot-measure:#8296d0;--dot-phase:#5b9e9c;--dot-harvest:#b0994d;--dot-net:#8f9b59}
+:root[data-theme=dark] .dchk:not(.open){color:#0c1a10}
+:root[data-theme=dark] :is(.pgrid button,.acts .act,.btn:not(.primary,.danger))[data-color]{border-color:var(--menu-edge);color:var(--menu-ink)}
 :root[data-theme=dark] .acts .act.on[data-color]{background:color-mix(in srgb,var(--menu-edge) 25%,var(--card));border-color:var(--menu-ink);color:var(--text);box-shadow:inset 0 -3px var(--menu-edge)}
 @media(max-width:399px){.acts,.pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.acts .act{flex-direction:column;min-height:70px;gap:3px}}
 /* Sehr schmale iPhones: „Abwehrmittel“ braucht zwei Spalten, sonst bricht das Wort */
@@ -1072,49 +1069,49 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=203">
-<link rel="stylesheet" href="microscopy.css?v=203">
-<link rel="stylesheet" href="trichomes.css?v=203">
-<link rel="stylesheet" href="dome.css?v=203">
-<link rel="stylesheet" href="beneficials.css?v=203">
-<link rel="stylesheet" href="compat.css?v=203">
-<link rel="stylesheet" href="knowledge.css?v=203">
-<link rel="stylesheet" href="mixing.css?v=203">
-<link rel="stylesheet" href="leaves.css?v=203">
-<link rel="stylesheet" href="ai-share.css?v=203">
+<link rel="stylesheet" href="inventory.css?v=204">
+<link rel="stylesheet" href="microscopy.css?v=204">
+<link rel="stylesheet" href="trichomes.css?v=204">
+<link rel="stylesheet" href="dome.css?v=204">
+<link rel="stylesheet" href="beneficials.css?v=204">
+<link rel="stylesheet" href="compat.css?v=204">
+<link rel="stylesheet" href="knowledge.css?v=204">
+<link rel="stylesheet" href="mixing.css?v=204">
+<link rel="stylesheet" href="leaves.css?v=204">
+<link rel="stylesheet" href="ai-share.css?v=204">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=203"></script>
-<script src="stock-editor.js?v=203"></script>
-<script src="microscopy.js?v=203"></script>
-<script src="trichomes.js?v=203"></script>
-<script src="product-icons.js?v=203"></script>
-<script src="prices.js?v=203"></script>
-<script src="maintenance.js?v=203"></script>
-<script src="harvest-runs.js?v=203"></script>
-<script src="room-todos.js?v=203"></script>
-<script src="room-log.js?v=203"></script>
-<script src="room-hints.js?v=203"></script>
-<script src="room-equipment.js?v=203"></script>
-<script src="room-climate.js?v=203"></script>
-<script src="dome.js?v=203"></script>
-<script src="pest-data.js?v=203"></script>
-<script src="sprays.js?v=203"></script>
-<script src="compat.js?v=203"></script>
-<script src="beneficials.js?v=203"></script>
-<script src="mixing.js?v=203"></script>
-<script src="coco.js?v=203"></script>
-<script src="guides.js?v=203"></script>
-<script src="leaves.js?v=203"></script>
-<script src="knowledge.js?v=203"></script>
-<script src="tutorials.js?v=203"></script>
-<script src="ai-share.js?v=203"></script>
-<script src="ai-tips.js?v=203"></script>
+<script src="inventory.js?v=204"></script>
+<script src="stock-editor.js?v=204"></script>
+<script src="microscopy.js?v=204"></script>
+<script src="trichomes.js?v=204"></script>
+<script src="product-icons.js?v=204"></script>
+<script src="prices.js?v=204"></script>
+<script src="maintenance.js?v=204"></script>
+<script src="harvest-runs.js?v=204"></script>
+<script src="room-todos.js?v=204"></script>
+<script src="room-log.js?v=204"></script>
+<script src="room-hints.js?v=204"></script>
+<script src="room-equipment.js?v=204"></script>
+<script src="room-climate.js?v=204"></script>
+<script src="dome.js?v=204"></script>
+<script src="pest-data.js?v=204"></script>
+<script src="sprays.js?v=204"></script>
+<script src="compat.js?v=204"></script>
+<script src="beneficials.js?v=204"></script>
+<script src="mixing.js?v=204"></script>
+<script src="coco.js?v=204"></script>
+<script src="guides.js?v=204"></script>
+<script src="leaves.js?v=204"></script>
+<script src="knowledge.js?v=204"></script>
+<script src="tutorials.js?v=204"></script>
+<script src="ai-share.js?v=204"></script>
+<script src="ai-tips.js?v=204"></script>
 <script>
 "use strict";
-const APP_VERSION='1.9';
-const APP_BUILD=203;
+const APP_VERSION='1.9.1';
+const APP_BUILD=204;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1127,9 +1124,11 @@ const PH=Object.fromEntries(PHASES.map(p=>[p.k,p]));
 const ACTS=[
  {k:'water',l:'Gießen',i:'💧'},{k:'feed',l:'Düngen',i:'🧪'},{k:'env',l:'Klima',i:'🌡️'},{k:'train',l:'Training',i:'✂️'},
  {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehrmittel',i:'🐞'},{k:'net',l:'Netz spannen',i:'🕸️'}];
-const ACOL={inspect:'#a63838',light:'#775b0b',water:'#3fa7e0',feed:'#5cb85c',pest:'#e8643a',train:'#8c958e',env:'#e0a030',transplant:'#a0743c',measure:'#7a6ad8',problem:'#c0392b',phase:'#b46ad6',harvest:'#c98500',photo:'#9b6fd0',note:'#9aa59c'};
+/* Farbe je Aktion für Punkte, Ringe und Haken. Die Werte stehen als --dot-… bei den Farbrollen und passen sich Hell/Dunkel an. */
+const dotColor=role=>`var(--dot-${role})`;
+const ACOL={...Object.fromEntries(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net'].map(role=>[role,dotColor(role)])),
+ water:dotColor('feed'),env:dotColor('climate'),train:dotColor('prune'),problem:dotColor('pest'),inspect:dotColor('pest'),light:dotColor('action')};
 const PEST_METHODS=['Sprühen','Gießen','Nützlinge','Gelbtafeln'];
-Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a", "note": "#465469", "action": "#775b0b", "reminder": "#93451e", "pest": "#a63838", "prune": "#6842a0", "transplant": "#7b542c", "measure": "#4854a1", "phase": "#276a72", "harvest": "#786021", "water": "#246e37", "env": "#175b98", "train": "#6842a0", "problem": "#a63838", "net": "#5f6a12"});
 const TASK_ACTS=[['','Keine (nur Erinnerung)'],['inspect','🔍 Schädlingskontrolle'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima'],['transplant','🪴 Umtopfen']];
 const CLEAN_TITLE='Gründliche Reinigung';
 const LEGACY_TASK_ACTS=[['feed','🧪 Düngen'],['light','💡 Licht'],['clean',CLEAN_TITLE],['leaf','🌿 Neue Blätter ansehen']];
@@ -1625,7 +1624,7 @@ function vEnv(){
  if(t==='gallery')h+=gallery(photosOf(ls));
  return h+`</div>`}
 function equipView(e){const it=e.equipment||[];
- return filterMaintenanceBox(e)+`<div class="card" style="margin-top:14px">${it.length?it.map(x=>`<button data-color="note" class="eqrow" data-equip-type="${x.type}" onclick="editEquip('${e.id}','${x.id}')"><span class="ei">${(EQ[x.type]||EQ.other).i}</span><span class="grow1"><b>${esc(x.name||(EQ[x.type]||EQ.other).l)}</b><div class="muted small">${esc((EQ[x.type]||EQ.other).l)}${x.note?' · '+esc(x.note):''}</div></span><span class="muted">›</span></button>`).join(''):`<div class="muted small" style="padding:4px 0 10px">Noch keine Ausrüstung eingetragen. Lüfter, Filter, Befeuchter & Co. helfen dir später, Klima-Probleme einzuordnen.</div>`}</div><button data-color="note" class="btn block" style="margin-top:10px" onclick="editEquip('${e.id}')">+ Ausrüstung hinzufügen</button>`}
+ return filterMaintenanceBox(e)+`<div class="card" style="margin-top:14px">${it.length?it.map(x=>`<button data-color="note" class="eqrow" data-equip-type="${x.type}" onclick="editEquip('${e.id}','${x.id}')"><span class="ei">${(EQ[x.type]||EQ.other).i}</span><span class="grow1"><b>${esc(x.name||(EQ[x.type]||EQ.other).l)}</b><div class="muted small">${esc((EQ[x.type]||EQ.other).l)}${x.note?' · '+esc(x.note):''}</div></span><span class="muted">›</span></button>`).join(''):`<div class="muted small" style="padding:4px 0 10px">Noch keine Ausrüstung eingetragen. Lüfter, Filter, Befeuchter & Co. helfen dir später, Klima-Probleme einzuordnen.</div>`}</div><button data-color="note" class="btn primary block" style="margin-top:10px" onclick="editEquip('${e.id}')">+ Ausrüstung hinzufügen</button>`}
 function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.find(y=>y.id===xid):null;let type=x?x.type:'fan';
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Ausrüstung':'Neue Ausrüstung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Art</div><div class="chips">${EQUIP.map(([k,i,l])=>`<button class="chip ${k===type?'on':''}" data-t="${k}">${i} ${l}</button>`).join('')}</div>
@@ -1664,13 +1663,13 @@ function vPlant(){
  }else if(!dry){
   if(ci===2&&isNurseryEnv(e))next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="editLog({envId:'${e.id}',plantIds:['${p.id}'],acts:['move']})">⛺ Ins Zelt verschieben</button>`;
   else if(ci<3)next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="nextPhase('${p.id}')">${PHASES[ci+1].i} Weiter zu „${PHASES[ci+1].l}“</button>`;
-  else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
-  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
-  else next=curingReminderControl(p)+`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
+  else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
+  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
+  else next=curingReminderControl(p)+`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
  }
  /* Früher ohne Ernte ins Trockenzelt verschobene blühende Pflanzen lassen sich dort nachträglich ernten */
- else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}'],to:'${e.id}'})">🌾 Ernten</button>`;
- else if(a.ph.k==='curing')next=curingReminderControl(p)+`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
+ else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}'],to:'${e.id}'})">🌾 Ernten</button>`;
+ else if(a.ph.k==='curing')next=curingReminderControl(p)+`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
  if(t==='archiveDetails'&&p.archived)return head(p.name,'plantMenu()')+'<div class="wrap">'+archivePlantDetails(p)+'</div>';
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">📅 ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
  if(!p.archived&&isDomeEnv(e))h+=domeQuick(e,p.id);
@@ -2414,7 +2413,7 @@ function vPlans(){const ps=plans();
  `<button data-color="feed" class="btn primary block" onclick="editPlan()">+ Neuer Plan</button>
  <div class="h2" style="margin-top:28px">Zusatzpläne</div><p class="muted small" style="margin:0 4px 12px">Für Produkte, die nicht bei jeder Gabe dazukommen – z. B. Enzyme 1× pro Woche (entweder–oder) oder später ein Wurzelbooster. Lassen sich mit jedem Grundplan kombinieren.</p>`+
  (addons().length?addons().map(a=>{const used=envs().filter(e=>(e.addonIds||[]).includes(a.id)).map(e=>e.name);return `<button class="entry" onclick="go({v:'addon',id:'${a.id}'})"><div class="pname">${picsartIcon('enzyme','🧫')} ${esc(a.name)}</div><div class="eline muted">${intText(a.interval||7)} · ${(a.options||[]).map(o=>esc(o.name)).join(' oder ')} · ${used.length?used.map(esc).join(', '):'keinem Zelt zugeordnet'}</div></button>`}).join(''):`<div class="card muted small">Noch keine Zusatzpläne.</div>`)+
- `<button data-color="feed" class="btn block" style="margin-top:8px" onclick="editAddon()">+ Neuer Zusatzplan</button></div>`}
+ `<button data-color="feed" class="btn primary block" style="margin-top:8px" onclick="editAddon()">+ Neuer Zusatzplan</button></div>`}
 function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'&&!isDomeEnv(e)),active={};
  tents.filter(e=>e.planId===pl.id).forEach(e=>{const r=envStage(e);if(r&&r.stage)(active[r.stage.key]=active[r.stage.key]||[]).push(e.name)});
  let h=head(pl.name,'planMenu()')+`<div class="wrap"><div class="card"><div class="kv">${pl.tank?`<span class="k">Tank</span><span>${fmtN(pl.tank,0)} L</span>`:''}${pl.substrate?`<span class="k">Substrat</span><span>${esc(pl.substrate)}</span>`:''}${pl.baseEc!=null?`<span class="k">Ausgangs-EC</span><span>${fmtN(pl.baseEc,0)} µS, dafür gelten die Mengen unten${waterEc(pl)!==pl.baseEc?`. Am Zelt rechnet die App mit deinem Wasser (${fmtN(waterEc(pl),0)} µS)`:''}</span>`:''}<span class="k">Produkte</span><span>${(pl.products||[]).map(esc).join(', ')}</span>${(pl.additives||[]).length?`<span class="k">Zusätze</span><span>${pl.additives.map(esc).join(', ')}</span>`:''}</div>${pl.notes?`<div class="enote" style="margin-top:10px">${esc(pl.notes)}</div>`:''}</div>

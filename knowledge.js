@@ -12,7 +12,7 @@ const KNOWLEDGE = [
   {id: 'duengervergleich', group: 'Düngen', icon: 'feed', title: 'Düngervergleich', teaser: 'Peters, Athena und Hakaphos: Kosten, Nährstoffe und Empfehlung.', body: fertilizerArticle},
   {id: 'messgeraete', group: 'Düngen', icon: 'meter', title: 'Messgeräte pflegen und kalibrieren', teaser: 'Damit pH und EC stimmen, bevor du etwas änderst.', body: metersArticle},
   {id: 'trichome', group: 'Mikroskopie', icon: 'microscope', title: 'Trichome lesen', teaser: 'Klar, milchig oder Bernstein: die Reife am Mikroskop erkennen.', body: trichomeArticle},
-  {id: 'blatt-mikroskop', group: 'Mikroskopie', icon: 'inspect', title: 'Blätter mikroskopieren', teaser: 'Tiere, Eier und Mehltau von Harzdrüsen und Haaren unterscheiden.', body: leafScopeArticle},
+  {id: 'blatt-mikroskop', group: 'Mikroskopie', icon: 'microscope', title: 'Blätter mikroskopieren', teaser: 'Tiere, Eier und Mehltau von Harzdrüsen und Haaren unterscheiden.', body: leafScopeArticle},
   {id: 'mikroskop-mac', group: 'Mikroskopie', icon: 'device', title: 'Mikroskop am Mac anschließen', teaser: 'Kamera freigeben, scharf stellen und Hilfe, wenn kein Bild kommt.', body: microscopeSetupArticle},
 ];
 const KNOWLEDGE_PAGES = [
