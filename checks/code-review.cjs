@@ -4805,6 +4805,50 @@ test('Live-Mikroskop 1.0.101: built-in cameras of newer Macs and displays never 
  assert.deepEqual(await page.evaluate(()=>['USB Camera','UVC Camera','GENERAL - UVC','Digital Microscope'].filter(builtInCamera)),[]);
 }));
 
+const FAKE_SCOPE=page=>page.evaluate(()=>{
+ const stream=()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');let n=0;setInterval(()=>{x.fillStyle=n++%2?'#4a6':'#5b7';x.fillRect(0,0,640,480)},30);const s=c.captureStream(20);window.scopeTrack=s.getVideoTracks()[0];return s};
+ Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:Object.assign(new EventTarget(),{enumerateDevices:async()=>[],getUserMedia:async()=>stream()})});
+});
+test('Schädlings-Mikroskopie 1.2: from the pest block to a saved check with photos and finding',()=>isolated(async page=>{
+ const openTentA=()=>page.evaluate(()=>go({v:'env',id:'a'})),block=page.locator('[data-pest-card] [data-leaf-scope]');
+ await openTentA();assert.equal(await block.count(),0,'Ohne Kamerazugriff kein Knopf');
+ await FAKE_SCOPE(page);await page.evaluate(()=>put({id:'due',type:'task',title:'Schädlingskontrolle',envId:'a',act:'inspect',due:ymd(),done:false}));await openTentA();
+ await page.evaluate(()=>render());await block.click();await page.locator('[data-live-shot]:enabled').waitFor();
+ assert.equal(await page.locator('.overlay .shead b').last().innerText(),'Schädlings-Mikroskopie');
+ assert.equal(await page.locator('.micro-live .tri-reference').count(),0,'Keine Trichome bei den Blättern');
+ assert.equal(await page.locator('[data-scope-pest]').count(),6);
+ await page.locator('[data-scope-pest=spiderMites] summary').click();assert.match(await page.locator('[data-scope-pest=spiderMites]').innerText(),/acht Beine/);
+ for(const n of [1,2]){await page.locator('[data-live-shot]:enabled').click();await page.locator('.micro-live .ph').nth(n-1).waitFor()}
+ await page.locator('.overlay [data-x]').last().click();
+ assert.equal(await page.evaluate(()=>scopeTrack.readyState),'ended','Fertig schaltet die Kamera ab');
+ await page.locator('.overlay #phs .ph').nth(1).waitFor();
+ // Nothing is saved without a result, and shots are not lost silently
+ await page.locator('.overlay [data-s]').click();assert.equal(await page.locator('.overlay').count(),1);
+ await page.keyboard.press('Escape');assert.match(await page.locator('.dlg').textContent(),/2 Mikroskop-Aufnahmen sind noch nicht gesichert/);await answerDialog(page,'no');
+ await page.locator('[data-finding-result=sure]').click();await page.locator('[data-finding-pest=spiderMites]').first().click();await saveSheet(page);
+ const saved=await page.evaluate(async()=>{const log=all('log').find(l=>l.finding),bitmap=await createImageBitmap(await getPhoto(log.photos[0]));return[log.finding.result,log.finding.pests,log.photos.length,log.plantIds,bitmap.width,all('microscopy').length,get('due').done]});
+ assert.deepEqual(saved,['sure',['spiderMites'],2,['plant'],640,0,true]);
+ assert.equal(await page.locator('[data-finding=spiderMites]').count(),1,'Der Befund steht am Zelt');
+}));
+
+test('Schädlings-Mikroskopie 1.2: a suspicion is taken along, discarding asks, the view fits every width',()=>isolated(async page=>{
+ await FAKE_SCOPE(page);
+ await page.evaluate(async()=>{await put({id:'p2',type:'plant',name:'Zweite',envId:'a',phases:{veg:addDays(ymd(),-20)}});await put({id:'s',type:'log',envId:'a',plantIds:['p2'],date:addDays(ymd(),-1)+'T10:00',acts:['inspect'],photos:[],finding:{result:'suspect',pests:['thrips']}});go({v:'env',id:'a'})});
+ assert.equal(await page.locator('[data-confirm-finding]').count(),1);await page.locator('[data-pest-card] [data-leaf-scope]').click();await page.locator('[data-live-shot]:enabled').waitFor();
+ for(const theme of ['light','dark'])for(const width of [320,390,820,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);assert.ok(await page.locator('.sbody').last().evaluate(n=>n.scrollWidth<=n.clientWidth),`${theme} ${width}`)}
+ await page.locator('[data-live-shot]').click();await page.locator('.micro-live .ph').waitFor();await page.keyboard.press('Escape');await page.locator('.overlay #phs .ph').waitFor();
+ assert.equal(await page.locator('[data-finding-result].on').count(),0,'Das Ergebnis wählt nur der Nutzer');
+ await page.locator('[data-finding-result=sure]').click();assert.equal(await page.locator('[data-finding-pest=thrips].on').count(),1);
+ assert.deepEqual(await page.locator('.overlay [data-pid].on').allInnerTexts(),['Zweite']);
+ await page.locator('.overlay [data-x]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.finding).length),1);
+ // The catalogue page and the check form lead there as well, trichomes keep their own view
+ await page.evaluate(()=>go({v:'beneficials'}));await page.locator('.pest-page [data-leaf-scope]').click();await page.locator('[data-live-shot]:enabled').waitFor();await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'detached'});
+ await page.evaluate(()=>editInspection({envId:'a'}));await page.locator('[data-form-scope]').click();await page.locator('[data-live-shot]:enabled').waitFor();await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'detached'});
+ await page.evaluate(()=>go({v:'plant',id:'plant',tab:'micro'}));await page.locator('[data-live-open]').click();await page.locator('[data-live-shot]:enabled').waitFor();
+ assert.equal(await page.locator('.overlay .shead b').last().innerText(),'Trichom-Mikroskopie');assert.equal(await page.locator('.micro-live [data-head]').count(),3);assert.equal(await page.locator('[data-scope-pest]').count(),0);
+}));
+
 test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();

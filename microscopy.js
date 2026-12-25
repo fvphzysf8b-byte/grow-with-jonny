@@ -75,8 +75,10 @@ function paintLiveShots(list) {
  }
  for(const button of $$('[data-live-shot]'))button.disabled = !button.dataset.ready || list.files.length >= list.max;
 }
-function openLiveMicroscope(list) {
- const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>Live-Mikroskop</b></div><div class="sbody"><div class="micro-live"><div><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div>'+liveMeter()+'<p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label></div><aside>'+trichomeReference()+trichomeTipsFold()+'</aside></div></div>');
+/* view: title, reference beside the picture, hint for glare and onDone(files) for forms that take the shots over. */
+const TRICHOME_VIEW = {title:'Trichom-Mikroskopie',aside:()=>trichomeReference()+trichomeTipsFold()};
+function openLiveMicroscope(list, view = TRICHOME_VIEW) {
+ const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>'+view.title+'</b></div><div class="sbody"><div class="micro-live"><div><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div>'+liveMeter()+'<p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label></div><aside>'+view.aside()+'</aside></div></div>');
  const video=$('video',o),state=$('[data-live-state]',o),select=$('[data-live-camera]',o),shoot=$('[data-live-shot]',o),retry=$('[data-live-retry]',o);
  let stream=null,connecting=false,run=0,count=0,endHints=()=>{};
  const end = media => media?.getTracks().forEach(track => track.stop());
@@ -108,7 +110,7 @@ function openLiveMicroscope(list) {
    state.textContent = builtInCamera(track.label)
     ? 'Gerade läuft „'+track.label+'“. '+(found.length>1?'Wähle unter „Kamera“ dein Mikroskop.':'Dein Mikroskop wurde nicht gefunden. Per USB anschließen und einschalten.')
     : (track.label||'Kamera')+' · '+video.videoWidth+' × '+video.videoHeight+' Pixel';
-   shoot.dataset.ready = '1';endHints=watchLivePicture(video,$('[data-live-help]',o));paintLiveShots(list);
+   shoot.dataset.ready = '1';endHints=watchLivePicture(video,$('[data-live-help]',o),view.glare);paintLiveShots(list);
    if(!shoot.disabled)shoot.focus({preventScroll:true});
   } catch(error) {
    if(mine === run)fail(LIVE_ERRORS[error.name] || 'Das Live-Bild konnte nicht gestartet werden.');
@@ -144,7 +146,7 @@ function openLiveMicroscope(list) {
  select.onchange = () => {ls.set('gwj.microCamera',select.selectedOptions[0].textContent);start(select.value)};
  retry.onclick = () => start();
  navigator.mediaDevices.addEventListener('devicechange',changed);
- $('[data-x]',o).onclick = () => {navigator.mediaDevices.removeEventListener('devicechange',changed);stop();closeOverlay(o)};
+ $('[data-x]',o).onclick = () => {navigator.mediaDevices.removeEventListener('devicechange',changed);stop();closeOverlay(o);view.onDone?.(list.files)};
  paintLiveShots(list);start();
 }
 

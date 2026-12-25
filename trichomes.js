@@ -109,12 +109,13 @@ const FOCUS_HINTS = {
   passed: 'Eben war es schärfer. Dreh den Fokus ein kleines Stück zurück.',
   found: 'So scharf wie eben. Jetzt aufnehmen.',
 };
-const liveHint = ({light, glare}, focus) => light < LIVE_LIGHT.dark ? 'Zu dunkel. Mach das Licht am Mikroskop heller.'
-  : glare > LIVE_LIGHT.glare ? 'Zu hell. Überstrahlte Köpfe sehen milchig aus. Dimm das Licht oder dreh die Probe etwas.'
+const TRICHOME_GLARE = 'Zu hell. Überstrahlte Köpfe sehen milchig aus. Dimm das Licht oder dreh die Probe etwas.';
+const liveHint = ({light, glare}, focus, tooBright = TRICHOME_GLARE) => light < LIVE_LIGHT.dark ? 'Zu dunkel. Mach das Licht am Mikroskop heller.'
+  : glare > LIVE_LIGHT.glare ? tooBright
   : FOCUS_HINTS[focus];
 const liveMeter = () => `<div class="tri-live" data-live-help hidden><div class="tri-meter" aria-hidden="true"><span>Schärfe</span><div class="tri-bar"><i></i><b></b></div></div><p class="small" role="status" data-live-hint></p></div>`;
 /* Returns the function that ends it. */
-function watchLivePicture(video, box) {
+function watchLivePicture(video, box, tooBright) {
   const canvas = document.createElement('canvas'), track = focusTracker(), text = $('[data-live-hint]', box);
   let last = '';
   const look = () => {
@@ -123,7 +124,7 @@ function watchLivePicture(video, box) {
     $('i', box).style.width = Math.round(focus.level * 100) + '%';
     $('b', box).style.left = Math.round(focus.best * 100) + '%';
     // A hint has to hold for two looks, otherwise it flickers
-    const hint = liveHint(quality, focus.state);
+    const hint = liveHint(quality, focus.state, tooBright);
     if (hint === last && text.textContent !== hint) text.textContent = hint;
     last = hint;
   };
