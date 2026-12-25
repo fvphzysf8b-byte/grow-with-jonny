@@ -470,6 +470,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Live-Mikroskop (25.12.2026)
 - Nutzerwunsch: „eine direkte mikroskopische Funktion einbauen damit das digitalmikroskop im Browser auf dem Mac nutzbar wird“. Knopf „Live-Mikroskop“ an der Pflanze und je Sorte im Zelt sowie im Formular (`openLiveMicroscope` in `microscopy.js`). Auf dem iPhone erscheint er nicht, dort gibt es kein USB-Mikroskop.
 - Die Aufnahmen laufen durch dasselbe Formular wie Dateien. Gespeichert wird erst mit „Sichern“, je Sorte höchstens zwei.
+- Nutzerwunsch (1.2.2): Aufnehmen mit der Leertaste und 1280 × 720 als Voreinstellung, die höchste Auflösung bleibt wählbar (`gwj.microSize`, nur auf dem Gerät). Sein Mikroskop ist ein Bresser 9652200, laut Handbuch sind 1920 × 1080 dort nur hochgerechnet. Der Snap-Knopf am Gerät kommt im Browser voraussichtlich nicht an und ist nicht eingebaut.
+- Die Leertaste löst im Live-Fenster immer aus, außer in einer Auswahlliste. Andere Knöpfe bedient dort Enter.
 - Die zuletzt gewählte Kamera merkt sich nur das Gerät (`gwj.microCamera`, nach Name, weil Safari die Geräte-IDs wechselt). Sonst wird ein Mikroskop vor der eingebauten Kamera bevorzugt.
 - „Fertig“ und Escape schalten die Kamera immer ab.
 - Seit 1.0.97: Ein später eingestecktes Mikroskop löst die eingebaute Kamera ab, eine bewusst gewählte Kamera bleibt. Nach einem gezogenen Kabel nie auf die eingebaute Kamera ausweichen. Ungesicherte Live-Aufnahmen nur nach Rückfrage verwerfen.

@@ -81,13 +81,15 @@ function microscopeSetupArticle() {
         '<b>Langsam drehen,</b> bis der Balken „Schärfe“ nicht mehr steigt. Der Strich zeigt den besten Wert der letzten Sekunden.',
         '<b>Es gibt oft zwei scharfe Stellungen.</b> Bei einem verbreiteten Modell liegt die erste bei etwa 60-fach. Dreht man weiter, wird das Bild unscharf und bei etwa 250-fach wieder scharf.',
         '<b>Ein Stativ hilft.</b> Bei starker Vergrößerung verwackelt jede Bewegung das Bild.',
+        '<b>Mit der Leertaste aufnehmen.</b> So bleibt eine Hand am Mikroskop.',
       ]))],
       ['Kein Bild?', cocoCard(cocoFacts([
         ['Zugriff gesperrt, Safari', 'Safari → Einstellungen → Websites → Kamera, dort die App erlauben.'],
         ['Zugriff gesperrt, Chrome', 'Einstellungen → Datenschutz und Sicherheit → Website-Einstellungen → Kamera.'],
         ['Im Browser erlaubt, trotzdem gesperrt', 'Systemeinstellungen → Datenschutz & Sicherheit → Kamera. Den Browser einschalten und neu starten.'],
         ['Kamera wird schon benutzt', 'Andere Programme mit Kamera schließen, zum Beispiel Photo Booth oder einen Videoanruf.'],
-        ['Mikroskop nicht gefunden', 'Anderes Kabel oder anderen Anschluss probieren und den USB-Hub weglassen.'],
+        ['Bild ruckelt', 'Unter „Auflösung“ die Stufe „Flüssig“ wählen.'],
+        ['Mikroskop nicht gefunden','Anderes Kabel oder anderen Anschluss probieren und den USB-Hub weglassen.'],
       ]))],
     ],
     folds: [
