@@ -484,6 +484,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - „Fertig“ und Escape schalten die Kamera immer ab.
 - Seit 1.0.97: Ein später eingestecktes Mikroskop löst die eingebaute Kamera ab, eine bewusst gewählte Kamera bleibt. Nach einem gezogenen Kabel nie auf die eingebaute Kamera ausweichen. Ungesicherte Live-Aufnahmen nur nach Rückfrage verwerfen.
 - Seit 1.0.101: Live-Bild und Großansicht zeigen in jedem Fenster das ganze Bild, nie einen Ausschnitt. Was der Nutzer sieht, ist das, was gespeichert wird.
+- Seit 1.4.1: Aufnahmen laufen über eine Zeichenfläche im Hauptspeicher (`captureFrame`, `willReadFrequently`), weil sie beim Nutzer in Firefox am Mac schwarz waren (Live-Bild und Schärfebalken liefen). Ganz schwarze Aufnahmen nie übernehmen, sondern melden.
 
 ## Schädlings-Mikroskopie (25.12.2026)
 - Nutzerwunsch: Trichom-Mikroskopie und Schädlings-Mikroskopie getrennt, im Schädlingsbereich ein Knopf, um Blätter mit dem Mikroskop zu kontrollieren. „Blätter mikroskopieren“ steht am Schädlingsblock des Zelts (zweiter Knopf neben dem nächsten Schritt), unter „Schädling bestimmen“ und im Kontrollformular (`scopeLeaves` in `beneficials.js`).
