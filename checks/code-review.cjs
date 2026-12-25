@@ -4979,6 +4979,36 @@ test('Live-Mikroskop 1.4.1: shots keep their picture where canvases in graphics 
  assert.equal(greens.length,2);assert.ok(greens.every(green=>green>120),'Gespeichert ist das Bild: '+greens);
 }));
 
+test('Spruzit 1.5: the pest decides the amount, which stays editable and is saved with the target',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await flowerDay(page,10);await page.evaluate(()=>putFormItems([{id:'ne',type:'pestp',name:'Neemöl',dose:10,unit:'ml/L',method:'Gießen'}]));
+ assert.deepEqual(await page.evaluate(()=>SPRAY_LABELS.flatMap(l=>l.doses.filter(([key,amount,days])=>!pestLabel(key)||!(amount>0)||!(days>0)).map(([key])=>key))),[]);
+ assert.deepEqual(await page.evaluate(()=>['Spruzit','Sprühzit','Spruzit Konzentrat','Spruzit AF','Neemöl'].map(name=>[agentOf({name}).key,needsSprayTarget({name})])),[['pyrethrum',true],['pyrethrum',true],['pyrethrum',true],['pyrethrum',false],['neem',false]]);
+ await addLog(page,{id:'f',ago:1,finding:{result:'sure',pests:['spiderMites','fungusGnats'],level:'all'}});
+ const o=page.locator('.overlay'),dose=o.locator('[name=p_dose]'),target=o.locator('[name=p_against]'),load=value=>o.locator('[data-pestp]').selectOption(value);
+ await page.evaluate(()=>editLog({envId:'bz',acts:['pest']}));assert.equal(await o.locator('[data-spray]').innerText(),'');
+ await load('label:spruzit');assert.deepEqual([await o.locator('[name=p_name]').inputValue(),await target.inputValue(),await dose.inputValue(),await o.locator('[data-single=pmethod] .on').innerText()],['Spruzit Konzentrat','spiderMites','10','Sprühen'],'Der Befund wählt den Schädling vor');
+ assert.match(await o.locator('[data-spray]').innerText(),/5 L Wasser: 50 ml[\s\S]*Nach 7 Tagen[\s\S]*Gegen Trauermücken nennt das Etikett keine Menge[\s\S]*keine geprüfte Wartezeit\. Nicht in die Blüten/);
+ for(const [pest,amount] of [['whitefly','15'],['scale','20'],['thrips','10']]){await target.selectOption(pest);assert.equal(await dose.inputValue(),amount,pest)}
+ await dose.fill('8');await o.locator('[data-env=bz]').click();assert.deepEqual([await target.inputValue(),await dose.inputValue()],['thrips','8'],'Die eigene Menge bleibt');
+ await target.selectOption('whitefly');await load('ne');assert.deepEqual([await dose.inputValue(),await target.count()],['10',0]);
+ await load('label:spruzit');await o.locator('[name=p_name]').fill('Spruzit AF');assert.equal(await dose.inputValue(),'','Fertigmischung ohne Verdünnung');assert.match(await o.locator('[data-ready-mix]').innerText(),/unverdünnt/);
+ await o.locator('[name=p_name]').fill('Spruzit');await target.selectOption('scale');assert.equal(await page.evaluate(()=>all('pestp').length),1);await saveSheet(page);
+ const saved=()=>page.evaluate(()=>all('log').filter(l=>l.pest).map(({pest})=>[pest.name,pest.dose,pest.unit,pest.method,pest.against]));
+ assert.deepEqual(await saved(),[['Spruzit',20,'ml/L','Sprühen','scale']]);assert.equal(await page.evaluate(()=>all('pestp').length),1,'Ein Eintrag legt kein Mittel an');
+ await page.evaluate(()=>go({v:'env',id:'bz',tab:'log'}));assert.match(await page.locator('.wrap').innerText(),/gegen Schild- und Wollläuse/);
+ await page.evaluate(()=>editLog(all('log').find(l=>l.pest)));assert.deepEqual([await target.inputValue(),await dose.inputValue()],['scale','20'],'Der gespeicherte Schädling bleibt trotz Befund');
+ await target.selectOption('spiderMites');await saveSheet(page);assert.deepEqual(await saved(),[['Spruzit',10,'ml/L','Sprühen','spiderMites']]);
+}));
+test('Spruzit 1.5: product list, reminder and narrow screens',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await flowerDay(page,41);await addLog(page,{id:'f',ago:1,finding:{result:'sure',pests:['whitefly'],level:'all'}});const o=page.locator('.overlay');
+ await page.evaluate(()=>go({v:'pests'}));await page.locator('[data-add-spray]').click();assert.match(await o.locator('[data-spray-table]').innerText(),/Spinnmilben\s*10 ml\/L[\s\S]*Weiße Fliege\s*15 ml\/L[\s\S]*Schild- und Wollläuse\s*20 ml\/L/);
+ await saveSheet(page);assert.equal(await page.locator('[data-add-spray]').count(),0);assert.match(await page.locator('.wrap').innerText(),/Spruzit Konzentrat · Sprühen · Menge je Schädling/);
+ await page.evaluate(()=>putFormItems([{id:'t',type:'task',title:'Spritzen',act:'pest',pestId:all('pestp')[0].id,envId:'bz',due:ymd(),repeat:0,done:false}]));
+ await page.evaluate(()=>{toggleTask('t')});assert.equal(await o.locator('[name=p_against]').inputValue(),'whitefly');assert.equal(await o.locator('[name=p_dose]').inputValue(),'15');assert.match(await o.locator('[data-pest-compat]').innerText(),/Nicht in die Blüten sprühen/);
+ assert.equal(await page.evaluate(()=>get('t').done),false);await o.locator('[data-spray] summary').click();
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);assert.ok(await page.evaluate(()=>{const box=$('.overlay .sbody');return box.scrollWidth<=box.clientWidth}),`${theme} ${width}`)}
+ await saveSheet(page);await page.waitForFunction(()=>get('t').done);assert.deepEqual(await page.evaluate(()=>all('log').filter(l=>l.pest).map(l=>[l.pest.dose,l.pest.against])),[[15,'whitefly']]);
+}));
 test('Fotos 1.4.2: no way of saving a picture ends black where canvases in graphics memory cannot be exported',()=>isolated(async page=>{
  await FAKE_SCOPE(page);
  // Like Firefox on the Mac: what leaves a canvas in graphics memory is black, without an error

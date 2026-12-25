@@ -81,6 +81,26 @@ Für alle übrigen Paare nennen die Quellen kein Problem. Die App schreibt dort 
 
 Dieselbe Wirkung ist zweimal hintereinander in Ordnung, beim dritten Mal rät die App zum Wechsel. Gezählt werden verschiedene Tage der letzten 60 Tage. Nützlinge und ein anderes Mittel unterbrechen die Reihe, Klebetafeln und Purolyte nicht. Unbekannte Mittel zählen nach ihrem Namen.
 
+## Spruzit: Menge je Schädling
+
+Werte in `SPRAY_LABELS` (`pest-data.js`), Anzeige in `sprays.js`. Stand 25.12.2026, „Spruzit Schädlingsfrei“ als Konzentrat (4,59 g/L Pyrethrine, 825,3 g/L Rapsöl). Angaben je Liter Wasser für Zierpflanzen in Innenräumen und Gewächshaus:
+
+| Schädling | Menge | Abstand |
+| --- | --- | --- |
+| Spinnmilben | 10 ml | 7 Tage |
+| Thripse, außer Kalifornischer Blütenthrips | 10 ml | 14 Tage (vorsichtshalber) |
+| Blattläuse (Etikett: saugende Insekten, Tomate im Gewächshaus) | 10 ml | 7 Tage |
+| Raupen, ohne Wickler | 10 ml | 14 Tage (vorsichtshalber) |
+| Weiße Fliege | 15 ml | 7 Tage |
+| Schild- und Wollläuse | 20 ml | 14 Tage |
+
+- Nicht auf dem Etikett: Trauermücken, Weichhautmilben, Wurzelläuse und Mehltau. Die App nennt dort keine Menge.
+- Bei Thripsen und Raupen ordnet das Etikett den Abstand nicht eindeutig zu (7 oder 14 Tage). Die App nimmt den längeren.
+- Für Cannabis gibt es keine Zulassung und keine Wartezeit. Die 7 Tage für Kräuter und Gemüse unter Glas gelten nicht für Blüten, die geraucht werden, und stehen deshalb nicht in der App.
+- Unter 25 °C, nicht bei direktem Licht, Blattunterseiten benetzen: Herstellerblatt. „Bei Licht aus“ ist die Übertragung auf das Zelt.
+- „Spruzit AF“ und andere Sprays sind fertig gemischt. Die App nennt dafür keine Verdünnung.
+- Quellen: [Neudorff](https://www.neudorff.de/produkte/spruzit-schaedlingsfrei), [Gebrauchsanweisung 250 ml](https://biplantol.de/media/e3/68/74/1762769751/Gebrauchsanweisung_Spruzit_Schaedlingsfrei_250ml.pdf?ts=1762769751), [Herstellerblatt Spruzit Neu](https://pps-vertrieb.de/media/amasty/amfile/attach/IK4729-5_Neudorff_Spruzit_NEU_PB_DE.pdf)
+
 ## Wirkstoff eines Mittels
 
 Die App erkennt den Wirkstoff am Namen. Gelingt das nicht, lässt er sich am Mittel auswählen (`agent`), „Nicht in der Liste“ bleibt unbekannt. Unbekannte Mittel gelten vorsichtshalber eine Woche als unverträglich und werden als unbekannt benannt. Der Wirkstoff steht nur am Mittel, nicht in den Einträgen: Eine spätere Korrektur gilt damit auch für alte Einträge.
