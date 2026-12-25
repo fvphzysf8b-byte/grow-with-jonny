@@ -1300,7 +1300,7 @@ test('Pest icons: six images stay distinct across themes, lists, reminders and h
  for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);go({v:'pests'})},theme);
   const icons=page.locator('.pest-product-name>.ui-symbol');await icons.evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
-  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol).filter(key=>key!=='defense'))).size,6);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
+  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol).filter(key=>key!=='defense'))).size,7);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(width===665)await page.screenshot({path:require('node:os').tmpdir()+'/gwj-pest-icons-'+theme+'.png',fullPage:true});
  }
@@ -3375,7 +3375,7 @@ test('Icons 1.0.57: every list, reminder and diary line carries one matching bun
   await page.evaluate(v=>go({v}),route);
   assert.equal(await page.locator('.pname').filter({hasText:name}).locator('.ui-symbol').getAttribute('data-symbol'),key);
  }
- for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'defense'],[{v:'mildew'},'problem'],[{v:'compat'},'inspect'],[{v:'knowledge'},'note'],[{v:'tutorials'},'photo'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
+ for(const [route,key] of [[{v:'garden'},'veg'],[{v:'gallery'},'photo'],[{v:'cal'},'calendar'],[{v:'strains'},'strains'],[{v:'plans'},'plan'],[{v:'mixes'},'feed'],[{v:'pests'},'defense'],[{v:'beneficials'},'beneficial'],[{v:'mildew'},'mildew'],[{v:'compat'},'compat'],[{v:'knowledge'},'knowledge'],[{v:'tutorials'},'tutorials'],[{v:'ai'},'ai'],[{v:'knowledge',id:'dome'},'dome'],[{v:'knowledge',id:'coco-blaetter'},'leafCheck'],[{v:'knowledge',id:'duengervergleich'},'feed'],[{v:'curing'},'curing'],[{v:'runs'},'harvest'],[{v:'archive'},'archive'],[{v:'env',id:'a'},'tent'],[{v:'env',id:'dry'},'dryingTent'],[{v:'plant',id:'plant'},'veg']]){
   await page.evaluate(r=>go(r),route);
   assert.equal(await page.locator('.header-title>.ui-symbol').getAttribute('data-symbol'),key,JSON.stringify(route));
  }
@@ -5484,6 +5484,48 @@ test('Tent 1.9: cards and tent fit every width in both themes',()=>isolated(asyn
    assert.ok(await page.locator('.tent-actions button,.tent-surface>.eqa button,.tent-line,.tent-phase,.tent-goal,.tent-light,.climate-stamp,.pmeta').evaluateAll(all=>all.every(n=>parseFloat(getComputedStyle(n).fontSize)>=12)),name);
   }
  }
+}));
+
+test('Colors 1.9.1: every action keeps its color in both themes',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await clearLocal();await putFormItems([{id:'a',type:'env',name:'Zelt',kind:'grow',colorTone:'teal'},{id:'p',type:'plant',name:'Blühend',envId:'a',phases:{flower:addDays(ymd(),-50)}},
+  {id:'l',type:'log',date:ymd()+'T08:00',envId:'a',plantIds:['p'],acts:['water','feed','pest','prune','transplant']},{id:'t',type:'task',title:'Kontrolle',due:ymd(),envId:'a',act:'inspect',done:false}])});
+ const contrast=()=>page.evaluate(()=>{
+  const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=c=>{cv.clearRect(0,0,1,1);cv.fillStyle=c;cv.fillRect(0,0,1,1);return [...cv.getImageData(0,0,1,1).data]};
+  const lum=c=>{const v=c.map(x=>(x/=255)<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]},ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)};
+  const solid=n=>{for(;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c[3]===255)return c.slice(0,3)}return rgb(getComputedStyle(document.body).backgroundColor).slice(0,3)},css=(n,k)=>rgb(getComputedStyle(n)[k]).slice(0,3);
+  return {dots:$$('.wkd .dots i').map(n=>ratio(css(n,'backgroundColor'),solid(n.parentElement))),checks:$$('.dchk:not(.open)').map(n=>ratio(css(n,'color'),css(n,'backgroundColor'))),
+   tabs:$$('.tabs .tab').map(n=>({key:n.dataset.tab,role:n.dataset.color,text:ratio(css(n,'color'),solid(n)),edge:getComputedStyle(n).borderColor})),
+   buttons:$$('.btn[data-color]:not(.primary)').map(n=>({role:n.dataset.color,text:ratio(css(n,'color'),solid(n)),edge:getComputedStyle(n).borderColor}))}});
+ const roles={};
+ for(const theme of ['light','dark']){
+  await page.evaluate(theme=>{setTheme(theme);go({v:'env',id:'a',tab:'plants'})},theme);await page.waitForTimeout(250);
+  const tent=await contrast();assert.ok(tent.dots.length>=4&&tent.dots.every(x=>x>=3),theme+' dots '+tent.dots);assert.ok(tent.checks.length&&tent.checks.every(x=>x>=4.5),theme+' checks '+tent.checks);
+  assert.ok(tent.tabs.every(x=>x.text>=4.5),theme+JSON.stringify(tent.tabs));roles[theme]=tent.tabs.map(x=>x.key+':'+x.role);
+  const same=new Map();for(const x of [...tent.tabs.slice(1),...tent.buttons]){if(same.has(x.role))assert.equal(x.edge,same.get(x.role),theme+' '+x.role);same.set(x.role,x.edge)}
+  assert.ok(new Set(same.values()).size===same.size);
+  await page.evaluate(()=>go({v:'plant',id:'p'}));await page.waitForTimeout(250);
+  const harvest=page.locator('button[data-color=harvest]').filter({hasText:'Ernten'}).first();assert.equal(await harvest.evaluate(n=>n.classList.contains('primary')),false);
+  assert.equal(await harvest.evaluate(n=>getComputedStyle(n).color),theme==='light'?'rgb(120, 96, 33)':'rgb(230, 210, 148)');
+  assert.ok((await contrast()).buttons.every(x=>x.text>=4.5));
+  await page.evaluate(theme=>{document.body.insertAdjacentHTML('beforeend','<span class="st ok" id="okprobe">ok</span>')},theme);
+  if(theme==='light')assert.equal(await page.locator('#okprobe').evaluate(n=>getComputedStyle(n).color),'rgb(36, 110, 55)');await page.evaluate(()=>$('#okprobe').remove());
+ }
+ assert.deepEqual(roles.light,roles.dark);
+}));
+test('Product symbols 1.9.1: measuring, humidifier, lamp and pots use existing pictures',()=>isolated(async page=>{
+ const names=['EC-Kalibrierlösung 1413 µS/cm','pH-Kalibrierpulver','sera GH-Test','Raumbefeuchter 5L','Entfeuchter','Lampenaufhängung Höhenverstellbar','Stofftöpfe 11 L','Topfen'];
+ assert.deepEqual(await page.evaluate(names=>names.map(n=>productSymbolKey(n)),names),['meter','meter','meter','hum','note','growLight','transplant','note']);
+ assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
+ assert.equal(await page.evaluate(()=>knowledgeEntries().find(x=>x.id==='blatt-mikroskop').icon),'microscope');
+}));
+
+test('New symbols 1.9.2: products and pests pick their own picture, chosen ones stay',()=>isolated(async page=>{
+ const expected={'Peters Professional Blossom Booster':'fertilizerPowder','Athena Pro Core':'fertilizerPowder','Flüssigdünger':'feed',Bittersalz:'mineralSalt','Betta Roots':'rootBooster','Eezy Plugs Anzuchtblöcke':'plug','500 ml Spritze mit Schlauch':'syringe',
+  'Flache Wanne':'tray',Abtropfwanne:'tray','Phytoseiulus persimilis':'beneficial','Steinernema feltiae':'beneficial','Neudorff Spruzit Schädlingsfrei':'pestSpruzit','Peters Bloom':'fertilizerPowder',Petersilie:'note'};
+ assert.deepEqual(await page.evaluate(names=>Object.fromEntries(names.map(n=>[n,productSymbolKey(n)])),Object.keys(expected)),expected);
+ assert.equal(await page.evaluate(()=>productSymbolKey({name:'Abtropfwanne',iconKey:'tools'})),'tools');
+ assert.deepEqual(await page.evaluate(()=>['Spruzit Konzentrat','Phytoseiulus persimilis','Unbekannt'].map(pestSymbolKey)),['pestSpruzit','beneficial','defense']);
+ assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
 }));
 
 (async () => {

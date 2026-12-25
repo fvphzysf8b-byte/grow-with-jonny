@@ -682,7 +682,7 @@ function foldState(id, openByDefault) {
 
 function panelHTML(env, key, {title, status, sure, body}, openByDefault) {
   return `<details class="pest-panel" data-finding="${key}" ${foldState(`${env.id}:${key}`, openByDefault)}>
-    <summary>${picsartIcon('problem', '🐛')}<span class="grow1"><b>${title}</b><span class="small ${sure ? 'st bad' : 'muted'}">${status}</span></span></summary>${body}</details>`;
+    <summary>${picsartIcon(key === 'mildew' ? 'mildew' : 'problem', '🐛')}<span class="grow1"><b>${title}</b><span class="small ${sure ? 'st bad' : 'muted'}">${status}</span></span></summary>${body}</details>`;
 }
 
 function affectedText(env, ids) {
@@ -965,7 +965,7 @@ function vBeneficials() {
     <div class="h2">Vorbeugen und kontrollieren</div>
     <div class="card">${Object.values(PREVENTION).map(stage => `<details><summary>${stage.l}</summary>${tipsHTML([...humidityTip(stage), ...stage.tips])}${stage.species.length ? `<p class="small"><b>Passende Arten:</b> ${stage.species.map(key => `<i>${beneficial(key).name}</i>`).join(', ')}</p>` : ''}</details>`).join('')}
       <details><summary>So kontrollierst du gründlich</summary>${stepsHTML(INSPECTION_STEPS)}</details></div>
-    <button class="card pest-summary" onclick="go({v:'compat'})">${picsartIcon('inspect', '🔍')}<span class="grow1">Kombinationen prüfen<span class="small muted">Abstände, Resistenz und was zusammenpasst</span></span><span class="muted" aria-hidden="true">›</span></button>
+    <button class="card pest-summary" onclick="go({v:'compat'})">${picsartIcon('compat')}<span class="grow1">Kombinationen prüfen<span class="small muted">Abstände, Resistenz und was zusammenpasst</span></span><span class="muted" aria-hidden="true">›</span></button>
     <p class="muted small">Nützlinge wirken am besten vorbeugend ab der Anzucht. Viele Mengen stammen aus dem Gemüse- und Zierpflanzenbau, für Cannabis gibt es wenige Versuche. Die Angabe auf der Packung geht vor. Die Bilder sind Zeichnungen, die Größen stimmen nicht überein.</p></div>`;
 }
 

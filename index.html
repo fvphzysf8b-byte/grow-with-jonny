@@ -413,16 +413,10 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=dark] #app[data-view=env] .pcard{background:var(--card)!important;border:1.5px solid var(--line)!important}
 :root[data-theme=dark] #app[data-view=today] .entry{background:var(--card)!important;border:1px solid var(--line)!important;border-left:5px solid var(--faint)!important}
 :root[data-theme=dark] #app[data-view=today] .entry .etime{color:var(--text)!important}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab{background:var(--tb)!important;border:1.5px solid var(--tc)!important;color:var(--tc)!important}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(1){--tc:var(--t-teal);--tb:var(--t-teal-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(2){--tc:var(--t-indigo);--tb:var(--t-indigo-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(3){--tc:var(--t-olive);--tb:var(--t-olive-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(4){--tc:var(--t-brown);--tb:var(--t-brown-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:nth-child(5){--tc:var(--t-steel);--tb:var(--t-steel-bg)}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab.on{background:var(--tc)!important;color:#fff!important;box-shadow:0 3px 0 #0002}
+:root[data-theme=dark] #app[data-view=env] .tabs .tab{border:1.5px solid var(--menu-edge)!important;color:var(--menu-ink)!important}
+:root[data-theme=dark] #app[data-view=env] .tabs .tab.on{background:color-mix(in srgb,var(--menu-edge) 62%,#000)!important;color:#fff!important;box-shadow:0 3px 0 #0002}
 :root[data-theme=dark] :is(.eqa,.qa4) button[data-action],:root[data-theme=dark] .ecard[data-tone],:root[data-theme=dark] .card[data-tone],:root[data-theme=dark] #app[data-view=env] .tabs .tab:not(.on){background:var(--card2)!important}
 :root[data-theme=dark] :is(.eqa,.qa4) button[data-action]{filter:brightness(1.35);color:color-mix(in srgb,var(--kc) 45%,white)!important}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab:not(.on){color:color-mix(in srgb,var(--tc) 45%,white)!important}
 
 /* Approved shared light-theme color system. */
 :root{--surface-shadow:0 6px 22px #1e32400b}
@@ -485,6 +479,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=light] [data-color="phase"]{--cb:#e1f1f3;--ce:#9ebfc4;--ci:#276a72}
 :root[data-theme=light] [data-color="harvest"]{--cb:#f7edce;--ce:#cabc88;--ci:#786021}
 :root[data-theme=light] [data-color="net"]{--cb:#eef2d6;--ce:#bcc58a;--ci:#5f6a12}
+:root[data-theme=light] .st.ok{color:var(--dot-feed)}
+:root[data-theme=light]{--dot-feed:#246e37;--dot-climate:#175b98;--dot-photo:#a32c5a;--dot-note:#465469;--dot-action:#775b0b;--dot-reminder:#93451e;--dot-pest:#a63838;--dot-prune:#6842a0;--dot-transplant:#7b542c;--dot-measure:#4854a1;--dot-phase:#276a72;--dot-harvest:#786021;--dot-net:#5f6a12}
 @media(max-width:899px){:root[data-theme=light] .hero.big .hname{bottom:92px}}
 
 /* Page-specific headers share a compact, responsive layout. */
@@ -883,7 +879,6 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .cal .dow{font-size:12px;color:var(--muted)}
 :root[data-theme=light] .ib{color:var(--ci,#43566a)}
 :root[data-theme=dark]{--danger:#ff8b8b}
-:root[data-theme=dark] #app[data-view=env] .tabs .tab.on{background:color-mix(in srgb,var(--tc) 78%,#000)!important}
 :root[data-theme=dark] [data-color=feed]{--menu-ink:#a1d3ab;--menu-edge:#4d9d61}
 :root[data-theme=dark] [data-color=climate]{--menu-ink:#99c5ed;--menu-edge:#468fcf}
 :root[data-theme=dark] [data-color=photo]{--menu-ink:#edabc0;--menu-edge:#c36387}
@@ -897,7 +892,9 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 :root[data-theme=dark] [data-color=phase]{--menu-ink:#a2d9d8;--menu-edge:#5b9e9c}
 :root[data-theme=dark] [data-color=harvest]{--menu-ink:#e6d294;--menu-edge:#b0994d}
 :root[data-theme=dark] [data-color=net]{--menu-ink:#d0d99a;--menu-edge:#8f9b59}
-:root[data-theme=dark] :is(.pgrid button,.acts .act)[data-color]{border-color:var(--menu-edge);color:var(--menu-ink)}
+:root[data-theme=dark]{--dot-feed:#4d9d61;--dot-climate:#468fcf;--dot-photo:#c36387;--dot-note:#7e8d9c;--dot-action:#b49b43;--dot-reminder:#c8794b;--dot-pest:#c06565;--dot-prune:#9772cd;--dot-transplant:#a58661;--dot-measure:#8296d0;--dot-phase:#5b9e9c;--dot-harvest:#b0994d;--dot-net:#8f9b59}
+:root[data-theme=dark] .dchk:not(.open){color:#0c1a10}
+:root[data-theme=dark] :is(.pgrid button,.acts .act,.btn:not(.primary,.danger))[data-color]{border-color:var(--menu-edge);color:var(--menu-ink)}
 :root[data-theme=dark] .acts .act.on[data-color]{background:color-mix(in srgb,var(--menu-edge) 25%,var(--card));border-color:var(--menu-ink);color:var(--text);box-shadow:inset 0 -3px var(--menu-edge)}
 @media(max-width:399px){.acts,.pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.acts .act{flex-direction:column;min-height:70px;gap:3px}}
 /* Sehr schmale iPhones: „Abwehrmittel“ braucht zwei Spalten, sonst bricht das Wort */
@@ -1072,49 +1069,49 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=203">
-<link rel="stylesheet" href="microscopy.css?v=203">
-<link rel="stylesheet" href="trichomes.css?v=203">
-<link rel="stylesheet" href="dome.css?v=203">
-<link rel="stylesheet" href="beneficials.css?v=203">
-<link rel="stylesheet" href="compat.css?v=203">
-<link rel="stylesheet" href="knowledge.css?v=203">
-<link rel="stylesheet" href="mixing.css?v=203">
-<link rel="stylesheet" href="leaves.css?v=203">
-<link rel="stylesheet" href="ai-share.css?v=203">
+<link rel="stylesheet" href="inventory.css?v=205">
+<link rel="stylesheet" href="microscopy.css?v=205">
+<link rel="stylesheet" href="trichomes.css?v=205">
+<link rel="stylesheet" href="dome.css?v=205">
+<link rel="stylesheet" href="beneficials.css?v=205">
+<link rel="stylesheet" href="compat.css?v=205">
+<link rel="stylesheet" href="knowledge.css?v=205">
+<link rel="stylesheet" href="mixing.css?v=205">
+<link rel="stylesheet" href="leaves.css?v=205">
+<link rel="stylesheet" href="ai-share.css?v=205">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=203"></script>
-<script src="stock-editor.js?v=203"></script>
-<script src="microscopy.js?v=203"></script>
-<script src="trichomes.js?v=203"></script>
-<script src="product-icons.js?v=203"></script>
-<script src="prices.js?v=203"></script>
-<script src="maintenance.js?v=203"></script>
-<script src="harvest-runs.js?v=203"></script>
-<script src="room-todos.js?v=203"></script>
-<script src="room-log.js?v=203"></script>
-<script src="room-hints.js?v=203"></script>
-<script src="room-equipment.js?v=203"></script>
-<script src="room-climate.js?v=203"></script>
-<script src="dome.js?v=203"></script>
-<script src="pest-data.js?v=203"></script>
-<script src="sprays.js?v=203"></script>
-<script src="compat.js?v=203"></script>
-<script src="beneficials.js?v=203"></script>
-<script src="mixing.js?v=203"></script>
-<script src="coco.js?v=203"></script>
-<script src="guides.js?v=203"></script>
-<script src="leaves.js?v=203"></script>
-<script src="knowledge.js?v=203"></script>
-<script src="tutorials.js?v=203"></script>
-<script src="ai-share.js?v=203"></script>
-<script src="ai-tips.js?v=203"></script>
+<script src="inventory.js?v=205"></script>
+<script src="stock-editor.js?v=205"></script>
+<script src="microscopy.js?v=205"></script>
+<script src="trichomes.js?v=205"></script>
+<script src="product-icons.js?v=205"></script>
+<script src="prices.js?v=205"></script>
+<script src="maintenance.js?v=205"></script>
+<script src="harvest-runs.js?v=205"></script>
+<script src="room-todos.js?v=205"></script>
+<script src="room-log.js?v=205"></script>
+<script src="room-hints.js?v=205"></script>
+<script src="room-equipment.js?v=205"></script>
+<script src="room-climate.js?v=205"></script>
+<script src="dome.js?v=205"></script>
+<script src="pest-data.js?v=205"></script>
+<script src="sprays.js?v=205"></script>
+<script src="compat.js?v=205"></script>
+<script src="beneficials.js?v=205"></script>
+<script src="mixing.js?v=205"></script>
+<script src="coco.js?v=205"></script>
+<script src="guides.js?v=205"></script>
+<script src="leaves.js?v=205"></script>
+<script src="knowledge.js?v=205"></script>
+<script src="tutorials.js?v=205"></script>
+<script src="ai-share.js?v=205"></script>
+<script src="ai-tips.js?v=205"></script>
 <script>
 "use strict";
-const APP_VERSION='1.9';
-const APP_BUILD=203;
+const APP_VERSION='1.9.2';
+const APP_BUILD=205;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1127,9 +1124,11 @@ const PH=Object.fromEntries(PHASES.map(p=>[p.k,p]));
 const ACTS=[
  {k:'water',l:'Gießen',i:'💧'},{k:'feed',l:'Düngen',i:'🧪'},{k:'env',l:'Klima',i:'🌡️'},{k:'train',l:'Training',i:'✂️'},
  {k:'transplant',l:'Umtopfen',i:'🪴'},{k:'measure',l:'Messen',i:'📏'},{k:'problem',l:'Problem',i:'🐛'},{k:'phase',l:'Phase',i:'🔄'},{k:'pest',l:'Abwehrmittel',i:'🐞'},{k:'net',l:'Netz spannen',i:'🕸️'}];
-const ACOL={inspect:'#a63838',light:'#775b0b',water:'#3fa7e0',feed:'#5cb85c',pest:'#e8643a',train:'#8c958e',env:'#e0a030',transplant:'#a0743c',measure:'#7a6ad8',problem:'#c0392b',phase:'#b46ad6',harvest:'#c98500',photo:'#9b6fd0',note:'#9aa59c'};
+/* Farbe je Aktion für Punkte, Ringe und Haken. Die Werte stehen als --dot-… bei den Farbrollen und passen sich Hell/Dunkel an. */
+const dotColor=role=>`var(--dot-${role})`;
+const ACOL={...Object.fromEntries(['feed','climate','photo','note','action','reminder','pest','prune','transplant','measure','phase','harvest','net'].map(role=>[role,dotColor(role)])),
+ water:dotColor('feed'),env:dotColor('climate'),train:dotColor('prune'),problem:dotColor('pest'),inspect:dotColor('pest'),light:dotColor('action')};
 const PEST_METHODS=['Sprühen','Gießen','Nützlinge','Gelbtafeln'];
-Object.assign(ACOL,{"feed": "#246e37", "climate": "#175b98", "photo": "#a32c5a", "note": "#465469", "action": "#775b0b", "reminder": "#93451e", "pest": "#a63838", "prune": "#6842a0", "transplant": "#7b542c", "measure": "#4854a1", "phase": "#276a72", "harvest": "#786021", "water": "#246e37", "env": "#175b98", "train": "#6842a0", "problem": "#a63838", "net": "#5f6a12"});
 const TASK_ACTS=[['','Keine (nur Erinnerung)'],['inspect','🔍 Schädlingskontrolle'],['pest','🐞 Abwehrmittel'],['prune','✂️ Beschneiden'],['env','🌡️ Klima'],['transplant','🪴 Umtopfen']];
 const CLEAN_TITLE='Gründliche Reinigung';
 const LEGACY_TASK_ACTS=[['feed','🧪 Düngen'],['light','💡 Licht'],['clean',CLEAN_TITLE],['leaf','🌿 Neue Blätter ansehen']];
@@ -1625,7 +1624,7 @@ function vEnv(){
  if(t==='gallery')h+=gallery(photosOf(ls));
  return h+`</div>`}
 function equipView(e){const it=e.equipment||[];
- return filterMaintenanceBox(e)+`<div class="card" style="margin-top:14px">${it.length?it.map(x=>`<button data-color="note" class="eqrow" data-equip-type="${x.type}" onclick="editEquip('${e.id}','${x.id}')"><span class="ei">${(EQ[x.type]||EQ.other).i}</span><span class="grow1"><b>${esc(x.name||(EQ[x.type]||EQ.other).l)}</b><div class="muted small">${esc((EQ[x.type]||EQ.other).l)}${x.note?' · '+esc(x.note):''}</div></span><span class="muted">›</span></button>`).join(''):`<div class="muted small" style="padding:4px 0 10px">Noch keine Ausrüstung eingetragen. Lüfter, Filter, Befeuchter & Co. helfen dir später, Klima-Probleme einzuordnen.</div>`}</div><button data-color="note" class="btn block" style="margin-top:10px" onclick="editEquip('${e.id}')">+ Ausrüstung hinzufügen</button>`}
+ return filterMaintenanceBox(e)+`<div class="card" style="margin-top:14px">${it.length?it.map(x=>`<button data-color="note" class="eqrow" data-equip-type="${x.type}" onclick="editEquip('${e.id}','${x.id}')"><span class="ei">${(EQ[x.type]||EQ.other).i}</span><span class="grow1"><b>${esc(x.name||(EQ[x.type]||EQ.other).l)}</b><div class="muted small">${esc((EQ[x.type]||EQ.other).l)}${x.note?' · '+esc(x.note):''}</div></span><span class="muted">›</span></button>`).join(''):`<div class="muted small" style="padding:4px 0 10px">Noch keine Ausrüstung eingetragen. Lüfter, Filter, Befeuchter & Co. helfen dir später, Klima-Probleme einzuordnen.</div>`}</div><button data-color="note" class="btn primary block" style="margin-top:10px" onclick="editEquip('${e.id}')">+ Ausrüstung hinzufügen</button>`}
 function editEquip(eid,xid){const e=get(eid),list=e.equipment||[],x=xid?list.find(y=>y.id===xid):null;let type=x?x.type:'fan';
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Ausrüstung':'Neue Ausrüstung'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Art</div><div class="chips">${EQUIP.map(([k,i,l])=>`<button class="chip ${k===type?'on':''}" data-t="${k}">${i} ${l}</button>`).join('')}</div>
@@ -1664,13 +1663,13 @@ function vPlant(){
  }else if(!dry){
   if(ci===2&&isNurseryEnv(e))next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="editLog({envId:'${e.id}',plantIds:['${p.id}'],acts:['move']})">⛺ Ins Zelt verschieben</button>`;
   else if(ci<3)next=`<button data-color="phase" class="btn block" style="margin-top:12px" onclick="nextPhase('${p.id}')">${PHASES[ci+1].i} Weiter zu „${PHASES[ci+1].l}“</button>`;
-  else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
-  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
-  else next=curingReminderControl(p)+`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
+  else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}']})">🌾 Ernten</button>`;
+  else if(a.ph.k==='drying')next=`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="stageFlow('curing',{plantIds:['${p.id}']})">🫙 Ins Glas (Curing)</button>`;
+  else next=curingReminderControl(p)+`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
  }
  /* Früher ohne Ernte ins Trockenzelt verschobene blühende Pflanzen lassen sich dort nachträglich ernten */
- else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}'],to:'${e.id}'})">🌾 Ernten</button>`;
- else if(a.ph.k==='curing')next=curingReminderControl(p)+`<button data-color="harvest" class="btn primary block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
+ else if(a.ph.k==='flower')next=`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="stageFlow('drying',{plantIds:['${p.id}'],to:'${e.id}'})">🌾 Ernten</button>`;
+ else if(a.ph.k==='curing')next=curingReminderControl(p)+`<button data-color="harvest" class="btn block" style="margin-top:12px" onclick="finishPlant('${p.id}')">📦 Abschließen</button>`;
  if(t==='archiveDetails'&&p.archived)return head(p.name,'plantMenu()')+'<div class="wrap">'+archivePlantDetails(p)+'</div>';
  let h=head(p.name,'plantMenu()')+`<div class="wrap"><div class="hero big">${cov?img(cov):a.ph.i}<div class="hname">${esc(p.name)}</div><div class="hchips"><span class="hchip ph" style="background:${a.ph.c}">${a.ph.i} ${a.ph.l}</span>${e&&!p.archived?`<button class="hchip" onclick="go({v:'env',id:'${e.id}',tab:'plants'})">${where}</button>`:`<span class="hchip">${where}</span>`}<span class="hchip">📅 ${a.age} Tage (${a.week} Wochen)</span></div></div>`+weekStrip(p);
  if(!p.archived&&isDomeEnv(e))h+=domeQuick(e,p.id);
@@ -2226,8 +2225,8 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  return bighead('Mehr')+`<div class="wrap">
  <button class="lrow" data-room-link onclick="go({v:'roomTodos'})"><span class="ico">${picsartIcon('roomTodo','📝')}</span><span class="grow1">Growraum</span><span class="muted">${roomTodos().filter(t=>!t.done&&!t.archived).length} offen ›</span></button>
  <button class="lrow" data-inventory-link onclick="go({v:'inventory'})"><span class="ico">${picsartIcon('shopping','🛒')}</span><span class="grow1">Inventar & Bestellliste</span><span class="muted">${buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length} offen ›</span></button>
- <button class="lrow" data-ai-link onclick="go({v:'ai'})"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
- <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('note')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'tutorials'})"><span class="ico">${picsartIcon('photo')}</span><span class="grow1">Tutorials</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
+ <button class="lrow" data-ai-link onclick="go({v:'ai'})"><span class="ico">${picsartIcon('ai')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
+ <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('knowledge')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'tutorials'})"><span class="ico">${picsartIcon('tutorials')}</span><span class="grow1">Tutorials</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
  <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
  <div class="card small muted" style="margin-top:10px">${signedIn()?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>
  <div class="h2">Installieren</div><div class="card small"><b>iPhone:</b> In Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br><b>Mac:</b> In Safari öffnen → Menü <b>Ablage → Zum Dock hinzufügen</b> (macOS 14 Sonoma oder neuer). In Chrome: Symbol „Installieren“ rechts in der Adressleiste.</div>
@@ -2237,7 +2236,7 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${environmentCount()} · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
 function pestSymbolKey(product){
  const explicit=validProductSymbol(product?.iconKey);if(explicit)return explicit;
- const specific=productSymbolKey(product,'defense');if(['yellowTrap','blueTrap','pestTraps'].includes(specific))return specific;
+ const specific=productSymbolKey(product,'defense');if(['yellowTrap','blueTrap','pestTraps','beneficial','pestSpruzit'].includes(specific))return specific;
  const name=(typeof product==='string'?product:product?.name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/gelbtafel|blautafel|klebtafel/.test(name))return'pestTraps';
  if(/knoblauch/.test(name))return'pestGarlic';
@@ -2250,7 +2249,7 @@ function pestSymbolKey(product){
 function pestIcon(product){const key=pestSymbolKey(product);return picsartIcon(Object.hasOwn(PICSART_ICONS,key)?key:'defense','🐞')}
 function pestPreview(product){return `<span class="pest-preview">${pestIcon(product)}<span>${esc(product?.name||'Abwehrmittel')}</span></span>`}
 /* Jede Erinnerung zeigt genau ein Symbol: das ihrer Aktion, sonst das im Titel gewählte, sonst die Glocke. */
-const TASK_ICONS={domeMoisten:DOME_ACTIONS.domeMoisten.icon,domeAir:DOME_ACTIONS.domeAir.icon,inspect:'inspect',prune:'prune',env:'climate',transplant:'transplant',feed:'feed',light:'growLight',clean:'clean',leaf:'inspect'};
+const TASK_ICONS={domeMoisten:DOME_ACTIONS.domeMoisten.icon,domeAir:DOME_ACTIONS.domeAir.icon,inspect:'inspect',prune:'prune',env:'climate',transplant:'transplant',feed:'feed',light:'growLight',clean:'clean',leaf:'leafCheck'};
 function taskTitleHTML(t){
  const product=t.act==='pest'&&pestProduct(t.pestId),icon=t.curingReminder?picsartIcon('curing','🫙'):t.act==='pest'?pestIcon(product||null):TASK_ICONS[t.act]?picsartIcon(TASK_ICONS[t.act]):'';
  if(icon)return icon+' '+esc(t.title.replace(TITLE_SYMBOL,''));
@@ -2258,7 +2257,7 @@ function taskTitleHTML(t){
 const pestText=x=>esc(x.name)+(x.dose!=null?' '+fmtN(x.dose,2)+' '+(x.unit||'ml/L'):'')+(x.method?' · '+esc(x.method):'');
 function vPests(){const ps=pestProducts();
  return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehrmittel“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
- `<button class="lrow" onclick="go({v:'beneficials'})"><span class="ico">${picsartIcon('defense','🐞')}</span><span class="grow1">Nützlinge & Vorbeugen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'mildew'})"><span class="ico">${picsartIcon('problem','🐛')}</span><span class="grow1">Mehltau</span><span class="muted">›</span></button><button class="lrow" style="margin-bottom:14px" onclick="go({v:'compat'})"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">Kombinationen prüfen</span><span class="muted">›</span></button>`+
+ `<button class="lrow" onclick="go({v:'beneficials'})"><span class="ico">${picsartIcon('beneficial')}</span><span class="grow1">Nützlinge & Vorbeugen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'mildew'})"><span class="ico">${picsartIcon('mildew')}</span><span class="grow1">Mehltau</span><span class="muted">›</span></button><button class="lrow" style="margin-bottom:14px" onclick="go({v:'compat'})"><span class="ico">${picsartIcon('compat')}</span><span class="grow1">Kombinationen prüfen</span><span class="muted">›</span></button>`+
  (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(pestProduct('${x.id}'))"><div class="pname pest-product-name">${pestIcon(x)}<span>${esc(x.name)}</span></div><div class="eline muted" data-user-text>${pestText(x)}${needsSprayTarget(x)?' · Menge je Schädling':''}${x.notes?' · '+esc(x.notes):''}</div>${agentMissing(x)?'<div class="eline small muted" data-agent-missing>Wirkstoff fehlt, darum nur allgemeine Warnungen</div>':''}</button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
  `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
 function editPest(x){let method=x?x.method||'':'';const saved=x&&get(x.id),builtIn=x&&isBuiltInSpray(x.id),revision=x?.updated;
@@ -2355,6 +2354,7 @@ const tankOf=(e,a)=>(planOf(e)||{}).tank||a.tank||40;
 function addonLast(e,a){const names=(a.options||[]).map(o=>o.name.toLowerCase());
  return logsOfEnv(e.id).find(l=>(l.addons||[]).some(x=>x.id===a.id)||(l.nutrients||[]).some(n=>names.includes((n.name||'').toLowerCase())))||null}
 function envFlowerWeek(e){let w=0;plantsIn(e.id).forEach(p=>{const x=ageAt(p);if(x.ph.k==='flower'&&x.pweek>w)w=x.pweek});return w}
+const addonIcon=a=>picsartIcon(productSymbolKey(a.name,'enzyme'),'🧫');
 function addonStatus(e,a){const ph=envPhase(e),k=ph==='germination'?'seedling':ph;let act=growingPlants(e.id).length>0&&(!a.phases||!a.phases.length||!k||a.phases.includes(k));
  if(act&&a.maxFlowerWeek&&k==='flower'&&envFlowerWeek(e)>a.maxFlowerWeek)act=false;
  const last=addonLast(e,a),days=last?dayDiff(last.date.slice(0,10),ymd()):null,iv=a.interval||7;
@@ -2372,7 +2372,7 @@ function addonDueRows(es){return es.filter(e=>e.kind!=='dry'&&plantsIn(e.id).len
  const late=st.days!=null?st.days-(a.interval||7):0;
  return `<div class="task"><button data-color="feed" class="chk" style="border-color:${ACOL.feed}" onclick="editLog({envId:'${e.id}',acts:['feed']})" aria-label="Düngen">🧫</button><button data-color="feed" class="grow1" style="text-align:left" onclick="editLog({envId:'${e.id}',acts:['feed']})"><div class="tt">🧫 ${esc(a.name)} geben</div><div class="due ${late>0?'late':''}">${st.last?(late>0?late+' T überfällig':'heute fällig')+' · zuletzt vor '+st.days+' T':'noch nie gegeben'} · ${esc(e.name)} · automatisch aus Zusatzplan</div></button></div>`})).join('')}
 function addonLine(e){const as=addonsOf(e);if(!as.length)return'';
- return as.map(a=>{const st=addonStatus(e,a);if(!st.active)return'';return `<div class="small tent-line">${picsartIcon('enzyme','🧫')}<span><b>${esc(a.name)}</b>: ${(a.interval||7)===1?`<span class="st ok">bei jeder Gabe${a.maxFlowerWeek?' · bis Blütewoche '+a.maxFlowerWeek:''}</span>`:st.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ ${st.days===0?'heute':'vor '+st.days+' T'} gegeben</span>`}</span></div>`}).join('')}
+ return as.map(a=>{const st=addonStatus(e,a);if(!st.active)return'';return `<div class="small tent-line">${addonIcon(a)}<span><b>${esc(a.name)}</b>: ${(a.interval||7)===1?`<span class="st ok">bei jeder Gabe${a.maxFlowerWeek?' · bis Blütewoche '+a.maxFlowerWeek:''}</span>`:st.due?'<span class="st bad">fällig</span>':`<span class="st ok">✓ ${st.days===0?'heute':'vor '+st.days+' T'} gegeben</span>`}</span></div>`}).join('')}
 function addonBox(e){const as=addonsOf(e);if(!as.length)return'';const L=calcL();
  return as.map(a=>{const st=addonStatus(e,a),T=tankOf(e,a),two=L!==T;
   const head=`<div class="small">🧫 <b>${esc(a.name)}</b> · ${intText(a.interval||7)}${(a.options||[]).length>1?' · entweder–oder':''}</div>`;
@@ -2413,8 +2413,8 @@ function vPlans(){const ps=plans();
  (ps.length?ps.map(pl=>{const used=envs().filter(e=>e.planId===pl.id).map(e=>e.name);return `<button class="entry" onclick="go({v:'plan',id:'${pl.id}'})"><div class="pname">${picsartIcon('plan','📋')} ${esc(pl.name)}</div><div class="eline muted">${pl.tank?pl.tank+' L Tank · ':''}${(pl.stages||[]).length} Stufen · ${used.length?used.map(esc).join(', '):'keinem Zelt zugeordnet'}</div></button>`}).join(''):`<div class="empty"><div class="big">📋</div>Noch keine Düngepläne.</div>`)+
  `<button data-color="feed" class="btn primary block" onclick="editPlan()">+ Neuer Plan</button>
  <div class="h2" style="margin-top:28px">Zusatzpläne</div><p class="muted small" style="margin:0 4px 12px">Für Produkte, die nicht bei jeder Gabe dazukommen – z. B. Enzyme 1× pro Woche (entweder–oder) oder später ein Wurzelbooster. Lassen sich mit jedem Grundplan kombinieren.</p>`+
- (addons().length?addons().map(a=>{const used=envs().filter(e=>(e.addonIds||[]).includes(a.id)).map(e=>e.name);return `<button class="entry" onclick="go({v:'addon',id:'${a.id}'})"><div class="pname">${picsartIcon('enzyme','🧫')} ${esc(a.name)}</div><div class="eline muted">${intText(a.interval||7)} · ${(a.options||[]).map(o=>esc(o.name)).join(' oder ')} · ${used.length?used.map(esc).join(', '):'keinem Zelt zugeordnet'}</div></button>`}).join(''):`<div class="card muted small">Noch keine Zusatzpläne.</div>`)+
- `<button data-color="feed" class="btn block" style="margin-top:8px" onclick="editAddon()">+ Neuer Zusatzplan</button></div>`}
+ (addons().length?addons().map(a=>{const used=envs().filter(e=>(e.addonIds||[]).includes(a.id)).map(e=>e.name);return `<button class="entry" onclick="go({v:'addon',id:'${a.id}'})"><div class="pname">${addonIcon(a)} ${esc(a.name)}</div><div class="eline muted">${intText(a.interval||7)} · ${(a.options||[]).map(o=>esc(o.name)).join(' oder ')} · ${used.length?used.map(esc).join(', '):'keinem Zelt zugeordnet'}</div></button>`}).join(''):`<div class="card muted small">Noch keine Zusatzpläne.</div>`)+
+ `<button data-color="feed" class="btn primary block" style="margin-top:8px" onclick="editAddon()">+ Neuer Zusatzplan</button></div>`}
 function vPlan(){const pl=get(R.id),tents=envs().filter(e=>e.kind!=='dry'&&!isDomeEnv(e)),active={};
  tents.filter(e=>e.planId===pl.id).forEach(e=>{const r=envStage(e);if(r&&r.stage)(active[r.stage.key]=active[r.stage.key]||[]).push(e.name)});
  let h=head(pl.name,'planMenu()')+`<div class="wrap"><div class="card"><div class="kv">${pl.tank?`<span class="k">Tank</span><span>${fmtN(pl.tank,0)} L</span>`:''}${pl.substrate?`<span class="k">Substrat</span><span>${esc(pl.substrate)}</span>`:''}${pl.baseEc!=null?`<span class="k">Ausgangs-EC</span><span>${fmtN(pl.baseEc,0)} µS, dafür gelten die Mengen unten${waterEc(pl)!==pl.baseEc?`. Am Zelt rechnet die App mit deinem Wasser (${fmtN(waterEc(pl),0)} µS)`:''}</span>`:''}<span class="k">Produkte</span><span>${(pl.products||[]).map(esc).join(', ')}</span>${(pl.additives||[]).length?`<span class="k">Zusätze</span><span>${pl.additives.map(esc).join(', ')}</span>`:''}</div>${pl.notes?`<div class="enote" style="margin-top:10px">${esc(pl.notes)}</div>`:''}</div>
@@ -3413,6 +3413,7 @@ Object.assign(PICSART_ICONS,Object.fromEntries(ROOM_EQUIPMENT_TYPES));
 Object.assign(PICSART_ICONS,{microscope:'Mikroskopie',imageCompare:'Bildvergleich',roomClimate:'Growraum-Klima'});
 Object.assign(PICSART_ICONS,{yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',cocoBag:'Coco-Sack',distilledWater:'Destilliertes Wasser',phDown:'pH Down'});
 Object.assign(PICSART_ICONS,{shopping:'Bestellliste',roomTodo:'Growraum-To-dos',stockIn:'Wareneingang',stock:'Lagerbestand',stockPlace:'Lagerplatz',clean:'Reinigung',substrate:'Substrat',reorder:'Nachkaufen',stockTransfer:'Umbuchen',tidy:'Ordnung'});
+Object.assign(PICSART_ICONS,{beneficial:'Nützlinge',pestSpruzit:'Spruzit',ai:'KI-Auswertung',leafCheck:'Blätter prüfen',compat:'Kombinationen prüfen',mildew:'Mehltau',knowledge:'Wissen',tutorials:'Tutorials',dome:'Dome',fertilizerPowder:'Pulverdünger',mineralSalt:'Mineralsalz',rootBooster:'Wurzelzusatz',plug:'Anzuchtwürfel',syringe:'Spritze',tray:'Wanne'});
 Object.assign(PICSART_ICONS,{prices:'Preise',stockOut:'Verbrauch',today:'Heute',device:'Wie iPhone/Mac'});
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);
@@ -3586,8 +3587,8 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(view==='env'&&isDomeEnv(env)?'Domeübersicht':HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
  if(view==='inventory')facts=facts.map((f,i)=>({...f,icon:['shopping','stock','reorder'][i]}));
  if(view==='roomTodos')facts=facts.map(f=>({...f,icon:R.todoFilter==='equipment'?'tools':'roomTodo'}));
- const pageIcon=view==='inventory'?({stock:'stock',places:'stock',prices:'prices'}[R.tab]||'shopping'):view==='roomTodos'?({equipment:'tools',log:'note'}[R.todoFilter]||'roomTodo'):view==='env'&&env?(isCuttingDome(env)?'seedling':isDomeEnv(env)?'germination':env.kind==='dry'?'dryingTent':'tent'):view==='plant'&&p?ageAt(p).ph.k:
-  ({today:'today',garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:'enzyme',mixes:'feed',pests:'defense',beneficials:'defense',mildew:'problem',compat:'inspect',knowledge:knowledgeArticle(R.id)?.icon||'note',tutorials:'photo',ai:'inspect',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
+ const pageIcon=view==='inventory'?({stock:'stock',places:'stock',prices:'prices'}[R.tab]||'shopping'):view==='roomTodos'?({equipment:'tools',log:'note'}[R.todoFilter]||'roomTodo'):view==='env'&&env?(isDomeEnv(env)?'dome':env.kind==='dry'?'dryingTent':'tent'):view==='plant'&&p?ageAt(p).ph.k:
+  ({today:'today',garden:'veg',gallery:'photo',cal:'calendar',strains:'strains',plans:'plan',plan:'plan',addon:productSymbolKey(get(R.id)?.name,'enzyme'),mixes:'feed',pests:'defense',beneficials:'beneficial',mildew:'mildew',compat:'compat',knowledge:knowledgeArticle(R.id)?.icon||'knowledge',tutorials:'tutorials',ai:'ai',curing:'curing',runs:'harvest',archive:'archive',roomClimate:'roomClimate'})[view]||'';
  const cover=view==='env'?envCover(R.id):view==='plant'?plantCover(R.id):null;
  const taskHeader=view==='today'&&(envs().length>0||roomTodos().some(t=>!t.done&&!t.archived&&t.due));
  return `<header class="page-header" data-page="${view}" ${taskHeader?'data-task-header="true"':''} data-tone="${tone}" style="--header-accent:${env?accents[tone]:({gallery:'#e5a5bf',more:'#a8bedf',garden:'#72cec5',cal:'#e5c27e'})[view]||'#91d7ad'}"><div class="header-inner"><div class="header-top"><div class="header-identity">${withBack?'<button class="header-return" onclick="back()" aria-label="Zurück">‹</button>':''}<img class="header-logo" src="${HEADER_ICON}" alt=""><div><div class="header-kicker">Grow with Jonny</div><div class="header-crumb">${taskHeader?picsartIcon('today'):''}${crumb}</div></div></div><div class="header-actions">${actions}</div></div><div class="header-body"><div class="header-intro"><h1 class="header-title ${taskHeader?'sr-only':''}">${pageIcon&&!taskHeader?picsartIcon(pageIcon):''}${esc(title)}</h1>${subtitle?`<p class="header-subtitle">${esc(subtitle)}</p>`:''}${taskHeader?todayHeaderTasks():''}</div>${cover?img(cover,'class="header-cover"'):''}${facts.length?`<div class="header-facts">${facts.map(renderHeaderFact).join('')}</div>`:''}</div></div></header>`;

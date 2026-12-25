@@ -65,7 +65,7 @@ function domeGuide(e) {
 }
 
 function domeCard(e) {
-  return `<div class="ecard dome-card" data-dome-card="${esc(e.id)}"><button class="ehead" onclick="${invCall('go',{v:'env',id:e.id,tab:'plants'})}">${picsartIcon('germination','🫘')}<div class="grow1"><div class="ename" data-user-text>${esc(e.name)}</div><div class="muted small">${domeCounts(e)}</div></div><span class="muted">›</span></button><div class="tent-info">${climLine(e)}</div>${domeQuick(e)}</div>`;
+  return `<div class="ecard dome-card" data-dome-card="${esc(e.id)}"><button class="ehead" onclick="${invCall('go',{v:'env',id:e.id,tab:'plants'})}">${picsartIcon('dome','🫘')}<div class="grow1"><div class="ename" data-user-text>${esc(e.name)}</div><div class="muted small">${domeCounts(e)}</div></div><span class="muted">›</span></button><div class="tent-info">${climLine(e)}</div>${domeQuick(e)}</div>`;
 }
 
 /* Tägliche Handgriffe mit einem Tipp; „Bearbeiten“ und „Rückgängig“ stehen danach in der Meldung. */
