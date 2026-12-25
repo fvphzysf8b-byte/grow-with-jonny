@@ -4795,7 +4795,7 @@ test('Live-Mikroskop 1.0.93: USB camera is preferred, shots reach the form and t
 
 test('Live-Mikroskop 1.0.93: a strain takes two shots at most and the view fits every width',()=>isolated(async page=>{
  await page.evaluate(async()=>{
-  const stream=()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');setInterval(()=>x.fillRect(0,0,640,480),30);return c.captureStream(20)};
+  const stream=()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');x.fillStyle='#4a6';setInterval(()=>x.fillRect(0,0,640,480),30);return c.captureStream(20)};
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:Object.assign(new EventTarget(),{enumerateDevices:async()=>[],getUserMedia:async()=>stream()})});
   await put({...get('plant'),strain:'Jalapeño'});go({v:'env',id:'a',tab:'micro'});
  });
@@ -4821,7 +4821,7 @@ test('Live-Mikroskop 1.0.97: a microscope plugged in later takes over, unsaved s
    getUserMedia:async({video})=>{
     const device=media.devices.find(d=>d.deviceId===video.deviceId?.exact)||media.devices[0];
     const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
-    const context=canvas.getContext('2d');setInterval(()=>context.fillRect(0,0,640,480),30);
+    const context=canvas.getContext('2d');context.fillStyle='#4a6';setInterval(()=>context.fillRect(0,0,640,480),30);
     const stream=canvas.captureStream(20),track=stream.getVideoTracks()[0];
     Object.defineProperty(track,'label',{value:device.label});track.getSettings=()=>({deviceId:device.deviceId});
     media.tracks.push(track);return stream;
@@ -4953,6 +4953,30 @@ test('Live-Mikroskop 1.2.2: the space bar takes pictures, 1280 × 720 is the def
  // Outside the live window the space bar writes as usual
  await page.locator('.overlay [name=note]').fill('a');await page.locator('.overlay [name=note]').press('End');await page.keyboard.press('Space');assert.equal(await page.locator('.overlay [name=note]').inputValue(),'a ');
  await page.locator('[data-form-scope]').click();await ready();assert.equal(await page.locator('[data-live-size]').inputValue(),'max','Die Wahl bleibt auf dem Gerät');
+}));
+
+test('Live-Mikroskop 1.4.1: shots keep their picture where canvases in graphics memory stay black',()=>isolated(async page=>{
+ await FAKE_SCOPE(page);
+ // Like Firefox on the Mac: a video only reaches canvases in main memory
+ await page.evaluate(()=>{
+  window.broken='graphics';const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage;
+  proto.drawImage=function(source,...rest){const video=source instanceof HTMLVideoElement;
+   if(broken==='all'||video&&(broken==='video'||!this.getContextAttributes().willReadFrequently)){this.fillStyle='#000';this.fillRect(0,0,this.canvas.width,this.canvas.height);return}
+   return draw.call(this,source,...rest)};
+  go({v:'env',id:'a'});
+ });
+ const shots=page.locator('.micro-live .ph'),ready=()=>page.locator('[data-live-shot]:enabled').waitFor();
+ await page.locator('[data-pest-card] [data-leaf-scope]').click();await ready();
+ await page.locator('[data-live-shot]').click();await shots.nth(0).waitFor();await ready();
+ // Second way: a copy of the picture
+ await page.evaluate(()=>{broken='video'});await page.locator('[data-live-shot]').click();await shots.nth(1).waitFor();await ready();
+ // A black picture is never taken over
+ await page.evaluate(()=>{broken='all'});await page.locator('[data-live-shot]').click();
+ await page.waitForFunction(()=>/schwarz geblieben/.test(document.querySelector('[data-live-state]').textContent));await ready();assert.equal(await shots.count(),2);
+ await page.evaluate(()=>{broken=''});await page.locator('.overlay [data-x]').last().click();await page.locator('.overlay #phs .ph').nth(1).waitFor();
+ await page.locator('[data-finding-result=none]').click();await saveSheet(page);
+ const greens=await page.evaluate(async()=>{const out=[];for(const id of all('log').find(l=>l.finding).photos){const bitmap=await createImageBitmap(await getPhoto(id)),c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;const x=c.getContext('2d');x.drawImage(bitmap,0,0);out.push(x.getImageData(320,240,1,1).data[1])}return out});
+ assert.equal(greens.length,2);assert.ok(greens.every(green=>green>120),'Gespeichert ist das Bild: '+greens);
 }));
 
 test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{

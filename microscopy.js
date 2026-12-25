@@ -78,6 +78,25 @@ function paintLiveShots(list) {
 /* 1280 × 720 runs smoothly. Many USB microscopes only scale their larger pictures up. */
 const LIVE_SIZES = {smooth:{width:{ideal:1280},height:{ideal:720}},max:{width:{ideal:2560},height:{ideal:1920}}};
 const liveSize = () => ls.get('gwj.microSize') === 'max' ? 'max' : 'smooth';
+/* Firefox on the Mac can leave a camera picture black on a canvas in graphics memory, although the video itself runs.
+   So shots use a canvas in main memory, like the focus meter. Returns null instead of a black picture. */
+async function captureFrame(video) {
+ const canvas = document.createElement('canvas'), {videoWidth:width,videoHeight:height} = video;
+ canvas.width = width;canvas.height = height;
+ const context = canvas.getContext('2d',{willReadFrequently:true});
+ const drawn = source => {
+  context.drawImage(source,0,0,width,height);
+  const {data} = context.getImageData(0,0,width,height);
+  for(let i=0;i<data.length;i+=4)if(data[i]>16||data[i+1]>16||data[i+2]>16)return true;
+  return false;
+ };
+ if(!drawn(video)) {
+  const copy = await createImageBitmap(video).catch(() => null), ok = copy && drawn(copy);
+  copy?.close();
+  if(!ok)return null;
+ }
+ return new Promise(done => canvas.toBlob(done,'image/jpeg',.95));
+}
 /* view: title, reference beside the picture, hint for glare and onDone(files) for forms that take the shots over. */
 const TRICHOME_VIEW = {title:'Trichom-Mikroskopie',aside:()=>trichomeReference()+trichomeTipsFold()};
 function openLiveMicroscope(list, view = TRICHOME_VIEW) {
@@ -136,11 +155,8 @@ function openLiveMicroscope(list, view = TRICHOME_VIEW) {
  shoot.onclick = async () => {
   if(!video.videoWidth)return;
   shoot.disabled = true;
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;canvas.height = video.videoHeight;
-  canvas.getContext('2d').drawImage(video,0,0);
-  const blob = await new Promise(done => canvas.toBlob(done,'image/jpeg',.95));
-  if(!blob)toast('Aufnahme hat nicht geklappt, bitte noch einmal');
+  const blob = await captureFrame(video).catch(() => null);
+  if(!blob)state.textContent = 'Die Aufnahme ist schwarz geblieben und wurde nicht übernommen. Prüfe das Licht am Mikroskop und versuche es noch einmal. Hilft das nicht, öffne die App in Safari oder Chrome.';
   else if(list.files.length < list.max) {
    list.files.push(new File([blob],'mikroskop-'+nowLocal().replace('T','-').replace(':','')+'-'+(++count)+'.jpg',{type:'image/jpeg'}));
    state.textContent = list.files.length+(list.files.length===1?' Aufnahme':' Aufnahmen')+' bereit. '+(list.files.length>=list.max?'Mehr gehen auf einmal nicht. ':'')+'Gespeichert wird erst im Formular mit „Sichern“.';
