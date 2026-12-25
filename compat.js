@@ -428,7 +428,7 @@ function compareItem(value) {
   const [kind, ...rest] = value.split(':'), id = rest.join(':');
   if (kind === 'species') return {species: beneficial(id), name: beneficial(id)?.name};
   if (kind === 'agent') return {agent: AGENTS.find(agent => agent.key === id), name: AGENTS.find(agent => agent.key === id)?.l};
-  const product = get(id);
+  const product = pestProduct(id);
   return {agent: agentOf(product), name: product?.name, method: product?.method};
 }
 

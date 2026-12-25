@@ -1050,49 +1050,49 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=196">
-<link rel="stylesheet" href="microscopy.css?v=196">
-<link rel="stylesheet" href="trichomes.css?v=196">
-<link rel="stylesheet" href="dome.css?v=196">
-<link rel="stylesheet" href="beneficials.css?v=196">
-<link rel="stylesheet" href="compat.css?v=196">
-<link rel="stylesheet" href="knowledge.css?v=196">
-<link rel="stylesheet" href="mixing.css?v=196">
-<link rel="stylesheet" href="leaves.css?v=196">
-<link rel="stylesheet" href="ai-share.css?v=196">
+<link rel="stylesheet" href="inventory.css?v=197">
+<link rel="stylesheet" href="microscopy.css?v=197">
+<link rel="stylesheet" href="trichomes.css?v=197">
+<link rel="stylesheet" href="dome.css?v=197">
+<link rel="stylesheet" href="beneficials.css?v=197">
+<link rel="stylesheet" href="compat.css?v=197">
+<link rel="stylesheet" href="knowledge.css?v=197">
+<link rel="stylesheet" href="mixing.css?v=197">
+<link rel="stylesheet" href="leaves.css?v=197">
+<link rel="stylesheet" href="ai-share.css?v=197">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=196"></script>
-<script src="stock-editor.js?v=196"></script>
-<script src="microscopy.js?v=196"></script>
-<script src="trichomes.js?v=196"></script>
-<script src="product-icons.js?v=196"></script>
-<script src="prices.js?v=196"></script>
-<script src="maintenance.js?v=196"></script>
-<script src="harvest-runs.js?v=196"></script>
-<script src="room-todos.js?v=196"></script>
-<script src="room-log.js?v=196"></script>
-<script src="room-hints.js?v=196"></script>
-<script src="room-equipment.js?v=196"></script>
-<script src="room-climate.js?v=196"></script>
-<script src="dome.js?v=196"></script>
-<script src="pest-data.js?v=196"></script>
-<script src="sprays.js?v=196"></script>
-<script src="compat.js?v=196"></script>
-<script src="beneficials.js?v=196"></script>
-<script src="mixing.js?v=196"></script>
-<script src="coco.js?v=196"></script>
-<script src="guides.js?v=196"></script>
-<script src="leaves.js?v=196"></script>
-<script src="knowledge.js?v=196"></script>
-<script src="tutorials.js?v=196"></script>
-<script src="ai-share.js?v=196"></script>
-<script src="ai-tips.js?v=196"></script>
+<script src="inventory.js?v=197"></script>
+<script src="stock-editor.js?v=197"></script>
+<script src="microscopy.js?v=197"></script>
+<script src="trichomes.js?v=197"></script>
+<script src="product-icons.js?v=197"></script>
+<script src="prices.js?v=197"></script>
+<script src="maintenance.js?v=197"></script>
+<script src="harvest-runs.js?v=197"></script>
+<script src="room-todos.js?v=197"></script>
+<script src="room-log.js?v=197"></script>
+<script src="room-hints.js?v=197"></script>
+<script src="room-equipment.js?v=197"></script>
+<script src="room-climate.js?v=197"></script>
+<script src="dome.js?v=197"></script>
+<script src="pest-data.js?v=197"></script>
+<script src="sprays.js?v=197"></script>
+<script src="compat.js?v=197"></script>
+<script src="beneficials.js?v=197"></script>
+<script src="mixing.js?v=197"></script>
+<script src="coco.js?v=197"></script>
+<script src="guides.js?v=197"></script>
+<script src="leaves.js?v=197"></script>
+<script src="knowledge.js?v=197"></script>
+<script src="tutorials.js?v=197"></script>
+<script src="ai-share.js?v=197"></script>
+<script src="ai-tips.js?v=197"></script>
 <script>
 "use strict";
-const APP_VERSION='1.5';
-const APP_BUILD=196;
+const APP_VERSION='1.5.1';
+const APP_BUILD=197;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1668,7 +1668,7 @@ function buildQuick(kind,envId,plantIds,opts={}){
  if(kind==='feed'){const m=opts.mixId&&get(opts.mixId),ps0=!m&&envStage(get(envId));if(ps0&&ps0.stage){const st=ps0.stage,pl=ps0.plan;l.acts=['water','feed'];l.water={};l.nutrients=planRows(pl,st);l.mixName=pl.name+' · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'');l.planStage=stageRef(pl,st);label='🧪 Gedüngt laut Plan · '+st.name+(st.pct&&st.pct!==100?' · '+st.pct+' %':'')}else if(m){l.acts=['water','feed'];l.water=m.ph!=null?{ph:m.ph}:{};l.nutrients=(m.items||[]).map(n=>({...n}));l.mixName=m.name;label='🧪 Gedüngt · '+m.name}
   else{const pv=prev(x=>x.nutrients&&x.nutrients.length&&!isFlush(x));if(!pv)return{editor:{envId,plantIds,acts:['water','feed'],date},msg:'Erstes Mal düngen – bitte Produkte eintragen'};
   l.acts=['water','feed'];l.water={};l.nutrients=pv.nutrients.map(n=>({...n}));if(pv.mixName)l.mixName=pv.mixName;label='🧪 Gedüngt'+(pv.mixName?' · '+pv.mixName:' wie zuletzt')}}
- if(kind==='pest'){const px=opts.pestId&&get(opts.pestId);if(needsSprayTarget(px))return{editor:{envId,plantIds,acts:['pest'],date,pest:{name:px.name,dose:null,unit:px.unit||null,method:px.method||null}},msg:'Bitte den Schädling wählen'};if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name&&!releasedSpecies(x));if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
+ if(kind==='pest'){const px=opts.pestId&&pestProduct(opts.pestId);if(needsSprayTarget(px))return{editor:{envId,plantIds,acts:['pest'],date,pest:{name:px.name,dose:null,unit:px.unit||null,method:px.method||null}},msg:'Bitte den Schädling wählen'};if(px){l.acts=['pest'];l.pest={name:px.name,dose:px.dose??null,unit:px.unit||null,method:px.method||null};label='🐞 '+px.name;return{l,label:label+(plantIds.length>1?` (${plantIds.length} Pflanzen)`:'')}}const pv=prev(x=>x.pest&&x.pest.name&&!releasedSpecies(x));if(!pv)return{editor:{envId,plantIds,acts:['pest'],date},msg:'Erstes Mal – bitte Mittel eintragen'};l.acts=['pest'];l.pest={...pv.pest};label='🐞 '+pv.pest.name}
  if(DOME_ACTIONS[kind]){l.acts=[kind];label=DOME_ACTIONS[kind].i+' '+DOME_ACTIONS[kind].l}
  if(kind==='inspect'){l.acts=['inspect'];label='🔍 Schädlingskontrolle'}
  if(kind==='transplant')return{editor:{envId,plantIds,acts:['transplant'],date},msg:'Neuen Topf eintragen'};
@@ -2213,31 +2213,30 @@ function pestPreview(product){return `<span class="pest-preview">${pestIcon(prod
 /* Jede Erinnerung zeigt genau ein Symbol: das ihrer Aktion, sonst das im Titel gewählte, sonst die Glocke. */
 const TASK_ICONS={domeMoisten:DOME_ACTIONS.domeMoisten.icon,domeAir:DOME_ACTIONS.domeAir.icon,inspect:'inspect',prune:'prune',env:'climate',transplant:'transplant',feed:'feed',light:'growLight',clean:'clean',leaf:'inspect'};
 function taskTitleHTML(t){
- const product=t.act==='pest'&&get(t.pestId),icon=t.curingReminder?picsartIcon('curing','🫙'):t.act==='pest'?pestIcon(product||null):TASK_ICONS[t.act]?picsartIcon(TASK_ICONS[t.act]):'';
+ const product=t.act==='pest'&&pestProduct(t.pestId),icon=t.curingReminder?picsartIcon('curing','🫙'):t.act==='pest'?pestIcon(product||null):TASK_ICONS[t.act]?picsartIcon(TASK_ICONS[t.act]):'';
  if(icon)return icon+' '+esc(t.title.replace(TITLE_SYMBOL,''));
  return TITLE_SYMBOL.test(t.title)?esc(t.title):picsartIcon('reminder','🔔')+' '+esc(t.title)}
-const pestProducts=()=>all('pestp').sort(byName);
 const pestText=x=>esc(x.name)+(x.dose!=null?' '+fmtN(x.dose,2)+' '+(x.unit||'ml/L'):'')+(x.method?' · '+esc(x.method):'');
 function vPests(){const ps=pestProducts();
  return head('Pflanzenschutz')+`<div class="wrap"><p class="muted small" style="margin:4px 4px 12px">Lege deine Abwehrmittel einmal an, mit Dosierung und Methode. Beim Eintrag „Abwehrmittel“ und in Erinnerungen wählst du sie dann mit einem Tipp.</p>`+
  `<button class="lrow" onclick="go({v:'beneficials'})"><span class="ico">${picsartIcon('defense','🐞')}</span><span class="grow1">Nützlinge & Vorbeugen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'mildew'})"><span class="ico">${picsartIcon('problem','🐛')}</span><span class="grow1">Mehltau</span><span class="muted">›</span></button><button class="lrow" style="margin-bottom:14px" onclick="go({v:'compat'})"><span class="ico">${picsartIcon('inspect','🔍')}</span><span class="grow1">Kombinationen prüfen</span><span class="muted">›</span></button>`+
- (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(get('${x.id}'))"><div class="pname pest-product-name">${pestIcon(x)}<span>${esc(x.name)}</span></div><div class="eline muted" data-user-text>${pestText(x)}${needsSprayTarget(x)?' · Menge je Schädling':''}${x.notes?' · '+esc(x.notes):''}</div>${agentMissing(x)?'<div class="eline small muted" data-agent-missing>Wirkstoff fehlt, darum nur allgemeine Warnungen</div>':''}</button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
- `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button>${unusedSprayLabels().map(l=>`<button data-color="pest" class="btn block" style="margin-top:10px" data-add-spray="${l.key}" onclick="editPest(null,{name:'${l.name}',unit:'${l.unit}',method:'Sprühen'})">+ ${l.short} mit Menge je Schädling</button>`).join('')}</div>`}
-function editPest(x,preset){const start=x||preset||null;let method=start?.method||'';const revision=x?.updated;
+ (ps.length?ps.map(x=>`<button data-color="pest" class="entry" onclick="editPest(pestProduct('${x.id}'))"><div class="pname pest-product-name">${pestIcon(x)}<span>${esc(x.name)}</span></div><div class="eline muted" data-user-text>${pestText(x)}${needsSprayTarget(x)?' · Menge je Schädling':''}${x.notes?' · '+esc(x.notes):''}</div>${agentMissing(x)?'<div class="eline small muted" data-agent-missing>Wirkstoff fehlt, darum nur allgemeine Warnungen</div>':''}</button>`).join(''):`<div class="empty"><div class="big">🐞</div>Noch keine Mittel angelegt.</div>`)+
+ `<button data-color="pest" class="btn primary block" onclick="editPest()">+ Neues Mittel</button></div>`}
+function editPest(x){let method=x?x.method||'':'';const saved=x&&get(x.id),builtIn=x&&isBuiltInSpray(x.id),revision=x?.updated;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${x?'Mittel bearbeiten':'Neues Mittel'}</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
- <div data-product-preview>${pestPreview(start)}</div><div class="lbl">Name</div><input aria-label="Name" name="name" list="pestlist2" value="${esc(start?.name||'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
- <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit" aria-label="Einheit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(start?.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div><div data-spray-table></div>
+ <div data-product-preview>${pestPreview(x)}</div><div class="lbl">Name</div><input aria-label="Name" name="name" list="pestlist2" value="${esc(x?x.name:'')}" placeholder="z. B. Neemöl, Spruzit, Raubmilben">
+ <div class="lbl">Dosierung</div><div class="nrow3" style="grid-template-columns:1fr 110px">${nf('dose','',x?x.dose:null,'Menge').replace('<span></span>','')}<select name="unit" aria-label="Einheit">${['ml/L','g/L','%','Stück'].map(u=>`<option ${(x&&x.unit||'ml/L')===u?'selected':''}>${u}</option>`).join('')}</select></div><div data-spray-table></div>
  <div class="lbl">Methode</div><div class="chips">${PEST_METHODS.map(m=>`<button class="chip ${method===m?'on':''}" data-m="${m}">${m}</button>`).join('')}</div>
  ${agentFieldHTML(x)}
  <div class="lbl">Notiz</div><input aria-label="Notiz" name="notes" value="${esc(x?x.notes||'':'')}" placeholder="z. B. nur bis Blüte-Woche 2, abends sprühen">
  <datalist id="pestlist2">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
- ${x?`<button class="btn danger block" style="margin-top:20px" data-del>Mittel löschen</button>`:''}</div></div>`);
+ ${saved?`<button class="btn danger block" style="margin-top:20px" data-del>${builtIn?'Auf Vorgabe zurücksetzen':'Mittel löschen'}</button>`:''}</div></div>`);
  $('[name=name]',o).addEventListener('input',()=>{$('[data-product-preview]',o).innerHTML=pestPreview({name:$('[name=name]',o).value.trim()})});
  $$('[data-m]',o).forEach(b=>b.onclick=()=>{method=method===b.dataset.m?'':b.dataset.m;$$('[data-m]',o).forEach(y=>y.classList.toggle('on',y.dataset.m===method));drawAgent()});
  const drawAgent=bindAgentField(o,()=>method);bindSprayTable(o);
- const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(`„${esc(x.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,'Löschen',true))return;del(x.id);closeOverlay(o);render()};
+ const d=$('[data-del]',o);if(d)d.onclick=async()=>{if(!await confirmDlg(builtIn?`„${esc(x.name)}“ auf die Vorgabe zurücksetzen? Einträge bleiben erhalten.`:`„${esc(x.name)}“ löschen? Bereits geloggte Einträge bleiben erhalten.`,builtIn?'Zurücksetzen':'Löschen',true))return;del(x.id);closeOverlay(o);render()};
  $('[data-s]',o).onclick=saveAction(o,async()=>{const name=$('[name=name]',o).value.trim();if(!name){toast('Bitte einen Namen eingeben');return}
-  if(x&&!invCurrent(x.id,revision,'Dieses Mittel'))return;
+  if(saved&&!invCurrent(x.id,revision,'Dieses Mittel'))return;
   await putFormItems([{...(x||{id:uid(),type:'pestp'}),name,dose:num($('[name=dose]',o).value),unit:$('[name=unit]',o).value,method:method||null,agent:$('[name=agent]',o).value||null,notes:$('[name=notes]',o).value.trim()}]);closeOverlay(o);render();toast('Gespeichert')})}
 /* ================= Düngepläne ================= */
 const plans=()=>all('plan').sort(byName);
@@ -2807,7 +2806,7 @@ function editLog(seed={}){
   <div class="sec" data-sec="transplant"><h4>🪴 Umtopfen</h4><input name="pot" placeholder="Neuer Topf, z. B. 18 L Stofftopf" value="${esc(e0.pot||'')}"></div>
   <div class="sec" data-sec="measure"><h4>📏 Messen</h4><div class="grid2">${nf('height','Höhe (cm)',e0.height)}</div></div>
   <div class="sec" data-sec="problem">${leafSection(e0,!!seed.leafCheck)}</div>${seed.leafCheck?'<div id="pwrap"></div>':''}
-  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel</h4>${pestProducts().length||unusedSprayLabels().length?`<select data-pestp aria-label="Gespeichertes Mittel laden" style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):''}</option>`).join('')}${unusedSprayLabels().map(l=>`<option value="label:${l.key}">${l.name}</option>`).join('')}</select>`:''}<div data-log-pest-preview ${e0.pest?.name?'':'hidden'}>${e0.pest?.name?pestPreview(e0.pest):''}</div><div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit" aria-label="Einheit">${[...new Set(['ml/L','g/L','%','Stück',...(isRelease(e0)?releaseUnits:[]),...(e0.pest?.unit?[e0.pest.unit]:[])])].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><div data-spray></div><div data-pest-compat></div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="sec" data-sec="pest"><h4>🐞 Abwehrmittel</h4>${pestProducts().length?`<select data-pestp aria-label="Gespeichertes Mittel laden" style="margin-bottom:8px"><option value="">Mittel laden …</option>${pestProducts().map(x=>`<option value="${x.id}">${esc(x.name)}${x.dose!=null?' · '+fmtN(x.dose,2)+' '+(x.unit||''):needsSprayTarget(x)?' · Menge je Schädling':''}</option>`).join('')}</select>`:''}<div data-log-pest-preview ${e0.pest?.name?'':'hidden'}>${e0.pest?.name?pestPreview(e0.pest):''}</div><div class="nrow3"><input name="p_name" list="pestlist" placeholder="Mittel, z. B. Neemöl" value="${esc((e0.pest||{}).name||'')}"><input name="p_dose" type="number" inputmode="decimal" step="any" placeholder="Menge" value="${(e0.pest||{}).dose??''}"><select name="p_unit" aria-label="Einheit">${[...new Set(['ml/L','g/L','%','Stück',...(isRelease(e0)?releaseUnits:[]),...(e0.pest?.unit?[e0.pest.unit]:[])])].map(u=>`<option ${(e0.pest||{}).unit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="chips" style="margin-top:8px" data-single="pmethod">${PEST_METHODS.map(m=>`<button class="chip ${(e0.pest||{}).method===m?'on':''}" data-v="${m}">${m}</button>`).join('')}</div><div data-spray></div><div data-pest-compat></div><datalist id="pestlist">${[...new Set(all('log').map(l=>l.pest&&l.pest.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="sec" data-sec="phase"><h4>🔄 Phase</h4><select name="phase" aria-label="Neue Phase"></select><div class="muted small" style="margin-top:6px">Setzt bei den gewählten Pflanzen das Startdatum dieser Phase.</div></div>
   <div class="sec" data-sec="move"><h4>⛺ Ins Zelt verschieben</h4><label class="field"><span>Zielzelt</span><select name="moveTo"></select></label><div class="muted small" style="margin-top:6px">Die ausgewählten Pflanzen ziehen mit ihren Einträgen und Fotos um. Ihre Phase bleibt unverändert.</div></div>
   <div class="lbl">Fotos</div><div class="photos" id="phs"></div>
@@ -2857,7 +2856,7 @@ function editLog(seed={}){
   $('[data-pest-compat]',o).innerHTML=warningsHTML(warnings.filter(w=>!typing||w.kind!=='unknown'))};
  const spray=bindSpray(o,{envId:()=>eid,date:()=>$('[name=date]',o).value.slice(0,10)||ymd(),saved:isRelease(e0)?'':e0.pest?.against,fresh:!ex,touch:()=>touchPest()});
  $('[name=date]',o).addEventListener('change',()=>{spray.draw();touchPest()});$('[name=p_name]',o).addEventListener('change',touchPest);$('[data-single=pmethod]',o).addEventListener('click',touchPest);drawPestCompat();bindFinding(o,()=>{if(!ex&&!plantsOpen)drawPlants()});const drawLeaf=bindLeaf(o,{envId:()=>eid,plantIds:()=>[...sel]});$('[name=p_name]',o).addEventListener('input',drawPestPreview);
- const pp=$('[data-pestp]',o);if(pp)pp.onchange=ev=>{const v=ev.target.value,l=SPRAY_LABELS.find(l=>'label:'+l.key===v),x=l?{name:l.name,unit:l.unit,method:'Sprühen'}:get(v);ev.target.value='';if(!x)return;spray.reset();$('[name=p_name]',o).value=x.name;$('[name=p_dose]',o).value=x.dose??'';$('[name=p_unit]',o).value=x.unit||'ml/L';$$('[data-single=pmethod] .chip',o).forEach(b=>b.classList.toggle('on',b.dataset.v===x.method));drawPestPreview()};
+ const pp=$('[data-pestp]',o);if(pp)pp.onchange=ev=>{const x=pestProduct(ev.target.value);ev.target.value='';if(!x)return;spray.reset();$('[name=p_name]',o).value=x.name;$('[name=p_dose]',o).value=x.dose??'';$('[name=p_unit]',o).value=x.unit||'ml/L';$$('[data-single=pmethod] .chip',o).forEach(b=>b.classList.toggle('on',b.dataset.v===x.method));drawPestPreview()};
  if(seed.focusNote)setTimeout(()=>{const t=$('[name=note]',o);t&&t.focus()},300);
  const box=$('#nrows',o);bindRows(box);$('[data-addn]',o).onclick=()=>{box.insertAdjacentHTML('beforeend',nrow());bindRows(box)};
  let mixName=e0.mixName||'';

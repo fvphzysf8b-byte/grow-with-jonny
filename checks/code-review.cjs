@@ -1280,7 +1280,7 @@ test('Pest icons: names map to distinct designs and unknown products keep a safe
 }));
 test('Pest icons: list and editor preserve names, notes and product settings',()=>isolated(async page=>{
  await page.evaluate(async()=>{for(const [i,name] of ['Gelbtafeln & Blautafeln','Knoblauchsud','Neemöl','Netzschwefel','Nikotin','Purolyte'].entries())await put({id:'pest-'+i,type:'pestp',name,method:'Sprühen',dose:2,unit:'ml/L',notes:'Notiz 🐞 <b>literal</b>'});go({v:'pests'});});
- assert.equal(await page.locator('.pest-product-name>.ui-symbol').count(),6);assert.match(await page.locator('.wrap').innerText(),/Notiz 🐞 <b>literal<\/b>/);
+ assert.equal(await page.locator('.pest-product-name>.ui-symbol').count(),7,'Sechs eigene Mittel und Spruzit');assert.match(await page.locator('.wrap').innerText(),/Notiz 🐞 <b>literal<\/b>/);
  await page.locator('.entry').filter({hasText:'Neemöl'}).click();assert.equal(await page.locator('.overlay [name=name]').inputValue(),'Neemöl');
  await page.locator('.overlay [name=name]').fill('Knoblauchsud');assert.equal(await page.locator('[data-product-preview]').innerText(),'Knoblauchsud');
  await page.locator('.overlay [data-x]').click();assert.equal(await page.evaluate(()=>get('pest-2').name),'Neemöl');
@@ -1298,7 +1298,7 @@ test('Pest icons: six images stay distinct across themes, lists, reminders and h
  for(const width of [320,390,665,1280])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:610});await page.evaluate(theme=>{setTheme(theme);go({v:'pests'})},theme);
   const icons=page.locator('.pest-product-name>.ui-symbol');await icons.evaluateAll(ns=>Promise.all(ns.map(n=>n.decode().catch(()=>{}))));
-  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol))).size,6);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
+  assert.equal(new Set(await icons.evaluateAll(ns=>ns.map(n=>n.dataset.symbol).filter(key=>key!=='defense'))).size,6);assert.ok(await icons.evaluateAll(ns=>ns.every(n=>n.naturalWidth===128)));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(width===665)await page.screenshot({path:require('node:os').tmpdir()+'/gwj-pest-icons-'+theme+'.png',fullPage:true});
  }
@@ -3965,9 +3965,9 @@ test('Combinations: the page shows each tent, compares two things and fits every
  await BENEFICIAL_SEED(page);await page.evaluate(()=>putFormItems([{...get('bz'),name:'Zelt <i>9'},...[['sw','Netzschwefel'],['ne','Neemöl'],['hm','Haus<b>mittel']].map(([id,name])=>({id,type:'pestp',name,method:'Sprühen'}))]));await addPest(page,'l',3,'Netzschwefel');
  await page.evaluate(()=>go({v:'pests'}));await page.locator('.lrow').filter({hasText:'Kombinationen prüfen'}).click();assert.equal(await page.locator('h1').innerText(),'Kombinationen prüfen');
  assert.deepEqual((await page.locator('.compat-page [data-env]').allInnerTexts()).sort(),['Zelt <i>9','Zelt A','Zelt B'],'Trockenzelte stehen nicht zur Wahl');await page.locator('[data-env=bz]').click();assert.equal(await page.locator('[data-env=bz]').getAttribute('aria-pressed'),'true');
- assert.match(await page.locator('[data-compat-state]').innerText(),/Zuletzt\s*Netzschwefel \(.*\)[\s\S]*Keine Nützlinge/);assert.deepEqual(await page.locator('[data-product]').evaluateAll(rows=>rows.map(row=>[row.querySelector('b').textContent,row.dataset.level])),[['Haus<b>mittel','ok'],['Neemöl','stop'],['Netzschwefel','ok']]);
+ assert.match(await page.locator('[data-compat-state]').innerText(),/Zuletzt\s*Netzschwefel \(.*\)[\s\S]*Keine Nützlinge/);assert.deepEqual(await page.locator('[data-product]').evaluateAll(rows=>rows.map(row=>[row.querySelector('b').textContent,row.dataset.level])),[['Haus<b>mittel','ok'],['Neemöl','stop'],['Netzschwefel','ok'],['Spruzit Konzentrat','stop']]);
  assert.match(await page.locator('[data-species-group]').filter({hasText:'Phytoseiulus persimilis'}).innerText(),/Erst ab/);assert.match(await page.locator('[data-species-group]').filter({hasText:'Orius'}).innerText(),/Ruht bei 12 Stunden Licht/);
- for(const [first,second,want] of [['product:sw','product:ne',/2 Wochen Abstand[\s\S]*verbrennen/],['agent:pyrethrum','species:californicus',/Tötet die meisten Tiere[\s\S]*1 Woche warten/],['species:swirskii','species:aphidoletes',/Besser nicht zusammen/],['species:persimilis','species:californicus',/Ergänzt sich gut/],['product:hm','species:orius',/Wirkstoff unbekannt/],['agent:traps','species:encarsia',/fangen Schlupfwespen/],['product:ne','product:ne',/Dieselbe Wirkung/]]){
+ for(const [first,second,want] of [['product:sw','product:ne',/2 Wochen Abstand[\s\S]*verbrennen/],['product:spray-spruzit','species:californicus',/Tötet die meisten Tiere[\s\S]*1 Woche warten/],['species:swirskii','species:aphidoletes',/Besser nicht zusammen/],['species:persimilis','species:californicus',/Ergänzt sich gut/],['product:hm','species:orius',/Wirkstoff unbekannt/],['agent:traps','species:encarsia',/fangen Schlupfwespen/],['product:ne','product:ne',/Dieselbe Wirkung/]]){
   await page.locator('[data-compare] [name=first]').selectOption(first);await page.locator('[data-compare] [name=second]').selectOption(second);assert.match(await page.locator('[data-compare-result]').innerText(),want,first+' × '+second)}
  await page.evaluate(()=>render());assert.equal(await page.locator('[data-compare] [name=first]').inputValue(),'product:ne','Der Vergleich bleibt beim Neuaufbau');assert.ok(await page.locator('.compat-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))));
  for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);render();document.querySelectorAll('.compat-page details').forEach(node=>{node.open=true})},theme);
@@ -4986,12 +4986,12 @@ test('Spruzit 1.5: the pest decides the amount, which stays editable and is save
  await addLog(page,{id:'f',ago:1,finding:{result:'sure',pests:['spiderMites','fungusGnats'],level:'all'}});
  const o=page.locator('.overlay'),dose=o.locator('[name=p_dose]'),target=o.locator('[name=p_against]'),load=value=>o.locator('[data-pestp]').selectOption(value);
  await page.evaluate(()=>editLog({envId:'bz',acts:['pest']}));assert.equal(await o.locator('[data-spray]').innerText(),'');
- await load('label:spruzit');assert.deepEqual([await o.locator('[name=p_name]').inputValue(),await target.inputValue(),await dose.inputValue(),await o.locator('[data-single=pmethod] .on').innerText()],['Spruzit Konzentrat','spiderMites','10','Sprühen'],'Der Befund wählt den Schädling vor');
+ await load('spray-spruzit');assert.deepEqual([await o.locator('[name=p_name]').inputValue(),await target.inputValue(),await dose.inputValue(),await o.locator('[data-single=pmethod] .on').innerText()],['Spruzit Konzentrat','spiderMites','10','Sprühen'],'Der Befund wählt den Schädling vor');
  assert.match(await o.locator('[data-spray]').innerText(),/5 L Wasser: 50 ml[\s\S]*Nach 7 Tagen[\s\S]*Gegen Trauermücken nennt das Etikett keine Menge[\s\S]*keine geprüfte Wartezeit\. Nicht in die Blüten/);
  for(const [pest,amount] of [['whitefly','15'],['scale','20'],['thrips','10']]){await target.selectOption(pest);assert.equal(await dose.inputValue(),amount,pest)}
  await dose.fill('8');await o.locator('[data-env=bz]').click();assert.deepEqual([await target.inputValue(),await dose.inputValue()],['thrips','8'],'Die eigene Menge bleibt');
  await target.selectOption('whitefly');await load('ne');assert.deepEqual([await dose.inputValue(),await target.count()],['10',0]);
- await load('label:spruzit');await o.locator('[name=p_name]').fill('Spruzit AF');assert.equal(await dose.inputValue(),'','Fertigmischung ohne Verdünnung');assert.match(await o.locator('[data-ready-mix]').innerText(),/unverdünnt/);
+ await load('spray-spruzit');await o.locator('[name=p_name]').fill('Spruzit AF');assert.equal(await dose.inputValue(),'','Fertigmischung ohne Verdünnung');assert.match(await o.locator('[data-ready-mix]').innerText(),/unverdünnt/);
  await o.locator('[name=p_name]').fill('Spruzit');await target.selectOption('scale');assert.equal(await page.evaluate(()=>all('pestp').length),1);await saveSheet(page);
  const saved=()=>page.evaluate(()=>all('log').filter(l=>l.pest).map(({pest})=>[pest.name,pest.dose,pest.unit,pest.method,pest.against]));
  assert.deepEqual(await saved(),[['Spruzit',20,'ml/L','Sprühen','scale']]);assert.equal(await page.evaluate(()=>all('pestp').length),1,'Ein Eintrag legt kein Mittel an');
@@ -5001,9 +5001,11 @@ test('Spruzit 1.5: the pest decides the amount, which stays editable and is save
 }));
 test('Spruzit 1.5: product list, reminder and narrow screens',()=>isolated(async page=>{
  await BENEFICIAL_SEED(page);await flowerDay(page,41);await addLog(page,{id:'f',ago:1,finding:{result:'sure',pests:['whitefly'],level:'all'}});const o=page.locator('.overlay');
- await page.evaluate(()=>go({v:'pests'}));await page.locator('[data-add-spray]').click();assert.match(await o.locator('[data-spray-table]').innerText(),/Spinnmilben\s*10 ml\/L[\s\S]*Weiße Fliege\s*15 ml\/L[\s\S]*Schild- und Wollläuse\s*20 ml\/L/);
- await saveSheet(page);assert.equal(await page.locator('[data-add-spray]').count(),0);assert.match(await page.locator('.wrap').innerText(),/Spruzit Konzentrat · Sprühen · Menge je Schädling/);
- await page.evaluate(()=>putFormItems([{id:'t',type:'task',title:'Spritzen',act:'pest',pestId:all('pestp')[0].id,envId:'bz',due:ymd(),repeat:0,done:false}]));
+ await page.evaluate(()=>putFormItems([{id:'zz',type:'pestp',name:'Zitrone',method:'Sprühen'},{id:'aa',type:'pestp',name:'Aloe',method:'Sprühen'}]));await page.evaluate(()=>go({v:'pests'}));const rows=()=>page.locator('.pest-product-name').allInnerTexts();assert.deepEqual((await rows()).map(t=>t.trim()),['Aloe','Spruzit Konzentrat','Zitrone'],'Spruzit steht ohne Anlegen zwischen den anderen Mitteln');
+ await page.evaluate(()=>editTask(null,'bz'));await o.locator('[data-a=pest]').click();await o.locator('[name=pestp]').selectOption('spray-spruzit');await saveSheet(page);assert.equal(await page.evaluate(()=>plannedAgent(all('task')[0])),'Spruzit Konzentrat');
+ await page.locator('.entry').filter({hasText:'Spruzit'}).click();assert.equal(await o.locator('[data-del]').count(),0);await o.locator('[name=notes]').fill('Abends');assert.match(await o.locator('[data-spray-table]').innerText(),/Spinnmilben\s*10 ml\/L[\s\S]*Weiße Fliege\s*15 ml\/L[\s\S]*Schild- und Wollläuse\s*20 ml\/L/);
+ await saveSheet(page);assert.equal((await rows()).length,3);assert.equal(await page.evaluate(()=>get('spray-spruzit').notes),'Abends');assert.match(await page.locator('.wrap').innerText(),/Spruzit Konzentrat · Sprühen · Menge je Schädling/);
+ await page.evaluate(()=>putFormItems([{id:'t',type:'task',title:'Spritzen',act:'pest',pestId:'spray-spruzit',envId:'bz',due:ymd(),repeat:0,done:false}]));await page.locator('.entry').filter({hasText:'Spruzit'}).click();await o.locator('[data-del]').click();await answerDialog(page,'ok');await page.waitForFunction(()=>!get('spray-spruzit'));assert.equal((await rows()).length,3,'Zurücksetzen lässt Spruzit in der Liste');
  await page.evaluate(()=>{toggleTask('t')});assert.equal(await o.locator('[name=p_against]').inputValue(),'whitefly');assert.equal(await o.locator('[name=p_dose]').inputValue(),'15');assert.match(await o.locator('[data-pest-compat]').innerText(),/Nicht in die Blüten sprühen/);
  assert.equal(await page.evaluate(()=>get('t').done),false);await o.locator('[data-spray] summary').click();
  for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);assert.ok(await page.evaluate(()=>{const box=$('.overlay .sbody');return box.scrollWidth<=box.clientWidth}),`${theme} ${width}`)}

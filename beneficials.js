@@ -239,7 +239,7 @@ const releaseTask = (envId, key) => openTasks(envId, 'pest').find(task => task.b
 /* What a reminder will book: the chosen product, otherwise the last one used. */
 function plannedTreatment(task) {
   if (task.beneficial) return null;
-  if (task.pestId) return get(task.pestId) || null;
+  if (task.pestId) return pestProduct(task.pestId) || null;
   return logsOfEnv(task.envId).find(log => log.pest?.name && !releasedSpecies(log))?.pest || null;
 }
 const plannedAgent = task => plannedTreatment(task)?.name || '';
