@@ -661,6 +661,24 @@
       "tool": "Blender 5.3.1 (Cycles)",
       "source": "design-review/icons-3d-20261225/icons3d.py",
       "processing": "Modeled and rendered from the script with a transparent background, alpha-trimmed and centered on a 128×128 WebP, quality 90."
+    },
+    {
+      "file": "mushroom.webp",
+      "provider": "Claude",
+      "createdBy": "Claude",
+      "date": "2026-12-25",
+      "tool": "Blender 5.3.1 (Cycles)",
+      "source": "design-review/icons-3d-20261225/icons3d.py",
+      "processing": "Modeled and rendered from the script with a transparent background, alpha-trimmed and centered on a 128×128 WebP, quality 92."
+    },
+    {
+      "file": "contam.webp",
+      "provider": "Claude",
+      "createdBy": "Claude",
+      "date": "2026-12-25",
+      "tool": "Blender 5.3.1 (Cycles)",
+      "source": "design-review/icons-3d-20261225/icons3d.py",
+      "processing": "Modeled and rendered from the script with a transparent background, alpha-trimmed and centered on a 128×128 WebP, quality 92."
     }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",

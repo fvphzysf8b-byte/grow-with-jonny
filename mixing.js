@@ -56,7 +56,7 @@ const pctBelow = (env, ec) => Math.min(CHANGEOVER_PCT, pctFor(env, ec));
 
 /* Latest drain reading of the plants in this tent, compared with their last normal feed. Repotting starts over. */
 function drainState(env, logs) {
-  if (!env || env.kind === 'dry' || isDomeEnv(env)) return null;
+  if (!env || env.kind === 'dry' || env.kind === 'mush' || isDomeEnv(env)) return null;
   logs ??= recentLogs(env);
   const repotted = logs.find(log => (log.acts || []).includes('transplant'))?.date || '', limit = flushLimit(planOf(env));
   const feeds = logs.filter(log => isFeed(log) && log.date >= repotted);

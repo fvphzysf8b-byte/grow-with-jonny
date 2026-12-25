@@ -217,7 +217,33 @@ def tray():
     e = add(bpy.data.objects.new('e', None))
     for o in set(bpy.context.scene.objects)-objs-{e}: o.parent = e
     e.rotation_euler = (radians(-46), 0, 0); 
-ALL = [beneficial, pestSpruzit, ai, leafCheck, compat, mildew, knowledge, tutorials, dome, fertilizerPowder, mineralSalt, rootBooster, plug, syringe, tray]
+
+def mushroom():
+    """Buschel aus drei Pilzen auf einem Substratblock."""
+    def cap(x, z, r, h, y, tone, gill):
+        lathe([(0, 0), (r*.96, .02*h), (r*.99, .2*h), (r*.86, .58*h), (r*.52, .9*h), (0, h)], mat(tone, .34, bump=.25), (x, y, z), k=3)
+        lathe([(0, 0), (r*.9, 0), (r*.6, -.1*h), (0, -.12*h)], mat(gill, .5), (x, y, z), k=2)
+    def stem(x, z, h, w, y, lean=0):
+        tube([(x, y, z), (x+lean*.4, y, z+h*.55), (x+lean, y, z+h)], w, mat(IV, .42, bump=.3), [1.25, 1, .88])
+    stem(-.62, -1.08, 1.18, .19, -.1, .12); cap(-.5, .08, .86, .52, -.1, BRN, IVD)
+    stem(.58, -1.1, .82, .16, .18, -.1); cap(.48, -.3, .62, .4, .18, '#9c6038', IVD)
+    stem(.04, -1.12, .48, .12, -.34, .04); cap(.08, -.66, .36, .26, -.34, '#a9714a', IVD)
+    shape(rrect(2.9, .46, .2), mat(WOODD, .55, bump=.6), .95, .12, 0, at=(0, -1.26), smooth=True)
+
+def contam():
+    """Substratblock mit grunem Schimmelfleck als Warnzeichen."""
+    shape(rrect(2.5, 2.0, .36), mat(IV, .5, bump=.5), 1.0, .12, 0, at=(0, -.12), smooth=True)
+    random.seed(7)
+    for i in range(26):
+        a = 2*pi*i/26; q = .18+.52*random.random()
+        ball((-.52+cos(a)*q*1.25, -.6-.1*random.random(), .22+sin(a)*q*.85), .1+.11*random.random(), mat('#4f8f3b' if i % 3 else '#76b24a', .62), (1, .55, 1))
+    ball((-.52, -.74, .22), .46, mat('#5d9c40', .6, bump=.9), (1.5, .45, 1.05))
+    T = [(0, .92), (.92, -.68), (-.92, -.68)]
+    shape([(x*.72+.86, y*.72-.52) for x, y in T], mat(YEL, .3), .3, .09, -.62, smooth=False)
+    shape([(.1, .02), (.1, .42), (-.1, .42), (-.1, .02)], mat(DARK, .4), .34, .04, -.8, at=(.86, -.42))
+    ball((.86, -.82, -.56), .12, mat(DARK, .4), (1, .45, 1))
+
+ALL = [mushroom, contam, beneficial, pestSpruzit, ai, leafCheck, compat, mildew, knowledge, tutorials, dome, fertilizerPowder, mineralSalt, rootBooster, plug, syringe, tray]
 
 def render(fn):
     global _m; _m = {}; bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; fn(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()

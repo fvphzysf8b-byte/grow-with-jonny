@@ -1,0 +1,66 @@
+/* Pilzzucht: eigener Bereich unter „Mehr“. Farbton „Lehm“ und schmale Zeilen,
+   damit die Karten wie die Zeltkarten nicht überladen wirken. */
+
+:root[data-theme=light] [data-tone=clay]{--tent-bg:#f7efe9;--tent-edge:#cbb0a2;--tent-ink:#8a4f3c}
+:root[data-theme=dark] [data-tone=clay]{--tc:var(--t-clay);--tb:var(--t-clay-bg)}
+
+.mush-card{margin-bottom:10px}
+.mush-head{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.mush-head .ename{flex:1;min-width:0}
+.mush-lines{margin-top:6px;display:flex;flex-direction:column;gap:3px}
+.mush-line{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.35}
+.mush-line img{width:20px;height:20px;flex:none}
+.mush-line b{font-weight:650}
+.mush-info{margin-top:8px;padding:8px 10px;border-radius:12px;background:#ffffff8c;display:flex;flex-direction:column;gap:4px}
+:root[data-theme=dark] .mush-info{background:#ffffff0f}
+.mush-clim{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.mush-clim .mush-val{font-size:16px;font-weight:650;display:flex;align-items:center;gap:4px}
+.mush-clim .mush-val img{width:22px;height:22px}
+.mush-when{font-size:12px;opacity:.78}
+
+.mush-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.mush-quick button{font-size:12px;padding:9px 4px}
+
+.mush-batches{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--tent-edge,#0002)}
+.mush-batch-chip{display:flex;align-items:center;gap:5px;font-size:12px;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;max-width:100%}
+.mush-batch-chip img{width:18px;height:18px;flex:none}
+.mush-batch-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mush-batch-chip.spent{opacity:.6}
+
+.mush-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.mush-actions button{font-size:12px;padding:10px 4px;min-height:44px}
+@media(max-width:520px){.mush-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.mush-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.mush-step p{margin:0;flex:1;min-width:140px;font-size:14px}
+
+.mush-phases{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.mush-phase{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:11px;min-width:58px;cursor:pointer}
+.mush-phase img{width:24px;height:24px}
+.mush-phase.on{background:var(--tent-bg,var(--card));border-color:var(--tent-ink,var(--line));font-weight:650}
+.mush-phase.past{opacity:.6}
+
+.mush-yield{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:8px 0}
+.mush-yield div{padding:8px;border-radius:12px;background:var(--card2);text-align:center}
+.mush-yield b{display:block;font-size:17px}
+.mush-yield small{font-size:11px;opacity:.78}
+.mush-guess{font-size:12px;opacity:.8;margin:4px 0 0}
+
+.mush-pick{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.mush-pick label{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:8px;border-radius:10px;background:var(--card2);cursor:pointer}
+.mush-pick input{margin-top:2px;flex:none}
+.mush-pick b{display:block}
+.mush-pick small{opacity:.8}
+
+.mush-rank{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.mush-rank-row{padding:8px;border-radius:10px;background:var(--card2);font-size:13px}
+.mush-rank-row b{font-size:14px}
+.mush-rank-row ul{margin:4px 0 0;padding-left:18px}
+.mush-rank-row li{font-size:12.5px;line-height:1.5}
+
+.mush-flush{font-size:13px;margin:4px 0 8px}
+.mush-guide-row{display:flex;align-items:center;gap:8px}
+
+.mush-batch{display:block;text-align:left;width:100%}
+.mush-batch b{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.mush-batch b img{width:22px;height:22px;flex:none}

@@ -1,6 +1,6 @@
 /* Wissen: fest mitgelieferte Artikel, ohne gespeicherte Datensätze. Annahmen und Rechenweg stehen in docs/duengervergleich.md.
    Neuer Artikel: Eintrag in KNOWLEDGE ergänzen. Vorhandene Seiten der App werden über KNOWLEDGE_PAGES verlinkt, nicht kopiert.
-   Die Artikel zu Coco stehen in coco.js, der zu Trichomen in trichomes.js, die zu Mikroskop, Dome und Messgeräten in guides.js. */
+   Die Artikel zu Coco stehen in coco.js, der zu Trichomen in trichomes.js, die zu Mikroskop, Dome und Messgeräten in guides.js, die zur Pilzzucht in mushrooms.js. */
 const KNOWLEDGE = [
   {id: 'coco', group: 'Coco-Anbau', icon: 'cocoBag', title: 'Coco verstehen', teaser: 'Fünf Regeln, Zielwerte und was meist schiefgeht.', body: cocoBasicsArticle},
   {id: 'coco-rhythmus', group: 'Coco-Anbau', icon: 'water', title: 'Gießmenge und Rhythmus', teaser: 'Nach Topfgewicht gießen, mit Rechnung für deine Zelte.', body: cocoRhythmArticle},
@@ -14,6 +14,12 @@ const KNOWLEDGE = [
   {id: 'trichome', group: 'Mikroskopie', icon: 'microscope', title: 'Trichome lesen', teaser: 'Klar, milchig oder Bernstein: die Reife am Mikroskop erkennen.', body: trichomeArticle},
   {id: 'blatt-mikroskop', group: 'Mikroskopie', icon: 'microscope', title: 'Blätter mikroskopieren', teaser: 'Tiere, Eier und Mehltau von Harzdrüsen und Haaren unterscheiden.', body: leafScopeArticle},
   {id: 'mikroskop-mac', group: 'Mikroskopie', icon: 'device', title: 'Mikroskop am Mac anschließen', teaser: 'Kamera freigeben, scharf stellen und Hilfe, wenn kein Bild kommt.', body: microscopeSetupArticle},
+  {id: 'pilze-grundlagen', group: 'Pilzzucht', icon: 'mushroom', title: 'Wie Pilze wachsen', teaser: 'Vom Myzel zum Fruchtkörper und warum Frischluft alles entscheidet.', body: mushBasicsArticle},
+  {id: 'pilze-substrat', group: 'Pilzzucht', icon: 'substrate', title: 'Substrat und Sauberkeit', teaser: 'Sterilisieren, pasteurisieren und sauber arbeiten ohne Labor.', body: mushSubstrateArticle},
+  {id: 'pilze-klima', group: 'Pilzzucht', icon: 'climate', title: 'Klima in der Pilzbox', teaser: 'Durchwachsen und Fruchten sind zwei verschiedene Klimas.', body: mushClimateArticle},
+  {id: 'pilze-kontamination', group: 'Pilzzucht', icon: 'contam', title: 'Kontamination erkennen', teaser: 'Grün, grau oder nass: was es ist und was du tun kannst.', body: mushContamArticle},
+  {id: 'pilze-ernte', group: 'Pilzzucht', icon: 'harvest', title: 'Ernten und Flushes', teaser: 'Der richtige Zeitpunkt und was die Kennzahl BE % sagt.', body: mushHarvestArticle},
+  {id: 'pilze-recht', group: 'Pilzzucht', icon: 'note', title: 'Psilocybe cubensis und Hawaiianer', teaser: 'Biologie der beiden Arten und die Rechtslage in Deutschland.', body: mushLegalArticle},
 ];
 const KNOWLEDGE_PAGES = [
   {route: 'beneficials', group: 'Pflanzenschutz', icon: 'beneficial', title: 'Nützlinge & Vorbeugen', teaser: 'Schädlinge erkennen, vorbeugen und Nützlinge einsetzen.'},

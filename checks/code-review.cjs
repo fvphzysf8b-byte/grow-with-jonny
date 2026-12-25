@@ -4010,7 +4010,7 @@ test('Combinations: the ingredient is recognized by name or chosen in the produc
 test('Knowledge: articles are reachable, link to existing pages and stay read-only',()=>isolated(async page=>{
  const before=await page.evaluate(()=>all('log').length+plans().length);
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Wissen'}).click();
- assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Stecklinge und Samen im Dome','Nährlösung mischen','Düngervergleich','Messgeräte pflegen und kalibrieren','Trichome lesen','Blätter mikroskopieren','Mikroskop am Mac anschließen','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen','Tutorials','KI-Auswertung']);
+ assert.deepEqual(await page.locator('.know-page .lrow').evaluateAll(rows=>rows.map(row=>row.querySelector('.grow1').firstChild.textContent)),['Coco verstehen','Gießmenge und Rhythmus','Töpfe füllen und umtopfen','Blätter lesen','Vor und nach der Ernte','Stecklinge und Samen im Dome','Nährlösung mischen','Düngervergleich','Messgeräte pflegen und kalibrieren','Trichome lesen','Blätter mikroskopieren','Mikroskop am Mac anschließen','Wie Pilze wachsen','Substrat und Sauberkeit','Klima in der Pilzbox','Kontamination erkennen','Ernten und Flushes','Psilocybe cubensis und Hawaiianer','Nützlinge & Vorbeugen','Mehltau','Kombinationen prüfen','Tutorials','KI-Auswertung']);
  for(const [name,title] of [['Nützlinge','Nützlinge & Vorbeugen'],['Schritte je Phase','Mehltau'],['Nährlösung','Nährlösung mischen'],['Düngervergleich','Düngervergleich']]){
   await page.locator('.know-page .lrow').filter({hasText:name}).click();assert.equal(await page.locator('h1').innerText(),title);
   if(name==='Nährlösung'){assert.match(await page.locator('.know-page').innerText(),/pH-Minus[\s\S]*500 bis 1\.500 darüber[\s\S]*4\sg Bittersalz und 12\sg Athena Core/);assert.ok(await page.locator('.know-page a').evaluateAll(links=>links.length>5&&links.every(a=>a.href.startsWith('https://')&&a.rel.includes('noopener'))))}
@@ -5526,6 +5526,83 @@ test('New symbols 1.9.2: products and pests pick their own picture, chosen ones 
  assert.equal(await page.evaluate(()=>productSymbolKey({name:'Abtropfwanne',iconKey:'tools'})),'tools');
  assert.deepEqual(await page.evaluate(()=>['Spruzit Konzentrat','Phytoseiulus persimilis','Unbekannt'].map(pestSymbolKey)),['pestSpruzit','beneficial','defense']);
  assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
+}));
+
+test('Pilzzucht 2.0: Boxen und Chargen lassen Zelte, Pflanzen und Düngung unberührt',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ const out=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n);
+  await putFormItems([{id:'zelt',type:'env',name:'Blütezelt',kind:'grow'},{id:'p1',type:'plant',name:'P1',envId:'zelt',phases:{veg:d(-20)}},
+   {id:'box',type:'env',kind:'mush',name:'Martha',cultureKey:'oyster'},
+   {id:'b1',type:'batch',envId:'box',name:'Block 1',substrate:'Strohpellets',dryKg:2,phases:{inoculate:d(-26),colonize:d(-18),initiate:d(-5),fruiting:d(-1)}},
+   {id:'b2',type:'batch',envId:'box',name:'Block 2',phases:{inoculate:d(-9)}}]);
+  return {zelte:envs().map(e=>e.id),pilz:mushEnvs().map(e=>e.id),pflanzen:activePlants().map(p=>p.id),
+   chargen:batchesIn('box').map(b=>b.name),ziel:climateTarget(get('box')),vpd:showsVpd(get('box')),drain:drainState(get('box')),
+   ziele:[climateTarget(get('box'),d(-20)),climateTarget(get('box'),d(-3))].map(c=>c&&[c.l,...c.t,...c.h])};});
+ assert.ok(!out.zelte.includes('box'),'Pilzboxen stehen nicht bei den Zelten');assert.ok(out.zelte.includes('zelt'));
+ assert.deepEqual(out.pilz,['box']);assert.ok(!out.pflanzen.includes('b1')&&!out.pflanzen.includes('b2'),'Chargen zählen nicht als Pflanzen');assert.ok(out.pflanzen.includes('p1'));
+ assert.deepEqual(out.chargen,['Block 1','Block 2']);
+ assert.equal(out.vpd,false,'Kein VPD in der Pilzbox');assert.equal(out.drain,null,'Kein Drain-EC in der Pilzbox');
+ assert.deepEqual(out.ziele[0],['Durchwachsen',18,24,60,80],'Vor dem Einleiten gilt die Durchwachs-Temperatur');
+ assert.deepEqual(out.ziele[1],['Fruchtung, erste Tage',7,18,85,95],'Erste Tage nach dem Einleiten feuchter');
+ await page.evaluate(()=>go({v:'garden',gt:'envs'}));
+ assert.match(await page.locator('#app').innerText(),/Martha/,'Die Pilzbox steht im Garten');
+ await page.evaluate(()=>go({v:'more'}));
+ assert.doesNotMatch(await page.locator('#app').innerText(),/Pilzzucht/,'Unter „Mehr“ steht sie nicht');
+}));
+test('Pilzzucht 2.0: Ernte je Flush, BE % und Phasen folgen den Einträgen',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{const d=n=>addDays(ymd(),n);
+  await putFormItems([{id:'box',type:'env',kind:'mush',name:'Martha',cultureKey:'oyster'},
+   {id:'b1',type:'batch',envId:'box',name:'Block 1',substrate:'Stroh',dryKg:2,phases:{inoculate:d(-26),colonize:d(-18),initiate:d(-6)}}]);
+  go({v:'mushBox',id:'box',tab:'batches'})});
+ await page.evaluate(()=>editLog({envId:'box',plantIds:['b1'],acts:['mushHarvest']}));
+ assert.match(await page.locator('.overlay').innerText(),/Chargen/,'Im Eintrag heißen sie Chargen');
+ assert.match(await page.locator('[data-mush-flush]').innerText(),/Flush 1/);
+ await page.fill('[name=m_fresh]','800');await page.fill('[name=m_dry]','80');
+ await page.locator('.overlay [data-s]').click();await page.waitForSelector('.overlay',{state:'detached'});
+ const first=await page.evaluate(()=>({phase:batchPhase(get('b1')).k,be:bioEfficiency(get('b1')),fresh:freshTotal(get('b1')),n:flushCount(get('b1')),next:nextFlush(get('b1'))}));
+ assert.deepEqual(first,{phase:'fruiting',be:40,fresh:800,n:1,next:2},'Erste Ernte setzt die Phase und rechnet BE %');
+ await page.evaluate(()=>editLog({envId:'box',plantIds:['b1'],acts:['mushHarvest']}));
+ assert.match(await page.locator('[data-mush-flush]').innerText(),/Flush 2/);
+ await page.fill('[name=m_fresh]','400');await page.locator('.overlay [data-s]').click();await page.waitForSelector('.overlay',{state:'detached'});
+ assert.deepEqual(await page.evaluate(()=>({be:bioEfficiency(get('b1')),n:flushCount(get('b1'))})),{be:60,n:2});
+ assert.match(await page.locator('#app').innerText(),/2 Flushes|Flush 2/);
+ const leer=await page.evaluate(async()=>{await put({id:'b3',type:'batch',envId:'box',name:'Ohne Angabe',phases:{inoculate:ymd()}});
+  await put({id:'lx',type:'log',envId:'box',plantIds:['b3'],date:nowLocal(),acts:['mushHarvest'],mush:{fresh:200},photos:[]});
+  return bioEfficiency(get('b3'))});
+ assert.equal(leer,null,'Ohne Trockensubstrat wird nichts gerechnet');
+}));
+test('Pilzzucht 2.0: Kontamination ordnet nur, der Nutzer entscheidet',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{await putFormItems([{id:'box',type:'env',kind:'mush',name:'Martha',cultureKey:'oyster'},
+  {id:'b1',type:'batch',envId:'box',name:'Block 1',phases:{inoculate:addDays(ymd(),-10)}}]);go({v:'mushBox',id:'box',tab:'batches'})});
+ await page.evaluate(()=>editLog({envId:'box',plantIds:['b1'],acts:['mushContam']}));
+ await page.locator('[data-multi=contam] .chip',{hasText:'Grün'}).first().click();
+ await page.waitForFunction(()=>document.querySelector('[data-contam-guess]').innerText.trim().length>0);
+ const rank=await page.locator('[data-contam-guess]').innerText();
+ assert.match(rank,/Trichoderma/);assert.doesNotMatch(rank,/\d+\s?%|erkannt/,'Keine Prozentwerte und kein „erkannt“');
+ await page.locator('.overlay [data-s]').click();await page.waitForSelector('.overlay',{state:'detached'});
+ assert.equal(await page.evaluate(()=>all('log').find(l=>l.contam)?.contam.cause??null),null,'Ohne Auswahl wird keine Ursache gespeichert');
+ await page.evaluate(()=>editLog(all('log').find(l=>l.contam)));
+ await page.waitForSelector('[name=contamPick]');
+ await page.locator('[name=contamPick]').first().check();
+ await page.locator('.overlay [data-s]').click();await page.waitForSelector('.overlay',{state:'detached'});
+ assert.equal(await page.evaluate(()=>all('log').find(l=>l.contam)?.contam.cause),'trichoderma');
+ assert.match(await page.locator('.mush-step').innerText(),/Trichoderma/,'Die Box zeigt den nächsten Schritt');
+ await page.evaluate(()=>go({v:'garden',gt:'envs'}));
+ assert.match(await page.locator('.mush-card').innerText(),/Trichoderma heute eingetragen/);
+}));
+test('Pilzzucht 2.0: Symbole, Farbe und Dateien liegen offline bereit',()=>isolated(async page=>{
+ for(const file of ['mushrooms.js','mushrooms.css','assets/icons/mushroom.webp','assets/icons/contam.webp'])
+  assert.ok(fs.existsSync(path.join(root,file)),file+' fehlt');
+ const shell=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+ for(const entry of ['mushrooms.js','mushrooms.css','mushroom.webp','contam.webp'])
+  assert.ok(shell.includes(entry),entry+' fehlt im Offline-Shell');
+ assert.ok(appSource.indexOf('mushrooms.js')<appSource.indexOf('knowledge.js'),'mushrooms.js muss vor knowledge.js geladen werden');
+ const out=await page.evaluate(async()=>{await put({id:'box',type:'env',kind:'mush',name:'Martha'});
+  return {tone:envTone(get('box')),icon:envIcon(get('box')),symbol:picsartIcon('mushroom','🍄'),befall:picsartIcon('contam','🦠')}});
+ assert.equal(out.tone,'clay');assert.equal(out.icon,'🍄');
+ assert.match(out.symbol,/assets\/icons\/mushroom\.webp/);assert.match(out.befall,/assets\/icons\/contam\.webp/);
 }));
 
 (async () => {
