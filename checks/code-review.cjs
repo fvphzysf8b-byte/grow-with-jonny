@@ -4722,11 +4722,11 @@ test('Live-Mikroskop 1.0.93: a strain takes two shots at most and the view fits 
  assert.equal(await page.evaluate(()=>all('microscopy').filter(m=>m.strain==='Jalapeño'&&m.envId==='a').length),1);
 }));
 
-test('Tutorials 1.0.94: one private Jotta folder link opens every episode',()=>isolated(async page=>{
+test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
  assert.equal(await page.locator('h1').innerText(),'Tutorials');
- assert.equal(await page.locator('[data-tutorial]').count(),6);assert.equal(await page.locator('a[data-tutorial]').count(),0,'Ohne Ordner keine toten Links');
+ assert.equal(await page.locator('[data-tutorial]').count(),6);assert.equal(await page.locator('button[data-tutorial]').count(),0,'Ohne Ordner keine toten Knöpfe');
  // Foreign and lookalike addresses are refused
  await page.locator('[data-tutorial-link]').click();
  for(const bad of ['https://example.com/s/'+share,'https://jottacloud.com.example.com/s/'+share,'javascript:alert(1)','https://app.jottacloud.com/s/kurz']){
@@ -4736,20 +4736,70 @@ test('Tutorials 1.0.94: one private Jotta folder link opens every episode',()=>i
  // A pasted message or the address of a single film works as well
  await page.locator('[name=folder]').fill('Schau mal: https://www.jottacloud.com/s/'+share+'/thumbs/film.mp4');await saveSheet(page);
  assert.equal(await page.evaluate(()=>get('tutorials').folder),'https://app.jottacloud.com/s/'+share);
- const links=await page.locator('a[data-tutorial]').evaluateAll(list=>list.map(a=>[a.href,a.target,a.rel]));
- assert.equal(links.length,6);assert.equal(new Set(links.map(l=>l[0])).size,6);
- for(const [href,target,rel] of links){assert.ok(href.startsWith('https://app.jottacloud.com/s/'+share+'/thumbs/')&&href.endsWith('.mp4'),href);assert.equal(target,'_blank');assert.match(rel,/noopener noreferrer/)}
+ assert.equal(await page.locator('button[data-tutorial]').count(),6);
  assert.equal(await page.locator('[data-tutorial-folder]').getAttribute('href'),'https://app.jottacloud.com/s/'+share);
  for(const theme of ['light','dark'])for(const width of [320,390,1280]){
   await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);document.querySelector('.wrap details').open=true},theme);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);
  }
  // The record survives a reload, clearing removes the link
- await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('a[data-tutorial]').count(),6);
+ await page.reload();await page.locator('.tabbar').waitFor();await page.evaluate(()=>go({v:'tutorials'}));assert.equal(await page.locator('button[data-tutorial]').count(),6);
  await page.locator('[data-tutorial-link]').click();await page.locator('[name=folder]').fill('');await saveSheet(page);
- assert.equal(await page.locator('a[data-tutorial]').count(),0);
+ assert.equal(await page.locator('button[data-tutorial]').count(),0);
  // The private link must never be part of the published files
  for(const name of ['index.html','sw.js','tutorials.js','CLAUDE.md'])assert.doesNotMatch(fs.readFileSync(path.join(root,name),'utf8'),/jottacloud\.com\/s\/[0-9a-f]{16}/,name);
+}));
+
+test('Tutorials 1.0.95: a tap plays the matching film in the app and every failure leaves a way out',()=>isolated(async page=>{
+ const share='0123456789abcdef0123456789abcdef012';
+ await page.evaluate(async share=>{
+  await put({id:'tutorials',type:'tutorials',folder:'https://app.jottacloud.com/s/'+share});
+  const real=window.fetch,reply=(text,status)=>new Response(new TextEncoder().encode(text),{status:200,headers:status?{'grpc-status':status}:{}});
+  window.jotta={calls:[],mode:'ok',play:null};
+  window.fetch=async(url,options)=>{
+   if(!String(url).startsWith('https://grpc.jotta.cloud/'))return real(url,options);
+   const body=options.body,name=String(url).split('/').pop(),value=new TextDecoder().decode(body.slice(7));
+   jotta.calls.push({name,value,frame:body[4]===body.length-5&&body[5]===10&&body[6]===body.length-7,auth:options.headers.authorization||''});
+   if(jotta.wait)await jotta.wait;
+   if(jotta.mode==='down')throw new TypeError('Failed to fetch');
+   if(name==='LookupShare')return reply(jotta.mode==='share'?'':'xxeyJhbGci.eyJpc3Mi.c2ln\u0010');
+   if(jotta.mode==='missing')return reply('','5');
+   if(jotta.mode==='pending')return reply('','13');
+   return reply(jotta.mode==='foreign'?'https://example.com/variantPlaylist/a.m3u8':'https://video-v2.jottacloud.com/variantPlaylist/'+value.slice(1)+'.m3u8\u0010');
+  };
+  HTMLMediaElement.prototype.load=function(){};HTMLMediaElement.prototype.pause=function(){jotta.paused=true};
+  HTMLMediaElement.prototype.play=async function(){jotta.played=this.src;if(jotta.play)throw new DOMException('',jotta.play)};
+  Object.defineProperty(HTMLMediaElement.prototype,'src',{configurable:true,get(){return this.dataset.src||''},set(v){this.dataset.src=v}});
+  go({v:'tutorials'});
+ },share);
+ const state=text=>page.waitForFunction(text=>document.querySelector('[data-tutorial-state]')?.textContent.includes(text),text);
+ const tap=n=>page.locator('button[data-tutorial]').nth(n).click(),close=()=>page.locator('.overlay [data-x]').click();
+ const films=await page.evaluate(()=>[...TUTORIALS,TUTORIALS_ALL].map(f=>[f.file,f.title,f.length]));
+ for(const [i,[file,title,length]] of films.entries()){
+  await tap(i);await state(length);
+  assert.equal(await page.locator('.overlay .shead b').innerText(),title);
+  assert.equal(await page.evaluate(()=>jotta.played),'https://video-v2.jottacloud.com/variantPlaylist/'+file+'.m3u8');
+  const link=page.locator('[data-tutorial-page]');assert.equal(await link.getAttribute('href'),'https://app.jottacloud.com/s/'+share+'/thumbs/'+file);assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+  await close();
+ }
+ const calls=await page.evaluate(()=>jotta.calls.slice(0,2));
+ assert.deepEqual(calls,[{name:'LookupShare',value:share,frame:true,auth:''},{name:'GetPlaylistLink',value:'/'+films[0][0],frame:true,auth:'Bearer eyJhbGci.eyJpc3Mi.c2ln'}]);
+ for(const [mode,text] of [['missing','noch nicht in deinem Jotta-Ordner'],['pending','ob der Upload fertig ist'],['share','gilt nicht mehr'],['down','nicht abspielen'],['foreign','nicht abspielen']]){
+  await page.evaluate(mode=>{jotta.mode=mode;jotta.played=''},mode);await tap(0);await state(text);
+  assert.equal(await page.evaluate(()=>jotta.played),'',mode);assert.equal(await page.locator('.tutorial-player video').isVisible(),false);assert.equal(await page.locator('[data-tutorial-page]').isVisible(),true);
+  await page.evaluate(()=>{jotta.mode='ok'});await page.locator('[data-tutorial-retry]').click();await state('1:30');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
+  assert.equal(await page.locator('[data-tutorial-retry]').isVisible(),false);await close();
+ }
+ await page.evaluate(()=>{jotta.play='NotAllowedError'});await tap(0);await state('auf Wiedergabe');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(theme=>setTheme(theme),theme);
+  assert.ok(await page.locator('.overlay').evaluate(n=>{const r=n.getBoundingClientRect(),b=n.querySelector('.sbody');return r.left>=0&&r.right<=innerWidth+.5&&b.scrollWidth<=b.clientWidth}),`${theme} ${width}`);
+ }
+ // Closing while Jotta still answers must not start anything afterwards
+ await close();
+ await page.evaluate(()=>{jotta.play=null;jotta.played='';jotta.wait=new Promise(done=>{jotta.go=done})});await tap(1);await page.keyboard.press('Escape');
+ assert.equal(await page.locator('.overlay').count(),0);await page.evaluate(async()=>{jotta.go();await new Promise(done=>setTimeout(done,50))});
+ assert.equal(await page.evaluate(()=>jotta.played),'');
 }));
 
 (async () => {
