@@ -4041,6 +4041,34 @@ test('Mixing 1.0.70: the guide shows the plan amounts for strength, liters and s
  assert.deepEqual(order.missing,['','Grow Mix','Blossom Booster+Athena Core+Bittersalz',''],'Kein Produkt fehlt in der Anleitung');
 }));
 
+test('Water 1.6: the EC of the tap water changes the amounts, not the target',()=>isolated(async page=>{
+ await page.evaluate(async plan=>{await putFormItems([plan,{...get('a'),planId:'mp'},{...get('b'),planId:'mp'}]);go({v:'env',id:'a',tab:'plants'})},mixPlan());
+ const stage=()=>page.evaluate(()=>{const st=envStage(get('a')).stage;return [st.ec,planRows(get('mp'),st).map(row=>row.dose)]}),doses=()=>page.locator('.nrow [name=ndose]').evaluateAll(fields=>fields.map(field=>+field.value)),field=page.locator('[data-water-ec]'),set=async value=>{await field.fill(value);await field.blur()},form=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']}));
+ const plain=[5,11,15,8],less=[4.4,9.7,13.3,7.1];
+ assert.equal(await field.inputValue(),'500');assert.deepEqual(await stage(),[[1300,1450],plain]);assert.equal(await page.locator('[data-water-note]').count(),0);
+ await set('600');assert.deepEqual(await stage(),[[1300,1450],less],'775 von 875 µS Dünger');assert.match(await page.locator('[data-water-note]').innerText(),/100 µS über dem Plan \(500\), deshalb 11 % weniger Dünger/);
+ assert.equal(await page.evaluate(()=>envStage(get('b'))?.stage?.water?.ec??waterEc(planOf(get('b')))),600,'Gilt für alle Zelte');
+ await page.evaluate(()=>setPlanPct('a',-30));assert.deepEqual((await stage())[0],[1060,1170],'Ziel-EC bei 70 % wie ohne Umrechnung');assert.equal((await stage())[1][1],6.4);await page.evaluate(()=>setPlanPct('a',30));
+ await set('0.5');assert.equal(await field.inputValue(),'600','mS/cm wird nicht übernommen');await set('-5');assert.equal(await field.inputValue(),'600');
+ await page.locator('[data-mixing]').click();const guide=page.locator('.overlay').last();assert.match(await guide.innerText(),/4,4 g Blossom Booster/);
+ await guide.locator('[data-mix-step="0"]').click();await guide.locator('[name=mixwater]').fill('500');assert.match(await guide.innerText(),/5 g Blossom Booster/);assert.equal(await guide.locator('[aria-pressed=true]').count(),1,'Häkchen bleiben');assert.equal(await guide.locator('[data-water-note]').count(),0);
+ await guide.locator('[data-x]').click();assert.equal(await field.inputValue(),'500');await set('600');
+ await form();assert.equal(await page.locator('[name=w_ecin]').inputValue(),'600');assert.deepEqual(await doses(),less);await page.locator('[name=w_ecin]').fill('500');assert.deepEqual(await doses(),plain);
+ await page.locator('.overlay [data-mixing]').click();assert.equal(await guide.locator('[name=mixwater]').inputValue(),'500');await guide.locator('[name=mixwater]').fill('600');await guide.locator('[data-mix-action]').click();
+ assert.equal(await page.locator('[name=w_ecin]').inputValue(),'600');assert.deepEqual(await doses(),less);await page.locator('[name=w_ecin]').fill('700');assert.equal(await page.evaluate(()=>waterEc()),600,'Nur für diesen Eintrag');
+ await page.locator('.nrow [name=ndose]').first().fill('3');await page.locator('[name=w_ecin]').fill('500');assert.deepEqual((await doses())[0],3,'Eigene Mengen bleiben');await page.locator('[name=w_ecin]').fill('700');await saveSheet(page);
+ const id=await page.evaluate(()=>logsOfEnv('a').find(log=>log.nutrients?.length).id);assert.equal(await page.evaluate(id=>get(id).water.ecin,id),700);
+ await page.evaluate(id=>editLog(get(id)),id);assert.equal((await doses())[0],3);assert.equal(await page.locator('.overlay [data-water-note]').count(),0,'Alte Einträge ohne Hinweis');await page.locator('.overlay [data-x]').click();
+ assert.deepEqual(await page.evaluate(()=>{const log=buildQuick('feed','a',[]).l;return [log.water.ecin,log.nutrients[0].dose,log.planStage.ec]}),[600,4.4,[1300,1450]]);
+ assert.deepEqual(await page.evaluate(()=>[flushMix(get('mp')).ec,flushMix(get('mp')).items.map(item=>item.dose)]),[1000,[4,12]],'Spülmischung: gleiche Gramm, anderer EC');
+ await set('1500');assert.match(await page.locator('[data-water-note]').innerText(),/kein Platz mehr/);assert.deepEqual((await stage())[1],[0,0,0,0]);
+ await set('50');assert.match(await page.locator('[data-water-note]').innerText(),/51 % mehr Dünger[\s\S]*auf etwa 500 µS mischen/);
+ assert.deepEqual(await page.evaluate(()=>{const plan=get('mp'),st=plan.stages[0];return [waterStage({...plan,baseEc:null},st,900)===st,waterStage(plan,{...st,ec:null},900).amounts===st.amounts]}),[true,true],'Ohne Bezugswert keine Umrechnung');
+ await page.evaluate(()=>go({v:'plan',id:'mp'}));assert.match(await page.locator('.wrap').innerText(),/500 µS, dafür gelten die Mengen unten\. Am Zelt rechnet die App mit deinem Wasser \(50 µS\)/);assert.match(await page.locator('.atab').first().innerText(),/Grow Mix\s+11 g/);
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'plants'}));await set('');assert.equal(await field.inputValue(),'500');
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);setWaterEc(620)},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);await form();assert.ok(await page.locator('.overlay .sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));await page.locator('.overlay [data-x]').click()}
+}));
+
 test('Drain 1.0.70: a high reading leads through flushing back to feeding',()=>isolated(async page=>{
  await page.evaluate(async plan=>{await putFormItems([plan,{...get('a'),planId:'mp'},{...get('plant'),pot:'11L'}])},mixPlan());
  await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:4400}));

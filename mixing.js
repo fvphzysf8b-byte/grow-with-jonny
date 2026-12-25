@@ -267,11 +267,13 @@ function mixStepHTML(step, index) {
     step.hint ? `<span class="mix-hint small">${step.hint}</span>` : ''}</span></button></li>`;
 }
 
-/* Stays on top of an open entry form, so nothing typed there is lost. view(liters) returns {key, lead, steps}. */
-function openGuide({title, tank, controls = '', view, more = '', action, onAction}) {
+/* Stays on top of an open entry form, so nothing typed there is lost. water is the EC of the tap water, onWater keeps a changed value.
+   view(liters, water) returns {key, lead, steps}. */
+function openGuide({title, tank, controls = '', water, onWater, view, more = '', action, onAction}) {
   const o = openOverlay(`<div class="shead"><span class="mix-side"></span><b>${title}</b><button class="btn primary" data-x>Fertig</button></div><div class="sbody"><div class="in mix">
     ${controls}<div data-mix-lead></div>
     <label class="mix-amount"><span class="grow1">Ich mische</span><input name="mixliters" type="number" inputmode="decimal" min="1" step="any" value="${tank}"><span>Liter</span></label>
+    ${onWater ? `<label class="mix-amount"><span class="grow1">Ausgangs-EC</span><input name="mixwater" type="number" inputmode="decimal" min="0" step="any" value="${water}"><span>µS</span></label>` : ''}<div data-mix-water aria-live="polite"></div>
     <ol class="mix-steps" data-mix-list></ol>
     <button type="button" class="mix-link small" data-mix-reset>Von vorn beginnen</button>
     ${action ? `<button type="button" class="btn primary block" data-mix-action>${action}</button>` : ''}
@@ -286,10 +288,11 @@ function openGuide({title, tank, controls = '', view, more = '', action, onActio
     $('[data-mix-reset]', o).hidden = !ticks.size;
   };
   const draw = () => {
-    const current = view(liters);
+    const current = view(liters, water);
     key = `${current.key}|${liters}`;
     ticks = readTicks(key);
     $('[data-mix-lead]', o).innerHTML = current.lead;
+    $('[data-mix-water]', o).innerHTML = current.water || '';
     $('[data-mix-list]', o).innerHTML = current.steps.map(mixStepHTML).join('');
     mark();
   };
@@ -297,6 +300,20 @@ function openGuide({title, tank, controls = '', view, more = '', action, onActio
     const value = num(event.target.value);
     if (value > 0) { liters = value; draw(); }
   };
+  const waterField = $('[name=mixwater]', o);
+  if (waterField) {
+    waterField.oninput = () => {
+      const value = num(waterField.value);
+      if (value == null || !validFeedValue(value) || waterUnitWrong(value)) return;
+      water = value;
+      draw();
+    };
+    waterField.onchange = () => {
+      if (waterUnitWrong(num(waterField.value))) toast('Bitte in µS/cm eintragen, also 500 statt 0,5');
+      waterField.value = water;
+      onWater(water);
+    };
+  }
   $('[data-mix-list]', o).onclick = event => {
     const button = event.target.closest('[data-mix-step]');
     if (!button) return;
@@ -314,7 +331,7 @@ const mixDetails = (title, items) => items.length ? `<details class="mix-more"><
 
 /* From the tent or the entry form, which keeps its chosen stage. The plan page and the article have no tent of their own:
    there the tents with this plan come first, because their strength may differ from 100 %. */
-function openMixing(envId, {planId, stageKey, fromForm} = {}) {
+function openMixing(envId, {planId, stageKey, fromForm, water, onWater = setWaterEc} = {}) {
   let env = get(envId), stage;
   const plan = planId ? get(planId) : planOf(env), stages = plan?.stages || [];
   const tents = env ? [] : envs().filter(tent => tent.planId === plan?.id && envStage(tent)?.raw);
@@ -325,10 +342,11 @@ function openMixing(envId, {planId, stageKey, fromForm} = {}) {
   const {o, draw} = openGuide({
     title: 'Mischanleitung', tank: plan?.tank || 40,
     controls: envId || !stages.length ? '' : `<label class="field mix-stage"><span>Mengen für</span><select data-mix-stage>${options('Zelte mit diesem Plan', tents.map(tent => [`tent:${tent.id}`, tent.name]))}${options('Stufen bei 100 % Stärke', stages.map(item => [`stage:${item.key}`, item.name]))}</select></label>`,
-    view: liters => {
-      const pct = planPct(env), scaled = stage && scaleStage(plan, stage, pct);
+    water: water ?? waterEc(plan), onWater: stages.length ? onWater : null,
+    view: (liters, water) => {
+      const pct = planPct(env), scaled = stage && waterStage(plan, scaleStage(plan, stage, pct), water);
       const place = env ? [`<b data-user-text>${esc(env.name)}</b>`, stage && esc(stage.name), stage && pct !== 100 && `<span class="nowrap">Stärke ${pct} %</span>`].filter(Boolean).join(' · ') : '';
-      return {key: [env?.id, plan?.id, stage?.key, pct].join('|'), steps: mixSteps({plan, stage: scaled, liters, env}),
+      return {key: [env?.id, plan?.id, stage?.key, pct].join('|'), steps: mixSteps({plan, stage: scaled, liters, env}), water: waterNoteHTML(scaled),
         lead: `${place ? `<p>${place}</p>` : ''}<p class="small muted">${scaled ? `Ziel: EC ${rng(scaled.ec, ' µS', 0)} · pH ${rng(scaled.ph, '', 1)}` : plan ? 'Für diese Phase hat der Plan keine Stufe.' : 'Mit einem Düngeplan am Zelt stehen hier auch die Mengen.'}</p>`};
     },
     more: mixDetails('Warum diese Reihenfolge?', MIX_REASONS) + mixDetails('Regeln aus dem Plan', (plan?.rules || []).map(esc)),
@@ -366,8 +384,8 @@ function flushVolume(env) {
 }
 
 /* Flush mix for one full tank. Suggestion: the calcium product and Epsom salt of the plan, otherwise its feed weakened to about the same EC.
-   plan.flush replaces single values, 0 leaves a product out. ec is null when it cannot be estimated, open means that no amounts are known. */
-function flushMix(plan, stage) {
+   plan.flush replaces single values, 0 leaves a product out. The amounts stay, only the resulting EC follows the tap water. ec is null when it cannot be estimated, open means that no amounts are known. */
+function flushMix(plan, stage, water = waterEc(plan)) {
   const products = inMixOrder(plan?.products?.length ? plan.products : FLUSH_PRODUCTS), own = plan?.flush || {}, tank = plan?.tank || FLUSH_TANK, base = plan?.baseEc ?? DEF_ECIN;
   const salt = name => FLUSH_SALTS.find(item => item.match.test(name)), feed = item => item?.ec ? middle(item.ec) - base : 0;
   const calcium = products.find(name => salt(name)?.calcium), epsom = products.find(name => salt(name) && !salt(name).calcium);
@@ -377,7 +395,7 @@ function flushMix(plan, stage) {
   const items = products.map(name => ({name, dose: own.amounts?.[name] ?? roundGram(suggested(name))})).filter(item => item.dose > 0);
   const changed = products.some(name => own.amounts?.[name] != null), known = (calcium || changed) && items.every(item => salt(item.name));
   const added = known ? items.reduce((sum, item) => sum + item.dose / tank * salt(item.name).ec, 0) : changed ? NaN : weak ? feed(weak) * share : FLUSH_FEED;
-  return {tank, items, ec: own.ec ?? (Number.isNaN(added) ? null : Math.round((base + added) / 50) * 50), open: !items.length && !changed};
+  return {tank, items, ec: own.ec ?? (Number.isNaN(added) ? null : Math.round((water + added) / 50) * 50), open: !items.length && !changed};
 }
 /* „4 g Bittersalz und 12 g Athena Core auf 40 L“ */
 function flushText(plan) {
@@ -446,9 +464,9 @@ function mountFlushFields(form, flush, draft) {
     return Object.values(values).some(value => value != null) ? Object.fromEntries(Object.entries(values).filter(([, value]) => value != null)) : null;
   };
   const suggest = plan => {
-    const own = read(), mix = flushMix({...plan, flush: null});
+    const own = read(), tap = plan.baseEc ?? DEF_ECIN, mix = flushMix({...plan, flush: null}, null, tap);
     $$('[data-flush-dose]', box).forEach(input => { input.placeholder = fmtN(mix.items.find(item => item.name === input.dataset.flushDose)?.dose || 0, 2); });
-    $('[data-flush-ec]', box).placeholder = flushMix({...plan, flush: {amounts: own?.amounts}}).ec ?? '';
+    $('[data-flush-ec]', box).placeholder = flushMix({...plan, flush: {amounts: own?.amounts}}, null, tap).ec ?? '';
     $('[data-flush-state]', form).textContent = own ? 'eigene Werte' : 'Vorschlag';
   };
   const draw = (plan, own) => {
@@ -481,6 +499,7 @@ function mixingArticle() {
   return `<div class="card know-lead"><b>Kurz gesagt</b><p>Erst Wasser, dann pH-Minus, dann die Pulver, Calcium zuletzt. Danach auffüllen, EC messen und den pH fein einstellen.</p></div>
     ${guides.length ? `<div class="h2">Mit Mengen aus deinem Plan</div>${rows('openMixing')}` : ''}
     <div class="h2">Reihenfolge</div><div class="card">${numbered(MIX_STEPS)}<p class="muted small">${MIX_SAFETY}</p></div>
+    <div class="h2">Ausgangs-EC</div><div class="card"><p>Der Ziel-EC enthält das Leitungswasser. Hat dein Wasser mehr EC als im Plan angenommen, passt weniger Dünger hinein, bei weniger EC mehr. Trag den gemessenen Wert am Zelt oder in der Mischanleitung ein, dann rechnet die App die Gramm um. Der Ziel-EC bleibt gleich.</p></div>
     <div class="h2">Warum so?</div><div class="card">${knowledgeList(MIX_REASONS)}</div>
 
     <div class="h2">Drain-EC messen</div><div class="card">${numbered(DRAIN_STEPS)}
@@ -512,5 +531,5 @@ function mixingArticle() {
     `Schwacher Dünger statt klarem Wasser: ${knowledgeLink('https://floraflex.com/blogs/floraflex-media/salt-buildup-coco-rockwool-dryback-fix', 'FloraFlex')} und ${knowledgeLink('https://learn.hydrobuilder.com/growing-in-coco/', 'Hydrobuilder')}, beides Händler. ${knowledgeLink('https://www.canna-uk.com/using_canna_coco', 'CANNA')} spült Coco auch mit angesäuertem Wasser.`,
     `Drain-Ziele von Athena: ${knowledgeLink('https://cdn.shopify.com/s/files/1/0910/5912/6550/files/Athena_Pro_And_Blended_Hand_Watering_SOP.pdf?v=1740548816', 'Anleitung des Herstellers')}. In der Blüte sind es das 1,3- bis 2,3-Fache der Gabe. Mit den schwächeren Gaben im Athena-Plan landet man ungefähr an derselben Grenze wie hier.`,
   ])}<p class="muted small">Eine Spülmischung für zwischendurch war bei den Herstellern von Peters und Athena nicht zu finden. Die Mengen in den Plänen sind gerechnet.</p></details>
-    <p class="muted small know-date">Stand 23.12.2026</p>`;
+    <p class="muted small know-date">Stand 25.12.2026</p>`;
 }

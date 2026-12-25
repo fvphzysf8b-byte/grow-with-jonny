@@ -13,6 +13,19 @@ Wasser, größter Teil des pH-Minus bis etwa pH 6, Grunddünger, Bittersalz, Cal
 
 Die Schritte und Gramm der Anleitung kommen aus dem Düngeplan (`plan.steps`, `stages[].amounts`, Stärke des Zelts). Pläne ohne eigene Schritte bekommen die Standardreihenfolge.
 
+## Ausgangs-EC und Düngermenge
+
+Stand 25.12.2026. Die Mengen im Plan gelten für seinen Ausgangs-EC (500 µS/cm). Der Ziel-EC ist der Gesamtwert aus Wasser und Dünger. Weicht das Wasser ab, bleibt der Ziel-EC und die Düngermenge gleicht den Unterschied aus:
+
+`Menge = Menge laut Plan × (Ziel-EC − Ausgangs-EC) ÷ (Ziel-EC − Ausgangs-EC im Plan)`
+
+Beispiel „Normale Vegetation“, Ziel-EC im Mittel 1375: Mit Wasser von 600 statt 500 sind es 775 ÷ 875, also 11 % weniger Dünger. Die Stärke in Prozent wird vorher eingerechnet, der Ziel-EC bei 70 % bleibt damit derselbe wie bisher.
+
+- Dass sich Wasser und Dünger im gemessenen EC addieren, beschreibt die [Michigan State University](https://www.canr.msu.edu/news/ensuring-proper-fertilizer-concentration-in-greenhouse-growing). Dort bleibt allerdings die Düngermenge fest und der Ziel-EC steigt mit dem Wasser. Der feste Ziel-EC ist hier gewählt, weil die Pläne Gesamtwerte nennen und in den Töpfen kein Salz aufgebaut werden soll.
+- Alle Produkte des Plans werden gleich stark angepasst, ihr Verhältnis bleibt. Was im Wasser gelöst ist (Calcium, Magnesium, Natrium), sagt der EC nicht. Ab 25 % Abweichung rät die App deshalb, das Wasser auf den Wert des Plans zu mischen. Die Grenze ist eine eigene Annahme.
+- Werte unter 3 gelten als Eingabe in mS/cm und werden nicht verrechnet.
+- Spülmischung: Die Gramm bleiben, nur der erwartete EC folgt dem Wasser.
+
 ## Grenzen für den Drain-EC
 
 Unterschied zwischen Drain-EC und EC der letzten normalen Gabe, dieselben Werte wie in den Regeln beider Pläne:
