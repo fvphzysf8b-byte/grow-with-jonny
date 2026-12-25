@@ -4763,6 +4763,48 @@ test('Live-Mikroskop 1.0.97: a microscope plugged in later takes over, unsaved s
  assert.equal(await page.locator('.overlay,.dlgbg').count(),0);
 }));
 
+test('Live-Mikroskop 1.0.101: the whole picture is visible, live and saved, in every window',()=>isolated(async page=>{
+ await page.evaluate(()=>{
+  const paint=()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');setInterval(()=>{x.fillStyle='#4a6';x.fillRect(0,0,640,480)},30);return c.captureStream(20)};
+  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:Object.assign(new EventTarget(),{enumerateDevices:async()=>[],getUserMedia:async()=>paint()})});
+  go({v:'plant',id:'plant',tab:'micro'});
+ });
+ const fits=async(selector,where)=>{for(const [width,height] of [[1280,720],[1440,900],[1024,768],[1920,1080],[390,844],[844,390]]){
+  await page.setViewportSize({width,height});
+  const [inside,ratio]=await page.locator(selector).evaluate(node=>{const a=node.getBoundingClientRect(),b=node.closest('.micro-viewport').getBoundingClientRect();return[a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1&&a.height>100,getComputedStyle(node).objectFit]});
+  assert.deepEqual([inside,ratio],[true,'contain'],`${where} ${width}×${height}`);
+ }await page.setViewportSize({width:1280,height:720})};
+ await page.locator('[data-live-open]').click();await page.locator('[data-live-shot]:enabled').waitFor();
+ await fits('.micro-live video','Live');
+ await page.locator('[data-live-shot]').click();await page.locator('.micro-live .ph').waitFor();await page.locator('.overlay [data-x]').last().click();await saveSheet(page);
+ await page.evaluate(()=>openMicroImages(microscopyOf('plant').map(m=>({id:m.original,label:'Aufnahme'})),true));
+ await page.waitForFunction(()=>document.querySelector('.micro-viewers img')?.naturalWidth===640);
+ await fits('.micro-viewers img','Großansicht');
+}));
+
+test('Live-Mikroskop 1.0.101: "take it now" stays while the picture stays sharp',()=>isolated(async page=>{
+ const states=await page.evaluate(()=>{
+  const track=focusTracker(),out={};let now=0,n=0;
+  // Camera noise: every look differs a little and now and then beats the best value so far
+  const look=sharp=>{now+=300;n++;return track(sharp*(1+0.03*Math.sin(n*2.3)+n*0.0004),now).state};
+  const move=(from,to,looks)=>Array.from({length:looks},(_,i)=>look(from+(to-from)*i/(looks-1)));
+  out.first=move(.06,.14,12).at(-1);out.beyond=move(.14,.07,10).at(-1);move(.07,.14,10);
+  const hold=Array.from({length:60},()=>look(.14)),start=hold.indexOf('found');
+  out.start=start;out.hold=[...new Set(hold.slice(start))];
+  out.lost=look(.08);
+  move(.08,.14,8);Array.from({length:6},()=>look(.14));out.again=look(.14);out.sharper=look(.19);
+  return out});
+ assert.ok(states.start>=0&&states.start<8,'Kommt nach spätestens gut zwei Sekunden: '+states.start);
+ assert.deepEqual({...states,start:0},{first:'search',beyond:'passed',start:0,hold:['found'],lost:'passed',again:'found',sharper:'search'});
+}));
+
+test('Live-Mikroskop 1.0.101: built-in cameras of newer Macs and displays never beat the microscope',()=>isolated(async page=>{
+ const picked=await page.evaluate(()=>['FaceTime HD-Kamera','MacBook Pro-Kamera','MacBook Air Camera','iMac Camera','Studio Display Camera','LG UltraFine Display Camera','iPhone von Eva Kamera']
+  .map(label=>pickMicroscope([label,'USB2.0 PC CAMERA'].map(label=>({label}))).label));
+ assert.deepEqual([...new Set(picked)],['USB2.0 PC CAMERA']);
+ assert.deepEqual(await page.evaluate(()=>['USB Camera','UVC Camera','GENERAL - UVC','Digital Microscope'].filter(builtInCamera)),[]);
+}));
+
 test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
