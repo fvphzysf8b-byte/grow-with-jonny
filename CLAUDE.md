@@ -319,6 +319,8 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Backup, Zusatz-Abfrage und Lesbarkeit (22.12.2026)
 - Backup-Datei: Kopfzeile mit allen Datensätzen, danach **eine Zeile pro Foto**, Ende `\n}}`. Sie bleibt gültiges JSON. Export und Import arbeiten Foto für Foto; nie wieder alle Fotos in einen einzigen Text packen (ab etwa 600 Fotos brach das ohne Meldung ab). Ältere einzeilige Backups bleiben importierbar.
+- Seit 1.3.1: Eine beschädigte oder abgeschnittene Datei wird nicht mehr ganz abgelehnt. Die App fragt und übernimmt alles Lesbare, die Zahl der fehlenden Fotos steht in der Frage. Unlesbar bleibt nur eine Datei, deren erste Zeile (alle Datensätze) defekt ist. Leere Fotos gelten beim Export als fehlend.
+- Der Import lädt auch Fotos übernommener Einträge hoch, die schon auf dem Gerät liegen: In der Cloud können sie gelöscht sein.
 - Fehler beim Export immer sichtbar melden. Das letzte vollständige Backup steht im synchronisierten Datensatz `backup-info` (`type:'backupInfo'`, `at`, `photoCount`). Abgebrochene, fehlgeschlagene und unvollständige Backups zählen nicht.
 - „Mehr“ zeigt das letzte Backup. Nach 14 Tagen steht „Backup sichern“ unter „Demnächst“ in Heute, ohne bei „heute fällig“ mitzuzählen. „Alle Daten löschen“ bietet zuerst ein Backup an.
 - Fällige Zusatzpläne (z. B. Enzyme) sind beim Düngen **nicht vorgewählt**. Ist beim Sichern nichts ausgewählt, fragt die App nach; erst die Antwort bucht den Zusatz. „Nein“ lässt ihn fällig, „Zurück zum Eintrag“ speichert nichts. Zusätze „bei jeder Gabe“ (`interval:1`) bleiben vorgewählt.

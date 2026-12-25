@@ -3411,12 +3411,34 @@ test('Backup 1.0.60: photo-by-photo file restores, older files still work, failu
  }
  // Ein zweites Backup muss trotz gespeicherter Backup-Angabe gelingen
  const again=page.waitForEvent('download');await page.evaluate(()=>exportData());assert.equal(Object.keys(JSON.parse(fs.readFileSync(await (await again).path(),'utf8')).photos).length,25);
- // Abgeschnittene Datei: nichts übernehmen
- await page.evaluate(async json=>{await clearLocal();await importData(new File([json],'backup.json'))},text.slice(0,-200));
+ // In den Datensätzen abgeschnittene Datei: nichts übernehmen
+ await page.evaluate(async json=>{await clearLocal();await importData(new File([json],'backup.json'))},text.slice(0,text.indexOf('\n')-40));
  await page.getByText('Datei ist kein gültiges oder vollständig lesbares Backup').waitFor();assert.equal(await page.evaluate(()=>mem.items.size),0);
  // Fehler beim Erstellen wird gemeldet und zählt nicht als Backup
  await page.evaluate(async()=>{await put({id:'a',type:'env',kind:'grow',name:'Zelt A'});const original=window.File;window.File=function(){throw new RangeError('zu groß')};try{await exportData()}finally{window.File=original}});
  await page.getByText('Backup fehlgeschlagen. Es wurde keine Datei gesichert.').waitFor();assert.equal(await page.evaluate(()=>backupAge()),null);
+}));
+test('Backup 1.3.1: damaged files give back everything readable, only after a question',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const cv=document.createElement('canvas');cv.width=cv.height=40;const x=cv.getContext('2d');x.fillStyle='#4a6';x.fillRect(3,3,20,20);const blob=await new Promise(r=>cv.toBlob(r,'image/png')),ids=['d0','d1','d2','d3'];
+  await putFormItems([{id:'dl',type:'log',envId:'a',plantIds:[],date:nowLocal(),acts:[],photos:ids}],ids.map(id=>[id,blob]))});
+ const wait=page.waitForEvent('download');await page.evaluate(()=>exportData());const text=fs.readFileSync(await (await wait).path(),'utf8'),lines=text.split('\n');
+ const load=json=>page.evaluate(async json=>{await clearLocal();window.importPromise=importData(new File([json],'backup.json'))},json),state=()=>page.evaluate(async()=>[!!get('dl'),(await req('photos','readonly',s=>s.getAllKeys())).sort().join(),backupAge()]);
+ const line2=change=>lines.map((line,i)=>i===2?change(line):line).join('\n');
+ for(const [name,json,rest] of [['Ende fehlt',text.slice(0,-30),'d0,d1,d2'],['defekt',line2(l=>l.replace(/base64,.{12}/,'base64,####')),'d0,d2,d3'],['leer',line2(l=>l.replace(/base64,[^"]+/,'base64,')),'d0,d2,d3'],['Zeile kaputt',line2(l=>l.slice(0,30)),'d0,d2,d3']]){
+  await load(json);assert.match(await page.locator('.dlgbg').innerText(),/beschädigt oder unvollständig\. 1 Foto fehlt danach/,name);await answerDialog(page,'no');await page.evaluate(()=>window.importPromise);assert.deepEqual(await state(),[false,'',null],name+': ohne Zustimmung nichts');
+  await load(json);await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);assert.deepEqual(await state(),[true,rest,null],name);
+ }
+ // The intact file adds the missing picture later, Windows line ends are no damage
+ await page.evaluate(json=>{window.importPromise=importData(new File([json],'backup.json'))},text.replace(/\n/g,'\r\n'));assert.doesNotMatch(await page.locator('.dlgbg').innerText(),/Achtung/);await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);assert.deepEqual(await state(),[true,'d0,d1,d2,d3',0]);
+ // An empty picture is reported while exporting
+ await page.evaluate(async()=>{await putPhoto(new Blob([],{type:'image/jpeg'}),'d1');window.backupOperation=exportData()});await page.locator('.dlgbg').getByText(/1 Foto fehlt oder ist nicht lesbar/).waitFor();await answerDialog(page,'no');await page.evaluate(()=>window.backupOperation);
+}));
+test('Backup 1.3.1: photos still on this device go back to the cloud with their restored entry',()=>isolated(async page=>{
+ await page.evaluate(async()=>{const b=new Blob(['bild'],{type:'image/png'});await putFormItems([{...get('log'),photos:['da']},{id:'weg',type:'log',envId:'a',plantIds:[],date:nowLocal(),acts:[],photos:['lokal']}],[['da',b],['lokal',b]])});
+ const wait=page.waitForEvent('download');await page.evaluate(()=>exportData());const text=fs.readFileSync(await (await wait).path(),'utf8');
+ // Deleted on another device: the record is gone here, the picture file is still stored
+ await page.evaluate(async json=>{mem.items.delete('weg');await req('items','readwrite',s=>s.delete('weg'));outbox.clear();window.importPromise=importData(new File([json],'backup.json'))},text);await answerDialog(page,'ok');await page.evaluate(()=>window.importPromise);
+ assert.deepEqual(await page.evaluate(()=>[!!get('weg'),outbox.get('p:lokal')?.del,outbox.has('p:lokal'),outbox.has('p:da')]),[true,undefined,true,false],'Nur Fotos übernommener Einträge werden neu hochgeladen');
 }));
 test('Backup 1.0.60: reminder after two weeks and backup offer before deleting everything',()=>isolated(async page=>{
  assert.equal(await page.locator('[data-backup-reminder]').count(),0);
