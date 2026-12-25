@@ -8,6 +8,15 @@
 :is([data-task-compat],[data-release-compat]) .btn.block {min-height:44px;margin-bottom:14px}
 .dlg [data-warnings] p {margin-bottom:12px;line-height:1.5;text-align:left}
 
+/* Amount per pest, such as Spruzit */
+[data-spray]:not(:empty),[data-spray-table]:not(:empty) {margin-top:12px}
+[data-spray] p {margin:8px 0 0;line-height:1.5}
+[data-spray] a {color:inherit}
+[data-spray] summary {display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:650}
+[data-spray] details ul {margin:0;padding-left:20px;line-height:1.55}
+.spray-doses {list-style:none;margin:8px 0 0;padding:0;line-height:1.5}
+.spray-doses li {display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+
 /* Short text behind a reminder */
 .task-warning {color:var(--warn);font-weight:650}
 

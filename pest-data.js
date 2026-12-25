@@ -217,7 +217,7 @@ const AGENTS = [
     effects: {all: [2, 1], scimitus: [1, 1], chrysoperla: [1, 1], persimilis: [4, 7], feltiae: [4, 7], encarsia: [4, 28]}},
   {key: 'neem', l: 'Neem', match: /neem|azadirachtin/i, group: 'Azadirachtin (IRAC UN)', resist: 'possible', oily: true,
     effects: {all: [2, 1], swirskii: [1, 1], aphidoletes: [1, 1], scimitus: [1, 1], feltiae: [1, 0], cucumeris: [3, 7, 'distance'], chrysoperla: [3, 7, 'distance'], orius: [2, 7, 'distance']}},
-  {key: 'pyrethrum', l: 'Pyrethrum', match: /spruzit|pyreth/i, group: 'Pyrethrine (IRAC 3A)', resist: 'frequent', oily: true,
+  {key: 'pyrethrum', l: 'Pyrethrum', match: /spr(u|ü|ue)h?zi[td]|pyreth/i, group: 'Pyrethrine (IRAC 3A)', resist: 'frequent', oily: true,
     effects: {all: [4, 7], chrysoperla: [2, 7], scimitus: [2, 7], feltiae: [1, 0]}},
   {key: 'soap', l: 'Kaliseife', match: /kaliseife|schmierseife|neudosan/i, group: 'Kaliseife', resist: 'none', wet: true, effects: {all: [4, 1]}},
   {key: 'bicarbonate', l: 'Kaliumhydrogencarbonat', match: /hydrogencarbonat|bicarbonat|backpulver|natron|kumar|vitisan/i, group: 'Kaliumhydrogencarbonat', resist: 'none', wet: true,
@@ -244,6 +244,19 @@ const AGENT_PAIRS = [
   {a: 'soap', b: 'oil', days: 1, text: 'Laut Etikett nicht miteinander mischen.'},
   {a: 'neem', b: 'pyrethrum', days: 1, text: 'Laut Etikett nicht miteinander mischen.'},
   {a: 'purolyte', b: 'living', days: 1, text: 'Purolyte tötet auch die nützlichen Bakterien.'}
+];
+
+/* Products whose label names one amount per pest. match: the concentrate, ready: ready-to-use sprays that must not be diluted.
+   doses: [key of PEST_INFO or MORE_PESTS, amount per litre of water, days until it may be repeated, exception].
+   Pests without an entry are not on the label. */
+const MORE_PESTS = {scale: 'Schild- und Wollläuse', caterpillars: 'Raupen'};
+const SPRAY_LABELS = [
+  {key: 'spruzit', name: 'Spruzit Konzentrat', short: 'Spruzit', unit: 'ml/L', match: /spr(u|ü|ue)h?zi[td]/i, ready: /\baf\b|spray|fertig/i,
+    doses: [['spiderMites', 10, 7], ['thrips', 10, 14, 'Gilt nicht für den Kalifornischen Blütenthrips.'], ['aphids', 10, 7], ['caterpillars', 10, 14], ['whitefly', 15, 7], ['scale', 20, 14]],
+    legal: 'Für Cannabis gibt es keine Zulassung und keine geprüfte Wartezeit.',
+    steps: ['Flasche schütteln, frisch ansetzen und Reste nicht aufheben.', 'Zuerst an einer einzelnen Pflanze testen.', 'Bei Licht aus und möglichst unter 25 °C sprühen. Licht macht den Wirkstoff unwirksam, dazu drohen Blattschäden.',
+      'Blätter rundum nass machen, vor allem die Unterseiten. Nur getroffene Tiere sterben.', 'Handschuhe und lange Ärmel tragen. Behandelte Pflanzen erst anfassen, wenn sie trocken sind.'],
+    source: ['Neudorff', 'https://www.neudorff.de/produkte/spruzit-schaedlingsfrei']}
 ];
 
 const RESISTANCE_TIPS = [

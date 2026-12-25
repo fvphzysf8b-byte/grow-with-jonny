@@ -272,7 +272,7 @@ function aiRoomText(env) {
 /* Products and beneficial insects further back than the diary, because distance and resistance depend on them */
 function aiTreatmentText(env) {
   const used = currentTentLogs(env).filter(log => log.pest?.name && log.date.slice(0, 10) >= addDays(ymd(), -RESIST_DAYS));
-  return used.length ? `Mittel und Nützlinge der letzten ${RESIST_DAYS} Tage: ${used.map(log => `${aiDate(log.date.slice(0, 10))} ${aiLine(log.pest.name)}${log.pest.method ? ` (${log.pest.method})` : ''}`).join('; ')}` : '';
+  return used.length ? `Mittel und Nützlinge der letzten ${RESIST_DAYS} Tage: ${used.map(log => `${aiDate(log.date.slice(0, 10))} ${aiLine(log.pest.name)}${log.pest.method ? ` (${log.pest.method})` : ''}${pestLabel(log.pest.against) ? ` gegen ${pestLabel(log.pest.against)}` : ''}`).join('; ')}` : '';
 }
 
 function aiStageText(plan, stage) {

@@ -518,3 +518,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Am Zelt steht nur der nächste Schritt mit **einem** Knopf. Nach 7 Tagen neue Blätter beurteilen (`leaf.check`: gesund, besser, unverändert, schlimmer). „Gesund“ schließt ab, sonst läuft es nach 21 Tagen aus. Bei „unverändert“ oder „schlimmer“ zählt die alte Ursache weniger.
 - Die Erinnerung (`act:'leaf'`) entsteht nur mit „Sichern“ und lässt sich dort abwählen. Eine offene wird verschoben, nie verdoppelt.
 - Ohne Befund zeigt das Zelt höchstens einen Hinweis aus den Messwerten (Drain-pH, fehlendes Calcium), nie neben „Spülen nötig“. Nicht in Heute und nicht auf den Übersichtskarten.
+
+## Spruzit mit Menge je Schädling (25.12.2026)
+- Nutzerwunsch: Spruzit als Abwehrmittel, „für die einzelnen Tiere die Konzentrationsmengen und Angaben. Damit wir das immer umstellen können“. Daten in `SPRAY_LABELS` (`pest-data.js`), Formular in `sprays.js`, Quellen und Annahmen in `docs/kombinationen.md`. Werte dort und im Code gemeinsam ändern.
+- „Gegen“ im Abwehrmittel-Eintrag setzt Menge und Einheit, der offene Befund ist vorgewählt. Von Hand getippte Mengen bleiben, bis ein anderer Schädling gewählt wird. Gespeichert wird der Schädling in `pest.against`.
+- Schädlinge ohne Angabe auf dem Etikett (z. B. Trauermücken) bekommen keine Menge. „Spruzit AF“ ist fertig gemischt und bekommt keine Verdünnung.
+- Nie eine Wartezeit für Cannabis nennen, es gibt keine geprüfte.
+- Das Mittel legt nur der Nutzer an. Hat es keine feste Menge, öffnet eine Erinnerung das Formular, statt still zu buchen.
