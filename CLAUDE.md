@@ -47,7 +47,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 
 ## Veröffentlichen
 - GitHub Pages veröffentlicht vom Branch `claude/growlogs-app-clone-doqfj1`.
-- Sichtbare Produktversion `APP_VERSION` als String führen, ab jetzt ausgehend von **1.0**. Die bisherige technische Build-Zählung nicht mehr als App-Version anzeigen.
+- Sichtbare Produktversion `APP_VERSION` als String führen. Nutzerwunsch (25.12.2026): ab jetzt **1.1**. Kleine Korrekturen zählen hinten weiter (1.1.1, 1.1.2), größere neue Funktionen bekommen 1.2, 1.3 und so weiter. Keine 1.0.x mehr vergeben. Die bisherige technische Build-Zählung nicht mehr als App-Version anzeigen.
 - Bei jeder Änderung `APP_BUILD` in `index.html` **und** den Cache-Namen `jonny-vN` in `sw.js` gemeinsam hochzählen; diese internen Nummern getrennt von der Produktversion weiterführen, damit bestehende Installationen aktualisiert werden.
 - Alle eigenen Skripte und Stylesheets tragen in `index.html` **und** in der `SHELL` von `sw.js` dieselbe Nummer (`datei.js?v=N`), auch neue Dateien. Beim Hochzählen immer mitändern: Sonst läuft nach einem Update die neue Seite mit alten Modulen und die App kann leer bleiben (so geschehen bei 1.0.68 auf 1.0.69). Ein Test prüft das.
 - Foto-Verarbeitung im Eintrag abwarten, bevor gespeichert wird. Cloud-Daten unterbrechen kein Tippen (`renderCloud`).
