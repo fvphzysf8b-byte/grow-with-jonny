@@ -3540,7 +3540,8 @@ test('Sync 1.0.61: offline edits and a harvest on another device are both kept',
  await A.waitForTimeout(20);await A.evaluate(async()=>{await putFormItems([{...get('p1'),notes:'riecht gut',name:'A'}])});
  // Der gemeinsame Ausgangsstand übersteht einen Neustart ohne Netz
  await A.evaluate(async()=>{const op=(await req('outbox','readonly',s=>s.getAll())).find(o=>o.id==='p1');if(JSON.parse(op.base).name!=='P1')throw new Error('Ausgangsstand fehlt')});
- await B.evaluate(async()=>{await putFormItems([{...get('p1'),name:'B, neuer'}])});await B.sync();
+ // Die geschätzten Geräteuhren weichen unter Last einige Millisekunden ab, „neuer“ braucht deshalb echten Abstand
+ await B.waitForTimeout(250);await B.evaluate(async()=>{await putFormItems([{...get('p1'),name:'B, neuer'}])});await B.sync();
  await A.offline(false);await A.sync();await B.sync();
  for(const page of [A,B])assert.deepEqual(await page.evaluate(()=>{const p=get('p1');return[p.envId,p.phases.drying===ymd(),!!p.phases.flower,p.notes,p.name,outbox.size]}),['d1',true,true,'riecht gut','B, neuer',0]);
  // Älterer Bearbeiter, dessen Feld sonst niemand geändert hat, verliert nichts
@@ -4814,7 +4815,8 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
  },share);
  const state=text=>page.waitForFunction(text=>document.querySelector('[data-tutorial-state]')?.textContent.includes(text),text);
  const tap=n=>page.locator('button[data-tutorial]').nth(n).click(),close=()=>page.locator('.overlay [data-x]').click();
- const films=await page.evaluate(()=>[...TUTORIALS,TUTORIALS_ALL].map(f=>[f.file,f.title,f.length]));
+ const films=await page.evaluate(()=>tutorialFilms().map(f=>[f.file,f.title,f.length]));
+ assert.deepEqual(films.map(f=>f[1].slice(0,7)),['Trailer','01 Welc','02 Die ','03 Plan','04 Erke','05 Ernt']);
  for(const [i,[file,title,length]] of films.entries()){
   await tap(i);await state(length);
   assert.equal(await page.locator('.overlay .shead b').innerText(),title);
@@ -4827,7 +4829,7 @@ test('Tutorials 1.0.95: a tap plays the matching film in the app and every failu
  for(const [mode,text] of [['missing','noch nicht in deinem Jotta-Ordner'],['pending','ob der Upload fertig ist'],['share','gilt nicht mehr'],['gone','gilt nicht mehr'],['down','nicht abspielen'],['foreign','nicht abspielen']]){
   await page.evaluate(mode=>{jotta.mode=mode;jotta.played=''},mode);await tap(0);await state(text);
   assert.equal(await page.evaluate(()=>jotta.played),'',mode);assert.equal(await page.locator('.tutorial-player video').isVisible(),false);assert.equal(await page.locator('[data-tutorial-page]').isVisible(),true);
-  await page.evaluate(()=>{jotta.mode='ok'});await page.locator('[data-tutorial-retry]').click();await state('1:30');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
+  await page.evaluate(()=>{jotta.mode='ok'});await page.locator('[data-tutorial-retry]').click();await state('2:32');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
   assert.equal(await page.locator('[data-tutorial-retry]').isVisible(),false);await close();
  }
  await page.evaluate(()=>{jotta.play='NotAllowedError'});await tap(0);await state('auf Wiedergabe');assert.equal(await page.locator('.tutorial-player video').isVisible(),true);
