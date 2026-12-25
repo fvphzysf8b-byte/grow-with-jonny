@@ -463,3 +463,9 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Zusatzpläne ruhen in Zelten ohne wachsende Pflanzen (leer oder nur Trocknung) und erscheinen dann nicht als fällig.
 - „Auf 12/12 stellen“ verschiebt auch „Licht aus“ auf zwölf Stunden nach „Licht an“, wenn beide Uhrzeiten eingetragen sind. Die Rückfrage nennt die neuen Zeiten.
 - Eine neue App-Version lädt nie während Export oder Import neu.
+
+## Live-Mikroskop (25.12.2026)
+- Nutzerwunsch: „eine direkte mikroskopische Funktion einbauen damit das digitalmikroskop im Browser auf dem Mac nutzbar wird“. Knopf „Live-Mikroskop“ an der Pflanze und je Sorte im Zelt sowie im Formular (`openLiveMicroscope` in `microscopy.js`). Auf dem iPhone erscheint er nicht, dort gibt es kein USB-Mikroskop.
+- Die Aufnahmen laufen durch dasselbe Formular wie Dateien. Gespeichert wird erst mit „Sichern“, je Sorte höchstens zwei.
+- Die zuletzt gewählte Kamera merkt sich nur das Gerät (`gwj.microCamera`, nach Name, weil Safari die Geräte-IDs wechselt). Sonst wird ein Mikroskop vor der eingebauten Kamera bevorzugt.
+- „Fertig“ und Escape schalten die Kamera immer ab.
