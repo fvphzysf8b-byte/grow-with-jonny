@@ -4979,6 +4979,30 @@ test('Live-Mikroskop 1.4.1: shots keep their picture where canvases in graphics 
  assert.equal(greens.length,2);assert.ok(greens.every(green=>green>120),'Gespeichert ist das Bild: '+greens);
 }));
 
+test('Fotos 1.4.2: no way of saving a picture ends black where canvases in graphics memory cannot be exported',()=>isolated(async page=>{
+ await FAKE_SCOPE(page);
+ // Like Firefox on the Mac: what leaves a canvas in graphics memory is black, without an error
+ await page.evaluate(()=>{
+  const proto=HTMLCanvasElement.prototype,real=proto.toBlob;
+  proto.toBlob=function(...args){if(this.getContext('2d').getContextAttributes().willReadFrequently)return real.apply(this,args);const c=document.createElement('canvas');c.width=this.width;c.height=this.height;const x=c.getContext('2d');x.fillRect(0,0,c.width,c.height);return real.apply(c,args)};
+  window.greenOf=async blob=>{const bitmap=await createImageBitmap(blob),c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;const x=c.getContext('2d');x.drawImage(bitmap,0,0);return x.getImageData(bitmap.width>>1,bitmap.height>>1,1,1).data[1]};
+  go({v:'env',id:'a'});
+ });
+ // From the live picture to the saved entry
+ await page.locator('[data-pest-card] [data-leaf-scope]').click();await page.locator('[data-live-shot]:enabled').click();await page.locator('.micro-live .ph').waitFor();
+ await page.locator('.overlay [data-x]').last().click();await page.locator('.overlay #phs .ph').waitFor();await page.locator('[data-finding-result=none]').click();await saveSheet(page);
+ const greens=await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=1800;c.height=1200;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#4a6';x.fillRect(0,0,1800,1200);
+  const file=type=>new Promise(done=>c.toBlob(done,type)),jpeg=new File([await file('image/jpeg')],'a.jpg',{type:'image/jpeg'}),foreign=new Blob([await file('image/png')],{type:'image/bmp'});
+  const micro=await prepareMicroPhoto(jpeg),id=await putPhoto(jpeg),saved=all('log').find(l=>l.finding).photos[0];
+  const pictures={entry:await getPhoto(saved),photo:await shrink(jpeg),microscopy:micro.blobs[0][1],thumb:micro.blobs[1][1],converted:await cloudSafeBlob(foreign),pdf:(await aiPhotoCopy(id)).blob,copied:await photoAsPng(id)};
+  const out={};for(const key in pictures)out[key]=await greenOf(pictures[key]);return out});
+ assert.equal(Object.keys(greens).length,7);for(const key in greens)assert.ok(greens[key]>150,key+' '+greens[key]);
+ // New code has to use photoCanvas as well
+ const own=fs.readdirSync(root).filter(name=>/\.js$/.test(name)).concat('index.html');
+ for(const name of own)for(const line of fs.readFileSync(path.join(root,name),'utf8').split('\n'))if(line.includes("getContext('2d'")&&!line.includes('willReadFrequently'))assert.match(line,/pdfRuler/,name+': '+line.slice(0,120));
+}));
+
 test('Tutorials 1.0.95: one private Jotta folder link feeds the list',()=>isolated(async page=>{
  const share='0123456789abcdef0123456789abcdef012';
  await page.evaluate(()=>go({v:'more'}));await page.locator('.lrow').filter({hasText:'Tutorials'}).click();
