@@ -1,0 +1,26 @@
+/* Leaf check: picture tiles in the entry form. Everything else reuses the parts of beneficials.css. */
+:is([data-leaf-guide],[data-leaf-fold],[data-leaf-remind],[data-leaf-ask])[hidden] {display:none}
+.sec[data-sec=problem] h4 {display:flex;align-items:center;gap:6px}
+.sec[data-sec=problem] .chips {flex-wrap:wrap;gap:8px}
+.sec[data-sec=problem] .chip {min-height:44px;padding-inline:11px}
+.sec[data-sec=problem] .pest-help {margin-top:14px;border-top:1px solid var(--line)}
+.sec[data-sec=problem] .pest-help[open] {padding-bottom:12px}
+.sec[data-sec=problem] [data-leaf-remind] {margin-top:4px}
+.sec[data-sec=problem] [data-leaf-guide] .lbl {margin-top:14px}
+.sec[data-sec=problem] [data-leaf-guide] > .lbl:first-child {margin-top:0}
+[data-leaf-result] {margin-top:14px}
+[data-leaf-result] p {line-height:1.5}
+
+.leaf-tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.leaf-tile {display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:8px 4px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font-size:13px;font-weight:600;line-height:1.25;text-align:center}
+.leaf-tile img {display:block;width:64px;height:64px;border-radius:19%}
+.leaf-tile span {max-width:100%;overflow-wrap:anywhere}
+.leaf-tile.on {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.leaf-tile.on span::before {content:"✓ "}
+
+.leaf-choice .pest-checks li {display:flex;gap:8px}
+.leaf-choice .pest-checks li + li {margin-top:2px}
+.leaf-choice [data-clue=for] > :first-child {color:var(--accent);font-weight:700}
+.leaf-choice [data-clue=against] > :first-child {color:var(--warn);font-weight:700}
+.leaf-choice .btn + .btn {margin-top:8px}
+.leaf-card .pest-tips {margin-bottom:4px}

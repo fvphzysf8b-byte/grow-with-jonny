@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -4236,7 +4236,7 @@ test('Coco 1.0.74: five articles with sources, own pictures and links onwards',(
   assert.equal(await article.locator('.lrow').count(),2);await article.locator('.lrow').last().click();assert.ok(await page.evaluate(id=>R.v!=='knowledge'||R.id!==id&&!!knowledgeArticle(R.id),id));
  }
  await page.evaluate(()=>go({v:'knowledge',id:'coco'}));assert.match(await page.locator('[data-article]').innerText(),/pH\s+5,8–6,0\s+5,5–6,5[\s\S]*bis 500 darüber[\s\S]*mehr als 1\.500 über der Gabe, spülen/,'Gleiche Grenzen wie am Zelt');
- await page.evaluate(()=>go({v:'knowledge',id:'coco-blaetter'}));const signs=page.locator('[data-leaf]');assert.equal(await signs.count(),7);
+ await page.evaluate(()=>go({v:'knowledge',id:'coco-blaetter'}));const signs=page.locator('[data-leaf]');assert.equal(await signs.count(),12);
  assert.ok(await signs.locator('img').evaluateAll(async images=>{await Promise.all(images.map(image=>image.decode()));return images.every(image=>image.naturalWidth>0)}),'Alle Zeichnungen laden');
  const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}});for(const src of await signs.locator('img').evaluateAll(images=>images.map(image=>image.getAttribute('src'))))assert.ok(shell.includes('./'+src),src+' geht auch offline');
  await page.locator('[data-leaf=edges] summary').click();assert.match(await page.locator('[data-leaf=edges]').innerText(),/mehr als 500 über der Gabe[\s\S]*Ab 1\.500 spülen[\s\S]*öfter gießen[\s\S]*5 bis 10\s% erhöhen/);
@@ -5043,6 +5043,111 @@ test('Wissen 1.2.1: each article is one tap away where its function is used',()=
  const live=page.locator('[data-article] [data-leaf-scope]'),leaves=()=>page.evaluate(()=>go({v:'knowledge',id:'blatt-mikroskop'}));
  await leaves();assert.equal(await live.count(),0,'Ohne Kamerazugriff kein Knopf');await FAKE_SCOPE(page);await leaves();await live.click();await page.locator('[data-live-shot]:enabled').waitFor();
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.locator('.overlay').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>all('log').filter(log=>log.finding).length),0,'Ohne Sichern kein Eintrag');
+}));
+
+/* ---------- Mangelerkennung (1.3) ---------- */
+
+const leafFeed=(page,ago,water={},nutrients=[{name:'Peters Blossom Booster',dose:20,unit:'g/Tank'}],more={})=>addLog(page,{id:'feed'+ago,ago,acts:['water','feed'],water:{ph:5.8,ec:1300,...water},nutrients,...more});
+const leafRank=(page,signs,where='',more={})=>page.evaluate(input=>rankLeafCauses(input,leafFacts(get('bz'))).map(entry=>entry.key),{signs,where,pot:'',under:'',...more});
+const leafEnv=page=>page.evaluate(()=>go({v:'env',id:'bz',tab:'plants'}));
+test('Leaves 1.3: the same signs lead to different causes depending on the diary',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);
+ const clear=signs=>page.evaluate(signs=>clearLead(rankLeafCauses({signs,where:'low',pot:'',under:''},leafFacts(get('bz')))),signs);
+ assert.deepEqual((await leafRank(page,['edges'],'low')).slice(0,2).sort(),['potassium','salt']);assert.equal(await clear(['edges']),false,'Ohne Messwert bleibt es offen');
+ assert.deepEqual(await page.evaluate(()=>leafMissing(rankLeafCauses({signs:['edges','between'],where:'low'},leafFacts(get('bz'))),leafFacts(get('bz')))),['Drain-EC','Drain-pH']);
+ await leafFeed(page,2,{rec:3400,rph:5.8});
+ const salty=await leafRank(page,['edges'],'low');assert.equal(salty[0],'salt');assert.ok(!salty.includes('potassium'),'Bei Salz im Topf fehlt kein Kalium');assert.equal(await clear(['edges']),true);
+ assert.ok(!(await leafRank(page,['even'],'low')).includes('nitrogen')||(await page.evaluate(()=>LEAF_CAUSES.nitrogen.todo(leafFacts(get('bz'))).join(' '))).startsWith('Nicht stärker mischen'),'Nie stärker mischen bei hohem Drain-EC');
+ await leafFeed(page,1,{rec:1500,rph:5.8});assert.equal((await leafRank(page,['edges'],'low'))[0],'potassium','Passt der Drain-EC, rückt Kalium nach vorn');
+ assert.equal((await leafRank(page,['even'],'low'))[0],'nitrogen');assert.equal((await leafRank(page,['even'],'top'))[0],'sulfur');
+ assert.ok(!(await leafRank(page,['young'],'top')).slice(0,1).includes('nitrogen'));
+ await leafFeed(page,0,{rec:1500,rph:6.9});assert.equal((await leafRank(page,['young'],'top'))[0],'iron');
+ assert.deepEqual([(await leafRank(page,['droop'],'all',{pot:'heavy'}))[0],(await leafRank(page,['droop'],'all',{pot:'light'}))[0]],['wet','dry']);
+ assert.ok(!(await leafRank(page,['droop'],'all',{pot:'heavy'})).includes('dry'));
+ assert.equal((await leafRank(page,['pale'],'top'))[0],'light');assert.equal((await leafRank(page,['claw'],'all'))[0],'surplus');
+ assert.equal((await leafRank(page,['spots'],'low'))[0],'calcium');assert.equal((await leafRank(page,['spots'],'low',{under:'seen'}))[0],'pest');
+ assert.equal((await leafRank(page,['dots']))[0],'pest');assert.equal((await leafRank(page,['powder']))[0],'mildew');
+ await page.evaluate(()=>putFormItems([{id:'hot',type:'log',envId:'bz',plantIds:[],date:nowLocal(),acts:['env'],env:{temp:33,rh:40,lightState:'on'},photos:[]}]));assert.equal((await leafRank(page,['curl'],'top'))[0],'heat');
+}));
+test('Leaves 1.3: ripening, products and lamps count only when the diary shows them',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);const since=days=>page.evaluate(days=>putFormItems(['b1','b2'].map(id=>({...get(id),phases:{flower:addDays(ymd(),-days)}}))),days);
+ const facts=keys=>page.evaluate(keys=>{const all=leafFacts(get('bz'));return keys.map(key=>all[key])},keys);
+ assert.ok(!(await leafRank(page,['even'],'low')).includes('ripening'));await since(48);assert.equal((await leafRank(page,['even'],'low'))[0],'ripening');
+ assert.deepEqual(await page.evaluate(()=>LEAF_CAUSES.potassium.todo(leafFacts(get('bz')))),['So kurz vor der Ernte nichts mehr ändern.']);await since(10);
+ assert.deepEqual(await facts(['meals','noCalcium','noEpsom']),[0,false,false],'Ohne Gabe keine Behauptung');
+ await leafFeed(page,3,{},[{name:'Unbekannter Dünger'}]);assert.deepEqual(await facts(['noCalcium','noEpsom']),[false,false],'Unbekannte Dünger werden nicht beurteilt');
+ await page.evaluate(()=>deleteDiaryEntry(get('feed3')));await leafFeed(page,2);assert.deepEqual(await facts(['noCalcium','noEpsom']),[true,true]);
+ await leafEnv(page);assert.match(await page.locator('[data-leaf-risk]').innerText(),/In der letzten Gabe steht kein Calcium/);
+ await leafFeed(page,1,{},[{name:'Peters Grow Mix'},{name:'Athena Core'},{name:'Bittersalz'}]);assert.deepEqual(await facts(['noCalcium','noEpsom']),[false,false]);
+ await leafFeed(page,0,{rec:1500,rph:5.1},[{name:'Peters Grow Mix'},{name:'Athena Core'}]);await leafEnv(page);assert.match(await page.locator('[data-leaf-risk]').innerText(),/Drain-pH 5,1.*zu niedrig/);
+ await leafFeed(page,0,{rec:3900,rph:5.1});await leafEnv(page);assert.equal(await page.locator('[data-leaf-risk]').count(),0,'Muss gespült werden, steht nur das am Zelt');assert.equal(await page.locator('[data-drain=flush]').count(),1);
+ const lamps=pct=>[{id:'l',name:'LED',maxWatt:720,dimmable:true,percent:pct,enabled:true}];
+ const brighter=await page.evaluate(([before,after])=>{const e=get('bz'),log={id:'li',type:'log',envId:'bz',plantIds:[],date:addDays(ymd(),-2)+'T12:00',acts:['light'],lighting:{before,after},photos:[]};return [lampTotal(before),lampTotal(after),putFormItems([log]).then(()=>!!leafFacts(e).brighter)]},[lamps(50),lamps(80)]).then(all=>all.slice(0,2));
+ assert.ok(brighter[1]>brighter[0],JSON.stringify(brighter));assert.equal(await page.evaluate(()=>!!leafFacts(get('bz')).brighter),true);
+}));
+test('Leaves 1.3: check saves only what was chosen, with one reminder, and can be edited',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await leafFeed(page,2,{rec:3400,rph:5.8});await leafEnv(page);const count=()=>page.evaluate(()=>[all('log').length,all('task').length]);const before=await count();
+ await page.locator('[data-leaf-card] [data-leaf-check]').click();const sheet=page.locator('.overlay');assert.equal(await sheet.locator('.shead b').innerText(),'Blätter prüfen');assert.equal(await sheet.locator('[data-actions]').isVisible(),false);
+ await sheet.locator('[data-s]').click();await page.getByText('Tippe an, was du auf den Blättern siehst').waitFor();
+ assert.equal(await sheet.locator('[data-leaf-ask=pot]').isVisible(),false);await sheet.locator('[data-leaf-sign=edges]').click();assert.equal(await sheet.locator('[data-leaf-ask=pot]').isVisible(),true);await sheet.locator('[data-leaf-pot=normal]').click();await sheet.locator('[data-leaf-where=low]').click();
+ assert.equal(await sheet.locator('[data-leaf-sign=edges]').getAttribute('aria-pressed'),'true');const salt=sheet.locator('[data-leaf-cause=salt]');assert.equal(await salt.getAttribute('open'),'');assert.match(await salt.innerText(),/2\.100 über der Gabe/);
+ assert.doesNotMatch(await sheet.innerText(),/ %.*wahrscheinlich|erkannt/);assert.deepEqual(await count(),before,'Vorschläge speichern nichts');
+ await salt.locator('[data-leaf-flush]').click();assert.equal(await page.locator('.overlay').count(),2);await page.locator('.overlay').last().locator('[data-x]').click();
+ const take=salt.locator('[data-leaf-take]');await take.click();assert.equal(await take.innerText(),'✓ Ausgewählt');assert.equal(await sheet.locator('[data-multi=problems] .chip.on').getAttribute('data-v'),'Überdüngung');
+ await take.click();assert.equal(await sheet.locator('[data-multi=problems] .chip.on').count(),0);await take.click();await saveSheet(page);
+ const saved=await page.evaluate(()=>{const l=all('log').find(l=>l.leaf),t=all('task').find(t=>t.act==='leaf');return {problems:l.problems,leaf:l.leaf,acts:l.acts,plants:l.plantIds.length,due:t.due===addDays(ymd(),7),env:t.envId,label:logLabel(l)}});
+ assert.deepEqual(saved,{problems:['Überdüngung'],leaf:{signs:['edges'],where:'low',pot:'normal'},acts:['problem'],plants:2,due:true,env:'bz',label:'Verdacht: Überdüngung · Gelbe oder braune Ränder (unten)'});
+ assert.match(await page.locator('[data-leaf-card]').innerText(),/Zu viel Salz im Topf[\s\S]*Beim nächsten Mal spülen/);assert.equal(await page.locator('[data-leaf-card] .btn').count(),1,'Ein Knopf');
+ await page.evaluate(()=>editLog(all('log').find(l=>l.leaf)));assert.equal(await sheet.locator('[data-leaf-sign=edges].on').count(),1);assert.equal(await sheet.locator('[data-leaf-pot=normal].on').count(),1);await sheet.locator('[name=note]').fill('Notiz');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const l=all('log').find(l=>l.leaf);return [l.leaf,l.problems,l.note,all('task').length]}),[{signs:['edges'],where:'low',pot:'normal'},['Überdüngung'],'Notiz',1]);
+ await page.evaluate(()=>{editLeafCheck('bz')});await sheet.locator('[data-leaf-sign=even]').click();await sheet.locator('[name=leafLook]').selectOption('3');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>all('task').map(t=>t.due===addDays(ymd(),3))),[true],'Die offene Erinnerung rückt mit');
+ await page.reload();await page.locator('.tabbar').waitFor();assert.equal(await page.evaluate(()=>openLeafFindings(get('bz')).length),1);
+}));
+test('Leaves 1.3: second look closes, continues or asks for another cause',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await addLog(page,{id:'p',ago:7,acts:['problem'],problems:['Magnesiummangel'],leaf:{signs:['between'],where:'low'}});await addLog(page,{id:'old',ago:9,acts:['problem'],problems:['Kaliummangel']});
+ await page.evaluate(()=>putFormItems([{id:'lt',type:'task',title:'Neue Blätter ansehen',act:'leaf',envId:'bz',due:ymd(),done:false}]));await leafEnv(page);
+ const open=()=>page.evaluate(()=>openLeafFindings(get('bz')).map(f=>[f.causes.join(),f.check,f.since===addDays(ymd(),-7)]));assert.deepEqual(await open(),[['magnesium','',true]],'Der neuere Eintrag ersetzt den alten');
+ await page.evaluate(()=>{toggleTask('lt')});await page.locator('.dlgbg').waitFor();await page.locator('.dlgbg [data-k=""]').click();await page.locator('.dlgbg').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>get('lt').done),false);
+ await page.locator('[data-leaf-look]').click();await answerDialog(page,'same');await page.getByText('Nachkontrolle eingetragen').waitFor();
+ assert.deepEqual(await page.evaluate(()=>[get('lt').done,get('lt').logId,get('task-log-lt').leaf.check]),[true,'task-log-lt','same']);assert.deepEqual(await open(),[['magnesium','same',true]]);
+ assert.ok(await page.evaluate(()=>leafFacts(get('bz')).stuck.includes('magnesium')));assert.equal(await page.evaluate(()=>logLabel(get('task-log-lt'))),'Blätter nachgesehen: unverändert · Magnesiummangel');
+ await page.locator('[data-leaf-again]').click();assert.equal(await page.locator('[data-leaf-sign=between].on').count(),1);assert.match(await page.locator('[data-leaf-cause=magnesium]').textContent(),/letzten Nachkontrolle/);await page.locator('[data-leaf-names] summary').click();await page.locator('[data-v=Eisenmangel]').click();await saveSheet(page);
+ assert.deepEqual((await open()).map(f=>f[0]),['iron']);assert.equal(await page.evaluate(()=>openTasks('bz','leaf').length),1);
+ await page.locator('[data-leaf-look]').click();await answerDialog(page,'gone');await page.getByText('damit ist es erledigt').waitFor();assert.deepEqual(await open(),[]);assert.equal(await page.evaluate(()=>openTasks('bz','leaf').length),0,'Die spätere Erinnerung ist mit erledigt');
+ assert.equal(await page.locator('[data-leaf-card] [data-leaf-check]').count(),1);
+ await page.evaluate(()=>putFormItems([{id:'l2',type:'task',title:'Blätter',act:'leaf',envId:'bz',due:ymd(),done:false}]));await page.evaluate(()=>toggleTask('l2'));assert.equal(await page.evaluate(()=>get('l2').done),true,'Ohne offenen Befund einfach abhaken');
+ // Einzelne Pflanzen, Ablauf nach 21 Tagen und Pilze oder Tiere im eigenen Block
+ await addLog(page,{id:'one',ago:-0,plantIds:['b1'],acts:['problem'],problems:['Lichtstress']});await page.evaluate(()=>put({...get('one'),date:nowLocal()}));assert.deepEqual(await page.evaluate(()=>openLeafFindings(get('bz')).map(f=>f.ids)),[['b1']]);
+ await page.evaluate(async()=>{for(const l of all('log').filter(isLeafLog))await del(l.id)});await addLog(page,{id:'alt',ago:22,acts:['problem'],problems:['Kaliummangel']});await addLog(page,{id:'pilz',ago:1,acts:['problem'],problems:['Mehltau'],leaf:{signs:['powder']}});
+ assert.deepEqual(await open(),[]);assert.deepEqual(await openPests(page),['mildew:suspect']);
+}));
+test('Leaves 1.3: pests open the pest check, problem entries keep all old names, domes and drying tents stay free',()=>isolated(async page=>{
+ await BENEFICIAL_SEED(page);await page.evaluate(()=>{editLeafCheck('bz',['b1'])});await page.locator('[data-leaf-sign=dots]').click();await page.locator('[data-leaf-pests]').click();assert.equal(await page.locator('.overlay').count(),2);assert.equal(await page.locator('.overlay').last().locator('.shead b').innerText(),'Kontrolle');
+ assert.equal(await page.locator('.overlay').last().locator('[data-pid].on').count(),1);await page.locator('.overlay').last().locator('[data-x]').click();await page.locator('.overlay [data-x]').click();
+ await addLog(page,{id:'alt',ago:1,acts:['problem'],problems:['pH-Problem','Eigener Name']});await page.evaluate(()=>editLog(get('alt')));assert.equal(await page.locator('[data-multi=problems] .chip.on').count(),2);assert.equal(await page.locator('[data-leaf-fold][open]').count(),0);await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('alt').problems,get('alt').leaf]),[['pH-Problem','Eigener Name'],undefined].map(x=>x??null).map((x,i)=>i?undefined:x));
+ await page.evaluate(()=>putFormItems([{id:'dm',type:'env',kind:'dome',name:'Dome'},{id:'d1',type:'plant',name:'D1',envId:'dm',phases:{seedling:ymd()}}]));
+ for(const id of ['dry','dm']){await page.evaluate(id=>go({v:'env',id}),id);assert.equal(await page.locator('[data-leaf-card]').count(),0,id)}
+ if(await page.evaluate(()=>isDomeEnv(get('dm')))){await page.evaluate(()=>{editLog({envId:'dm',acts:['problem']})});assert.equal(await page.locator('[data-leaf-guide]').isVisible(),false);assert.equal(await page.locator('[data-leaf-fold]').isVisible(),false);await page.locator('.overlay [data-x]').click()}
+ await page.evaluate(()=>go({v:'plant',id:'b2'}));await page.locator('[data-leaf-check]').click();assert.equal(await page.locator('.overlay [data-pid].on').getAttribute('data-pid'),'b2');await page.locator('.overlay [data-x]').click();
+ await addLog(page,{id:'k',ago:1,acts:['problem'],problems:['Kaliummangel'],leaf:{signs:['edges'],where:'low'}});const pdf=await page.evaluate(()=>aiTentText(get('bz'),all('log'),gpwMemo()).join('\n'));assert.match(pdf,/Offenes Blattproblem: Verdacht: Kaliummangel · Gelbe oder braune Ränder \(unten\).*Rat der App/);
+}));
+test('Leaves 1.3: pictures, layouts, contrast and offline files',()=>isolated(async page=>{
+ const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}});
+ for(const file of fs.readdirSync(path.join(root,'assets/leaves')))assert.ok(shell.includes('./assets/leaves/'+file),file);
+ await BENEFICIAL_SEED(page);await leafFeed(page,2,{rec:3400,rph:5.1});await addLog(page,{id:'k',ago:1,acts:['problem'],problems:['Überdüngung'],leaf:{signs:['edges'],where:'low'}});
+ assert.deepEqual(await page.evaluate(()=>Object.values(LEAF_CAUSES).flatMap(c=>Object.keys(c.signs)).filter(key=>!leafSign(key))),[]);
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);go({v:'env',id:'bz',tab:'plants'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Zelt ${theme} ${width}`);
+  await page.evaluate(()=>{editLeafCheck('bz')});for(const key of ['edges','spots','between'])await page.locator(`[data-leaf-sign=${key}]`).click();
+  for(const summary of await page.locator('.leaf-choice:not([open]) > summary').all())await summary.click().catch(()=>{});
+  assert.ok(await page.locator('.overlay .sbody').evaluate(n=>n.scrollWidth<=n.clientWidth),`Formular ${theme} ${width}`);
+  assert.deepEqual(await page.locator('.overlay [data-sec=problem]').evaluate(n=>[...n.querySelectorAll('button,summary,select')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<43.5).map(b=>b.textContent.trim())),[],`Tippflächen ${theme} ${width}`);
+  assert.ok(await page.locator('.leaf-tile').evaluateAll(async all=>{await Promise.all(all.map(n=>n.querySelector('img').decode()));return all.length===14&&all.every(n=>n.scrollWidth<=n.clientWidth+1&&parseFloat(getComputedStyle(n).fontSize)>=12)}));
+  await page.locator('.overlay [data-x]').click();
+ }
+ await page.evaluate(()=>go({v:'knowledge',id:'coco-blaetter'}));await page.locator('[data-leaf-check]').click();assert.equal(await page.locator('.overlay .shead b').innerText(),'Blätter prüfen');
 }));
 
 (async () => {
