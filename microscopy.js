@@ -163,7 +163,8 @@ function openLiveMicroscope(list, view = TRICHOME_VIEW) {
  paintLiveShots(list);start();
 }
 
-function editMicroscopy(pid, group, live = false) {
+/* onSave gets the first entry, when a reminder asked for the pictures. */
+function editMicroscopy(pid, group, live = false, onSave = null) {
  const members=()=>plantsIn(group.envId).filter(p=>microStrainKey(p)===group.key).map(p=>p.id).sort();
  const plantIds=group?members():[];
  if(group?!plantIds.length:get(pid)?.type!=='plant')return;
@@ -187,6 +188,7 @@ function editMicroscopy(pid, group, live = false) {
   }
   if(group?JSON.stringify(members())!==JSON.stringify(plantIds):get(pid)?.type!=='plant'){toast('Die Pflanzenzuordnung hat sich geändert. Bitte erneut öffnen');return false}
   await putFormItems(entries,blobs);
+  if(onSave)await onSave(entries[0]);
   render();toast(converted?'Mikroskopie gespeichert · '+converted+' Datei'+(converted===1?'':'en')+' als JPEG gespeichert (Format oder Größe passt sonst nicht in die Cloud)':'Mikroskopie gespeichert');
  });
  $('form',o).insertAdjacentHTML('afterbegin',(canUseLiveMicroscope()?'<div class="micro-live-entry"><button type="button" class="btn" data-live>'+picsartIcon('microscope')+' Live vom USB-Mikroskop</button><div class="photos" data-live-shots></div></div>':'')+'<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit, Reife und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>'+trichomeTipsFold()+ripenessPicker(' · optional'));
@@ -252,23 +254,33 @@ async function deleteMicroscopy(id){
 const trichomeRow = () => '<div class="tri-more know-more">'+knowledgeRows(['trichome'])+'</div>';
 function microscopyGrid(p) {
  const entries=microscopyOf(p.id);
- return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(p.id,null)+'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+trichomeRow()+'</section>';
+ return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(p.id,null)+'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+aiMicroButton(p.envId||'',entries)+trichomeRow()+'</section>';
 }
-function tentMicroscopy(e,plants){
+/* Strains in a tent, each with the number of its plants */
+function strainGroups(envId,plants){
  const groups=new Map();
  for(const p of plants){
   const key=microStrainKey(p);
   if(!key)continue;
-  if(!groups.has(key))groups.set(key,{envId:e.id,key,name:p.strain.trim(),count:0});
+  if(!groups.has(key))groups.set(key,{envId,key,name:p.strain.trim(),count:0});
   groups.get(key).count++;
  }
+ return [...groups.values()];
+}
+/* Opens the evaluation with the pictures first. Only while there are some it would take along. */
+const aiMicroButton = (envId,entries) => {
+ const since=addDays(ymd(),-30);
+ return entries.some(m=>m.captured.slice(0,10)>since)?'<button class="btn block" data-ai-micro onclick="'+invCall('openAiShare',envId,'micro')+'">'+picsartIcon('microscope')+' Mit Claude auswerten</button>':'';
+};
+function tentMicroscopy(e,plants){
+ const groups=strainGroups(e.id,plants);
  const unknown=plants.filter(p=>!microStrainKey(p)).length;
  return '<div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie nach Sorte</div>'+
  (unknown?'<p class="muted small">Pflanzen ohne Sortenangabe erscheinen hier, sobald eine Sorte eingetragen ist.</p>':'')+
- ([...groups.values()].map(group=>{
+ (groups.map(group=>{
   const entries=strainMicroscopy(e.id,group.key);
   return '<section class="card micro-section"><h3 data-user-text>'+esc(group.name)+'</h3><p class="muted small">'+group.count+(group.count===1?' aktive Pflanze':' aktive Pflanzen')+'</p><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',null,group)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(null,group)+(entries.length>=2?'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button>':'')+'</div>'+microscopyCards(entries)+'</section>';
- }).join('')||'<p class="muted small">Keine aktiven Pflanzen mit Sortenangabe.</p>')+trichomeRow();
+ }).join('')||'<p class="muted small">Keine aktiven Pflanzen mit Sortenangabe.</p>')+aiMicroButton(e.id,aiMicroscopy(e.id))+trichomeRow();
 }
 function compareMicroscopy(button){
  const ids=$$('[data-micro-select]:checked',button.closest('.micro-section')).map(el=>el.value);
