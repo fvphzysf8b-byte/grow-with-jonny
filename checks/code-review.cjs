@@ -1243,7 +1243,7 @@ test('UI audit: compact action menus and editor columns fit narrow and wide layo
   await page.setViewportSize({width,height:610});await page.evaluate(t=>{setTheme(t);go({v:'env',id:'a'});plusMenu()},theme);
   await page.locator('.pgrid').waitFor();await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
   assert.ok(await page.locator('.dlg').evaluate(n=>n.scrollWidth<=n.clientWidth));
-  assert.equal(await page.locator('.pgrid button[data-color]').count(),12);
+  assert.equal(await page.locator('.pgrid button[data-color]').count(),13);
   await page.locator('.pgrid [data-k=feed]').click();await page.locator('.overlay').waitFor();
   assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
   assert.ok(await page.locator('.acts .act').evaluateAll(ns=>ns.every(n=>Math.round(n.getBoundingClientRect().height*100)/100>=44)));
@@ -4060,7 +4060,7 @@ test('Water 1.6: the EC of the tap water changes the amounts, not the target',()
  const id=await page.evaluate(()=>logsOfEnv('a').find(log=>log.nutrients?.length).id);assert.equal(await page.evaluate(id=>get(id).water.ecin,id),700);
  await page.evaluate(id=>editLog(get(id)),id);assert.equal((await doses())[0],3);assert.equal(await page.locator('.overlay [data-water-note]').count(),0,'Alte Einträge ohne Hinweis');await page.locator('.overlay [data-x]').click();
  assert.deepEqual(await page.evaluate(()=>{const log=buildQuick('feed','a',[]).l;return [log.water.ecin,log.nutrients[0].dose,log.planStage.ec]}),[600,4.4,[1300,1450]]);
- assert.deepEqual(await page.evaluate(()=>[flushMix(get('mp')).ec,flushMix(get('mp')).items.map(item=>item.dose)]),[1000,[4,12]],'Spülmischung: gleiche Gramm, anderer EC');
+ assert.deepEqual(await page.evaluate(()=>[flushMix(get('mp')).ec,flushMix(get('mp')).items.map(item=>item.dose)]),[900,[3,9]],'Spülmischung: gleicher EC, weniger Dünger');
  await set('1500');assert.match(await page.locator('[data-water-note]').innerText(),/kein Platz mehr/);assert.deepEqual((await stage())[1],[0,0,0,0]);
  await set('50');assert.match(await page.locator('[data-water-note]').innerText(),/51 % mehr Dünger[\s\S]*auf etwa 500 µS mischen/);
  assert.deepEqual(await page.evaluate(()=>{const plan=get('mp'),st=plan.stages[0];return [waterStage({...plan,baseEc:null},st,900)===st,waterStage(plan,{...st,ec:null},900).amounts===st.amounts]}),[true,true],'Ohne Bezugswert keine Umrechnung');
@@ -4246,6 +4246,41 @@ test('Flush 1.0.72: the plan page shows limit, mix and the guide for its tents',
  await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:3600}));assert.equal(await drainOf(page),'raised','Der Plan erlaubt 2500 über der Gabe');await page.evaluate(()=>putFormItems([{...get('a'),planId:'mp'}]));assert.equal(await drainOf(page),'flush');
  await page.evaluate(()=>go({v:'knowledge',id:'mischen'}));const rows=page.locator('.know-page .lrow').filter({hasText:'auf'});assert.deepEqual((await rows.locator('.know-teaser').allInnerTexts()).map(text=>text.replace(/\u00a0/g,' ')),['6 g Core auf 20 L','4 g Bittersalz und 12 g Athena Core auf 40 L']);
  await rows.last().click();assert.match(await plain(guide),/Peters <Test>/);
+}));
+
+test('Flush 1.8: flushing is an action of its own and follows the tap water, also afterwards',()=>isolated(async page=>{
+ await page.evaluate(async plan=>{await putFormItems([plan,{...get('a'),planId:'mp'},{...get('plant'),pot:'11 L'}]);go({v:'env',id:'a',tab:'plants'})},mixPlan());
+ const rows=()=>page.locator('.nrow').evaluateAll(list=>list.map(row=>row.querySelector('[name=nname]').value+' '+row.querySelector('[name=ndose]').value)),on=()=>page.locator('.act.on').evaluateAll(list=>list.map(button=>button.dataset.act)),act=key=>page.locator(`.overlay [data-act=${key}]`).click(),card=async()=>(await page.locator('[data-flush-card]').innerText()).replace(/\s+/g,' '),water=value=>page.locator('.overlay [name=w_ecin]').fill(value),close=()=>page.locator('.overlay [data-x]').last().click();
+ const plain=['Bittersalz 4','Athena Core 12'],plan=['Blossom Booster 5','Grow Mix 11','Athena Core 15','Bittersalz 8'];
+ /* Schnellaktion am Zelt, auch ohne hohen Drain-EC */
+ await page.locator('.quick-care [data-action=flush]').click();assert.deepEqual([await on(),await rows()],[['flush'],plain]);assert.match(await page.locator('[data-feed-title]').innerText(),/Spülen/);assert.equal(await page.locator('.overlay [data-mix]').isVisible(),false);assert.equal(await page.locator('.overlay [data-stage]').count(),0);
+ assert.match(await card(),/aus dem Plan „Peters <Test>“ 4 g Bittersalz und 12 g Athena Core auf 40 L, EC etwa 900 µS\. Rechne mit etwa 7–11 L für einen Topf\. Spülanleitung$/);
+ await water('600');assert.deepEqual(await rows(),['Bittersalz 3','Athena Core 9'],'Der EC der Mischung bleibt bei 900');assert.match(await page.locator('.overlay [data-water-note]').innerText(),/100 µS über dem Plan \(500\), deshalb 25 % weniger/);
+ /* Wechsel zwischen Düngen und Spülen */
+ await water('500');await act('feed');assert.deepEqual([await on(),await rows()],[['feed'],plan]);assert.equal(await page.locator('[data-flush-card]').count(),0);
+ await page.locator('.nrow [name=ndose]').first().fill('6');await act('flush');assert.deepEqual(await rows(),plain);await act('feed');assert.equal((await rows())[0],'Blossom Booster 6','Eigene Mengen gehen beim Wechsel nicht verloren');await act('flush');
+ await act('flush');assert.deepEqual(await on(),[]);await act('flush');assert.deepEqual([await on(),await rows()],[['flush'],plain]);
+ /* Die Anleitung aus dem Eintrag schreibt den Ausgangs-EC zurück */
+ await page.locator('[data-flush-guide]').click();const guide=page.locator('.overlay').last();await guide.locator('[name=mixwater]').fill('700');assert.match((await guide.innerText()).replace(/\s+/g,' '),/50 % weniger Dünger.*2 g Bittersalz.*6 g Athena Core.*EC etwa 900 µS/);await guide.locator('[data-mix-action]').click();
+ assert.deepEqual(await rows(),['Bittersalz 2','Athena Core 6']);assert.equal(await page.evaluate(()=>waterEc()),500,'Aus dem Eintrag nur für diesen Eintrag');await saveSheet(page);
+ const saved=await page.evaluate(()=>{const log=logsOfEnv('a').find(isFlush);return {id:log.id,acts:log.acts,ecin:log.water.ecin,stage:log.planStage,label:logLabel(log),same:isFlush(log)}});assert.deepEqual([saved.acts.sort(),saved.ecin,saved.stage,saved.label],[['feed','water'],700,undefined,'Spülen']);
+ await page.evaluate(()=>go({v:'env',id:'a',tab:'log'}));assert.deepEqual(await page.locator('.log-entry .eicons').first().locator('[data-ui-symbol],img').evaluateAll(list=>list.length),1,'Ein Symbol für das Spülen');
+ /* Nachträglich: erst der Knopf ersetzt gespeicherte Mengen, andere Produkte bleiben */
+ const edit=()=>page.evaluate(id=>editLog(get(id)),saved.id);await edit();assert.deepEqual([await on(),await rows()],[['flush'],['Bittersalz 2','Athena Core 6']]);assert.equal(await page.locator('[data-flush-fill]').count(),0,'Passt schon');
+ await page.locator('.overlay [data-addn]').click();await page.locator('.nrow').last().locator('[name=nname]').fill('Eigenes');await page.locator('.nrow').last().locator('[name=ndose]').fill('1');
+ await water('600');assert.deepEqual((await rows()).slice(0,2),['Bittersalz 2','Athena Core 6']);assert.match(await card(),/Für Ausgangs-EC 600 wären es 3 g Bittersalz und 9 g Athena Core/);await page.locator('[data-flush-fill]').click();assert.deepEqual(await rows(),['Bittersalz 3','Athena Core 9','Eigenes 1']);assert.equal(await page.locator('[data-flush-fill]').count(),0);
+ await water('0.6');assert.deepEqual((await rows()).slice(0,2),['Bittersalz 3','Athena Core 9'],'mS/cm wird nicht verrechnet');await water('600');await saveSheet(page);assert.deepEqual(await page.evaluate(id=>[get(id).water.ecin,get(id).nutrients.map(item=>item.dose),get(id).mixName],saved.id),[600,[3,9,1],'Spülmischung']);
+ /* Ein falsch eingetragenes Düngen lässt sich umstellen und verliert seine Planstufe */
+ await page.evaluate(()=>editLog({envId:'a',acts:['feed'],date:addDays(ymd(),-1)+'T10:00'}));await saveSheet(page);const fed=await page.evaluate(()=>logsOfEnv('a').find(log=>log.planStage).id);
+ await page.evaluate(id=>editLog(get(id)),fed);await act('flush');await act('feed');assert.deepEqual(await rows(),plan);await saveSheet(page);assert.equal(await page.evaluate(id=>get(id).planStage?.key?1:0,fed),1,'Hin und zurück ändert nichts');
+ await page.evaluate(id=>editLog(get(id)),fed);await act('flush');await saveSheet(page);assert.deepEqual(await page.evaluate(id=>[isFlush(get(id)),get(id).planStage],fed),[true,undefined]);
+ /* Zeltwechsel, Plus-Menü, Pflanze, Anleitung am Zelt */
+ await page.evaluate(()=>startFlush({envId:'a'}));await page.locator('.overlay [data-env=b]').click();assert.match(await card(),/Standardmischung ohne Plan/);assert.deepEqual([await on(),await rows()],[['flush'],plain]);await close();
+ await page.evaluate(()=>go({v:'today'}));await page.evaluate(()=>{plusMenu()});await page.locator('.pgrid [data-k=flush]').click();assert.deepEqual(await on(),['flush']);assert.equal(await page.locator('.overlay [data-env].on').getAttribute('data-env'),'a');await close();
+ await page.evaluate(()=>go({v:'plant',id:'plant'}));await page.locator('.quick-care [data-action=flush]').click();assert.equal(await page.locator('.overlay [data-pid].on').count(),1);await close();
+ await page.evaluate(()=>openFlush('a'));await guide.locator('[name=mixwater]').fill('950');await guide.locator('[name=mixwater]').blur();assert.match(await guide.innerText(),/schon so viel EC wie die Spülmischung/);assert.equal(await page.evaluate(()=>waterEc()),950,'Am Zelt gilt der Wert für alle Zelte');await close();
+ assert.deepEqual(await page.evaluate(()=>[flushMix({...get('mp'),baseEc:null},null,700),flushMix(get('mp'),null,700)].map(mix=>[mix.ec,mix.items.map(item=>item.dose)])),[[1100,[4,12]],[900,[2,6]]],'Ohne Bezugswert im Plan wird nicht umgerechnet');
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);setWaterEc(620);go({v:'env',id:'a',tab:'plants'})},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);await page.evaluate(()=>startFlush({envId:'a'}));assert.ok(await page.locator('.overlay .sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));await close()}
 }));
 
 test('Flush 1.0.72: own values in the plan form replace the suggestion',()=>isolated(async page=>{

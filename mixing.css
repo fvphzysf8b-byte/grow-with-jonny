@@ -65,6 +65,9 @@
 .plan-step[data-plan-step=up] {border-left-color:var(--accent)}
 .plan-step span {flex:1 1 200px;min-width:0;line-height:1.45}
 .plan-step .btn {flex:none;min-height:44px}
+.flush-card {margin-bottom:10px;padding:10px 12px}
+.flush-card p {margin:0 0 4px;line-height:1.5}
+.flush-card .btn {min-height:44px}
 .plan-stage {display:flex;align-items:center;gap:10px;margin-top:10px}
 .plan-stage select {flex:1;min-width:0;min-height:44px}
 .plan-stage-note {margin:6px 2px 0}
