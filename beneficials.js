@@ -308,13 +308,18 @@ function toggleSign(button) {
   if (sheet) showTakenPests(sheet);
 }
 
+/* The page belongs to no tent: the form starts with one that has a finding, another can be chosen there. */
+function tentToCheck() {
+  const tents = envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env) && growingPlants(env.id).length);
+  return tents.find(env => openFindings(env).length) || tents[0];
+}
+
 /* In the form a candidate selects its pest, on the page it opens a new entry. */
 function takePest(button) {
   const pest = button.dataset.takePest;
   const sheet = button.closest('.overlay');
   if (sheet) return $(`[data-finding-pest="${pest}"]`, sheet).click();
-  const tents = envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env) && growingPlants(env.id).length);
-  const env = tents.find(env => openFindings(env).length) || tents[0];
+  const env = tentToCheck();
   if (!env) return toast('Keine wachsenden Pflanzen in deinen Zelten');
   editInspection({envId: env.id, finding: {result: 'suspect', pests: [pest]}});
 }
@@ -328,6 +333,36 @@ function showTakenPests(sheet) {
   });
 }
 
+/* ---------- Leaves under the live microscope ---------- */
+
+const SCOPE_PESTS = ['spiderMites', 'thrips', 'broadMites', 'aphids', 'whitefly', 'mildew'];
+const SCOPE_TIPS = [
+  '<b>Blatt umdrehen.</b> Milben, Eier und Larven sitzen meist auf der Unterseite.',
+  '<b>Klein anfangen.</b> Mit schwacher Vergrößerung suchen, dann näher heran.',
+  '<b>Kurz warten.</b> Tiere bewegen sich. Eier und Harzdrüsen bleiben liegen.',
+  '<b>Harzdrüsen erkennen.</b> Sie sind einzelne Köpfchen, meist mit Stiel.',
+  '<b>Mehrere Blätter ansehen,</b> auch die jüngsten an der Spitze.'
+];
+const LEAF_VIEW = {
+  title: 'Schädlings-Mikroskopie',
+  glare: 'Zu hell. Helle Tiere und Eier gehen im Licht unter. Dimm das Licht oder dreh das Blatt etwas.',
+  aside: () => `<div class="lbl">Zum Vergleichen</div><div class="scope-pests">${SCOPE_PESTS.map(key => `<details name="scope-pest" data-scope-pest="${key}"><summary>${pestPicture(key, 48)}<span>${PEST_INFO[key].l.replace('/', '/<wbr>')}</span></summary><p class="small">${PEST_INFO[key].look}</p></details>`).join('')}</div>
+    <details class="tri-fold"><summary>So findest du sie</summary>${tipsHTML(SCOPE_TIPS)}</details>`
+};
+/* onDone gets the shots as files. Where they are kept is up to the form. */
+const openLeafMicroscope = onDone => openLiveMicroscope({files: [], max: 12}, {...LEAF_VIEW, onDone});
+const leafScopeButton = attributes => canUseLiveMicroscope() ? `<button type="button" class="btn block" data-leaf-scope ${attributes}>${picsartIcon('microscope')} Blätter mikroskopieren</button>` : '';
+
+/* Opens the check with the microscope on top. An open suspicion brings its plants and pests along, the result stays open. */
+function scopeLeaves(envId = tentToCheck()?.id) {
+  const env = get(envId);
+  if (!env || !growingPlants(envId).length) return toast('Keine wachsenden Pflanzen in deinen Zelten');
+  const suspicions = openFindings(env).filter(finding => !finding.sure && finding.pest !== 'mildew');
+  const ids = [...new Set(suspicions.flatMap(finding => finding.ids))];
+  const suspects = suspicions.map(({pest}) => pest);
+  return editInspection({envId, scope: true, ...(ids.length ? {plantIds: ids, finding: {pests: suspects.length === 1 ? suspects : [], suspects, checked: ids}} : {})}, dueInspection(envId));
+}
+
 /* ---------- Inspection form (section in the entry form) ---------- */
 
 const pestChip = (key, on, hidden) => `<button type="button" class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-finding-pest="${key}" ${hidden ? 'hidden' : ''}>${PEST_INFO[key].l}</button>`;
@@ -339,7 +374,7 @@ function findingSection(finding) {
     `<button type="button" class="chip ${value === current ? 'on' : ''}" aria-pressed="${value === current}" data-${name}="${value}">${label}</button>`;
   const compare = suspects.length > 1;
   const chips = `<div class="chips">${Object.keys(PEST_INFO).map(key => pestChip(key, pests.includes(key), compare && suspects.includes(key))).join('')}</div>`;
-  return `<h4>${picsartIcon('inspect', '🔍')} Befund</h4>
+  return `<h4>${picsartIcon('inspect', '🔍')} Befund</h4>${leafScopeButton('data-form-scope')}
     <div class="chips">${[['none', 'Nichts gefunden'], ['suspect', 'Verdacht'], ['sure', 'Bestätigt']].map(([k, l]) => choice('finding-result', k, l, result)).join('')}</div>
     <div data-finding-pests ${result && result !== 'none' ? '' : 'hidden'}>
       <div class="lbl">Was ist es?</div>${compare ? suspects.map(pest => candidateHTML({pest}, 0, {})).join('') : chips}
@@ -885,6 +920,7 @@ function pestCard(env) {
     ${affected.length ? `<p class="small st bad" data-tent-order>Befund oder Verdacht in ${namesHTML(affected)}. Hier immer zuerst arbeiten${tentsWith(env, 'fungusGnats').length ? ' und wegen der Trauermücken die Töpfe mitbehandeln' : ', danach dort'}.</p>` : ''}
     ${panels.map((panel, index) => panel.html(!index)).join('')}
     ${check ? `<button class="btn block" data-color="pest" data-inspect onclick="${invCall('inspectTent', env.id)}">${picsartIcon('inspect', '🔍')} Kontrolle eintragen</button>` : ''}
+    ${growingPlants(env.id).length ? leafScopeButton(`onclick="${invCall('scopeLeaves', env.id)}"`) : ''}
     ${plannedWarningsHTML(env)}
     ${preventionHTML(env, otherReleases)}</section>`;
 }
@@ -920,7 +956,7 @@ function pestGuideHTML(key, pest) {
 function vBeneficials() {
   return head('Nützlinge & Vorbeugen') + `<div class="wrap pest-page">
     <div class="h2">Schädling bestimmen</div>
-    <div class="card">${identifyHTML(true)}</div>
+    <div class="card">${leafScopeButton('onclick="scopeLeaves()"')}${identifyHTML(true)}</div>
     <div class="h2">Schädlinge und passende Nützlinge</div>
     ${Object.entries(PEST_INFO).filter(([key]) => key !== 'mildew').map(([key, pest]) => pestGuideHTML(key, pest)).join('')}
     <button class="card pest-summary" onclick="go({v:'mildew'})">${pestPicture('mildew', 48)}<span class="grow1">Mehltau</span><span class="muted small">eigene Seite ›</span></button>

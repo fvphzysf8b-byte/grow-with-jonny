@@ -1050,45 +1050,45 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
   }
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=187">
-<link rel="stylesheet" href="microscopy.css?v=187">
-<link rel="stylesheet" href="trichomes.css?v=187">
-<link rel="stylesheet" href="dome.css?v=187">
-<link rel="stylesheet" href="beneficials.css?v=187">
-<link rel="stylesheet" href="compat.css?v=187">
-<link rel="stylesheet" href="knowledge.css?v=187">
-<link rel="stylesheet" href="mixing.css?v=187">
-<link rel="stylesheet" href="ai-share.css?v=187">
+<link rel="stylesheet" href="inventory.css?v=188">
+<link rel="stylesheet" href="microscopy.css?v=188">
+<link rel="stylesheet" href="trichomes.css?v=188">
+<link rel="stylesheet" href="dome.css?v=188">
+<link rel="stylesheet" href="beneficials.css?v=188">
+<link rel="stylesheet" href="compat.css?v=188">
+<link rel="stylesheet" href="knowledge.css?v=188">
+<link rel="stylesheet" href="mixing.css?v=188">
+<link rel="stylesheet" href="ai-share.css?v=188">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=187"></script>
-<script src="stock-editor.js?v=187"></script>
-<script src="microscopy.js?v=187"></script>
-<script src="trichomes.js?v=187"></script>
-<script src="product-icons.js?v=187"></script>
-<script src="prices.js?v=187"></script>
-<script src="maintenance.js?v=187"></script>
-<script src="harvest-runs.js?v=187"></script>
-<script src="room-todos.js?v=187"></script>
-<script src="room-log.js?v=187"></script>
-<script src="room-hints.js?v=187"></script>
-<script src="room-equipment.js?v=187"></script>
-<script src="room-climate.js?v=187"></script>
-<script src="dome.js?v=187"></script>
-<script src="pest-data.js?v=187"></script>
-<script src="compat.js?v=187"></script>
-<script src="beneficials.js?v=187"></script>
-<script src="mixing.js?v=187"></script>
-<script src="coco.js?v=187"></script>
-<script src="knowledge.js?v=187"></script>
-<script src="tutorials.js?v=187"></script>
-<script src="ai-share.js?v=187"></script>
-<script src="ai-tips.js?v=187"></script>
+<script src="inventory.js?v=188"></script>
+<script src="stock-editor.js?v=188"></script>
+<script src="microscopy.js?v=188"></script>
+<script src="trichomes.js?v=188"></script>
+<script src="product-icons.js?v=188"></script>
+<script src="prices.js?v=188"></script>
+<script src="maintenance.js?v=188"></script>
+<script src="harvest-runs.js?v=188"></script>
+<script src="room-todos.js?v=188"></script>
+<script src="room-log.js?v=188"></script>
+<script src="room-hints.js?v=188"></script>
+<script src="room-equipment.js?v=188"></script>
+<script src="room-climate.js?v=188"></script>
+<script src="dome.js?v=188"></script>
+<script src="pest-data.js?v=188"></script>
+<script src="compat.js?v=188"></script>
+<script src="beneficials.js?v=188"></script>
+<script src="mixing.js?v=188"></script>
+<script src="coco.js?v=188"></script>
+<script src="knowledge.js?v=188"></script>
+<script src="tutorials.js?v=188"></script>
+<script src="ai-share.js?v=188"></script>
+<script src="ai-tips.js?v=188"></script>
 <script>
 "use strict";
-const APP_VERSION='1.1';
-const APP_BUILD=187;
+const APP_VERSION='1.2';
+const APP_BUILD=188;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2915,10 +2915,18 @@ drawPlan(!ex&&!(e0.nutrients&&e0.nutrients.length));
   $('input',phs).onchange=ev=>{const fs=[...ev.target.files];if(!fs.length)return;toast(fs.length>1?fs.length+' Fotos werden verarbeitet …':'Foto wird verarbeitet …');photoWork=photoWork.then(()=>addPhotos(fs))}};
  /* Sichern wartet auf laufende Fotos, sonst fehlten sie im Eintrag. Nach dem Abbrechen bleibt keins im Speicher zurück. */
  let photoWork=Promise.resolve();
- const addPhotos=async fs=>{for(const f of fs){if(!o.isConnected)return;try{const id=await putPhoto(await shrink(f));if(!o.isConnected){await delPhoto(id);return}photos.push(id);added.push(id)}catch(err){toast(err.message)}}drawPh()};
+ const liveShots=new Set();
+ const addPhotos=async(fs,live)=>{for(const f of fs){if(!o.isConnected)return;try{const id=await putPhoto(await(live?shrink(f,2560,.92):shrink(f)));if(live)liveShots.add(id);if(!o.isConnected){await delPhoto(id);return}photos.push(id);added.push(id)}catch(err){toast(err.message)}}drawPh()};
  drawPh();
  if(seed.acts&&seed.acts.includes('photo'))setTimeout(()=>{const i=$('input[type=file]',phs);i&&i.click()},300);
- $('[data-x]',o).onclick=()=>{added.forEach(delPhoto);closeOverlay(o)};
+ /* Blätter unter dem Mikroskop: Die Aufnahmen gibt es nur hier, deshalb vor dem Verwerfen fragen */
+ let scoping=false;
+ const scope=()=>openLeafMicroscope(files=>{scoping=files.length>0;if(scoping)photoWork=photoWork.then(()=>addPhotos(files,true))}),scopeButton=$('[data-form-scope]',o);
+ if(scopeButton)scopeButton.onclick=scope;
+ $('[data-x]',o).onclick=async()=>{if(scoping)await photoWork;const n=photos.filter(id=>liveShots.has(id)).length;
+  if(n&&!await confirmDlg((n===1?'Die Mikroskop-Aufnahme ist':n+' Mikroskop-Aufnahmen sind')+' noch nicht gesichert. Trotzdem verwerfen?','Verwerfen',true)||!o.isConnected)return;
+  added.forEach(delPhoto);closeOverlay(o)};
+ if(seed.scope&&scopeButton)scope();
  const dt=$('[data-del-top]',o);if(dt)dt.onclick=()=>$('[data-del]',o).click();
  const d=$('[data-del]',o);if(d)d.onclick=saveAction(o,async()=>{
   if(!invCurrent(ex.id,revision,'Dieser Eintrag'))return;

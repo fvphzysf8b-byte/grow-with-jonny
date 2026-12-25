@@ -472,6 +472,12 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Seit 1.0.97: Ein später eingestecktes Mikroskop löst die eingebaute Kamera ab, eine bewusst gewählte Kamera bleibt. Nach einem gezogenen Kabel nie auf die eingebaute Kamera ausweichen. Ungesicherte Live-Aufnahmen nur nach Rückfrage verwerfen.
 - Seit 1.0.101: Live-Bild und Großansicht zeigen in jedem Fenster das ganze Bild, nie einen Ausschnitt. Was der Nutzer sieht, ist das, was gespeichert wird.
 
+## Schädlings-Mikroskopie (25.12.2026)
+- Nutzerwunsch: Trichom-Mikroskopie und Schädlings-Mikroskopie getrennt, im Schädlingsbereich ein Knopf, um Blätter mit dem Mikroskop zu kontrollieren. „Blätter mikroskopieren“ steht am Schädlingsblock des Zelts (zweiter Knopf neben dem nächsten Schritt), unter „Schädling bestimmen“ und im Kontrollformular (`scopeLeaves` in `beneficials.js`).
+- Beide nutzen dasselbe Live-Fenster (`openLiveMicroscope`), nur Titel, Vergleichsbilder und Lichthinweis unterscheiden sich (`TRICHOME_VIEW`, `LEAF_VIEW`).
+- Die Blattfotos gehören zur Kontrolle (Log mit `finding`), nie zu `microscopy`: Sonst stünden sie bei Reife, Curing und Archiv. Gespeichert wird erst mit „Sichern“ samt Befund, den nur der Nutzer wählt. Die App erkennt keine Schädlinge selbst.
+- Wie beim Live-Mikroskop erscheint der Knopf nicht auf dem iPhone.
+
 ## Tutorials (25.12.2026)
 - Nutzerwunsch: Die Tutorial-Folgen in die App integrieren, die Videos liegen in seiner Jottacloud. Seite unter Mehr → Tutorials (`tutorials.js`).
 - Die Filme sind nicht zur Veröffentlichung gedacht: Weder Videos noch der Freigabelink gehören ins öffentliche Repository, auch nicht in Tests oder PR-Texte. Der Link steht nur im Datensatz `tutorials` und läuft über den normalen Abgleich.
