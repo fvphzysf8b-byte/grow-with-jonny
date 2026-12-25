@@ -2,10 +2,8 @@
 .mix p {margin:0 0 4px;line-height:1.5}
 .mix-side {width:78px}
 .mix-stage {margin-bottom:12px}
-.mix-amount {display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-weight:650}
-.mix-amount input {width:96px;text-align:right}
-.mix-amount + .mix-amount {margin-top:8px}
-.mix-amount > span:last-child {min-width:38px}
+.mix-fields {align-items:end;margin:12px 0 4px}
+.mix-fields input {min-height:44px}
 .water-note {margin:8px 0;padding:8px 10px;border-left:4px solid var(--accent);border-radius:10px;background:var(--card2);line-height:1.45}
 .plan-water {display:flex;align-items:center;gap:10px;margin-top:10px}
 .plan-water input {width:96px;min-height:44px;text-align:right}

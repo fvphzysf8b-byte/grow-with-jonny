@@ -223,7 +223,7 @@ function mixExtras({plan, stage, liters, env}) {
 
 /* Steps of the plan with the amounts at the first step that names the product.
    Steps for products that this stage does not need are left out, products without a step get their own. */
-function mixSteps({plan, stage, liters, env}) {
+function mixSteps({plan, stage, liters, env, acid = null}) {
   const factor = plan?.tank ? liters / plan.tank : 1;
   let steps = (!plan ? MIX_STEPS : plan.steps?.length ? plan.steps : defaultSteps(plan)).map(text => ({text: scaleLiters(text, factor), doses: []}));
   const find = pattern => steps.find(step => pattern.test(step.text));
@@ -240,11 +240,56 @@ function mixSteps({plan, stage, liters, env}) {
   if (extras.length && extraStep) extraStep.doses.push(...extras);
   else if (extras.length) steps.splice(-1, 0, {text: 'Zusätze zugeben und umrühren.', doses: extras});
   else if (env && extraStep) steps = steps.filter(step => step !== extraStep);
-  const acid = find(/pH-Minus/i), check = find(/Gesamt-EC|Zielbereich|Ziel-EC/i);
-  if (acid) acid.hint = MIX_SAFETY;
+  const down = find(/pH-Minus/i), last = steps.at(-1), check = find(/Gesamt-EC|Zielbereich|Ziel-EC/i);
+  if (down) {
+    down.doses.unshift(...acidDose(acid));
+    down.hint = acidHint(acid);
+    if (acid && last !== down && /\bpH\b/.test(last.text)) last.hint = acidRest(acid);
+  }
   if (check && stage?.ec) check.target = `Ziel-EC ${rng(stage.ec, ' µS', 0)}`;
   return steps;
 }
+
+/* ---------- pH-down ---------- */
+
+/* The carbonate hardness decides how much acid the water needs, its pH hardly tells. So the amount comes from the last real mix
+   and grows with the liters. First a share of it, the rest while measuring. Reasons and numbers: docs/mischanleitung.md */
+const ACID_FIRST = 0.8;
+const ACID_CAREFUL = 0.5;
+/* From these differences in µS/cm and pH on the water may not be the same any more. */
+const WATER_EC_CHANGE = 100;
+const WATER_PH_CHANGE = 0.5;
+const acidMl = value => `${fmtN(value, value < 10 ? 1 : 0)} ml`;
+
+/* Latest amount, entered in the guide or in a feed: {ml, liters, date, ec, ph} with the tap water of that day. Null when nothing was measured. */
+function acidRef(ignoreId) {
+  const own = get(WATER_ID), log = all('log').filter(({id, date, water}) => id !== ignoreId && water?.acid > 0 && water.acidL > 0 && date <= nowLocal()).sort(byDate)[0];
+  const entered = own?.acid > 0 && {ml: own.acid, liters: own.acidL, date: own.acidAt, ec: own.acidEc, ph: own.acidPh};
+  const used = log && {ml: log.water.acid, liters: log.water.acidL, date: log.date, ec: log.water.ecin, ph: log.water.phin};
+  return entered && used ? used.date > entered.date ? used : entered : entered || used || null;
+}
+
+/* Tap water pH measured in the guide, only for a feed on the same day. */
+const freshPh = () => { const own = get(WATER_ID); return own?.phAt?.slice(0, 10) === ymd() ? own.ph : null; };
+
+/* What differs from the water of the last amount, empty when it is the same or unknown. */
+function waterChange(ref, {ec, ph}) {
+  return [ref.ec != null && ec != null && Math.abs(ec - ref.ec) >= WATER_EC_CHANGE && `EC ${fmtN(ec, 0)} statt ${fmtN(ref.ec, 0)}`,
+    ref.ph != null && ph != null && Math.abs(ph - ref.ph) >= WATER_PH_CHANGE - 1e-9 && `pH ${fmtN(ph, 1)} statt ${fmtN(ref.ph, 1)}`].filter(Boolean).join(' und ');
+}
+
+/* Amount for the first step and the rest for the last one. */
+function acidPlan(liters, water) {
+  const ref = acidRef();
+  if (!ref) return null;
+  const total = ref.ml / ref.liters * liters, changed = waterChange(ref, water), first = total * (changed ? ACID_CAREFUL : ACID_FIRST);
+  return {ref, total, first, rest: total - first, changed};
+}
+const acidDose = acid => acid ? [[{name: 'pH-Minus', amount: acidMl(acid.first)}]] : [];
+const acidHint = acid => `${!acid ? 'Die gebrauchten ml danach im Eintrag notieren, dann steht hier beim nächsten Mal die Menge.' :
+  acid.changed ? `Dein Wasser ist anders als bei der letzten Messung (${acid.changed}). Deshalb erst die Hälfte von ${acidMl(acid.total)}, dann messen.` :
+  `${fmtN(ACID_FIRST * 100)} % von ${acidMl(acid.total)}. Gemessen am ${fmtShort(acid.ref.date)}: ${acidMl(acid.ref.ml)} auf ${fmtN(acid.ref.liters)} L. Mit anderem pH-Minus neu messen.`} ${MIX_SAFETY}`;
+const acidRest = acid => acid ? `Rechnerisch fehlen noch etwa ${acidMl(acid.rest)} pH-Minus. In kleinen Schritten zugeben und jedes Mal messen.` : '';
 
 /* ---------- Overlay with steps to tick off ---------- */
 
@@ -267,13 +312,15 @@ function mixStepHTML(step, index) {
     step.hint ? `<span class="mix-hint small">${step.hint}</span>` : ''}</span></button></li>`;
 }
 
-/* Stays on top of an open entry form, so nothing typed there is lost. water is the EC of the tap water, onWater keeps a changed value.
+/* Stays on top of an open entry form, so nothing typed there is lost. water is the tap water {ec, ph}, onWater keeps changed values.
    view(liters, water) returns {key, lead, steps}. */
 function openGuide({title, tank, controls = '', water, onWater, view, more = '', action, onAction}) {
+  const field = (label, name, value, hint = '') => `<label class="field"><span>${label}</span><input name="${name}" type="number" inputmode="decimal" min="0" step="any" value="${value ?? ''}" placeholder="${hint}"></label>`;
+  const shownAcid = () => { const ref = acidRef(); return ref ? Math.round(ref.ml / ref.liters * tank * 10) / 10 : null; };
+  water = {ec: waterEc(), ph: freshPh(), ...water};
   const o = openOverlay(`<div class="shead"><span class="mix-side"></span><b>${title}</b><button class="btn primary" data-x>Fertig</button></div><div class="sbody"><div class="in mix">
     ${controls}<div data-mix-lead></div>
-    <label class="mix-amount"><span class="grow1">Ich mische</span><input name="mixliters" type="number" inputmode="decimal" min="1" step="any" value="${tank}"><span>Liter</span></label>
-    ${onWater ? `<label class="mix-amount"><span class="grow1">Ausgangs-EC</span><input name="mixwater" type="number" inputmode="decimal" min="0" step="any" value="${water}"><span>µS</span></label>` : ''}<div data-mix-water aria-live="polite"></div>
+    <div class="grid2 mix-fields">${field('Ich mische (Liter)', 'mixliters', tank)}${onWater ? field('Ausgangs-EC (µS)', 'mixwater', water.ec) + field('Ausgangs-pH', 'mixph', water.ph, 'optional') : ''}${field(`pH-Minus (ml je ${fmtN(tank)} L)`, 'mixacid', shownAcid(), 'noch keine Messung')}</div><div data-mix-water aria-live="polite"></div>
     <ol class="mix-steps" data-mix-list></ol>
     <button type="button" class="mix-link small" data-mix-reset>Von vorn beginnen</button>
     ${action ? `<button type="button" class="btn primary block" data-mix-action>${action}</button>` : ''}
@@ -305,15 +352,30 @@ function openGuide({title, tank, controls = '', water, onWater, view, more = '',
     waterField.oninput = () => {
       const value = num(waterField.value);
       if (value == null || !validFeedValue(value) || waterUnitWrong(value)) return;
-      water = value;
+      water.ec = value;
       draw();
     };
     waterField.onchange = () => {
       if (waterUnitWrong(num(waterField.value))) toast('Bitte in µS/cm eintragen, also 500 statt 0,5');
-      waterField.value = water;
-      onWater(water);
+      waterField.value = water.ec;
+      onWater({ec: water.ec});
+    };
+    const phField = $('[name=mixph]', o), readPh = () => { const value = num(phField.value); return !phField.validity.badInput && validFeedValue(value, 14); };
+    phField.oninput = () => { if (readPh()) { water.ph = num(phField.value); draw(); } };
+    phField.onchange = () => {
+      if (!readPh()) { toast('Ausgangs-pH muss zwischen 0 und 14 liegen'); phField.value = water.ph ?? ''; return; }
+      onWater({ph: water.ph});
     };
   }
+  /* Empty removes the entered amount, then the last feed counts again. */
+  const acidField = $('[name=mixacid]', o);
+  acidField.onchange = () => {
+    const value = num(acidField.value);
+    if (acidField.validity.badInput || !validFeedValue(value)) toast('pH-Minus muss bei 0 oder höher liegen');
+    else saveWater(value > 0 ? {acid: value, acidL: tank, acidAt: nowLocal(), acidEc: water.ec, acidPh: water.ph ?? null} : {acid: null});
+    acidField.value = shownAcid() ?? '';
+    draw();
+  };
   $('[data-mix-list]', o).onclick = event => {
     const button = event.target.closest('[data-mix-step]');
     if (!button) return;
@@ -331,7 +393,8 @@ const mixDetails = (title, items) => items.length ? `<details class="mix-more"><
 
 /* From the tent or the entry form, which keeps its chosen stage. The plan page and the article have no tent of their own:
    there the tents with this plan come first, because their strength may differ from 100 %. */
-function openMixing(envId, {planId, stageKey, fromForm, water, onWater = setWaterEc} = {}) {
+const keepWater = ({ec, ph}) => ec !== undefined ? setWaterEc(ec) : saveWater({ph, phAt: nowLocal()});
+function openMixing(envId, {planId, stageKey, fromForm, water, onWater = keepWater} = {}) {
   let env = get(envId), stage;
   const plan = planId ? get(planId) : planOf(env), stages = plan?.stages || [];
   const tents = env ? [] : envs().filter(tent => tent.planId === plan?.id && envStage(tent)?.raw);
@@ -342,11 +405,11 @@ function openMixing(envId, {planId, stageKey, fromForm, water, onWater = setWate
   const {o, draw} = openGuide({
     title: 'Mischanleitung', tank: plan?.tank || 40,
     controls: envId || !stages.length ? '' : `<label class="field mix-stage"><span>Mengen für</span><select data-mix-stage>${options('Zelte mit diesem Plan', tents.map(tent => [`tent:${tent.id}`, tent.name]))}${options('Stufen bei 100 % Stärke', stages.map(item => [`stage:${item.key}`, item.name]))}</select></label>`,
-    water: water ?? waterEc(plan), onWater: stages.length ? onWater : null,
+    water: water ? {...water, ec: water.ec ?? waterEc(plan)} : {ec: waterEc(plan), ph: freshPh()}, onWater: stages.length ? onWater : null,
     view: (liters, water) => {
-      const pct = planPct(env), scaled = stage && waterStage(plan, scaleStage(plan, stage, pct), water);
+      const pct = planPct(env), scaled = stage && waterStage(plan, scaleStage(plan, stage, pct), water.ec);
       const place = env ? [`<b data-user-text>${esc(env.name)}</b>`, stage && esc(stage.name), stage && pct !== 100 && `<span class="nowrap">Stärke ${pct} %</span>`].filter(Boolean).join(' · ') : '';
-      return {key: [env?.id, plan?.id, stage?.key, pct].join('|'), steps: mixSteps({plan, stage: scaled, liters, env}), water: waterNoteHTML(scaled),
+      return {key: [env?.id, plan?.id, stage?.key, pct].join('|'), steps: mixSteps({plan, stage: scaled, liters, env, acid: acidPlan(liters, water)}), water: waterNoteHTML(scaled),
         lead: `${place ? `<p>${place}</p>` : ''}<p class="small muted">${scaled ? `Ziel: EC ${rng(scaled.ec, ' µS', 0)} · pH ${rng(scaled.ph, '', 1)}` : plan ? 'Für diese Phase hat der Plan keine Stufe.' : 'Mit einem Düngeplan am Zelt stehen hier auch die Mengen.'}</p>`};
     },
     more: mixDetails('Warum diese Reihenfolge?', MIX_REASONS) + mixDetails('Regeln aus dem Plan', (plan?.rules || []).map(esc)),
@@ -405,13 +468,13 @@ function flushText(plan) {
 }
 const roundGram = value => value < 1 ? Math.round(value * 100) / 100 : Math.round(value * 10) / 10;
 
-function flushSteps({mix, liters, limit, over, each}) {
+function flushSteps({mix, liters, limit, over, each, acid}) {
   const last = mix.items.length - 1, cup = index => `${index && index === last ? 'Zuletzt in' : 'In'} einem eigenen Becher lösen, in den Tank geben und umrühren.`;
   return [
-    {text: `Tank mit etwa ${rng([liters * .8, liters * .875], ' L')} Wasser füllen. Den größten Teil des pH-Minus zugeben, bis etwa pH 6, und umrühren.`, hint: MIX_SAFETY},
+    {doses: acidDose(acid), text: `Tank mit etwa ${rng([liters * .8, liters * .875], ' L')} Wasser füllen. Den größten Teil des pH-Minus zugeben, bis etwa pH 6, und umrühren.`, hint: acidHint(acid)},
     ...mix.items.map(({name, dose}, index) => ({doses: [[{name, amount: gramText(dose * liters / mix.tank)}]], text: cup(index)})),
     ...(mix.open ? [{text: 'Den Dünger aus dem Plan in kleinen Mengen zugeben, Calcium zuletzt.'}] : []),
-    {target: `${mix.ec == null ? '' : `EC etwa ${ecText(mix.ec)} · `}pH ${fmtN(DEF_PH)}`, text: `Auf ${fmtN(liters)} L auffüllen, EC messen und pH einstellen.`},
+    {target: `${mix.ec == null ? '' : `EC etwa ${ecText(mix.ec)} · `}pH ${fmtN(DEF_PH)}`, text: `Auf ${fmtN(liters)} L auffüllen, EC messen und pH einstellen.`, hint: acidRest(acid)},
     {target: each ? `Etwa ${rng(each, ' L')} je Topf` : `Etwa ${rng(FLUSH_SHARE, ' L')} je Liter Topf`, text: 'Topf für Topf langsam und in Portionen gießen. Ablaufendes Wasser gleich absaugen.'},
     {target: limit ? `Drain-EC unter ${ecText(limit)}` : `Drain-EC höchstens ${ecText(over)} über der letzten Gabe`, text: 'Frischen Drain direkt unter dem Topf auffangen und messen. Weitergießen, bis der Wert passt.'},
   ];
@@ -433,9 +496,9 @@ function openFlush(envId, {planId, drain, onUse, fromForm} = {}) {
   drain ||= env && drainState(env);
   openGuide({
     title: 'Spülanleitung', tank: mix.tank,
-    view: liters => {
+    view: (liters, water) => {
       const tanks = volume?.liters.map(value => Math.max(1, Math.round(value / liters)));
-      return {key: ['flush', envId, plan?.id].join('|'), steps: flushSteps({mix, liters, limit: drain?.limit, over: flushLimit(plan), each: volume?.each}),
+      return {key: ['flush', envId, plan?.id].join('|'), steps: flushSteps({mix, liters, limit: drain?.limit, over: flushLimit(plan), each: volume?.each, acid: acidPlan(liters, water)}),
         lead: `${env ? `<p><b data-user-text>${esc(env.name)}</b>${drain?.ec == null ? '' : ` · Drain-EC zuletzt ${ecText(drain.ec)}`}</p>` : ''}<p class="small muted">${plan ? `Mischung aus dem Plan „<span data-user-text>${esc(plan.name)}</span>“.` : 'Ohne Düngeplan am Zelt gilt die Standardmischung.'}${volume ? ` Rechne mit etwa ${rng(volume.liters, ' L', 0)} für ${volume.pots === 1 ? 'einen Topf' : `${volume.pots} Töpfe`}, also ${rng(tanks, '', 0)} ${tanks[1] === 1 ? 'Tank' : 'Tanks'}.` : ''} Das Spülen ersetzt ${env ? 'heute das Düngen' : 'eine normale Gabe'}.</p>`};
     },
     more: mixDetails('Was kommt danach?', flushAfter(env, plan, drain)) + mixDetails('So misst du den Drain-EC', DRAIN_STEPS) + mixDetails('Warum diese Reihenfolge?', MIX_REASONS),
@@ -500,6 +563,7 @@ function mixingArticle() {
     ${guides.length ? `<div class="h2">Mit Mengen aus deinem Plan</div>${rows('openMixing')}` : ''}
     <div class="h2">Reihenfolge</div><div class="card">${numbered(MIX_STEPS)}<p class="muted small">${MIX_SAFETY}</p></div>
     <div class="h2">Ausgangs-EC</div><div class="card"><p>Der Ziel-EC enthält das Leitungswasser. Hat dein Wasser mehr EC als im Plan angenommen, passt weniger Dünger hinein, bei weniger EC mehr. Trag den gemessenen Wert am Zelt oder in der Mischanleitung ein, dann rechnet die App die Gramm um. Der Ziel-EC bleibt gleich.</p></div>
+    <div class="h2">Wie viel pH-Minus?</div><div class="card"><p>Entscheidend ist die Karbonathärte, denn sie fängt die Säure ab. Der Ausgangs-pH verrät davon fast nichts. Am genauesten ist deshalb deine eigene Messung: Trag beim Düngen die gebrauchten ml ein. Beim nächsten Mal rechnet die Mischanleitung sie auf deine Liter um. Gib erst 80 % davon zu, den Rest in kleinen Schritten mit dem Messgerät. Mit einem anderen pH-Minus neu messen.</p></div>
     <div class="h2">Warum so?</div><div class="card">${knowledgeList(MIX_REASONS)}</div>
 
     <div class="h2">Drain-EC messen</div><div class="card">${numbered(DRAIN_STEPS)}

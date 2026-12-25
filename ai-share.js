@@ -215,7 +215,7 @@ function aiFeedText(env, logs) {
   const feeds = logs.filter(log => log.envId === env.id && isFeed(log)), days = [...new Set(feeds.map(log => log.date.slice(0, 10)))];
   if (!feeds.length) return [];
   const gap = days.length > 1 ? `, im Mittel alle ${fmtN(dayDiff(days.at(-1), days[0]) / (days.length - 1))} Tage` : '';
-  const values = ({water = {}}) => [water.ec != null && 'EC ' + fmtN(water.ec, 0), water.rec != null && 'Runoff EC ' + fmtN(water.rec, 0), water.ph != null && 'pH ' + fmtN(water.ph, 2), water.rph != null && 'Runoff pH ' + fmtN(water.rph, 2)].filter(Boolean).join(', ') || 'ohne Messwerte';
+  const values = ({water = {}}) => [water.ec != null && 'EC ' + fmtN(water.ec, 0), water.acid != null && `pH-Minus ${fmtN(water.acid, 1)} ml${water.acidL ? ` auf ${fmtN(water.acidL)} L` : ''}`, water.rec != null && 'Runoff EC ' + fmtN(water.rec, 0), water.ph != null && 'pH ' + fmtN(water.ph, 2), water.rph != null && 'Runoff pH ' + fmtN(water.rph, 2)].filter(Boolean).join(', ') || 'ohne Messwerte';
   return [`Düngung: ${aiCount(feeds.length, 'Gabe', 'Gaben')}${gap}, zuletzt ${roomDaysAgo(dayDiff(days[0], ymd()))}`,
     `EC und pH, neueste zuerst: ${feeds.map(log => `${aiDate(log.date.slice(0, 10))} ${isFlush(log) ? 'Spülung ' : ''}${values(log)}`).join('; ')}`];
 }

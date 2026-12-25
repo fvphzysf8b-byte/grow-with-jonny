@@ -4069,6 +4069,28 @@ test('Water 1.6: the EC of the tap water changes the amounts, not the target',()
  for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);setWaterEc(620)},theme);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme} ${width}`);await form();assert.ok(await page.locator('.overlay .sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));await page.locator('.overlay [data-x]').click()}
 }));
 
+test('Acid 1.7: pH-down follows the last measured amount and warns about other water',()=>isolated(async page=>{
+ await page.evaluate(async plan=>{await putFormItems([plan,{...get('a'),planId:'mp'}]);go({v:'env',id:'a',tab:'plants'})},mixPlan());
+ const guide=page.locator('.overlay').last(),step=async index=>(await guide.locator(`[data-mix-step="${index}"]`).innerText()).replace(/\s+/g,' '),form=()=>page.evaluate(()=>editLog({envId:'a',acts:['feed']})),close=()=>guide.locator('[data-x]').click(),set=async(name,value)=>{await guide.locator(`[name=${name}]`).fill(value);await guide.locator(`[name=${name}]`).blur()};
+ await page.locator('[data-mixing]').click();assert.match(await step(1),/ml danach im Eintrag notieren[\s\S]*nie umgekehrt/);assert.doesNotMatch(await step(1),/\d ml/,'Ohne Messung keine Menge');
+ await set('mixacid','25');assert.match(await step(1),/20 ml pH-Minus[\s\S]*80 % von 25 ml\. Gemessen am [^:]+: 25 ml auf 40 L/);
+ let last=await guide.locator('[data-mix-step]').count()-1;assert.match(await step(last),/fehlen noch etwa 5 ml pH-Minus/);
+ await guide.locator('[name=mixliters]').fill('20');assert.match(await step(1),/10 ml pH-Minus/);assert.match(await step(last),/2,5 ml/);
+ await set('mixacid','-3');assert.equal(await guide.locator('[name=mixacid]').inputValue(),'25');await set('mixph','15');assert.equal(await guide.locator('[name=mixph]').inputValue(),'');
+ await set('mixph','7.4');await set('mixwater','620');assert.match(await step(1),/6,3 ml pH-Minus[\s\S]*anders als bei der letzten Messung \(EC 620 statt 500\)[\s\S]*erst die Hälfte von 13 ml/);assert.deepEqual(await page.evaluate(()=>{const {ec,ph,acid,acidL,acidEc}=get('tap-water');return [ec,ph,acid,acidL,acidEc]}),[620,7.4,25,40,500],'Werte überschreiben sich nicht gegenseitig');
+ await set('mixwater','500');await close();
+ await form();assert.equal(await page.locator('[name=w_phin]').inputValue(),'7.4','Heute gemessener Ausgangs-pH');assert.equal(await page.locator('[data-acid-label]').innerText(),'pH-Minus, ml auf 40 L');assert.equal(await page.locator('[name=w_acid]').getAttribute('placeholder'),'zuletzt 25 ml');assert.equal(await page.locator('[name=w_acid]').inputValue(),'','Nichts Ungemessenes vorbelegen');
+ await page.locator('[name=w_acid]').fill('30');await page.locator('[name=date]').evaluate(field=>{field.value=ymd()+'T23:59';field.dispatchEvent(new Event('change'))});await saveSheet(page);
+ const log=await page.evaluate(()=>logsOfEnv('a').find(log=>log.water?.acid));assert.deepEqual([log.water.acid,log.water.acidL,log.water.phin,log.water.ecin],[30,40,7.4,500]);
+ await page.evaluate(id=>putFormItems([{...get(id),date:addDays(ymd(),-1)+'T10:00'}]),log.id);assert.equal(await page.evaluate(()=>acidRef().ml),25,'Der neuere Wert zählt');
+ await page.evaluate(id=>putFormItems([{...get('tap-water'),acidAt:addDays(ymd(),-2)+'T10:00'}]),log.id);assert.equal(await page.evaluate(()=>acidRef().ml),30);
+ assert.deepEqual(await page.evaluate(()=>[acidPlan(40,{ec:500,ph:7.9}).changed,acidPlan(40,{ec:599,ph:7.8}).changed,acidPlan(40,{}).first]),['pH 7,9 statt 7,4','',24]);
+ assert.match(await page.evaluate(id=>{go({v:'env',id:'a',tab:'log'});return document.body.innerText},log.id),/pH-Minus 30 ml auf 40 L/);
+ await page.evaluate(id=>editLog(get(id)),log.id);assert.equal(await page.locator('[name=w_acid]').inputValue(),'30');await page.locator('[name=w_acid]').fill('');await saveSheet(page);assert.deepEqual(await page.evaluate(id=>[get(id).water.acid,get(id).water.acidL],log.id),[undefined,undefined]);
+ await page.evaluate(()=>openFlush('a'));assert.match(await step(0),/20 ml pH-Minus/);await close();
+ for(const theme of ['light','dark'])for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.evaluate(theme=>{setTheme(theme);openMixing('a')},theme);assert.ok(await page.locator('.overlay .sbody').evaluate(n=>n.scrollWidth<=n.clientWidth),`${theme} ${width}`);await close();await form();assert.ok(await page.locator('.overlay .sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));await close()}
+}));
+
 test('Drain 1.0.70: a high reading leads through flushing back to feeding',()=>isolated(async page=>{
  await page.evaluate(async plan=>{await putFormItems([plan,{...get('a'),planId:'mp'},{...get('plant'),pot:'11L'}])},mixPlan());
  await saveFeeds(page,feedLog('hoch',1,{ec:1200,rec:4400}));
