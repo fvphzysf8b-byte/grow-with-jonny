@@ -76,11 +76,11 @@ function paintLiveShots(list) {
  for(const button of $$('[data-live-shot]'))button.disabled = !button.dataset.ready || list.files.length >= list.max;
 }
 function openLiveMicroscope(list) {
- const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>Live-Mikroskop</b></div><div class="sbody"><div class="micro-live"><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div><p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label></div></div>');
+ const o = openOverlay('<div class="shead"><button class="btn" data-x>Fertig</button><b>Live-Mikroskop</b></div><div class="sbody"><div class="micro-live"><div><div class="micro-viewport"><video playsinline muted aria-label="Live-Bild des Mikroskops"></video></div>'+liveMeter()+'<p class="muted small" role="status" data-live-state></p><div class="micro-actions"><button type="button" class="btn primary" data-live-shot disabled>'+picsartIcon('photo')+' Aufnehmen</button><button type="button" class="btn" data-live-retry hidden>Erneut verbinden</button></div><div class="photos" data-live-shots></div><label class="field" data-live-cameras hidden><span>Kamera</span><select data-live-camera></select></label></div><aside>'+trichomeReference()+trichomeTipsFold()+'</aside></div></div>');
  const video=$('video',o),state=$('[data-live-state]',o),select=$('[data-live-camera]',o),shoot=$('[data-live-shot]',o),retry=$('[data-live-retry]',o);
- let stream=null,connecting=false,run=0,count=0;
+ let stream=null,connecting=false,run=0,count=0,endHints=()=>{};
  const end = media => media?.getTracks().forEach(track => track.stop());
- const stop = () => {run++;end(stream);stream=null;video.srcObject=null;delete shoot.dataset.ready;shoot.disabled=true};
+ const stop = () => {run++;endHints();endHints=()=>{};end(stream);stream=null;video.srcObject=null;delete shoot.dataset.ready;shoot.disabled=true};
  const fail = text => {stop();connecting=false;state.textContent=text;retry.hidden=false};
  const cameras = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
  const showCameras = (found,active) => {
@@ -108,7 +108,7 @@ function openLiveMicroscope(list) {
    state.textContent = builtInCamera(track.label)
     ? 'Gerade läuft „'+track.label+'“. '+(found.length>1?'Wähle unter „Kamera“ dein Mikroskop.':'Dein Mikroskop wurde nicht gefunden. Per USB anschließen und einschalten.')
     : (track.label||'Kamera')+' · '+video.videoWidth+' × '+video.videoHeight+' Pixel';
-   shoot.dataset.ready = '1';paintLiveShots(list);
+   shoot.dataset.ready = '1';endHints=watchLivePicture(video,$('[data-live-help]',o));paintLiveShots(list);
    if(!shoot.disabled)shoot.focus({preventScroll:true});
   } catch(error) {
    if(mine === run)fail(LIVE_ERRORS[error.name] || 'Das Live-Bild konnte nicht gestartet werden.');
@@ -153,7 +153,8 @@ function editMicroscopy(pid, group, live = false) {
  const plantIds=group?members():[];
  if(group?!plantIds.length:get(pid)?.type!=='plant')return;
  const shots={files:[],max:group?2:20};
- const o = formSheet(group?'Sorte aufnehmen · '+esc(group.name):'Mikroskopie dokumentieren',[
+ let ripeness='';
+ const o = formSheet(group?'Sorte aufnehmen · '+esc(group.name):'Neue Aufnahme',[
   {n:'captured',l:'Aufnahmezeit · bei Import ggf. korrigieren',t:'datetime-local',d:nowLocal()},
   {n:'magnification',l:'Vergrößerung · optional',ph:'z. B. 60×'},
   {n:'note',l:'Mikroskopische Beobachtung · optional',t:'textarea'}
@@ -167,13 +168,14 @@ function editMicroscopy(pid, group, live = false) {
    try { photo = await prepareMicroPhoto(file); }
    catch { toast('Bild nicht lesbar: '+file.name+' · bitte z. B. als JPEG oder PNG importieren');return false }
    blobs.push(...photo.blobs);if(photo.converted)converted++;
-   entries.push({id:uid(),type:'microscopy',...(group?{plantIds,envId:group.envId,strainKey:group.key,strain:group.name}:{plantId:pid}),captured:v.captured,magnification:v.magnification,note:v.note,original:photo.original,thumb:photo.thumb,filename:photo.filename,photos:[photo.original,photo.thumb],created:new Date().toISOString()});
+   entries.push({id:uid(),type:'microscopy',...(group?{plantIds,envId:group.envId,strainKey:group.key,strain:group.name}:{plantId:pid}),captured:v.captured,magnification:v.magnification,note:v.note,ripeness,original:photo.original,thumb:photo.thumb,filename:photo.filename,photos:[photo.original,photo.thumb],created:new Date().toISOString()});
   }
   if(group?JSON.stringify(members())!==JSON.stringify(plantIds):get(pid)?.type!=='plant'){toast('Die Pflanzenzuordnung hat sich geändert. Bitte erneut öffnen');return false}
   await putFormItems(entries,blobs);
   render();toast(converted?'Mikroskopie gespeichert · '+converted+' Datei'+(converted===1?'':'en')+' als JPEG gespeichert (Format oder Größe passt sonst nicht in die Cloud)':'Mikroskopie gespeichert');
  });
- $('form',o).insertAdjacentHTML('afterbegin',(canUseLiveMicroscope()?'<div class="micro-live-entry"><button type="button" class="btn" data-live>'+picsartIcon('microscope')+' Live vom USB-Mikroskop</button><div class="photos" data-live-shots></div></div>':'')+'<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>');
+ $('form',o).insertAdjacentHTML('afterbegin',(canUseLiveMicroscope()?'<div class="micro-live-entry"><button type="button" class="btn" data-live>'+picsartIcon('microscope')+' Live vom USB-Mikroskop</button><div class="photos" data-live-shots></div></div>':'')+'<label class="field"><span>Bilder aus Galerie oder Mikroskop-Dateien</span><input name="files" type="file" accept="image/*" multiple></label><label class="field"><span>Kamera</span><input name="camera" type="file" accept="image/*" capture="environment"></label><p class="muted small">Zeit, Reife und Beobachtung gelten für alle Bilder dieses Uploads. Die Originaldateien bleiben erhalten.</p>'+trichomeTipsFold()+ripenessPicker(' · optional'));
+ bindRipeness($('.tri-picker',o),ripeness,inFlower((group?plantIds:[pid]).map(get)),key=>{ripeness=key});
  const open=$('[data-live]',o);
  if(open)open.onclick=()=>openLiveMicroscope(shots);
  // Live-Aufnahmen gibt es nur in diesem Formular, anders als Dateien wären sie nach dem Abbrechen weg
@@ -188,7 +190,7 @@ const liveMicroButton = (pid,group) => canUseLiveMicroscope()?'<button class="bt
 
 function microscopyCards(entries){
  if(!entries.length)return '<p class="muted small">Noch keine Mikroskopaufnahmen.</p>';
- return '<div class="micro-grid">'+entries.map(m => '<article class="card micro-card"><button class="micro-image" aria-label="Aufnahme vergrößern" onclick="'+invCall('openMicroImages',[{id:m.original,label:fmtCaptured(m.captured),filename:m.filename}])+'">'+microImage(m.thumb,'Mikroskopaufnahme')+'</button><p>'+esc(fmtCaptured(m.captured))+(m.magnification?' · '+esc(m.magnification):'')+(m.strain?' · Sorte: '+esc(m.strain):'')+'</p>'+(m.note?'<p class="enote" data-user-text>'+esc(m.note)+'</p>':'')+'<div class="row"><label class="grow1"><input type="checkbox" data-micro-select value="'+esc(m.id)+'"> Vergleichen</label><button class="btn danger" data-micro-del aria-label="Aufnahme löschen" onclick="'+invCall('deleteMicroscopy',m.id)+'">' + picsartIcon('delete') + ' Löschen</button></div></article>').join('')+'</div>';
+ return '<div class="micro-grid">'+entries.map(m => '<article class="card micro-card"><button class="micro-image" aria-label="Aufnahme vergrößern" onclick="'+invCall('openMicroImages',[{id:m.original,label:fmtCaptured(m.captured),filename:m.filename}],m.id)+'">'+microImage(m.thumb,'Mikroskopaufnahme')+'</button><p>'+esc(fmtCaptured(m.captured))+(m.magnification?' · '+esc(m.magnification):'')+(m.strain?' · Sorte: '+esc(m.strain):'')+'</p>'+ripenessTag(m)+(m.note?'<p class="enote" data-user-text>'+esc(m.note)+'</p>':'')+'<div class="row"><label class="grow1"><input type="checkbox" data-micro-select value="'+esc(m.id)+'"> Vergleichen</label><button class="btn danger" data-micro-del aria-label="Aufnahme löschen" onclick="'+invCall('deleteMicroscopy',m.id)+'">' + picsartIcon('delete') + ' Löschen</button></div></article>').join('')+'</div>';
 }
 /* Curing batches and the archive show each picture once per strain, however many plants share it.
    Archived plants also bring pictures that only exist in their harvest documentation. */
@@ -210,7 +212,7 @@ function microscopyByStrain(plants){
 function strainShots(images){
  const shot=m=>{
   const label=[m.captured?fmtCaptured(m.captured):'Abschlussaufnahme',m.magnification].filter(Boolean).join(' · ');
-  return '<div class="micro-shot">'+archiveImage(m,label)+'<p class="small">'+esc(label)+'</p>'+(m.note?'<p class="small" data-user-text>'+esc(m.note)+'</p>':'')+'</div>';
+  return '<div class="micro-shot">'+archiveImage(m,label,'',true)+'<p class="small">'+esc(label)+'</p>'+ripenessTag(m)+(m.note?'<p class="small" data-user-text>'+esc(m.note)+'</p>':'')+'</div>';
  };
  const grid=list=>'<div class="micro-grid">'+list.map(shot).join('')+'</div>',rest=images.slice(4);
  return grid(images.slice(0,4))+(rest.length?'<details class="micro-more"><summary>'+rest.length+' weitere Aufnahme'+(rest.length===1?'':'n')+'</summary>'+grid(rest)+'</details>':'');
@@ -232,9 +234,10 @@ async function deleteMicroscopy(id){
  if(get(id)?.type!=='microscopy')return;
  del(id);(m.photos||[]).forEach(releasePhoto);render();toast('Aufnahme gelöscht');
 }
+const trichomeRow = () => '<div class="tri-more">'+knowledgeRows(['trichome'])+'</div>';
 function microscopyGrid(p) {
  const entries=microscopyOf(p.id);
- return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(p.id,null)+'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+'</section>';
+ return '<section class="micro-section"><div class="h2">' + picsartIcon('microscope') + ' Trichom-Mikroskopie</div><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',p.id)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(p.id,null)+'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button></div>'+microscopyCards(entries)+trichomeRow()+'</section>';
 }
 function tentMicroscopy(e,plants){
  const groups=new Map();
@@ -250,17 +253,20 @@ function tentMicroscopy(e,plants){
  ([...groups.values()].map(group=>{
   const entries=strainMicroscopy(e.id,group.key);
   return '<section class="card micro-section"><h3 data-user-text>'+esc(group.name)+'</h3><p class="muted small">'+group.count+(group.count===1?' aktive Pflanze':' aktive Pflanzen')+'</p><div class="micro-actions"><button class="btn primary" onclick="'+invCall('editMicroscopy',null,group)+'">' + picsartIcon('photo') + ' + Aufnahmen</button>'+liveMicroButton(null,group)+(entries.length>=2?'<button class="btn" onclick="compareMicroscopy(this)">' + picsartIcon('imageCompare') + ' Zwei Bilder vergleichen</button>':'')+'</div>'+microscopyCards(entries)+'</section>';
- }).join('')||'<p class="muted small">Keine aktiven Pflanzen mit Sortenangabe.</p>');
+ }).join('')||'<p class="muted small">Keine aktiven Pflanzen mit Sortenangabe.</p>')+trichomeRow();
 }
 function compareMicroscopy(button){
  const ids=$$('[data-micro-select]:checked',button.closest('.micro-section')).map(el=>el.value);
  const entries=sortMicroscopy(ids.map(get).filter(m=>m?.type==='microscopy'));
  if(entries.length!==2){toast('Bitte genau zwei Aufnahmen auswählen');return}
- openMicroImages(entries.map(m=>({id:m.original,label:[fmtCaptured(m.captured),m.magnification,m.note].filter(Boolean).join(' · '),filename:m.filename})));
+ openMicroImages(entries.map(m=>({id:m.original,label:[fmtCaptured(m.captured),m.magnification,ripenessOf(m)?.l,m.note].filter(Boolean).join(' · '),filename:m.filename})),true);
 }
 
-function openMicroImages(images){
- const o = openOverlay('<div class="shead"><button class="btn" data-x>Schließen</button><b>'+ (images.length===2?'Bildvergleich':'Originalaufnahme')+'</b></div><div class="sbody"><div class="micro-viewers" data-count="'+images.length+'">'+images.map(x=>'<figure><div class="micro-viewport">'+microImage(x.id,x.label,false)+'</div><figcaption data-user-text>'+esc(x.label)+'</figcaption><div class="micro-actions"><button class="btn" data-zoom="down" aria-label="Verkleinern">−</button><button class="btn" data-zoom="up" aria-label="Vergrößern">+</button><button class="btn" data-zoom="reset">Zurücksetzen</button><button class="btn" type="button" data-copy-photo>Kopieren</button><a class="btn" data-download hidden>Original laden</a></div><p class="muted small" data-image-state>Lädt …</p></figure>').join('')+'</div></div>');
+/* micro: true shows the reference pictures below, the id of an entry also lets its ripeness be judged there. */
+function openMicroImages(images,micro=false){
+ const entry=typeof micro==='string'?get(micro):null;
+ const o = openOverlay('<div class="shead"><button class="btn" data-x>Schließen</button><b>'+ (images.length===2?'Bildvergleich':'Originalaufnahme')+'</b></div><div class="sbody"><div class="micro-viewers" data-count="'+images.length+'">'+images.map(x=>'<figure><div class="micro-viewport">'+microImage(x.id,x.label,false)+'</div><figcaption data-user-text>'+esc(x.label)+'</figcaption><div class="micro-actions"><button class="btn" data-zoom="down" aria-label="Verkleinern">−</button><button class="btn" data-zoom="up" aria-label="Vergrößern">+</button><button class="btn" data-zoom="reset">Zurücksetzen</button><button class="btn" type="button" data-copy-photo>Kopieren</button><a class="btn" data-download hidden>Original laden</a></div><p class="muted small" data-image-state>Lädt …</p></figure>').join('')+'</div>'+(entry?'<div class="tri-help">'+ripenessPicker()+'</div>':micro?'<div class="tri-help">'+trichomeReference()+'</div>':'')+'</div>');
+ if(entry)bindRipeness($('.tri-picker',o),entry.ripeness||'',inFlower(microscopyPlants(entry)),key=>setRipeness(entry.id,key));
  $$('figure',o).forEach(async (figure,i)=>{
   const view=$('.micro-viewport',figure),image=$('img',view),state=$('[data-image-state]',figure);
   const copy=$('[data-copy-photo]',figure);
@@ -332,8 +338,8 @@ function editHarvestArchive(pid, finish=false){
  }
  hydrate(form);
 }
-function archiveImage(image,label,cls=''){
- return image?'<button class="micro-image '+cls+'" aria-label="'+esc(label)+' vergrößern" onclick="'+invCall('openMicroImages',[{id:image.original,label,filename:image.filename}])+'">'+microImage(image.thumb||image.original,label)+'</button>':'<p class="muted small">'+esc(label)+' fehlt</p>';
+function archiveImage(image,label,cls='',micro=false){
+ return image?'<button class="micro-image '+cls+'" aria-label="'+esc(label)+' vergrößern" onclick="'+invCall('openMicroImages',[{id:image.original,label,filename:image.filename}],micro)+'">'+microImage(image.thumb||image.original,label)+'</button>':'<p class="muted small">'+esc(label)+' fehlt</p>';
 }
 function archiveYield(p){
  return ['wet','dry'].map((k,i)=>{const amount=plantShare(p,k);return amount?(i?'Trocken':'Nass')+' '+(amount.avg?'Ø ':'')+fmtN(amount.v,2)+' g':''}).filter(Boolean).join(' · ');
@@ -362,7 +368,7 @@ function archivePlantCard(p,details=false){
  const history=!a?.plantImage||!a?.microImage?harvestImageHistory(p,a):null;
  const plant=a?.plantImage||history?.plant[0],micro=a?.microImage||history?.micro[0];
  return '<article class="card micro-archive-card"><h2 data-user-text>'+esc(a?.plantName||p.name)+'</h2><p class="muted small">'+esc(date?fmtCaptured(date.slice(0,10)):'Abschlussdatum fehlt')+(archiveYield(p)?' · '+archiveYield(p):'')+'</p>'+
- archiveImage(plant,'Pflanzenfoto','micro-archive-a')+archiveImage(micro,'Trichomfoto','micro-archive-b')+
+ archiveImage(plant,'Pflanzenfoto','micro-archive-a')+archiveImage(micro,'Trichomfoto','micro-archive-b',true)+
  (!a||a.incomplete?'<p class="muted small">Abschlussdokumentation unvollständig</p>':'')+
  (details?'':'<button class="btn" onclick="'+invCall('go',{v:'plant',id:p.id,tab:'archiveDetails'})+'">Details anzeigen</button>')+'</article>';
 }

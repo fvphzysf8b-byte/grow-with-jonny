@@ -469,10 +469,19 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Die Aufnahmen laufen durch dasselbe Formular wie Dateien. Gespeichert wird erst mit „Sichern“, je Sorte höchstens zwei.
 - Die zuletzt gewählte Kamera merkt sich nur das Gerät (`gwj.microCamera`, nach Name, weil Safari die Geräte-IDs wechselt). Sonst wird ein Mikroskop vor der eingebauten Kamera bevorzugt.
 - „Fertig“ und Escape schalten die Kamera immer ab.
-- Seit 1.0.95: Ein später eingestecktes Mikroskop löst die eingebaute Kamera ab, eine bewusst gewählte Kamera bleibt. Nach einem gezogenen Kabel nie auf die eingebaute Kamera ausweichen. Ungesicherte Live-Aufnahmen nur nach Rückfrage verwerfen.
+- Seit 1.0.97: Ein später eingestecktes Mikroskop löst die eingebaute Kamera ab, eine bewusst gewählte Kamera bleibt. Nach einem gezogenen Kabel nie auf die eingebaute Kamera ausweichen. Ungesicherte Live-Aufnahmen nur nach Rückfrage verwerfen.
 
 ## Tutorials (25.12.2026)
 - Nutzerwunsch: Die Tutorial-Folgen in die App integrieren, die Videos liegen in seiner Jottacloud. Seite unter Mehr → Tutorials (`tutorials.js`).
 - Die Filme sind nicht zur Veröffentlichung gedacht: Weder Videos noch der Freigabelink gehören ins öffentliche Repository, auch nicht in Tests oder PR-Texte. Der Link steht nur im Datensatz `tutorials` und läuft über den normalen Abgleich.
 - Ein Ordnerlink reicht. Die App hängt den Dateinamen an (`/thumbs/<Datei>`), neue Folgen kommen in `TUTORIALS`.
-- Jotta verbietet das Einbetten der Seite, und die Streaming-Adressen laufen nach Stunden ab. Deshalb öffnet sich der Film bei Jotta statt in der App.
+- Nutzerwunsch: „beim klicken in der App das er einen Player mit dem richtigen Video startet“. `playTutorial` holt bei jedem Start eine frische Streaming-Adresse bei Jotta, weil sie nach Stunden abläuft. Videos bleiben bei Jotta, in Supabase liegt nur der Link.
+- Die Schnittstelle ist die der Jotta-Webseite und nicht dokumentiert. Ändert Jotta sie, erscheint eine Meldung, und „Bei Jotta öffnen“ führt weiter zum Film.
+- Der Stream ist HLS: Safari (iPhone, Mac) und aktuelles Chrome spielen ihn ohne Zusatzbibliothek, Firefox bekommt den Weg über Jotta.
+
+## Trichome am Mikroskop beurteilen (25.12.2026)
+- Nutzerwunsch: „optimiere trichom miskroskopie mit visuellen Hinweisen beim Mikroskopieren“. Alles in `trichomes.js`/`trichomes.css`, Quellen und Annahmen in `docs/trichome.md`, dort und im Artikel „Trichome lesen“ gemeinsam ändern.
+- Neben dem Live-Bild stehen immer die Vergleichsbilder klar, milchig und Bernstein. Darunter ein Schärfebalken mit Marke für den besten Wert und genau **ein** Hinweis (Licht vor Fokus). Der Balken vergleicht nur, die App behauptet nie „scharf“.
+- Die Reife schätzt der Nutzer über das passende Bild ein (`microscopy.ripeness`, freiwillig, im Formular oder in der Großansicht, zweites Antippen nimmt sie zurück). Die App erkennt keine Farben selbst und leitet daraus keine Ernte, Erinnerung oder Phase ab.
+- Hinweise zum Nachsehen erscheinen nur bei Pflanzen in Blüte. Bei Curing und im Archiv ist die Einschätzung nur lesbar.
+- `assets/trichomes/*.svg` sind eigene Zeichnungen, keine Symbole, und gehören in den Offline-Shell.

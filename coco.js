@@ -21,13 +21,13 @@ const cocoTable = (head, rows) => `<div class="know-words">${knowledgeTable(head
 const keepTogether = html => html.replace(/(\d) (kg|g|L|mg\/L|%|°C|€)(?!\p{L})/gu, '$1\u00a0$2').replace(/[\d–]+-L-\p{L}+|Drain-(?:EC|pH)/gu, '<span class="nowrap">$&</span>');
 
 /* The same frame for every article: short answer, sections, background that opens on demand, where to read on, sources. */
-function cocoArticle({lead, sections, folds = [], more, sources}) {
+function cocoArticle({lead, sections, folds = [], more, sources, date = '23.12.2026'}) {
   return keepTogether(`<div class="card know-lead"><b>Kurz gesagt</b>${lead.map(text => `<p>${text}</p>`).join('')}</div>
     ${sections.filter(([, html]) => html).map(([title, html]) => `<div class="h2">${title}</div>${html}`).join('')}
     ${folds.map(([title, html]) => `<details class="card"><summary><span class="grow1">${title}</span></summary>${html}</details>`).join('')}
     <div class="h2">Weiterlesen</div><div>${knowledgeRows(more)}</div>
     <details class="card know-sources"><summary><span class="grow1">Quellen</span></summary>${knowledgeList(sources)}${cocoNote('Links brauchen Internet, der Artikel selbst geht auch offline.')}</details>
-    <p class="muted small know-date">Stand 23.12.2026</p>`);
+    <p class="muted small know-date">Stand ${date}</p>`);
 }
 
 /* ---------- Coco verstehen ---------- */
