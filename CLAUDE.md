@@ -477,3 +477,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch: „beim klicken in der App das er einen Player mit dem richtigen Video startet“. `playTutorial` holt bei jedem Start eine frische Streaming-Adresse bei Jotta, weil sie nach Stunden abläuft. Videos bleiben bei Jotta, in Supabase liegt nur der Link.
 - Die Schnittstelle ist die der Jotta-Webseite und nicht dokumentiert. Ändert Jotta sie, erscheint eine Meldung, und „Bei Jotta öffnen“ führt weiter zum Film.
 - Der Stream ist HLS: Safari (iPhone, Mac) und aktuelles Chrome spielen ihn ohne Zusatzbibliothek, Firefox bekommt den Weg über Jotta.
+
+## Trichome am Mikroskop beurteilen (25.12.2026)
+- Nutzerwunsch: „optimiere trichom miskroskopie mit visuellen Hinweisen beim Mikroskopieren“. Alles in `trichomes.js`/`trichomes.css`, Quellen und Annahmen in `docs/trichome.md`, dort und im Artikel „Trichome lesen“ gemeinsam ändern.
+- Neben dem Live-Bild stehen immer die Vergleichsbilder klar, milchig und Bernstein. Darunter ein Schärfebalken mit Marke für den besten Wert und genau **ein** Hinweis (Licht vor Fokus). Der Balken vergleicht nur, die App behauptet nie „scharf“.
+- Die Reife schätzt der Nutzer über das passende Bild ein (`microscopy.ripeness`, freiwillig, im Formular oder in der Großansicht, zweites Antippen nimmt sie zurück). Die App erkennt keine Farben selbst und leitet daraus keine Ernte, Erinnerung oder Phase ab.
+- Hinweise zum Nachsehen erscheinen nur bei Pflanzen in Blüte. Bei Curing und im Archiv ist die Einschätzung nur lesbar.
+- `assets/trichomes/*.svg` sind eigene Zeichnungen, keine Symbole, und gehören in den Offline-Shell.

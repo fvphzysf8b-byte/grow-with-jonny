@@ -327,7 +327,7 @@ function aiPhotoStage(log, memo) {
 /* Microscope pictures with their plants, newest first */
 const aiMicroscopy = envId => sortMicroscopy(all('microscopy')).map(entry => {
   const plants = [entry.plantId, ...(entry.plantIds || [])].map(get).filter(Boolean);
-  return {...entry, plants, date: entry.captured, envId: entry.envId || plants[0]?.envId, strain: entry.strain || plants[0]?.strain || 'Sorte unbekannt'};
+  return {...entry, plants, date: entry.captured, note: [ripenessOf(entry)?.l, entry.note].filter(Boolean).join(' · '), envId: entry.envId || plants[0]?.envId, strain: entry.strain || plants[0]?.strain || 'Sorte unbekannt'};
 }).filter(entry => !envId || entry.envId === envId || entry.plants.some(plant => plant.envId === envId));
 
 /* Takes turns between the tents, so that one does not crowd out the others. Within a tent the newest day comes first,
