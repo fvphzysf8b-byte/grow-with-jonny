@@ -47,7 +47,7 @@ const potNodes = data => { const factor = Math.cbrt(data.liters / 11); return po
 /* ---------- Page ---------- */
 
 /* The simulations of the page. R.sim says which one is open, '' is the pot. A new one only needs a line here and its function. */
-const SIM_PARTS = [['', 'Topf', () => vPot()], ['light', 'Licht', () => vLight()], ['air', 'Klima', () => vAir()]];
+const SIM_PARTS = [['', 'Topf', () => vPot()], ['light', 'Licht', () => vLight()], ['air', 'Klima', () => vAir()], ['measure', 'Messplan', () => vSimulationMeasurements()]];
 const simTabs = () => `<div class="tabs sim-tabs" role="group" aria-label="Simulation">${SIM_PARTS.map(([key, name]) => { const on = key === (R.sim || ''); return `<button class="tab ${on ? 'on' : ''}" data-color="action" aria-pressed="${on}" data-sim="${key}" onclick="openSimPart('${key}')">${name}</button>`; }).join('')}</div>`;
 /* Changing the part or the tent stays one step in the history. */
 function openSimPart(key, envId = R.id) { R = {v: 'simulation', id: envId, sim: key}; render(); }
@@ -372,7 +372,7 @@ function potBasis(run) {
     ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(data.pour)} je Topf und Gabe`],
     ['Gießmenge', data.poured ? `bei ${data.poured} von ${data.events.length} Gaben eingetragen${data.poured < data.events.length ? ', sonst berechnet' : ''}` : 'nicht eingetragen, wird berechnet'],
     ['Drain-Messungen', `${data.readings} in diesem Zeitraum`],
-    past && ['Ablauf', past.tuned ? `etwa ${fmtN(past.share * 100, 0)} % passen am besten zu deinen Messungen` : `${fmtN(past.share * 100, 0)} % angenommen`],
+    past && ['Ablauf', data.runoffShare != null ? `${fmtN(data.runoffShare * 100, 0)} % aus eingetragenen Mengen` : past.tuned ? `etwa ${fmtN(past.share * 100, 0)} % passen am besten zu deinen Messungen` : `${fmtN(past.share * 100, 0)} % angenommen`],
   ].filter(Boolean);
   potBox('basis').innerHTML = `<dl>${rows.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')}</dl>
     ${measured.length ? `<p><b>So genau ist es bisher:</b> Vor den Messungen lag die Rechnung im Schnitt ${potEc(past.error)} µS daneben. Danach richtet sie sich nach deinem Wert.</p><div class="pot-compare">${measured.slice(-4).reverse().map(drain => `<div><span>${fmtShort(potDay(data, drain.t))}</span><span>gemessen <b>${potEc(drain.rec)}</b></span><span>berechnet ${potEc(drain.ec)}</span></div>`).join('')}</div>` : ''}

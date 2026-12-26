@@ -65,6 +65,13 @@ function potData(env, plantId, now = Date.now()) {
     if (!flush) lastEc = ec;
     return {t: hour(potMs(log.date)), ec, tap: Math.min(ec, log.water?.ecin ?? tapDefault), flush, rec: log.water?.rec ?? null, given: log.water?.amount > 0 ? log.water.amount : null, id: log.id};
   });
+  // Recent ordinary feed and drain volumes must refer to the same plant and event.
+  const runoff = feeds.filter(log => !isFlush(log) && (log.plantIds || []).length === 1 && log.date.slice(0, 10) >= addDays(today, -POT_TUNE_DAYS))
+    .flatMap(log => {
+      const {amount, runoff} = log.water || {};
+      return amount > 0 && runoff != null && runoff >= 0 && runoff <= amount * .4 ? [runoff / amount] : [];
+    }).sort((a, b) => a - b);
+  const runoffShare = runoff.length ? (runoff[Math.floor((runoff.length - 1) / 2)] + runoff[Math.floor(runoff.length / 2)]) / 2 : null;
   if (!fresh && first.water?.rec == null) assumed.push('start');
 
   const hours = lightHours(env) ?? (curPhase(plant).k === 'flower' ? 12 : 18), on = env.lightOn ? env.lightOn.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) / 60 : 6;
@@ -103,7 +110,7 @@ function potData(env, plantId, now = Date.now()) {
   return {
     thirst, pour, poured: events.filter(event => event.given).length, env: env.id, name: env.name, plant: plant.id, plants: choices,
     midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share,
-    events, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
+    events, runoffShare, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
     gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: drainState(env, logs.filter(log => log.date.slice(0, 10) >= addDays(today, -DRAIN_DAYS)).reverse())?.state === 'flush',
     tent, door: tentDoor(env, tent.width), stand: tentPots(env, tent.width, tent.depth), placed: Object.values(env.tentPlan?.lamps || {}).some(lamp => lamp.x != null || lamp.w), tone: envTone(env),
     gear: (env.equipment || []).map(item => item.type), lamps: tentLamps(env, tent.width, tent.depth), phase: curPhase(plant).k, flowerDay: goal?.day || 0, flowerStart: goal?.start || '', drainPh: logs.filter(log => log.water?.rph != null && log.date >= oldest && log.date >= repotted).at(-1)?.water.rph ?? null, readings: events.filter(event => event.rec != null).length, climateCount: readings.length, assumed,
@@ -170,8 +177,8 @@ const potStart = (data, roots, uptake = 1, from = data.start, ec = data.startEc)
 function* potPast(data, roots) {
   const from = Math.max(data.start, data.now - POT_TUNE_DAYS * 24), first = data.events.find(event => event.t >= from && (event.rec != null || from === data.start));
   const compared = first ? data.events.filter(event => event.t > first.t && event.rec != null).length : 0;
-  let share = POT_RUNOFF, uptake = 1, best = Infinity, tuned = false;
-  if (compared) for (const [part, factor] of POT_TUNES) {
+  let share = data.runoffShare ?? POT_RUNOFF, uptake = 1, best = Infinity, tuned = false;
+  if (compared) for (const [part, factor] of data.runoffShare == null ? POT_TUNES : POT_TUNES.slice(0, 5).map(([, factor]) => [data.runoffShare, factor])) {
     const run = yield* potRun(data, potStart(data, roots, factor, first.t, first === data.events[0] ? data.startEc : first.rec), {to: data.now, events: data.events.map(event => ({...event})), share: part, follow: true});
     /* Close results: rather stay with the assumption. */
     const error = run.error == null ? Infinity : run.error * (1 + .15 * Math.abs(Math.log(factor)));

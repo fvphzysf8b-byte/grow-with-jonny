@@ -127,3 +127,11 @@
 .pot-snapshot strong {font-size:clamp(1rem, 3.8vw, 1.4rem)}
 .pot-snapshot small, .pot-link {color:var(--muted)}
 .pot-link small, .pot-warn small {display:block}
+
+.sim-measure {display:grid;gap:10px}
+.sim-measure-card h2 {margin:0 0 8px;font-size:19px}
+.sim-measure-card dl {margin:0 0 10px}
+.sim-measure-card dt {font-weight:650;margin-top:8px}
+.sim-measure-card dd {margin:2px 0;color:var(--muted);line-height:1.45}
+.sim-measure-card .field {flex:1 0 100%}
+.sim-measure-card :is(.btn,select) {min-height:44px}

@@ -5652,6 +5652,27 @@ const potTent = (page, rec) => page.evaluate(async rec => {
 }, rec);
 const potDone = page => page.waitForFunction(() => potPage.run?.complete, null, {timeout: 60000});
 
+test('Simulation measurement plan saves runoff for a single plant and the model reads it', () => isolated(async page => {
+  await potTent(page, [1700]);
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(() => go({v:'simulation',id:'pots',sim:'measure'}));
+  await page.locator('[data-sim-measure-plant]').selectOption('pot1');
+  await page.getByRole('button',{name:'Gabe und Drain eintragen',exact:true}).click();
+  const box=page.locator('.overlay');
+  for(const [field,value] of [['amount','2'],['runoff','0.4'],['ec','1350'],['rec','1750']])
+    await box.locator(`[name=w_${field}]`).fill(value);
+  await saveSheet(page);
+  assert.deepEqual(await page.evaluate(() => ({
+    measured:potData(get('pots'),'pot1').runoffShare,
+    other:potData(get('pots'),'pot0').runoffShare
+  })),{measured:.2,other:null});
+  await page.getByRole('button',{name:'Zeltklima eintragen',exact:true}).click();
+  assert.ok(await box.locator('[data-sec=env]').isVisible());
+  await box.locator('[data-x]').click();
+  await page.getByRole('button',{name:'Raumklima eintragen',exact:true}).click();
+  assert.ok(await box.locator('[name=temp]').isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}));
 test('Simulation 2.1: water and salt add up, and more run-off keeps the pot less salty', async () => {
   const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'pot3d-model.js'), 'utf8') + ';PotModel');
   const run = share => {
