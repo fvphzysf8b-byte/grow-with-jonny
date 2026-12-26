@@ -661,6 +661,45 @@
       "tool": "Blender 5.3.1 (Cycles)",
       "source": "design-review/icons-3d-20261225/icons3d.py",
       "processing": "Modeled and rendered from the script with a transparent background, alpha-trimmed and centered on a 128×128 WebP, quality 90."
+    },
+    {
+      "file": "simulation.webp",
+      "provider": "Claude",
+      "createdBy": "Claude",
+      "date": "2026-12-26",
+      "tool": "Blender 5.3.1 (Cycles)",
+      "source": "design-review/icons-3d-20261225/icons3d.py",
+      "processing": "Modeled and rendered from the script with a transparent background, alpha-trimmed and centered on a 128×128 WebP, quality 90."
+    },
+    {
+      "file": "rootedCutting.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-26",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/142570a2-0ef3-4394-bb50-297c310af0fe.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "processing": "Cropped to motif, cleared low-alpha specks, resized to 128×128 transparent WebP."
+    },
+    {
+      "file": "phEcMeter.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-26",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/142570a2-0ef3-4394-bb50-297c310af0fe.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "processing": "Cropped to motif, cleared low-alpha specks, resized to 128×128 transparent WebP."
+    },
+    {
+      "file": "waterTank.webp",
+      "provider": "Picsart",
+      "createdBy": "ChatGPT",
+      "date": "2026-12-26",
+      "generationModel": "gpt-image-2.6-sunburst",
+      "sourceUrl": "https://gcdn.picsart.com/pipeline-output/142570a2-0ef3-4394-bb50-297c310af0fe.png",
+      "styleReferenceUrl": "https://gcdn.picsart.com/picsart-mcp/657957b4-ea33-482d-b185-000f30104b12.png",
+      "processing": "Cropped to motif, cleared low-alpha specks, resized to 128×128 transparent WebP."
     }
   ],
   "additionalProcessing": "The six pest-product assets added on 2026-12-08 use their own model/reference metadata below. Their approved transparent 3x2 sheet was mechanically sliced, alpha-trimmed and centered at 128x128 with lossless WebP encoding.",

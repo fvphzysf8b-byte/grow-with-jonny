@@ -1,0 +1,26 @@
+/* Moving in 3D, the same in every simulation */
+.v3-canvas {position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.v3-canvas:active {cursor:grabbing}
+.v3-canvas:focus-visible {outline:3px solid #fff;outline-offset:-4px}
+.v3-tools {top:12px;right:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;width:180px;pointer-events:none}
+.pot-near ~ .v3-tools {top:72px}
+.v3-tools button,.v3-lift button {min-height:44px;padding:0 13px;border-radius:14px;background:#0f1614c7;color:#fff;font-size:14px;font-weight:650;pointer-events:auto;-webkit-user-select:none;user-select:none;touch-action:none}
+.v3-tools .v3-into {background:#fff;color:#15211c}
+.v3-tools .v3-wide {width:44px;padding:0}
+.v3-wide svg {display:block;width:22px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.v3-tools button[hidden],.v3-stick[hidden],.v3-lift[hidden],.v3-hint[hidden] {display:none}
+.pot-stage > .v3-stick {left:18px;bottom:112px;width:116px;height:116px;border:2px solid #ffffff8c;border-radius:50%;background:#0f161480;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.v3-stick i {position:absolute;inset:50% auto auto 50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#ffffffd9;pointer-events:none}
+.v3-lift {right:18px;bottom:112px;display:grid;gap:8px}
+.v3-lift button {width:54px;min-height:54px;padding:0;border:2px solid #ffffff8c;border-radius:50%;font-size:17px;-webkit-touch-callout:none}
+.v3-hint {position:absolute;z-index:1;left:50%;bottom:104px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);margin:0;padding:7px 12px;border-radius:12px;background:#0f1614c7;color:#fff;font-size:13px;line-height:1.35;text-align:center;pointer-events:none}
+.v3-inside .v3-hint {bottom:240px}
+/* The whole screen. Safari on the iPhone has no full screen of its own for this. */
+.pot-stage.v3-full {position:fixed;inset:0;z-index:90;width:auto;height:100dvh;min-height:0;max-height:none;border-radius:0}
+.v3-full .pot-time,.v3-full .pot-near {top:calc(12px + var(--sat,0px))}
+.v3-full .v3-tools {top:calc(12px + var(--sat,0px))}
+.v3-full .pot-near ~ .v3-tools {top:calc(72px + var(--sat,0px))}
+.v3-full .pot-views {bottom:calc(12px + var(--sab,0px))}
+.v3-full .pot-legend {bottom:calc(72px + var(--sab,0px))}
+.pot-stage.v3-full > .v3-stick,.v3-full .v3-lift {bottom:calc(116px + var(--sab,0px))}
+html:has(.v3-full) {overflow:hidden}

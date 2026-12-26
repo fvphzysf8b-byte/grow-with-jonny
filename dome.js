@@ -6,7 +6,7 @@ const standaloneEnvironments = es => es.filter(e=>!domeParent(e));
 const DOME_ACTIONS = {
   domeSow: {k:'domeSow', l:'Samen eingesetzt', i:'🫘', icon:'germination'},
   domeCutting: {k:'domeCutting', l:'Stecklinge eingesetzt', i:'🌱', icon:'seedling'},
-  domeRooted: {k:'domeRooted', l:'Bewurzelung erfasst', i:'🌱', icon:'seedling'},
+  domeRooted: {k:'domeRooted', l:'Bewurzelung erfasst', i:'🌱', icon:'rootedCutting'},
   domeMoisten: {k:'domeMoisten', l:'Befeuchtet', i:'💧', icon:'water'},
   domeAir: {k:'domeAir', l:'Gelüftet', i:'🌬️', icon:'circ'}
 };
@@ -92,7 +92,7 @@ function nurseryDomeLinks(e, add=false) {
 }
 
 function domeMoveAction(e, plantId) {
-  return domeAction(isCuttingDome(e)?'Bewurzelt · aus dem Dome':'Ins Anzuchtzelt umziehen','tent','phase',
+  return domeAction(isCuttingDome(e)?'Bewurzelt · aus dem Dome':'Ins Anzuchtzelt umziehen',isCuttingDome(e)?'rootedCutting':'tent','phase',
     invCall('editDomeSelection',e.id,'move',plantId),'primary dome-wide');
 }
 
