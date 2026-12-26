@@ -1,0 +1,47 @@
+# Klima im Zelt in 3D
+
+Stand 26.12.2026. Ansicht „Klima“ in der Rubrik „Simulation“. Dateien: `tent3d-air-model.js` (Rechenkern), `tent3d-air-tent.js` (vom Zelt zum Rechenkern, Abgleich), `tent3d-air-worker.js` (rechnet neben der Seite), `tent3d-air-scene.js` (3D-Bild), `tent3d-air.js` und `tent3d-air.css` (Daten der App, Bedienung, Text).
+
+Die Simulation zeigt, wo die Luft steht, wo es warm oder feucht wird und was ein Ventilator oder mehr Abluft ändert. Sie ist keine Messung.
+
+## Was aus den Einträgen kommt
+| Angabe | Quelle | Wenn sie fehlt |
+|---|---|---|
+| Größe | Zelt | die Seite fragt danach |
+| Lampen, Plätze, Eingang, Pflanzenbereich | Lichtstand am Tag der Messung und jetzt, `env.tentPlan` | übliche Plätze, volle Leistung |
+| Pflanzenhöhe, Lampenabstand | „Zelt einrichten“ | nach Phase geschätzt, 34 cm |
+| Klima bei Licht | letzte Messung der letzten 14 Tage | die Seite fragt danach |
+| Klima im Dunkeln | wie oben | einströmende Luft 0,5 °C kühler als am Tag |
+| Luft im Raum | Raumklima, höchstens 3 Tage neben der Messung im Zelt | 20 °C (mindestens 3 °C kühler als das Zelt) und 55 %, als angenommen gekennzeichnet |
+| Zuluft, Abluft, Ventilatoren | „Lüftung einrichten“ (`env.tentPlan.air`) | Zuluft unten rechts, Abluft oben links, so viele Ventilatoren wie in der Ausrüstung (höchstens zwei), als angenommen gekennzeichnet |
+| Töpfe | Pflanzen | 11 L |
+
+Der Eingang ist zu und lässt keine Luft herein.
+
+## Rechenweg
+- **Luft:** Strömung mit Auftrieb auf einem festen Gitter aus Würfeln von etwa 10 cm, sehr große Zelte gröber. Transport zweiter Ordnung (van Leer), Druckausgleich in jedem Schritt.
+- **Wirbel:** Smagorinsky-Modell wie in FDS. Wärme und Feuchte mischen sich doppelt so stark wie der Schwung.
+- **Pflanzen:** bremsen die Luft, geben Wasser ab und nehmen dafür Wärme auf.
+- **Lampe:** halbe Leistung als warme Luft an der Lampe, der Rest als Licht auf Blättern und Boden. Zeltwand 3 W je m² und K.
+- **Abgleich:** Messung im Zelt und im Raum sind fest. Gesucht werden Luftmenge der Abluft und Verdunstung, im Dunkeln die einströmende Luft. Trifft die Rechnung die Messung nicht, sagt es die Seite.
+- **Was hilft:** Jede Möglichkeit startet mit derselben Luft. Bewertet werden stehende Luft an den Blättern, Feuchte in Blüten und Temperatur. Einen Rat gibt es nur, wenn etwas nicht passt und die Änderung deutlich besser ist.
+- **Schimmelrisiko:** In Blüten wurden im Mittel 75 % bei 55 % im Raum gemessen, also etwa 20 Punkte mehr. Ab 85 % kann Grauschimmel keimen. Wie stark Wind den Aufschlag senkt, ist angenommen.
+
+Gerechnet wird in Workern, nur solange die Ansicht offen ist. Der Abgleich dauert beim ersten Mal etwa eine halbe bis eine Minute und bleibt danach auf dem Gerät (`gwj.airFit`), bis sich Messung, Zelt oder Aufbau ändern.
+
+## Geprüft
+- Wärme und Wasser bleiben erhalten (Test in `checks/code-review.cjs`).
+- Ventilatorstrahl gegen 6 · D / x: ab 2 m innerhalb von 20 %, bei 1,5 m 31 % zu langsam. Schräg zum Gitter fällt er 35 bis 42 % zu schnell ab.
+- Warmluft über einer Wärmequelle gegen die Formel für runde Auftriebsstrahlen: innerhalb von 25 %.
+- Nicht geprüft: Vergleich mit einem Windmesser im Zelt.
+
+## Angenommen
+Ventilator mit 22 cm und 2,8 m/s (`FAN`), seine Plätze am Rand, Blattmenge und Luftwiderstand der Blätter, Verdunstung im Dunkeln 15 % vom Tag, Anordnung der Töpfe in gleichmäßigen Reihen.
+
+## Quellen
+- Feuchte in Cannabisblüten: https://pmc.ncbi.nlm.nih.gov/articles/PMC10294073/
+- Grauschimmel: https://www.umass.edu/agriculture-food-environment/greenhouse-floriculture/fact-sheets/botrytis-blight-of-greenhouse-crops
+- Luftbewegung im Gewächshaus: https://www.canr.msu.edu/uploads/resources/pdfs/boundary-layer.pdf
+- FDS Technical Reference Guide: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1018e6.pdf
+- Runder Freistrahl: https://stern.lab.uiowa.edu/sites/stern.lab.uiowa.edu/files/2025-11/Chapter-7-Free-Shear-Flows-Part-1-final.pdf
+- Aufsteigende Warmluft: https://cushman.host.dartmouth.edu/books/EFM/chap10.pdf
