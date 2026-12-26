@@ -31,12 +31,12 @@ function vSimulationMeasurements() {
   };
   return choose + `<div class="sim-measure">` + potCard + card('Licht und Aufbau', [
     ['Einmal und nach einem Umbau', 'Innenmaße, Pflanzenfläche, Pflanzenhöhe ab Substrat und Abstand von der Leuchte bis zu den obersten Blättern messen.'],
-    ['Je Lampe', 'Leuchtfläche, Position, Dimmstufe und Leistung erfassen. Falls vorhanden, die gemessene Leistung der Leuchte in Watt eintragen.'],
+    ['Je Lampe', 'Leuchtfläche, Position, Dimmstufe und Leistung erfassen. Falls vorhanden, die gemessene Leistung der Leuchte in Watt eintragen. Den Reflexionsgrad der Innenwände laut Datenblatt im Zeltplan ergänzen.'],
     ['Im Modell', light && !light.missing ? `${light.every.length} Leuchte(n) mit Watt · Lampenabstand ${light.plan.gap ? fmtN(light.plan.gap) + ' cm eingetragen' : 'geschätzt'}` : 'Zeltmaße oder Lampenleistung fehlen.'],
   ], lamps + geometry) + card('Klima im Zelt', [
     ['Bei Licht an und bei Licht aus', 'Je eine Messung von Temperatur und Luftfeuchte am gleichen Ort auf Höhe der Pflanzen erfassen. Messzeit und Lichtzustand prüfen.'],
     ['Messung bei Licht an', air?.missing && !air.missing.includes('climate') ? 'Zeltmaße oder Lampendaten fehlen noch.' : date(air?.tent?.day)], ['Messung bei Licht aus', air?.missing ? 'Wird angezeigt, sobald das Klimamodell starten kann.' : date(air?.tent?.night)],
-    ['Nach Umbauten', 'Abluftstufe, Schlauchdurchmesser und -länge, Bögen, Filter und Positionen der Ventilatoren im Lüftungsplan prüfen.'],
+    ['Nach Umbauten', 'Abluftstufe, Schlauchdurchmesser und -länge, Bögen, Filter und Positionen der Ventilatoren im Lüftungsplan prüfen. Wenn möglich die tatsächliche Abluft in m³/h bei dieser Stufe messen und eintragen.'],
   ], env ? simMeasureButton('Zeltklima eintragen', 'editLog', {envId:env.id, acts:['env']}) +
        (air && !air.missing ? simMeasureButton('Lüftung einrichten','editAirPlan',env.id) : '') : '')
   + card('Growraum und Zuluft', [

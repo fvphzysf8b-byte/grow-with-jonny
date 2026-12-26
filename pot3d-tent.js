@@ -77,6 +77,7 @@ function editTentPlan(envId) {
       <g class="door" data-plan-item="door"><rect class="grip" height="26"/><rect class="edge" height="5" rx="2"/><text>Eingang</text></g></svg>
     <h3>Lampen</h3><p class="small muted">Gilt für Topf, Licht und Klima. Änderst du Leistung, Dimmung oder Einsatz, steht das ab jetzt auch im Tagebuch.</p><div data-plan-editor></div>
     <h3>Höhen und Plätze</h3>
+    <fieldset class="tent-plan-group"><legend>Innenwände</legend><label class="field"><span>Reflexionsgrad (%)</span><input type="number" step="any" min="0" max="95" data-plan-reflectance value="${env.tentPlan?.reflectance ?? ''}" placeholder="75"></label><p class="small muted">Wert vom Materialdatenblatt oder für einen Vergleich angeben. Leer verwendet die bisherige Annahme von 75 %.</p></fieldset>
     <fieldset class="tent-plan-group"><legend>Höhen</legend><p class="small muted">Leer lassen, solange du nicht gemessen hast.</p>${[['gap', 'Lampe über den Pflanzen'], ['tall', 'Pflanzen über dem Topf']].map(([key, label]) => `<label class="field"><span>${label} (cm)</span><input type="number" inputmode="decimal" min="1" max="${H}" step="any" data-plan-high="${key}" value="${env.tentPlan?.[key] ?? ''}" aria-label="${label} in cm"></label>`).join('')}</fieldset>
     ${group('pots', 'Pflanzenbereich', 'Pflanzenbereich', ['w', 'd', 'x', 'z'])}${group('door', 'Eingang', 'Eingang', ['w', 'x'])}
     <button type="button" class="btn block" data-plan-reset>Übliche Plätze verwenden</button></div></div>`);
@@ -120,8 +121,11 @@ function editTentPlan(envId) {
   $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
     const now = get(envId), after = editor.read(), date = nowLocal(), changed = lampFingerprint(after) !== shown; if (!now) { toast('Dieses Zelt gibt es nicht mehr'); return; }
     if (changed && (!validateLamps(after, date) || !lightingEditIsCurrent(now, revision))) return;
-    const {door: _door, pots: _pots, lamps: _lamps, gap: _gap, tall: _tall, ...next} = now.tentPlan || {};
+    const {door: _door, pots: _pots, lamps: _lamps, gap: _gap, tall: _tall, reflectance: _reflectance, ...next} = now.tentPlan || {};
     for (const input of $$('[data-plan-high]', sheet)) { const value = num(input.value); if (value > 0) next[input.dataset.planHigh] = Math.min(H, value); }
+    const reflectance = $('[data-plan-reflectance]', sheet);
+    if (!reflectance.checkValidity()) { toast('Reflexionsgrad muss zwischen 0 und 95 % liegen'); reflectance.focus(); return; }
+    if (reflectance.value !== '') next.reflectance = Number(reflectance.value);
     /* Lamps that are not shown any more keep their values, they may come back. */
     const entered = Object.fromEntries(Object.entries(own).filter(([, values]) => Object.keys(values).length));
     if (door) next.door = door; if (pots) next.pots = pots; if (Object.keys(entered).length) next.lamps = entered;

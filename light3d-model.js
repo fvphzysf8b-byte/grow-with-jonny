@@ -12,7 +12,7 @@ const LightModel = (() => {
   const flux = lamp => lamp.on ? lamp.watt * (lamp.yield || YIELD) * (1 + .08 * (1 - clamp(lamp.watt / (lamp.max || lamp.watt || 1)))) : 0;
   /* Emitters of all lamps, mirrored at the four walls. Five numbers each: place, light, focus.
      Focus 1 is a bare LED (120°), 2.0 a lens with 90°. */
-  function sources(tent, wall = WALL) {
+  function sources(tent, wall = tent.wall ?? WALL) {
     const {W, D, lamps} = tent, list = [], far = W > 1.5 * D ? 2 : 3;
     for (const lamp of lamps) {
       const light = flux(lamp), focus = lamp.focus || 1; if (!light) continue;
@@ -21,6 +21,7 @@ const LightModel = (() => {
         const x = lamp.x + ((i + .5) / nx - .5) * lamp.w, z = lamp.z + ((k + .5) / nz - .5) * lamp.d;
         for (let a = -far; a <= far; a++) for (let b = -3; b <= 3; b++) {
           const loss = wall ** (Math.abs(a) + Math.abs(b));
+          if (!loss) continue;
           list.push(a * W + (a % 2 ? -x : x), lamp.y, b * D + (b % 2 ? -z : z), part * loss, focus);
         }
       }

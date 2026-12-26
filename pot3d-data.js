@@ -79,7 +79,7 @@ function potData(env, plantId, now = Date.now()) {
 
   /* Climate of each day, lights on and off: the readings of three days around it, otherwise the mean of all, otherwise the target range. */
   const readings = logsOfEnv(env.id).filter(log => log.env && log.envId === env.id && (log.env.temp != null || log.env.rh != null) && log.date.slice(0, 10) >= addDays(oldest, -7) && log.date <= stamp)
-    .map(log => ({t: hour(potMs(log.date)), temp: log.env.temp, rh: log.env.rh, light: climateLightState(log) || 'on'}));
+    .map(log => ({t: hour(potMs(log.date)), temp: log.env.temp, rh: log.env.rh, light: climateLightState(log) || 'on'})).sort((a, b) => a.t - b.t);
   const target = TARGET[curPhase(plant).k] || TARGET.veg, value = (key, light, t) => {
     const has = readings.filter(item => item[key] != null), near = has.filter(item => Math.abs(item.t - t) <= 84);
     return potMean((near.some(item => item.light === light) ? near.filter(item => item.light === light) : near.length ? near : has.some(item => item.light === light) ? has.filter(item => item.light === light) : has).map(item => Number(item[key])));
@@ -105,7 +105,7 @@ function potData(env, plantId, now = Date.now()) {
   const poured = events.filter(event => event.given && !event.flush).slice(-6).map(event => event.given), pour = potMean(poured) ?? POT_POUR * Math.max(POT_MIN, liters);
   /* Flowering plants drink what the usual feed leaves in the pot. This scales the use calculated from lamp and climate. */
   const day0 = Math.floor(nowHour / 24), calculated = potMean(Array.from({length: Math.min(14, day0 + 1)}, (_, back) => Array.from({length: 24}, (_, h) => potNeed({days: calendar, hours, on, fan, area, share}, (day0 - back) * 24 + h).plant).reduce((sum, value) => sum + value, 0) / 1000));
-  const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(pour * (1 - POT_RUNOFF) / gap / calculated, .4, 1.3) : 1;
+  const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(pour * (1 - (runoffShare ?? POT_RUNOFF)) / gap / calculated, .4, 1.3) : 1;
   const tent = tentSpace(env);
   return {
     thirst, pour, poured: events.filter(event => event.given).length, env: env.id, name: env.name, plant: plant.id, plants: choices,

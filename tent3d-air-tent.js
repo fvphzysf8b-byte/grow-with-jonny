@@ -64,10 +64,10 @@ const AirTent = (() => {
   /* The last reading in the tent and in the room are fixed. Searched: how much air the exhaust moves and how much water the plants give off. out: the air it blows out.
      In the dark only the incoming air is searched, because the exhaust was already found. A generator, so pictures can be shown meanwhile. */
   function* fitDay(tent, o, setup, S) {
-    const seen = {T: tent.day.T, m: M.vapor(tent.day.T, tent.day.rh)}, air = {T: tent.room.T, m: M.vapor(tent.room.T, tent.room.rh)}, area = M.wallArea(S), most = limit(setup);
+    const seen = {T: tent.day.T, m: M.vapor(tent.day.T, tent.day.rh)}, air = {T: tent.room.T, m: M.vapor(tent.room.T, tent.room.rh)}, area = M.wallArea(S), most = limit(setup), measured = setup.exhaust?.measuredFlow;
     let out = {T: seen.T + .8, m: seen.m + .1}, more = 1; const fit = {air, vpd: M.vpd(tent.day.T, tent.day.rh)};
     for (let round = 0; round < 3; round++) {
-      Object.assign(fit, M.balance({watt: tent.watt, area, air, seen, out})); const wanted = fit.gram; fit.gram *= more; fit.flow = Math.min(most, fit.flow);
+      Object.assign(fit, M.balance({watt: tent.watt, area, air, seen, out})); const wanted = fit.gram; fit.gram *= more; fit.flow = measured ?? Math.min(most, fit.flow);
       M.setup(S, config(tent, o, setup, fit, {light: true, exhaust: 1}));
       for (let i = 0; i < (round ? 420 : 700); i++) { M.step(S); if (i % 6 === 0) yield S; }
       const here = M.around(S, o.sensor), there = M.outlet(S); shift(S, seen.T - here.T, seen.m - here.m);
@@ -79,7 +79,7 @@ const AirTent = (() => {
       for (let i = 0; i < 400; i++) { M.step(S); if (i % 6 === 0) yield S; }
       const here = M.around(S, o.sensor), part = clamp(1 + .8 * (here.T - seen.T) / Math.max(1, seen.T - air.T), .8, 1.25); fit.miss = {T: here.T - seen.T, rh: here.rh - tent.day.rh};
       if (round > 1 && Math.abs(fit.miss.T) < .2 && Math.abs(fit.miss.rh) < 1.2) break;
-      const flow = Math.min(most, fit.flow * part); fit.gram *= flow / fit.flow * clamp((seen.m - air.m) / Math.max(.2, here.m - air.m), .8, 1.25); fit.flow = flow; M.setup(S, config(tent, o, setup, fit, {light: true, exhaust: 1}));
+      const flow = measured ?? Math.min(most, fit.flow * part); fit.gram *= flow / fit.flow * clamp((seen.m - air.m) / Math.max(.2, here.m - air.m), .8, 1.25); fit.flow = flow; M.setup(S, config(tent, o, setup, fit, {light: true, exhaust: 1}));
     }
     fit.out = M.outlet(S); return fit;
   }

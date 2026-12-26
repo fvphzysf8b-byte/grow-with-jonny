@@ -62,7 +62,7 @@ function lightTent(data, form = lightForm(data), gap = lightGap(data)) {
   let lamps = used.map((lamp, i) => ({...lightWatt(data, lamp), ...places[i], ...(!shape.drawn && body)}));
   if (shape.two) lamps = [-1, 1].map(side => ({...lamps[0], max: lamps[0].max / 2, watt: lamps[0].watt / 2, x: side * W / 4, w: Math.min(shape.w, W / 2), z: 0}));
   else if (!shape.drawn) lamps = lamps.map(lamp => ({...lamp, ...tentLampFit(lamp, W, D)}));
-  return {id: data.id, tone: data.tone, door: data.door, W, D, H, phase: data.phase, area, look: {size: data.grown, flower: data.flower},
+  return {id: data.id, tone: data.tone, door: data.door, W, D, H, wall: data.plan.reflectance == null ? undefined : data.plan.reflectance / 100, phase: data.phase, area, look: {size: data.grown, flower: data.flower},
     pots: tentPotPlaces(count, area).map(place => ({...place, ...size, plantH: tall, plantR})), canopy: {bottom: size.H, top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
 }
 
@@ -194,7 +194,7 @@ function lightBasis(data, used) {
     ['Ihr Platz', data.plan.pots ? `${Math.round(data.area.w)} × ${Math.round(data.area.d)} cm, eingetragen. Die Verteilung darin ist angenommen` : 'gleichmäßig im ganzen Zelt (angenommen)'],
     ['Lampen', used.map(lamp => `${lamp.name}: ${fmtN(lightWatt(data, lamp).watt, 0)} W`).join(', ') + (own.use != null || own.dim != null ? ' (ausprobiert)' : off ? ' (zurzeit aus)' : used.some(lamp => lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null) ? ' (Dimmung nicht erfasst, volle Leistung)' : '') + (skipped ? `. ${skipped} ohne Watt nicht mitgerechnet` : '')],
     ['Leuchtfläche', `${lightName(data, shape)}, ${lightSize(data, shape, used)}`], ['Abstrahlung', !shape.drawn ? shape.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit' : used.map(lamp => data.plan.lamps?.[lamp.id]?.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit').filter((text, i, all) => all.indexOf(text) === i).join(' und ')],
-    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.plan.gap ? 'eingetragen' : 'Beispiel'})`], ['Wände', 'werfen drei Viertel des Lichts zurück (angenommen)']];
+    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.plan.gap ? 'eingetragen' : 'Beispiel'})`], ['Wände', data.plan.reflectance == null ? '75 % Reflexion (angenommen)' : `${fmtN(data.plan.reflectance)} % Reflexion (eingetragen)`]];
   lightBox('basis').innerHTML = rows.map(([name, text]) => `<dt>${name}</dt><dd>${esc(text)}</dd>`).join('');
 }
 

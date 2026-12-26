@@ -5673,6 +5673,30 @@ test('Simulation measurement plan saves runoff for a single plant and the model 
   assert.ok(await box.locator('[name=temp]').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }));
+test('Simulation inputs connect saved reflection and measured exhaust to the models', () => isolated(async page => {
+  page.setDefaultTimeout(25000);
+  await airTent(page);
+  await page.evaluate(() => { LightScene.mount = () => false; });
+  await page.evaluate(() => editTentPlan('air'));
+  await page.locator('.overlay [data-plan-reflectance]').fill('0');
+  await saveSheet(page);
+  const light = await page.evaluate(() => {
+    const data=lightData(get('air')), tent=lightTent(data);
+    return {wall:tent.wall, entered:LightModel.pots(tent).mean, usual:LightModel.pots({...tent,wall:.75}).mean};
+  });
+  assert.equal(light.wall,0); assert.ok(light.entered < light.usual);
+  await page.evaluate(() => editAirPlan('air'));
+  await page.locator('.overlay [name=measuredFlow]').fill('140');
+  await saveSheet(page);
+  const result = await page.evaluate(() => {
+    const {tent, setup}=airData(get('air')), shape=AirTent.shape(tent);
+    const state=AirTent.start(tent,shape,{T:tent.day.T,m:AirModel.vapor(tent.day.T,tent.day.rh)});
+    const fitJob=AirTent.fitDay(tent,shape,setup,state);
+    let next=fitJob.next(); while(!next.done) next=fitJob.next();
+    return {saved:setup.exhaust.measuredFlow, fitted:next.value.flow, preview:AirTent.config(tent,shape,setup,next.value,{light:true,exhaust:.5}).flow};
+  });
+  assert.deepEqual(result,{saved:140,fitted:140,preview:70});
+}));
 test('Simulation 2.1: water and salt add up, and more run-off keeps the pot less salty', async () => {
   const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'pot3d-model.js'), 'utf8') + ';PotModel');
   const run = share => {
