@@ -1,0 +1,64 @@
+/* Simulation: light in the tent */
+.sim-tabs {margin-top:0;margin-bottom:12px}
+.light-stage {--light-ramp:linear-gradient(90deg,#1a083d,#6b1480 25%,#db2e66 39%,#ff8c2e 56%,#ffd940 72%,#fffadb);background:radial-gradient(110% 80% at 50% 25%,#4c3a5c,#221a2c 62%,#141019)}
+.light-stage [data-light-tags] {inset:0;pointer-events:none}
+.light-stage [data-light-tags] span {position:absolute;left:0;top:0;padding:2px 7px;border-radius:9px;background:#141019d9;font-size:13px;font-weight:700;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
+.light-stage [data-light-tags] .low {background:#fff;color:#7a0f55}
+.light-stage [data-light-tags] .door {background:#c9252b}
+.light-stage .light-gap {border-left:2px dashed #fff;pointer-events:none}
+.light-gap b {position:absolute;left:8px;top:50%;transform:translateY(-50%);padding:2px 8px;border-radius:9px;background:#ffd940;color:#2b1033;font-size:14px;white-space:nowrap}
+.light-stage .pot-views button {white-space:nowrap}
+.light-key {margin:10px 0}
+.light-key i {display:block;height:12px;border:1px solid var(--line);border-radius:6px;background:linear-gradient(90deg,#1a083d,#6b1480 25%,#db2e66 39%,#ff8c2e 56%,#ffd940 72%,#fffadb)}
+.light-key div {position:relative;height:18px;font-size:12px;color:var(--muted)}
+.light-key span {position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap}
+.light-say h2 {margin:0 0 6px;font-size:20px;line-height:1.25}
+.light-say p {margin:0;line-height:1.5}
+.light-say p.small {margin-top:10px}
+.light-say ul {margin:10px 0 0;padding:0;list-style:none}
+.light-say li {display:grid;gap:8px;justify-items:start;padding:10px 0;border-top:1px solid var(--line);line-height:1.5}
+.light-say li:last-child {padding-bottom:0}
+.light-controls {margin-top:10px}
+.light-controls label {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 12px;font-weight:650}
+.light-controls label[hidden],.light-controls .btn[hidden] {display:none}
+.light-controls output {font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}
+.light-controls input {grid-column:1/-1;display:block;width:100%;height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;-webkit-appearance:none;appearance:none;touch-action:pan-y;cursor:pointer}
+.light-controls input::-webkit-slider-runnable-track {height:8px;border-radius:4px;background:var(--line)}
+.light-controls input::-moz-range-track {height:8px;border-radius:4px;background:var(--line)}
+.light-controls input::-webkit-slider-thumb {-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border:3px solid var(--card);border-radius:50%;background:var(--accent)}
+.light-controls input::-moz-range-thumb {width:24px;height:24px;border:3px solid var(--card);border-radius:50%;background:var(--accent)}
+.light-mark {position:relative;height:20px;margin:-6px 12px 6px;font-size:12px;color:var(--muted)}
+.light-mark span {position:absolute;white-space:nowrap}
+.light-mark span[data-side=left]::before {content:"↑ "}
+.light-mark span[data-side=right]::after {content:" ↑"}
+.light-label {display:block;margin:12px 0 6px;font-weight:650}
+.light-controls .chips {margin-bottom:12px}
+.light-controls .chip {min-height:44px}
+.light-controls .btn.block {margin-top:8px}
+.light-high {margin-top:10px}
+.light-high p {margin:2px 0 6px}
+.light-high svg {display:block;width:100%;font:12px system-ui,sans-serif;--light-max:#a34700;--light-min:#a3124f}
+:root[data-theme=dark] .light-high svg {--light-max:#ffb053;--light-min:#ff8fb4}
+.light-high text {fill:var(--muted)}
+.light-high .ok {fill:var(--accent);opacity:.14}
+.light-high .base {stroke:var(--line)}
+.light-high .now {stroke:var(--text);stroke-dasharray:3 4}
+.light-high path {fill:none;stroke-width:2.5;stroke-linejoin:round}
+.light-high path.mean {stroke:var(--text)}
+.light-high path.min {stroke:var(--light-min)}
+.light-high path.max {stroke:var(--light-max)}
+.light-high circle {stroke:var(--card);stroke-width:2}
+.light-high .mean:not(path) {fill:var(--text)}
+.light-high .min:not(path) {fill:var(--light-min)}
+.light-high .max:not(path) {fill:var(--light-max)}
+.light-high text:is(.min,.mean,.max) {font-weight:700}
+.light-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px;font-size:13px;line-height:1.4}
+.light-facts b {display:block;font-size:22px}
+.light-forms {display:grid;gap:8px;margin-top:10px}
+.light-forms button {display:grid;gap:3px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;text-align:left;font-size:14px}
+.light-forms button[aria-pressed=true] {border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.light-forms small {font-size:12px;color:var(--muted)}
+.light-range {position:relative;height:12px;margin:5px 0;border-radius:6px;background:linear-gradient(90deg,transparent 35%,var(--accentSoft,var(--card2)) 35% 65%,transparent 65%),var(--line)}
+.light-range i {position:absolute;top:2px;height:8px;border-radius:4px;background:#db2e66}
+.light-range u {position:absolute;top:-2px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--text)}
+.pot-basis a {color:var(--accent);text-decoration:underline}
