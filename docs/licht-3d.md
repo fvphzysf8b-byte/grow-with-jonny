@@ -10,6 +10,7 @@ Die Seite zeigt, wie viel Licht bei welchem Lampenabstand an jeder Pflanze ankom
 | Zeltgröße | Zelt | die Seite fragt danach |
 | Lampen, Dimmung, Einsatz | aktueller Lichtstand (`effectiveLamps`), gemessene Watt gehen vor | ohne Watt fragt die Seite, ohne Dimmung volle Leistung |
 | Lampenmaße, Plätze, Pflanzenbereich, Eingang | „Zelt einrichten“ (`env.tentPlan`) | übliche Plätze, Pflanzen im ganzen Zelt |
+| Abstrahlung, Lichtausbeute | „Zelt einrichten“, „Genauere Angaben“ | offene LEDs, 2,6 µmol je Joule |
 | Abstand Lampe zu Pflanzen | `tentPlan.gap` | 45 cm als Beispiel |
 | Pflanzenhöhe | `tentPlan.tall` | geschätzt aus Phase und Woche, wie im Bild der Töpfe |
 | Phase | Pflanzen, die Blüte zählt zuerst | leere Zelte mit Beispielpflanzen |
@@ -19,7 +20,7 @@ Sind alle Lampen aus, zeigt die Seite sie trotzdem an und sagt das.
 ## Rechenweg
 - **Lampe:** Feld aus kleinen Strahlern im Abstand von etwa 18 cm. Eine nackte LED strahlt wie eine matte Fläche (Lambert, 120°), mit Linsen gebündelt auf 90°.
 - **Wände:** Spiegel, die ein Viertel schlucken (Annahme 75 % Rückwurf). Der Boden wirft nichts zurück.
-- **Helligkeit:** 2,6 µmol je Joule für alle Lampen. Halber Strom gibt je Watt etwa 4 % mehr Licht (https://academic.oup.com/hr/article/doi/10.1038/s41438-020-0283-7/6445391), dazwischen linear (Annahme).
+- **Helligkeit:** 2,6 µmol je Joule, solange kein Wert aus dem Datenblatt eingetragen ist. Halber Strom gibt je Watt etwa 4 % mehr Licht (https://academic.oup.com/hr/article/doi/10.1038/s41438-020-0283-7/6445391), dazwischen linear (Annahme).
 - **Je Pflanze:** Mittel aus sieben Punkten auf der Pflanzenspitze.
 - **Querschnitt:** Blätter nehmen nach unten Licht weg, grob auf ein Zehntel (Annahme, nur im Bild).
 - **Günstigster Abstand:** möglichst viel Licht an der dunkelsten Pflanze, ohne dass der Schnitt sinkt oder eine Pflanze über 130 % kommt. In Schritten von 5 cm ab 30 cm. Einen Rat gibt die Seite erst, wenn es sich lohnt.

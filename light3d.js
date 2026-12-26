@@ -85,11 +85,11 @@ const lightHTML = data => `<div class="pot-stage light-stage" data-light-stage><
   <div class="card light-say" data-light-say aria-live="polite"></div>
   <div class="card light-controls">
     <label><span>Lampe über den Pflanzen</span><output data-light-gap-out></output><input type="range" step="1" min="${LIGHT_LOW}" max="${data.most}" data-light-gap></label><div class="light-mark"><span data-light-mark>am günstigsten</span></div>
-    ${data.plan.gap ? '' : `<p class="small muted">${data.gap} cm sind nur ein Beispiel. Miss einmal nach und trage den Abstand unter „Zelt einrichten“ ein.</p>`}
+    ${data.plan.gap ? '' : `<p class="small muted">${data.gap} cm sind nur ein Beispiel. Miss einmal nach und trage den Abstand unten ein.</p>`}
     ${data.every.length > 1 ? `<b class="light-label">Lampen im Einsatz</b><div class="chips" role="group" aria-label="Lampen im Einsatz">${[['all', data.every.length === 2 ? 'Beide' : 'Alle'], ...data.every.map((lamp, i) => [i, `Nur ${fmtN(lamp.maxWatt || lamp.measuredWatt, 0)} W`])].map(([key, name]) => `<button class="chip" data-light-use="${key}">${name}</button>`).join('')}</div>` : ''}
     <label data-light-dimmer><span data-light-dim-name></span><output data-light-dim-out></output><input type="range" step="5" min="20" max="100" data-light-dim></label>
     <button class="btn block" data-light-reset>Zurück zu den Werten der App</button>
-    <button class="btn block" data-light-plan>Zelt einrichten</button></div>
+    <button class="btn block" data-light-plan>Lampen und Zelt einrichten</button></div>
   <div class="card light-high"><b>Was die Höhe ausmacht</b><p class="small muted">Prozent an den Pflanzen, je nach Abstand der Lampe.</p><svg data-light-chart role="img"></svg>
     <div class="light-facts"><div><b data-light-share></b>des Lampenlichts kommen oben bei den Pflanzen an, der Rest geht in die Wände</div><div><b data-light-deep></b>davon bleiben 40 cm tiefer übrig, auch ganz ohne Blätter dazwischen</div></div></div>
   <details class="card pot-basis" data-light-more><summary><span class="grow1">Andere Lampen vergleichen</span></summary><p>Gleiche Leistung, gleiche Höhe. Der Balken reicht von der dunkelsten bis zur hellsten Pflanze. Tippe eine an, um sie im Zelt zu sehen.</p><div class="light-forms" role="group" aria-label="Bauart der Lampe" data-light-forms></div></details>
@@ -178,21 +178,23 @@ function lightSay(data, tent, result, best, used, dimmer) {
     if (full.max < LightModel.LEVELS[3]) add(`Die Lampe ist gedimmt. Mit 100 % stiege der Durchschnitt von ${pct(result.mean)} auf ${pct(full.mean)}. Dann trinken die Pflanzen auch mehr.`, '100 % ausprobieren', () => { own.dim = 100; });
   }
   if (result.even < .75 && data.count > 1) add('Tausche ab und zu die dunkelsten mit den hellsten Plätzen, solange kein Netz gespannt ist.');
-  const examples = [data.empty && 'die Pflanzen', !data.plan.gap && own.gap == null && 'der Abstand der Lampe', !data.plan.lamps && 'Maße und Platz der Lampen'].filter(Boolean), box = lightBox('say');
+  const examples = [data.empty && 'die Pflanzen', !data.plan.gap && own.gap == null && 'der Abstand der Lampe', !lightSized(data, used) && (used.length > 1 ? 'die Maße der Lampen' : 'die Maße der Lampe')].filter(Boolean), box = lightBox('say');
   const html = `<h2>${title}</h2><p>${text}</p>${tips.length ? `<ul>${tips.map((tip, i) => `<li><span>${esc(tip.text)}</span>${tip.run ? `<button class="btn" data-light-tip="${i}">${tip.label}</button>` : ''}</li>`).join('')}</ul>` : ''}${examples.length ? `<p class="small muted">Noch angenommen: ${examples.join(', ').replace(/, ([^,]*)$/, ' und $1')}.</p>` : ''}`;
   if (box.innerHTML !== html) box.innerHTML = html;
   $$('[data-light-tip]', box).forEach(button => button.onclick = () => { tips[button.dataset.lightTip].run(); lightUpdate(); });
 }
 
 const lightSize = (data, shape, used) => shape.drawn ? tentHang({tentPlan: data.plan}, used, data.all, data.W, data.D).map(place => `${Math.round(place.w)} × ${Math.round(place.d)} cm`).join(' und ') : shape.size;
-const lightName = (data, shape) => shape.name || (data.plan.lamps ? 'Deine Lampe, wie eingetragen' : 'Deine Lampe, Größe angenommen');
+const lightSized = (data, used) => used.every(({id}) => data.plan.lamps?.[id]?.w && data.plan.lamps[id].d);
+const lightName = (data, shape) => shape.name || (lightSized(data, lightUsed(data)) ? 'Deine Lampe, wie eingetragen' : 'Deine Lampe, Größe angenommen');
 function lightBasis(data, used) {
   const own = lightOwn(data), off = !data.every.some(lamp => lamp.enabled), skipped = data.all.length - data.every.length, shape = lightForms(data)[lightForm(data)];
   const rows = [
     ['Zelt', `${data.W} × ${data.D} × ${data.H} cm`], ['Pflanzen', data.empty ? `${data.count} als Beispiel, das Zelt ist leer` : `${data.count} in ${fmtN(data.liters)}-L-Töpfen, ${data.tall} cm hoch (${data.plan.tall ? 'eingetragen' : 'geschätzt'})`],
     ['Ihr Platz', data.plan.pots ? `${Math.round(data.area.w)} × ${Math.round(data.area.d)} cm, eingetragen. Die Verteilung darin ist angenommen` : 'gleichmäßig im ganzen Zelt (angenommen)'],
     ['Lampen', used.map(lamp => `${lamp.name}: ${fmtN(lightWatt(data, lamp).watt, 0)} W`).join(', ') + (own.use != null || own.dim != null ? ' (ausprobiert)' : off ? ' (zurzeit aus)' : used.some(lamp => lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null) ? ' (Dimmung nicht erfasst, volle Leistung)' : '') + (skipped ? `. ${skipped} ohne Watt nicht mitgerechnet` : '')],
-    ['Leuchtfläche', `${lightName(data, shape)}, ${lightSize(data, shape, used)}`], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.plan.gap ? 'eingetragen' : 'Beispiel'})`], ['Wände', 'werfen drei Viertel des Lichts zurück (angenommen)']];
+    ['Leuchtfläche', `${lightName(data, shape)}, ${lightSize(data, shape, used)}`], ['Abstrahlung', !shape.drawn ? shape.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit' : used.map(lamp => data.plan.lamps?.[lamp.id]?.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit').filter((text, i, all) => all.indexOf(text) === i).join(' und ')],
+    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.plan.gap ? 'eingetragen' : 'Beispiel'})`], ['Wände', 'werfen drei Viertel des Lichts zurück (angenommen)']];
   lightBox('basis').innerHTML = rows.map(([name, text]) => `<dt>${name}</dt><dd>${esc(text)}</dd>`).join('');
 }
 
