@@ -113,9 +113,9 @@ test('Quick feeding opens a prefilled form and saves only on confirmation', () =
  await saveSheet(page);
  assert.equal(await count(),2);
 }));
-test('Feeding editor preserves the configured measurements without water volume', () => isolated(async page => {
+test('Feeding editor preserves the configured measurements, the amount stays optional', () => isolated(async page => {
   await page.evaluate(() => editLog({ envId: 'a', acts: ['feed'] }));
-  assert.equal(await page.locator('.overlay [name=w_amount]').isVisible(), false, 'Beim Düngen bleibt die Wassermenge wie festgelegt verborgen');
+  assert.equal(await page.locator('.overlay [name=w_amount]').inputValue(), '', 'Die Gießmenge ist nie vorbelegt');
   assert.equal(await page.locator('.overlay [name=w_ph]').inputValue(), '5.8');
   assert.equal(await page.locator('.overlay [name=w_ecin]').inputValue(), '500');
   await page.locator('.overlay [name=nname]').fill('Testdünger');
@@ -123,7 +123,7 @@ test('Feeding editor preserves the configured measurements without water volume'
   await page.locator('.overlay [name=w_ec]').fill('1400');
   await saveSheet(page);
   await page.reload(); await page.locator('.tabbar').waitFor();
-  assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.acts.includes('feed')); return [l.water.ph, l.water.ec, l.nutrients[0].dose]; }), [5.8, 1400, 2]);
+  assert.deepEqual(await page.evaluate(() => { const l = all('log').find(l => l.acts.includes('feed')); return [l.water.ph, l.water.ec, l.nutrients[0].dose, 'amount' in l.water]; }), [5.8, 1400, 2, false]);
 }));
 test('Failed task actions stay pending', () => isolated(async page => {
   await page.evaluate(async () => { await put({ id: 'task', type: 'task', title: 'Düngen', act: 'feed', envId: 'b', done: false, due: ymd(), repeat: 7 }); toggleTask('task'); });
@@ -621,7 +621,7 @@ test('Zeltfarben warten nach dem Anmelden auf den ersten Abruf', () => isolated(
 
 test('Messwerte, Nährstoffe und Beleuchtung behalten unterscheidbare Symbole', () => isolated(async page => {
   await page.evaluate(async () => {
-    await put({ ...get('a'), schedule: '12/12', lightOn: '17:00', lightOff: '05:00', equipment: [{ id: 'led', type: 'light', name: 'Zusatzlicht' }, { id: 'humidifier', type: 'hum', name: 'Befeuchter' }] });
+    await put({ ...get('a'), schedule: '12/12', lightOn: '00:00', lightOff: '00:00', equipment: [{ id: 'led', type: 'light', name: 'Zusatzlicht' }, { id: 'humidifier', type: 'hum', name: 'Befeuchter' }] });
     await put({ id: 'symbol-log', type: 'log', envId: 'a', plantIds: ['plant'], date: nowLocal(), acts: ['water', 'feed'], water: { ph: 5.8, ec: 1400 }, nutrients: [{ name: 'Testmix', dose: 2, unit: 'ml/L' }], note: 'Symbolprüfung', photos: [] });
     setTheme('light'); go({ v: 'today' });
   });
@@ -1384,7 +1384,7 @@ async function chartDashboardFixture(page){await page.evaluate(async()=>{
  await put({...get('a'),name:'Blühzelt 1',lightOn:'17:00',lightOff:'05:00'});
  await put({...get('plant'),phases:{flower:addDays(ymd(),-23)}});
  for(const [id,date,temp,rh] of [['climate-off',addDays(ymd(),-2)+'T06:00',20,55],['climate-on',addDays(ymd(),-2)+'T18:00',24,45]])await put({id,type:'log',envId:'a',plantIds:[],date,acts:['env'],env:{temp,rh},photos:[]});
- await put({id:'feed-history',type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-1)+'T12:00',acts:['water','feed'],water:{ph:5.8,ec:1400,rph:6.1,rec:1800},photos:[]});
+ await put({id:'feed-history',type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-1)+'T12:00',acts:['water','feed'],water:{ph:5.8,ec:1400,rph:6.1,rec:1800,amount:2.5},photos:[]});
  await put({id:'feed-missing',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:['water','feed'],water:{ph:5.9,ec:1500},photos:[]});
  const actions=[['transplant',{pot:'11 L'}],['train',{training:['Entlauben']}],['train',{training:['LST']}],['net',{}],['inspect',{}],['pest',{pest:{name:'Neemöl'}}]];
  for(const [i,[act,fields]]of actions.entries())await put({id:'care-chart-'+i,type:'log',envId:'a',plantIds:['plant'],date:addDays(ymd(),-2)+'T'+String(10+i).padStart(2,'0')+':00',acts:[act],photos:[],...fields});
@@ -5526,6 +5526,48 @@ test('New symbols 1.9.2: products and pests pick their own picture, chosen ones 
  assert.equal(await page.evaluate(()=>productSymbolKey({name:'Abtropfwanne',iconKey:'tools'})),'tools');
  assert.deepEqual(await page.evaluate(()=>['Spruzit Konzentrat','Phytoseiulus persimilis','Unbekannt'].map(pestSymbolKey)),['pestSpruzit','beneficial','defense']);
  assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
+}));
+
+async function pourFixture(page){await page.evaluate(()=>putFormItems([{id:'bz',type:'env',kind:'grow',name:'Blüte',size:'120x240x200',medium:'Coco'},...Array.from({length:12},(_,i)=>({id:'k'+i,type:'plant',name:'K'+i,envId:'bz',pot:'11L',phases:{flower:addDays(ymd(),-30)}}))]))}
+test('Amount 2.2: per plant and total follow each other and the chosen plants',()=>isolated(async page=>{
+ await pourFixture(page);const each=page.locator('.overlay [name=w_amount]'),total=page.locator('.overlay [name=w_total]'),last=page.locator('.overlay [data-pour-last]'),label=()=>page.locator('.overlay [data-pour-total] span').textContent();
+ const open=act=>page.evaluate(act=>act==='flush'?startFlush({envId:'bz'}):editLog({envId:'bz',acts:['feed']}),act),newest=()=>page.evaluate(()=>{const l=all('log').filter(l=>l.envId==='bz').sort((a,b)=>b.updated-a.updated)[0];return{id:l.id,amount:l.water.amount,n:l.plantIds.length,label:logLabel(l),flush:isFlush(l)}});
+ await open('feed');assert.equal(await label(),'Liter für alle 12');assert.equal(await last.isVisible(),false,'Ohne frühere Menge kein Vorschlag');
+ await total.fill('35');assert.equal(await each.inputValue(),'2.917');
+ await page.locator('.overlay [data-plants-open]').click();await page.locator('.overlay [data-pid=k0]').click();await page.locator('.overlay [data-pid=k1]').click();
+ assert.equal(await label(),'Liter für alle 10');assert.deepEqual([await each.inputValue(),await total.inputValue()],['3.5','35'],'Die getippte Gesamtmenge bleibt');
+ await each.fill('3');assert.equal(await total.inputValue(),'30');await page.locator('.overlay [data-pid=k0]').click();assert.deepEqual([await each.inputValue(),await total.inputValue()],['3','33'],'Die getippte Menge je Pflanze bleibt');
+ await each.fill('');assert.equal(await total.inputValue(),'');await total.fill('35');await page.locator('.overlay [data-pid=k1]').click();await saveSheet(page);
+ const first=await newest();assert.equal(first.amount,2.917);assert.match(first.label,/ · 2,92 L je Pflanze, 35 L gesamt$/);
+ await page.evaluate(id=>editLog(get(id)),first.id);assert.deepEqual([await each.inputValue(),await total.inputValue()],['2.917','35']);assert.equal(await last.isVisible(),false);await each.fill('-1');await page.locator('.overlay [data-s]').click();assert.match(await page.locator('.toast').innerText(),/Gießmenge muss bei 0 oder höher liegen/);await page.locator('.overlay [data-x]').click();
+ await open('flush');assert.equal(await last.isVisible(),false,'Spülen schlägt keine Düngemenge vor');await each.fill('22');await saveSheet(page);const flush=await newest();assert.equal(flush.flush,true);assert.equal(flush.label,'Spülen · 22 L je Pflanze, 264 L gesamt');
+ await open('feed');assert.equal(await each.inputValue(),'');assert.equal(await last.textContent(),'Wie zuletzt: 2,92 L je Pflanze');
+ await page.locator('.overlay [data-act=flush]').click();assert.equal(await last.textContent(),'Wie zuletzt: 22 L je Pflanze');await page.locator('.overlay [data-act=feed]').click();
+ await last.click();assert.equal(await each.inputValue(),'2.917');assert.equal(await last.isVisible(),false);await page.locator('.overlay [data-env=a]').click();assert.equal(await page.locator('.overlay [data-pour-total]').isVisible(),false,'Bei einer Pflanze reicht ein Feld');await saveSheet(page);
+ assert.match(await page.evaluate(()=>logLabel(all('log').find(l=>l.envId==='a'&&isFeed(l)))),/ · 2,92 L$/);
+}));
+test('Amount 2.2: old watering entries keep their amount',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'alt',type:'log',envId:'a',plantIds:['plant'],date:nowLocal(),acts:['water'],water:{amount:1.5},photos:[]});editLog(get('alt'))});
+ const amount=page.locator('.overlay [name=w_amount]');assert.equal(await amount.count(),1);assert.ok(await amount.isVisible());assert.equal(await amount.inputValue(),'1.5');await amount.fill('2');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>[get('alt').water,get('alt').acts,logLabel(get('alt'))]),[{amount:2},['water'],'Wasser · 2 L']);
+}));
+test('Amount 2.2: history, rhythm article and AI text use the entered amounts',()=>isolated(async page=>{
+ await pourFixture(page);const plain=async locator=>(await locator.innerText()).replace(/\s+/g,' ').trim(),summary=page.locator('[data-pour-summary]');
+ const open=(v,id)=>page.evaluate(({v,id})=>{R.chartArea='feed';go({v,id,tab:'charts'});setChartArea('feed');setChartMetric('amount')},{v,id});
+ await open('env','bz');assert.match(await plain(summary),/^In diesem Zeitraum wurde nicht gegossen\.$/);
+ const ids=Array.from({length:12},(_,i)=>'k'+i);
+ await page.evaluate(ids=>{const log=(id,ago,plantIds,amount,mixName)=>({id,type:'log',envId:'bz',plantIds,date:addDays(ymd(),-ago)+'T00:0'+(id.length%9),acts:['water','feed'],water:{ec:1200,...(amount!=null?{amount}:{})},nutrients:[],photos:[],...(mixName?{mixName}:{})});
+  return putFormItems([log('g6',6,ids,null)])},ids);
+ await open('env','bz');assert.match(await plain(summary),/^Bei einer Gabe fehlt die Gießmenge\. Trag sie beim Düngen/);
+ await page.evaluate(ids=>{const log=(id,ago,plantIds,amount,mixName)=>({id,type:'log',envId:'bz',plantIds,date:addDays(ymd(),-ago)+'T00:01',acts:['water','feed'],water:{ec:1200,amount},nutrients:[],photos:[],...(mixName?{mixName}:{})});
+  return putFormItems([log('g3',3,ids,3),log('g0a',0,ids.slice(0,6),2),log('g0b',0,ids.slice(6),4),log('sp',0,ids.slice(0,2),20,FLUSH_NAME)])},ids);
+ await open('env','bz');assert.match(await plain(summary),/^Gaben Ø je Pflanze Zusammen Düngen 3 3 L 72 L Spülen 1 20 L 40 L Bei einer Gabe fehlt die Gießmenge\.$/);
+ assert.equal(await page.locator('.chart-main h3').innerText(),'Gießmenge (L je Pflanze)');assert.deepEqual(await page.evaluate(()=>_cd[0].sets.map(s=>[s.label,s.data.map(p=>p.y)])),[['Düngen',[3,2,4]],['Spülen',[20]]]);
+ await open('plant','k0');assert.match(await plain(summary),/Düngen 2 2,5 L 5 L Spülen 1 20 L 20 L/,'An der Pflanze zählt nur ihr Anteil');
+ await page.evaluate(()=>go({v:'knowledge',id:'coco-rhythmus'}));const given=page.locator('[data-coco-given]');
+ assert.match(await plain(given),/im Schnitt 3 L je Topf, zusammen etwa 36 L\. Gerechnet wären es für 3 Tage 42–63 L\. Du gibst weniger\. Läuft unten trotzdem etwas ab, passt deine Menge\.$/);
+ for(const [amount,text]of [[4,/Das passt zusammen\.$/],[7,/Du gibst mehr\. Läuft unten viel ab, reicht weniger\.$/]]){await page.evaluate(amount=>putFormItems(['g3','g0a','g0b'].map(id=>({...get(id),water:{...get(id).water,amount}}))),amount);await page.evaluate(()=>render());assert.match(await plain(given),text)}
+ const ai=await page.evaluate(()=>[aiFeedText(get('bz'),logsOfEnv('bz')).join(' '),aiRhythmText(get('bz'))]);assert.match(ai[0],/EC, pH und Gießmenge, neueste zuerst: .*7 L je Pflanze und 42 L gesamt, EC 1\.200/);assert.match(ai[1],/Gegossen wurden im Schnitt 84 L für alle Töpfe, gerechnet wären 42–63 L bei diesem Abstand$/);
 }));
 
 (async () => {

@@ -154,8 +154,8 @@ function aiDrainText(env) {
 
 /* The app's own estimates on watering and strength, so that the answer does not contradict the tent page */
 function aiRhythmText(env) {
-  const {gap, best, limit, pots, size, rows} = cocoTents().find(item => item.env.id === env.id) || {};
-  return rows?.length ? `Rechnung der App zum Gießabstand: für ${aiCount(pots, 'Topf', 'Töpfe')} mit ${fmtN(size)} L passt etwa ${best ? everyDays(best) : 'zweimal am Tag'}${gap ? `, zuletzt war es etwa ${everyDays(gap)}` : ''}. Geschätzt, genauer ist das Gewicht: gießen, wenn einem Topf ${fmtN(limit)} kg fehlen` : '';
+  const {gap, best, limit, pots, size, rows, given} = cocoTents().find(item => item.env.id === env.id) || {};
+  return rows?.length ? `Rechnung der App zum Gießabstand: für ${aiCount(pots, 'Topf', 'Töpfe')} mit ${fmtN(size)} L passt etwa ${best ? everyDays(best) : 'zweimal am Tag'}${gap ? `, zuletzt war es etwa ${everyDays(gap)}` : ''}. Geschätzt, genauer ist das Gewicht: gießen, wenn einem Topf ${fmtN(limit)} kg fehlen${given?.expected ? `. Gegossen wurden im Schnitt ${fmtN(given.total, 0)} L für alle Töpfe, gerechnet wären ${rng(given.expected, ' L', 0)} bei diesem Abstand` : ''}` : '';
 }
 function aiPaceText(env) {
   const pace = planPace(env);
@@ -215,9 +215,9 @@ function aiFeedText(env, logs) {
   const feeds = logs.filter(log => log.envId === env.id && isFeed(log)), days = [...new Set(feeds.map(log => log.date.slice(0, 10)))];
   if (!feeds.length) return [];
   const gap = days.length > 1 ? `, im Mittel alle ${fmtN(dayDiff(days.at(-1), days[0]) / (days.length - 1))} Tage` : '';
-  const values = ({water = {}}) => [water.ec != null && 'EC ' + fmtN(water.ec, 0), water.acid != null && `pH-Minus ${fmtN(water.acid, 1)} ml${water.acidL ? ` auf ${fmtN(water.acidL)} L` : ''}`, water.rec != null && 'Runoff EC ' + fmtN(water.rec, 0), water.ph != null && 'pH ' + fmtN(water.ph, 2), water.rph != null && 'Runoff pH ' + fmtN(water.rph, 2)].filter(Boolean).join(', ') || 'ohne Messwerte';
+  const values = ({water = {}, ...log}) => [water.amount != null && pourText({...log, water}).replace(', ', ' und '), water.ec != null && 'EC ' + fmtN(water.ec, 0), water.acid != null && `pH-Minus ${fmtN(water.acid, 1)} ml${water.acidL ? ` auf ${fmtN(water.acidL)} L` : ''}`, water.rec != null && 'Runoff EC ' + fmtN(water.rec, 0), water.ph != null && 'pH ' + fmtN(water.ph, 2), water.rph != null && 'Runoff pH ' + fmtN(water.rph, 2)].filter(Boolean).join(', ') || 'ohne Messwerte';
   return [`Düngung: ${aiCount(feeds.length, 'Gabe', 'Gaben')}${gap}, zuletzt ${roomDaysAgo(dayDiff(days[0], ymd()))}`,
-    `EC und pH, neueste zuerst: ${feeds.map(log => `${aiDate(log.date.slice(0, 10))} ${isFlush(log) ? 'Spülung ' : ''}${values(log)}`).join('; ')}`];
+    `EC${feeds.some(log => log.water?.amount != null) ? ', pH und Gießmenge' : ' und pH'}, neueste zuerst: ${feeds.map(log => `${aiDate(log.date.slice(0, 10))} ${isFlush(log) ? 'Spülung ' : ''}${values(log)}`).join('; ')}`];
 }
 
 /* Close to the harvest nothing replaces a look at the trichomes */
@@ -337,7 +337,7 @@ function aiRunValues(run, plants) {
     const values = logs.map(value).filter(number => number != null);
     return values.length && `${label}${fmtN(values.reduce((sum, number) => sum + number, 0) / values.length, digits)}${unit} (${values.length}×)`;
   };
-  const values = [mean('', log => log.env?.temp, 1, ' °C'), mean('', log => log.env?.rh, 0, ' %'), mean('EC der Gaben ', log => isFeed(log) && !isFlush(log) ? log.water?.ec : null, 0, ''), mean('Runoff EC ', log => log.water?.rec, 0, '')].filter(Boolean);
+  const values = [mean('', log => log.env?.temp, 1, ' °C'), mean('', log => log.env?.rh, 0, ' %'), mean('EC der Gaben ', log => isFeed(log) && !isFlush(log) ? log.water?.ec : null, 0, ''), mean('Runoff EC ', log => log.water?.rec, 0, ''), mean('Gießmenge ', log => isFeed(log) && !isFlush(log) ? log.water?.amount : null, 1, ' L je Pflanze')].filter(Boolean);
   return values.length ? 'Mittel in der Blüte: ' + values.join(', ') : '';
 }
 
