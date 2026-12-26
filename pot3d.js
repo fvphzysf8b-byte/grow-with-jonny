@@ -369,7 +369,8 @@ function potBasis(run) {
     ['Plätze im Zelt', data.placed ? 'von dir eingetragen, hier nur für das Bild' : 'üblich angenommen, in der 3D-Ansicht änderbar'],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
-    ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(POT_POUR * data.liters)} je Topf und Gabe`],
+    ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(data.pour)} je Topf und Gabe`],
+    ['Gießmenge', data.poured ? `bei ${data.poured} von ${data.events.length} Gaben eingetragen${data.poured < data.events.length ? ', sonst berechnet' : ''}` : 'nicht eingetragen, wird berechnet'],
     ['Drain-Messungen', `${data.readings} in diesem Zeitraum`],
     past && ['Ablauf', past.tuned ? `etwa ${fmtN(past.share * 100, 0)} % passen am besten zu deinen Messungen` : `${fmtN(past.share * 100, 0)} % angenommen`],
   ].filter(Boolean);

@@ -63,7 +63,7 @@ function potData(env, plantId, now = Date.now()) {
     const flush = isFlush(log), ec = feedEc(log) ?? (flush ? flushMixOf(env, log.water?.ecin ?? tapDefault).ec : null) ?? lastEc;
     if (feedEc(log) == null && !assumed.includes('ec')) assumed.push('ec');
     if (!flush) lastEc = ec;
-    return {t: hour(potMs(log.date)), ec, tap: Math.min(ec, log.water?.ecin ?? tapDefault), flush, rec: log.water?.rec ?? null, given: log.water?.amount > 0 && !(log.acts || []).includes('feed') ? log.water.amount : null, id: log.id};
+    return {t: hour(potMs(log.date)), ec, tap: Math.min(ec, log.water?.ecin ?? tapDefault), flush, rec: log.water?.rec ?? null, given: log.water?.amount > 0 ? log.water.amount : null, id: log.id};
   });
   if (!fresh && first.water?.rec == null) assumed.push('start');
 
@@ -94,12 +94,14 @@ function potData(env, plantId, now = Date.now()) {
   const gap = dates.length > 1 ? Math.max(1, Math.round(dayDiff(dates[0], dates.at(-1)) / (dates.length - 1))) : 2;
   if (dates.length < 2) assumed.push('gap');
   const last = events.at(-1), goal = flowerTarget(plant), end = goal && !goal.reached ? Math.min(POT_AHEAD, dayDiff(today, goal.date)) : POT_AHEAD;
+  /* Liters per pot at a usual feed: the entered amounts, otherwise what the user told. */
+  const poured = events.filter(event => event.given && !event.flush).slice(-6).map(event => event.given), pour = potMean(poured) ?? POT_POUR * Math.max(POT_MIN, liters);
   /* Flowering plants drink what the usual feed leaves in the pot. This scales the use calculated from lamp and climate. */
   const day0 = Math.floor(nowHour / 24), calculated = potMean(Array.from({length: Math.min(14, day0 + 1)}, (_, back) => Array.from({length: 24}, (_, h) => potNeed({days: calendar, hours, on, fan, area, share}, (day0 - back) * 24 + h).plant).reduce((sum, value) => sum + value, 0) / 1000));
-  const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(POT_POUR * Math.max(POT_MIN, liters) * (1 - POT_RUNOFF) / gap / calculated, .4, 1.3) : 1;
+  const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(pour * (1 - POT_RUNOFF) / gap / calculated, .4, 1.3) : 1;
   const tent = tentSpace(env);
   return {
-    thirst, env: env.id, name: env.name, plant: plant.id, plants: choices,
+    thirst, pour, poured: events.filter(event => event.given).length, env: env.id, name: env.name, plant: plant.id, plants: choices,
     midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share,
     events, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
     gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: drainState(env, logs.filter(log => log.date.slice(0, 10) >= addDays(today, -DRAIN_DAYS)).reverse())?.state === 'flush',
@@ -146,7 +148,7 @@ function* potRun(data, S, {to, events, share, change, follow, trend = 1, keep}) 
     if (index < events.length && S.t >= events[index].t - 1e-6) {
       if (open) close();
       const event = events[index++], missing = Math.max(0, S.full - PotModel.water(S)), flushed = FLUSH_SHARE.reduce((sum, value) => sum + value, 0) / 2 * S.liters * 1000;
-      event.amount = (event.given ? event.given * 1000 / data.plants.length : event.flush ? Math.max(flushed, missing * 1.3) : Math.max(40, missing) / (1 - share)) / 1000;
+      event.amount = (event.given ? event.given * 1000 : event.flush ? Math.max(flushed, missing * 1.3) : Math.max(40, missing) / (1 - share)) / 1000;
       PotModel.pour(S, event.amount * 1000, (event.ec - event.tap) / 1000, event.tap / 1000, event.flush ? .6 : .15);
       open = event; fine = POT_FINE.map(offset => event.t + offset); next = S.t;
     }
