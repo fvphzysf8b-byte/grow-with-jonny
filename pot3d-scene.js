@@ -142,7 +142,7 @@ void main(){
 
   /* Tent, pots and equipment. Rebuilt only when one of them changes. */
   function build(data, nodes) {
-    const key = JSON.stringify([data.env, data.plant, data.liters, data.plants.map(plant => plant.pot), data.tent, data.gear, data.lamps, data.door, data.tone, data.flowerDay > 0, Math.round(data.flowerDay / 4), data.days[Math.floor(data.now / 24)]?.canopy]);
+    const key = JSON.stringify([data.env, data.plant, data.liters, data.plants.map(plant => plant.pot), data.tent, data.gear, data.lamps, data.door, data.stand, data.tone, data.flowerDay > 0, Math.round(data.flowerDay / 4), data.days[Math.floor(data.now / 24)]?.canopy]);
     if (key === G.stageKey) return;
     G.stageKey = key;
     if (G.root) { G.scene.remove(G.root); dispose(G.root); }
@@ -163,9 +163,9 @@ void main(){
     for (const z of [-1, 1]) mesh(G.shell, new T.CylinderGeometry(1.4, 1.4, W, 10), pole, [0, H, z * D / 2]).rotation.z = Math.PI / 2;
     for (const x of [-1, 1]) mesh(G.shell, new T.CylinderGeometry(1.4, 1.4, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
 
-    /* Places of the pots. The chosen one stands in the middle of the front row. */
-    const count = data.plants.length, columns = Math.min(count, Math.max(1, Math.round(Math.sqrt(count * W / D)))), rows = Math.ceil(count / columns), places = [];
-    for (let i = 0; i < count; i++) { const row = Math.floor(i / columns), inRow = Math.min(columns, count - row * columns); places.push([(i % columns + .5 - inRow / 2) * W / columns, 0, D / 2 - (row + .5) * D / rows]); }
+    /* Places of the pots within their area. The chosen one stands in the middle of the front row. */
+    const {x: areaX, z: areaZ, w: wide, d: deep} = data.stand, count = data.plants.length, columns = Math.min(count, Math.max(1, Math.round(Math.sqrt(count * wide / deep)))), rows = Math.ceil(count / columns), places = [];
+    for (let i = 0; i < count; i++) { const row = Math.floor(i / columns), inRow = Math.min(columns, count - row * columns); places.push([areaX + (i % columns + .5 - inRow / 2) * wide / columns, 0, areaZ + deep / 2 - (row + .5) * deep / rows]); }
     const middle = Math.floor(Math.min(columns, count) / 2), chosen = Math.max(0, data.plants.findIndex(plant => plant.id === data.plant)), order = data.plants.map((_, i) => i).filter(i => i !== chosen); order.splice(middle, 0, chosen);
     const spot = places[middle];
     G.spot = spot;
@@ -239,11 +239,10 @@ void main(){
       beam.scale.set(lw, high, ld); G.lamps.push({glow, beam, level});
     }
 
-    /* The entrance: zipped open, the flap is rolled up. Only in the view of the whole tent. */
+    /* The entrance: outline of the zip, seen through. Only in the view of the whole tent. */
     const entrance = G.door = new T.Group(), {x: doorway, w: opening} = data.door, top = H * .84, zip = solid(0xd9483b, {roughness: .5}); entrance.position.set(doorway, 0, D / 2 + 1); root.add(entrance);
     for (const side of [-1, 1]) mesh(entrance, new T.BoxGeometry(1.8, top, 1), zip, [side * opening / 2, top / 2 - 3, 0], false);
-    mesh(entrance, new T.CylinderGeometry(4, 4, opening + 4, 18), solid(0x24272b, {roughness: .8}), [0, top, 0], false).rotation.z = Math.PI / 2;
-    for (const side of [-.3, .3]) mesh(entrance, new T.CylinderGeometry(4.3, 4.3, 3, 18), trim, [side * opening, top, 0], false).rotation.z = Math.PI / 2;
+    mesh(entrance, new T.BoxGeometry(opening + 1.8, 1.8, 1), zip, [0, top - 3, 0], false);
     mesh(entrance, new T.BoxGeometry(opening, 1.6, 5), zip, [0, -2.4, 3], false);
 
     gear(data, root, {W, D, H, tall, high});

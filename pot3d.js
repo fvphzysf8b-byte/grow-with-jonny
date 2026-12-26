@@ -24,7 +24,7 @@ function potSpan(data, way) {
   return ` Ganz sicher ist der Tag nicht: ${from < 1 ? 'Es kann heute schon so weit sein' : `Frühestens ist es in ${from} ${from === 1 ? 'Tag' : 'Tagen'} so weit`}, ${to == null ? 'vielleicht bleibt es auch darunter' : `spätestens in ${to}`}.`;
 }
 /* Changes when an entry, the tent or a plant changes, not with the time or the places of the lamps. */
-const potKey = data => { const {now, end, lamps, door, placed, ...rest} = data; let hash = 7; for (const char of JSON.stringify(rest)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${data.env}|${data.plant}|${hash}`; };
+const potKey = data => { const {now, end, lamps, door, stand, placed, ...rest} = data; let hash = 7; for (const char of JSON.stringify(rest)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${data.env}|${data.plant}|${hash}`; };
 
 /* Works through a calculation in small slices, so the page stays usable. Stops when wanted() says no. */
 function potWork(job, wanted, slice, pause) {
@@ -75,7 +75,7 @@ const potPageHTML = () => `<div class="pot-stage" data-pot-stage>
     <p class="pot-wait" data-pot-wait role="status">Dein Topf wird berechnet …</p></div>
   <div class="card pot-player"><div class="pot-buttons"><button class="btn" data-pot-play></button><button class="btn" data-pot-live>Echtzeit</button></div>
     <div class="pot-track"><input type="range" min="0" max="1000" step="any" data-pot-slider aria-label="Zeitpunkt"><div class="pot-marks" data-pot-marks></div></div>
-    <button class="btn block" data-pot-tent>Lampen und Eingang platzieren</button></div>
+    <button class="btn block" data-pot-tent>Zelt einrichten</button></div>
   <div class="tiles pot-tiles" data-pot-tiles></div>
   <div class="card pot-lock" data-pot-lock></div>
   <div data-pot-ahead></div>
@@ -87,7 +87,7 @@ const potBox = name => $(`[data-pot-${name}]`);
 function mountPot(data) {
   const key = potKey(data), known = potRunsDone.get(key), page = potPage;
   page.plant = data.plant;
-  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, placed} = data; Object.assign(known.data, {lamps, door, placed}); }
+  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, stand, placed} = data; Object.assign(known.data, {lamps, door, stand, placed}); }
   else {
     page.run = {key, at: Date.now(), data, past: null, ways: [], complete: false};
     potRunsDone.set(key, page.run); if (potRunsDone.size > 8) potRunsDone.delete(potRunsDone.keys().next().value);
@@ -306,7 +306,7 @@ function potBasis(run) {
     ['Letzte Gabe', `${fmtShort(potDay(data, last.t))}, EC ${potEc(last.ec)}, Leitungswasser ${potEc(last.tap)}`],
     ['Rhythmus', data.gap === 1 ? 'jeden Tag' : `alle ${data.gap} Tage`],
     ['Lampe', `${fmtN(day.watts, 0)} W, ${fmtN(data.hours)} Stunden`],
-    ['Lampenplätze', data.placed ? 'von dir eingetragen, nur für das Bild' : 'üblich angenommen, unter dem Bild änderbar'],
+    ['Plätze im Zelt', data.placed ? 'von dir eingetragen, nur für das Bild' : 'üblich angenommen, unter dem Bild änderbar'],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
     ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(POT_POUR * data.liters)} je Topf und Gabe`],
@@ -316,7 +316,7 @@ function potBasis(run) {
   potBox('basis').innerHTML = `<dl>${rows.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')}</dl>
     ${measured.length ? `<p><b>So genau ist es bisher:</b> Vor den Messungen lag die Rechnung im Schnitt ${potEc(past.error)} µS daneben. Danach richtet sie sich nach deinem Wert.</p><div class="pot-compare">${measured.slice(-4).reverse().map(drain => `<div><span>${fmtShort(potDay(data, drain.t))}</span><span>gemessen <b>${potEc(drain.rec)}</b></span><span>berechnet ${potEc(drain.ec)}</span></div>`).join('')}</div>` : ''}
     ${data.assumed.length ? `<p><b>Noch angenommen:</b></p><ul>${data.assumed.map(key => `<li>${POT_ASSUMED[key]}</li>`).join('')}</ul>` : ''}
-    <p class="small muted">Zwischen deinen Einträgen ist alles gerechnet, auch in Echtzeit. Am besten prüfst du es mit der Waage und dem Runoff EC. Die Plätze der Töpfe im Zelt sind frei gewählt.</p>`;
+    <p class="small muted">Zwischen deinen Einträgen ist alles gerechnet, auch in Echtzeit. Am besten prüfst du es mit der Waage und dem Runoff EC. Welche Pflanze wo im Zelt steht, ist frei gewählt.</p>`;
 }
 
 /* ---------- Warning at the tent ---------- */
