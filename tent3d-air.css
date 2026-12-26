@@ -48,3 +48,10 @@ fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[d
 .pot-legend i.air-legend-still {width:20px;height:10px;background:repeating-linear-gradient(130deg,#efad52 0 2px,#a94c19 2px 5px)}
 .air-look::after {content:"";position:absolute;right:13px;top:18px;width:7px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .air-look select {padding-right:26px}
+.field[hidden],.tent-plan-group[hidden] {display:none}
+/* The way of the exhaust: how much each part takes away */
+.air-duct > b {display:block;margin-top:14px;font-size:15px}
+.duct-loss {display:grid;grid-template-columns:74px minmax(0,1fr) 72px;align-items:center;gap:10px;min-height:30px;font-size:14px}
+.duct-loss span:last-child {text-align:right}
+.duct-loss i {height:12px;border-radius:6px;background:var(--card2);overflow:hidden}
+.duct-loss b {display:block;height:100%;border-radius:6px;background:var(--accent)}
