@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-scene.js','pot3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte', 'dome', 'messgeraete', 'trichome', 'blatt-mikroskop', 'mikroskop-mac'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'simulation' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte', 'dome', 'messgeraete', 'trichome', 'blatt-mikroskop', 'mikroskop-mac'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -5526,6 +5526,54 @@ test('New symbols 1.9.2: products and pests pick their own picture, chosen ones 
  assert.equal(await page.evaluate(()=>productSymbolKey({name:'Abtropfwanne',iconKey:'tools'})),'tools');
  assert.deepEqual(await page.evaluate(()=>['Spruzit Konzentrat','Phytoseiulus persimilis','Unbekannt'].map(pestSymbolKey)),['pestSpruzit','beneficial','defense']);
  assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
+}));
+
+/* Zwölf Töpfe mit 11 L, alle zwei Tage gedüngt. rec: Runoff EC je Gabe, die neueste zuerst. */
+const potTent = (page, rec) => page.evaluate(async rec => {
+  PotScene.draw = () => {}; /* Der Zeichner braucht ohne Grafikkarte die ganze Rechenzeit */
+  const day = n => addDays(ymd(), -n), ids = Array.from({length: 12}, (_, i) => 'pot' + i);
+  await put({id: 'pots', type: 'env', kind: 'grow', name: 'Topfzelt', schedule: '12/12', lightOn: '08:00', lightOff: '20:00', size: '120x240x200', medium: 'Coco', order: -1, equipment: [{id: 'c', type: 'circ', name: 'Umluft'}]});
+  for (const id of ids) await put({id, type: 'plant', name: 'Topf ' + id.slice(3), envId: 'pots', pot: '11 L', phases: {veg: day(45), flower: day(24)}, created: nowLocal()});
+  for (const [i, value] of rec.entries()) await put({id: 'feed' + i, type: 'log', envId: 'pots', plantIds: ids, date: day(i * 2 + 1) + 'T10:00', acts: ['water', 'feed'], water: {ec: 1800, ecin: 500, rph: 6, rec: value}, nutrients: [], photos: []});
+}, rec);
+const potDone = page => page.waitForFunction(() => potPage.run?.complete, null, {timeout: 60000});
+
+test('Simulation 2.1: water and salt add up, and more run-off keeps the pot less salty', async () => {
+  const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'pot3d-model.js'), 'utf8') + ';PotModel');
+  const run = share => {
+    const S = model.create({liters: 11, roots: new Float64Array(model.N).fill(1), start: 1.3, tap: .5});
+    for (let day = 0; day < 12; day++) {
+      if (day % 2 === 0) model.pour(S, Math.max(0, S.full - model.water(S)) / (1 - share) + 100, 1.3, .5);
+      while (S.t < (day + 1) * 24 - 1e-6) model.step(S, (day + 1) * 24 - S.t, {plant: 50, surface: .001});
+    }
+    const {water, salt} = model.balance(S); assert.ok(Math.abs(water) < .01, `Wasserbilanz ${water}`); assert.ok(Math.abs(salt) < 1e-6, `Salzbilanz ${salt}`);
+    return model.bottomEc(S);
+  };
+  assert.ok(run(.25) < run(.02), 'Mehr Ablauf, weniger Salz');
+});
+test('Simulation 2.1: rising readings warn at the tent, the line opens the page and nothing is saved', () => isolated(async page => {
+  await potTent(page, Array.from({length: 14}, (_, i) => 3000 - i * 110));
+  await page.evaluate(() => { localStorage.removeItem('gwj.potWarn'); go({v: 'today'}); });
+  const line = page.locator('.ecard [data-pot-line=pots]'); assert.equal(await line.innerHTML(), '', 'Vor der Rechnung steht nichts auf der Karte');
+  await line.locator('button').waitFor({timeout: 60000}); assert.match(await line.innerText(), /^Übersalzung in etwa \d+ Tagen/);
+  assert.match(await page.evaluate(() => aiTentText(get('pots'), all('log'), gpwMemo()).join('\n')), /Simulation der App: Übersalzung in etwa/);
+  const before = await page.evaluate(() => mem.items.size);
+  await line.locator('button').click(); assert.equal(await page.evaluate(() => R.v), 'simulation'); await potDone(page);
+  assert.match(await page.locator('.pot-ahead h2').innerText(), /^Übersalzung /); assert.match(await page.locator('.pot-ahead').innerText(), /Mein Rat:/);
+  assert.match(await page.locator('.pot-time').innerText(), /^Jetzt/);
+  await page.locator('[data-pot-way=flush]').click(); await page.locator('[data-pot-remind]').click();
+  assert.equal(await page.locator('.overlay [name=title]').inputValue(), 'Spülen statt düngen');
+  assert.equal(await page.evaluate(() => mem.items.size), before, 'Ohne Sichern wird nichts gespeichert');
+}));
+test('Simulation 2.1: calm readings stay quiet, own values and missing data are explained', () => isolated(async page => {
+  await potTent(page, Array(14).fill(1950));
+  await page.evaluate(() => { localStorage.removeItem('gwj.potWarn'); openSimulation('pots'); }); await potDone(page);
+  assert.match(await page.locator('.pot-ahead').getAttribute('data-state'), /ok|warn/); assert.match(await page.locator('.pot-lock').innerText(), /Nährstoff-Sperren: niedrig/);
+  await page.locator('.pot-own summary').click(); await page.locator('[data-pot-own] [data-by="50"]').click();
+  await page.waitForFunction(() => /^Ergebnis/.test(document.querySelector('[data-pot-result]').textContent), null, {timeout: 30000}); assert.equal(await page.evaluate(() => potPage.pick), 'own');
+  await page.evaluate(() => go({v: 'today'})); assert.equal(await page.locator('.ecard [data-pot-line=pots]').innerHTML(), '', 'Ohne Gefahr keine Zeile');
+  await page.evaluate(async () => { for (const plant of plantsIn('pots')) await put({...plant, pot: ''}); openSimulation('pots'); });
+  assert.match(await page.locator('.pot-empty').innerText(), /Topfgröße fehlt/);
 }));
 
 (async () => {
