@@ -115,8 +115,8 @@ function mountAir(data) {
   airAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!AirScene.mount(stage)) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
-    airBuild(); if (!page.turned || page.turned !== data.env) { page.turned = data.env; AirScene.turn(data.setup.in.includes('sideRight') ? -.3 : .3); }
+    if (!AirScene.mount(stage, data.env, {turn: data.setup.in.includes('sideRight') ? -.3 : .3, tilt: .1})) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    airBuild();
     new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
   }).catch(() => { if (stage.isConnected) airFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
   cancelAnimationFrame(airFrameId); airFrameId = requestAnimationFrame(airLoop);
@@ -125,10 +125,10 @@ function airFail(text) { airPage.failed = text; airTell(); }
 function airStop() { const {front, back} = airPage; front?.terminate(); back?.terminate(); airPage.front = airPage.back = null; }
 /* Draws while the view is open. Leaving it ends the calculation. */
 function airLoop(now) {
-  if (!airBox('stage')) return airStop();
+  if (!airBox('stage')) { if (!roomBox('stage')) AirScene.view?.leave(); return airStop(); }
   airFrameId = requestAnimationFrame(airLoop);
-  if (document.hidden || !AirScene.ready || now - (airPage.last || 0) < 30) return;
-  airPage.last = now; AirScene.draw(now); airPins();
+  if (!AirScene.ready || !AirScene.view.due(now)) return;
+  AirScene.draw(now); airPins();
 }
 
 /* ---------- Talking to the workers ---------- */
@@ -204,7 +204,7 @@ function airPins() {
 function airPinsIn(box, list) {
   const width = box.parentNode.clientWidth;
   while (box.childElementCount > list.length) box.lastChild.remove(); while (box.childElementCount < list.length) box.append(document.createElement('span'));
-  list.forEach((pin, index) => { const item = box.children[index]; if (item.textContent !== pin.text) item.textContent = pin.text; item.className = pin.hot ? 'hot' : ''; const [x, y] = AirScene.project(pin.at), half = item.offsetWidth / 2 + 6; item.style.transform = `translate(${Math.round(PotModel.clamp(x, half, width - half) - half + 6)}px,${Math.round(y - 12)}px)`; });
+  list.forEach((pin, index) => { const item = box.children[index]; if (item.textContent !== pin.text) item.textContent = pin.text; item.className = pin.hot ? 'hot' : ''; const [x, y, seen] = AirScene.project(pin.at); item.hidden = !seen; if (!seen) return; const half = item.offsetWidth / 2 + 6; item.style.transform = `translate(${Math.round(PotModel.clamp(x, half, width - half) - half + 6)}px,${Math.round(y - 12)}px)`; });
 }
 
 /* ---------- Controls ---------- */

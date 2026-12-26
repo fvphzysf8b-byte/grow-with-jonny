@@ -109,7 +109,7 @@ function mountLight(data) {
   const page = lightPage, stage = lightBox('stage'), own = lightOwn(data);
   let waiting = 0; const soon = () => { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(lightUpdate); };
   page.data = data; page.built = '';
-  $$('[data-light-view]').forEach(button => button.onclick = () => { page.view = button.dataset.lightView; LightScene.zoom(); lightUpdate(); });
+  $$('[data-light-view]').forEach(button => button.onclick = () => { page.view = button.dataset.lightView; LightScene.front(); lightUpdate(); });
   $$('[data-light-use]').forEach(button => button.onclick = () => { const key = button.dataset.lightUse; own.use = key === 'all' ? key : Number(key); lightUpdate(); });
   lightBox('gap').oninput = event => { own.gap = Number(event.target.value); soon(); };
   lightBox('dim').oninput = event => { own.dim = Number(event.target.value); soon(); };
@@ -119,18 +119,18 @@ function mountLight(data) {
   page.ready = false; lightUpdate();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!LightScene.mount(stage)) throw new Error('kein WebGL');
+    if (!LightScene.mount(stage, data.id)) throw new Error('kein WebGL');
     page.ready = true; page.built = ''; lightBox('wait').hidden = true; lightUpdate();
     new ResizeObserver((_, observer) => { if (stage.isConnected) { LightScene.resize(stage); soon(); } else observer.disconnect(); }).observe(stage);
     cancelAnimationFrame(lightFrameId); lightFrameId = requestAnimationFrame(lightLoop);
   }).catch(() => { if (stage.isConnected) lightBox('wait').textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.'; });
 }
 function lightLoop(now) {
-  if (!lightBox('stage') || !lightPage.ready) return;
+  if (!lightBox('stage')) { LightScene.view?.leave(); return; }
+  if (!lightPage.ready) return;
   lightFrameId = requestAnimationFrame(lightLoop);
-  /* Only the leaves move, half the frames are enough. */
-  if (now - (lightPage.last || 0) < 30 || document.hidden || !LightScene.ready) return;
-  lightPage.last = now; LightScene.draw(now); lightFollow();
+  if (!LightScene.ready || !LightScene.view.due(now)) return;
+  LightScene.draw(now); lightFollow();
 }
 
 /* ---------- Values and advice ---------- */
@@ -234,7 +234,7 @@ function lightTags() {
 }
 function lightFollow() {
   const {tent, tags, view, data} = lightPage, top = view === 'top', {spot} = LightScene;
-  for (const {pot, node} of tags || []) { const [x, y] = pot ? spot(pot.x, tent.canopy.top + (top ? 0 : 6), pot.z) : spot(tent.door.x, top ? tent.canopy.top : 0, tent.D / 2 + (top ? 9 : 4)); node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }
-  const line = lightBox('line'), right = tent.area.x + tent.area.w / 2 - (data.spread ? 0 : tent.area.w * .5 / Math.max(1, new Set(tent.pots.map(pot => Math.round(pot.x))).size) * 2); line.hidden = top;
-  if (!top) { const [x, a] = spot(right, tent.lamps[0].y, 0), [, b] = spot(right, tent.canopy.top, 0); Object.assign(line.style, {left: `${x}px`, top: `${a}px`, height: `${Math.max(0, b - a)}px`}); line.firstElementChild.textContent = `${Math.round(lightGap(data))} cm`; }
+  for (const {pot, node} of tags || []) { const [x, y, seen] = pot ? spot(pot.x, tent.canopy.top + (top ? 0 : 6), pot.z) : spot(tent.door.x, top ? tent.canopy.top : 0, tent.D / 2 + (top ? 9 : 4)); node.hidden = !seen; node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }
+  const line = lightBox('line'), right = tent.area.x + tent.area.w / 2 - (data.spread ? 0 : tent.area.w * .5 / Math.max(1, new Set(tent.pots.map(pot => Math.round(pot.x))).size) * 2); shown = !top && !LightScene.view.walking && LightScene.view.tilt < .6; line.hidden = !shown;
+  if (shown) { const [x, a] = spot(right, tent.lamps[0].y, 0), [, b] = spot(right, tent.canopy.top, 0); Object.assign(line.style, {left: `${x}px`, top: `${a}px`, height: `${Math.max(0, b - a)}px`}); line.firstElementChild.textContent = `${Math.round(lightGap(data))} cm`; }
 }

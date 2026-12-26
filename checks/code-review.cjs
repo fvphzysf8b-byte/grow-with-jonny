@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js','room3d-model.js','room3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','view3d.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js','room3d-model.js','room3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -5767,7 +5767,7 @@ test('Climate simulation: controls try things out, the setup is saved with the t
   await airTent(page); await airKnown(page); await page.setViewportSize({width: 390, height: 844});
   await page.evaluate(() => go({v: 'simulation', id: 'air', sim: 'air'})); await airValues(page);
   assert.match(await page.locator('[data-air-ways]').innerText(), /unter dem Blätterdach[^]*am besten/); assert.match(await page.locator('[data-air-setup]').innerText(), /^Noch nicht eingetragen/);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button, .air-controls button').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button:visible, .air-controls button:visible').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
   await page.locator('[data-air-set=lamp][data-value="0"]').click(); assert.equal(await page.evaluate(() => airLit().watt), 200);
   await page.locator('[data-air-set=light][data-value=false]').click(); await page.locator('[data-air-way=under]').click();
   assert.deepEqual(await page.evaluate(() => [airPage.light, airPage.lamp, airPage.setup.fans.length]), [true, 'all', 2]); assert.equal(await page.evaluate(() => get('air').tentPlan?.air), undefined, 'Ausprobieren speichert nichts');
@@ -5827,7 +5827,7 @@ test('Room simulation: the plan is one private entry, tents keep their own value
   assert.match(await page.locator('[data-room-finding]').innerText(), /Klimazelt heizt den Raum[^]*Reservezelt ist mitgerechnet[^]*Sog am Vorhang/); assert.equal(await page.locator('[data-room-tiles] .tile').count(), 4);
   assert.match(await page.locator('[data-room-text]').innerText(), /5 × 3 m.*15 cm Spalt.*in den Raum, geplant Schacht 1/); assert.doesNotMatch(await page.locator('.pot-page').innerText(), /undefined|NaN/);
   await page.locator('[data-room-set=later][data-value=true]').click(); await page.locator('[data-room-set=idle][data-value=false]').click(); assert.match(await page.locator('[data-room-finding]').innerText(), /^Der Umbau /); assert.doesNotMatch(await page.locator('[data-room-finding]').innerText(), /Reservezelt/);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button, .air-controls button, .air-cut button').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button:visible, .air-controls button:visible, .air-cut button:visible').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
   assert.equal(await page.evaluate(() => JSON.stringify([...mem.items.values()])), before, 'Ausprobieren speichert nichts');
   await page.locator('.chip', {hasText: 'Klimazelt'}).click(); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
 }));
@@ -5874,6 +5874,43 @@ test('Simulation 2.5: every value of a lamp is set in one sheet and counts in th
   await open(); await page.locator('[data-lamp-add]').click(); const added = page.locator('[data-lamp-id]').nth(1); await added.locator('[data-lamp-max]').fill('150'); await added.locator('[data-lamp-enabled]').check(); assert.equal(await page.locator('[data-plan-item]').count(), 4, 'Die neue Lampe steht im Plan'); await save();
   assert.deepEqual((await used()).map(item => item.watt), [400, 150]); assert.equal(await page.evaluate(() => airLamps(get('pots'), tentSpace(get('pots'))).length + potData(get('pots')).lamps.length), 4, 'Gilt auch für Klima und Topf');
 }));
+
+/* Zwei Finger und Wischen wie auf dem iPhone, ohne Zeichnen. */
+test('Simulation 2.8: one way to move in every simulation, by finger, stick and tap', () => isolated(async page => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(async () => {
+    await PotScene.load(); document.body.innerHTML = '<div style="height:200px"></div><div class="pot-stage" id="stage"></div><div style="height:2000px"></div>'; scrollTo(0, 0);
+    const canvas = document.createElement('canvas'), stage = document.querySelector('#stage'), camera = new THREE.PerspectiveCamera(30, 1, 5, 4000); stage.append(canvas);
+    window.view = View3D.create(canvas, () => {}); view.mount(stage, 'a'); view.go({turn: 0, tilt: .5}, true);
+    /* Raum 5 × 3 m mit einem Hindernis in der Mitte */
+    window.run = seconds => { for (let i = 0; i < seconds * 50; i++) view.frame(camera, .02, {at: [0, 100, 0], far: 900, box: {W: 500, D: 300, H: 240}, walk: {from: {x: 0, z: 130}, free: (x, z) => Math.abs(x) < 230 && Math.abs(z) < 140 && !(Math.abs(x) < 60 && Math.abs(z) < 40), high: [30, 220]}}); return view.state; }; run(.1);
+  });
+  const cdp = await page.context().newCDPSession(page), touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at.map(([x, y], id) => ({x, y, id}))}), state = () => page.evaluate(() => run(.02));
+  const swipe = async (...path) => { await touch('touchStart', ...path[0]); for (const step of path.slice(1)) await touch('touchMove', ...step); await page.waitForTimeout(80); await touch('touchEnd'); };
+  await swipe([[200, 400]], [[200, 430]], [[200, 460]], [[200, 500]]); let now = await state(); assert.ok(now.tilt > .9, `Senkrechtes Wischen kippt: ${now.tilt}`); assert.equal(await page.evaluate(() => scrollY), 0, 'Die Seite scrollt dabei nicht');
+  await swipe([[150, 400]], [[190, 400]], [[250, 400]]); assert.ok((await state()).turn < -.6, 'Das Bild folgt dem Finger');
+  await swipe([[150, 400], [250, 400]], [[130, 400], [270, 400]], [[100, 400], [300, 400]]); now = await state(); assert.ok(Math.abs(now.zoom - 2) < .2, `Zwei Finger zoomen: ${now.zoom}`);
+  assert.equal(await page.getByRole('button', {name: 'Von vorne'}).isVisible(), true); await page.getByRole('button', {name: 'Von vorne'}).click(); now = await page.evaluate(() => run(2)); assert.deepEqual([now.turn, now.tilt, now.zoom], [0, .5, 1]);
+  /* Hineingehen: ganzer Bildschirm, Kreis, Hindernis, Tipp auf den Boden */
+  await page.getByRole('button', {name: 'Hineingehen'}).click(); await page.evaluate(() => run(1)); assert.deepEqual(await page.locator('#stage').boundingBox(), {x: 0, y: 0, width: 390, height: 844}); assert.equal(await page.evaluate(() => View3D.taken), true, 'Kein Seitenaufbau, solange man im Raum ist');
+  const pad = await page.locator('.v3-stick').boundingBox(), middle = [pad.x + pad.width / 2, pad.y + pad.height / 2];
+  await touch('touchStart', middle); await touch('touchMove', [middle[0], middle[1] - 60]); now = await page.evaluate(() => run(3)); await touch('touchEnd'); assert.ok(now.me.z > 39 && now.me.z < 45, `Bleibt vor dem Hindernis stehen: ${now.me.z}`);
+  await page.evaluate(() => run(1)); await swipe([[100, 300]], [[180, 300]], [[260, 300]]); now = await state(); assert.ok(now.me.yaw > .2, 'Wischen dreht den Kopf');
+  const before = now.me; await page.touchscreen.tap(200, 520); now = await page.evaluate(() => run(4)); assert.ok(Math.hypot(now.me.x - before.x, now.me.z - before.z) > 20, 'Ein Tipp auf den Boden geht dorthin');
+  await page.getByRole('button', {name: 'Höher'}).press('Enter'); assert.ok((await state()).me.y > before.y);
+  assert.ok(await page.locator('#stage button:visible').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
+  await page.keyboard.press('Escape'); now = await page.evaluate(() => run(2)); assert.deepEqual([now.mix, now.full, now.turn], [0, false, 0]);
+  /* Ein neuer Seitenaufbau lässt die Ansicht stehen, ein anderes Zelt beginnt von vorne. */
+  assert.deepEqual(await page.evaluate(() => [view.mount(document.querySelector('#stage'), 'a'), view.mount(document.querySelector('#stage'), 'b')]), [false, true]);
+}, {hasTouch: true}));
+test('Simulation 2.8: the picture fits its frame on a sharp display', async () => {
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 3});
+  try {
+    const page = await context.newPage(); await page.setContent(`<style>${['pot3d.css', 'view3d.css'].map(name => fs.readFileSync(path.join(root, name), 'utf8')).join('')}</style><div class="pot-stage"><canvas class="v3-canvas" width="780" height="1040"></canvas></div>`);
+    assert.ok(await page.evaluate(() => { const {clientWidth: w, clientHeight: h, parentElement: box} = document.querySelector('canvas'); return w === box.clientWidth && h === box.clientHeight; }));
+  } finally { await context.close(); }
+  for (const name of ['pot3d-scene.js', 'light3d-scene.js', 'tent3d-air-scene.js']) { const text = fs.readFileSync(path.join(root, name), 'utf8'); assert.match(text, /View3D\.create\(canvas/); assert.doesNotMatch(text, /onpointer/, `${name}: eigene Gesten`); }
+});
 
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);

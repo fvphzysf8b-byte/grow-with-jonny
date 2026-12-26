@@ -23,22 +23,12 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     const canvas = document.createElement('canvas'); canvas.setAttribute('role', 'img');
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true, powerPreference: 'high-performance'});
     if (!renderer.capabilities.isWebGL2) throw new Error('WebGL 2 fehlt');
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.ACESFilmicToneMapping;
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 10, 4000), sky = new T.HemisphereLight(0xffffff, 0x8a7a68, 1), lamp = new T.DirectionalLight(0xfff0d8, 2), front = new T.DirectionalLight(0xffffff, .6);
     lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -.002; lamp.shadow.normalBias = .6; scene.add(sky, lamp, lamp.target, front);
-    G = {canvas, renderer, scene, camera, sky, lamp, front, uniforms: {field: {value: null}, room: {value: new T.Vector3(1, 1, 1)}, mode: {value: 0}, time: {value: 0}, wind: {value: 1}, day: {value: 1}, dim: {value: 1}, veil: {value: 1}}, scale: {value: 500}, look: 'bands', turn: .3, want: .3, zoom: 1, cut: 0, last: 0, light: true, pins: []};
-    gestures(canvas); canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); G = null; });
-  }
-  /* One finger turns, two fingers zoom, vertical swipes scroll the page. */
-  function gestures(canvas) {
-    const touches = new Map(); let spread = 0;
-    canvas.onpointerdown = event => { touches.set(event.pointerId, [event.clientX, event.clientY]); if (event.pointerType === 'mouse') canvas.setPointerCapture(event.pointerId); };
-    canvas.onpointermove = event => {
-      const before = touches.get(event.pointerId); if (!before || !G) return; touches.set(event.pointerId, [event.clientX, event.clientY]); const [a, b] = [...touches.values()];
-      if (b) { const distance = Math.hypot(a[0] - b[0], a[1] - b[1]); if (spread) G.zoom = clamp(G.zoom * distance / spread, .8, 2.6); spread = distance; } else G.want = clamp(G.want + (event.clientX - before[0]) * .008, -1.2, 1.2);
-    };
-    canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = event => { touches.delete(event.pointerId); spread = 0; };
-    canvas.onwheel = event => { if (!event.ctrlKey || !G) return; event.preventDefault(); G.zoom = clamp(G.zoom * Math.exp(-event.deltaY * .01), .8, 2.6); };
+    const view = View3D.create(canvas, () => { if (canvas.parentElement) resize(canvas.parentElement); });
+    G = {canvas, renderer, view, scene, camera, sky, lamp, front, uniforms: {field: {value: null}, room: {value: new T.Vector3(1, 1, 1)}, mode: {value: 0}, time: {value: 0}, wind: {value: 1}, day: {value: 1}, dim: {value: 1}, veil: {value: 1}}, scale: {value: 500}, look: 'bands', cut: 0, last: 0, light: true, pins: []};
+    canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); G = null; });
   }
   const solid = (color, more = {}) => new T.MeshStandardMaterial({color, roughness: .85, side: T.DoubleSide, ...more});
   function mesh(parent, geometry, material, [x, y, z] = [0, 0, 0], shadow = true) { const item = new T.Mesh(geometry, material); item.position.set(x, y, z); item.castShadow = item.receiveShadow = shadow; parent.add(item); return item; }
@@ -69,7 +59,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     G.head = new T.InstancedBufferAttribute(new Float32Array(STREAKS * 4), 4); G.tail = new T.InstancedBufferAttribute(new Float32Array(STREAKS * 3), 3); quad.setAttribute('head', G.head); quad.setAttribute('tail', G.tail); quad.instanceCount = STREAKS;
     const streak = new T.Mesh(quad, new T.ShaderMaterial({uniforms: {...G.uniforms, thick: {value: flat ? 2.6 : 1.25}}, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `precision highp float;${FIELD}
       attribute vec4 head;attribute vec3 tail;uniform float thick;varying vec3 c;varying float a;varying vec2 q;
-      void main(){vec4 h=viewMatrix*vec4(head.xyz,1.),t=viewMatrix*vec4(tail,1.);vec2 d=h.xy-t.xy;float l=length(d);vec2 n=l>.001?vec2(-d.y,d.x)/l:vec2(0.,1.);vec4 p=mix(t,h,position.x);p.xy+=n*position.y*thick*(.25+.75*position.x)+(l>.001?d/l:vec2(1.,0.))*(position.x-.5)*thick;
+      void main(){vec4 h=viewMatrix*vec4(head.xyz,1.),t=viewMatrix*vec4(tail,1.);vec2 d=h.xy-t.xy;float l=length(d);vec2 n=l>.001?vec2(-d.y,d.x)/l:vec2(0.,1.);vec4 p=mix(t,h,position.x);float slim=thick*clamp(-p.z/220.,.1,1.);p.xy+=n*position.y*slim*(.25+.75*position.x)+(l>.001?d/l:vec2(1.,0.))*(position.x-.5)*slim;
       c=mix(tone(value(head.xyz),mode),vec3(1.),.6);a=head.w*(.25+.75*position.x);q=vec2(position.x,position.y);gl_Position=projectionMatrix*p;}`, fragmentShader: 'varying vec3 c;varying float a;varying vec2 q;void main(){gl_FragColor=vec4(c,a*(1.-q.y*q.y));}'}));
     streak.frustumCulled = false; streak.renderOrder = 3; G.root.add(streak);
     G.streak = streak; bands(flat); mist(flat); dust(flat);
@@ -82,7 +72,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     shape.instanceCount = 0; G.band = {shape, from: buffer, to: next, more};
     const item = new T.Mesh(shape, new T.ShaderMaterial({uniforms: {...G.uniforms, thick: {value: flat ? 3.2 : 1.35}}, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `precision highp float;${FIELD}
       attribute vec4 from,to;attribute vec2 more;uniform float thick;varying vec3 c;varying float side,age,fade,sort;
-      void main(){vec4 a=viewMatrix*vec4(from.xyz,1.),b=viewMatrix*vec4(to.xyz,1.);vec2 d=b.xy-a.xy;float l=length(d);d=l>.001?d/l:vec2(1.,0.);vec4 p=mix(a,b,position.x);p.xy+=vec2(-d.y,d.x)*position.y*thick*mix(1.,.45,more.x)+d*(position.x-.5)*thick*.35;
+      void main(){vec4 a=viewMatrix*vec4(from.xyz,1.),b=viewMatrix*vec4(to.xyz,1.);vec2 d=b.xy-a.xy;float l=length(d);d=l>.001?d/l:vec2(1.,0.);vec4 p=mix(a,b,position.x);float slim=thick*clamp(-p.z/220.,.1,1.);p.xy+=vec2(-d.y,d.x)*position.y*slim*mix(1.,.45,more.x)+d*(position.x-.5)*slim*.35;
       vec3 at=mix(from.xyz,to.xyz,position.x);c=tone(value(at),mode);side=position.y;age=mix(from.w,to.w,position.x);fade=1.-smoothstep(.65,1.,more.x);sort=more.y;gl_Position=projectionMatrix*p;}`,
       fragmentShader: `uniform float time;varying vec3 c;varying float side,age,fade,sort;void main(){float run=fract((sort>1.5?-age:age)*.9-time*.9),pulse=smoothstep(.55,.95,run)*(1.-smoothstep(.95,1.,run)),round=sqrt(max(0.,1.-side*side));gl_FragColor=vec4(mix(c,vec3(1.),.12+.55*pulse)*(.45+.65*round),fade*(sort>1.5?.42:.6+.35*pulse));}`}));
     item.frustumCulled = false; item.renderOrder = 4; G.root.add(item); G.band.item = item;
@@ -113,7 +103,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     const shape = new T.BufferGeometry(), at = new T.BufferAttribute(new Float32Array(DUST * 3), 3), glow = new T.BufferAttribute(new Float32Array(DUST), 1); at.setUsage(T.DynamicDrawUsage); glow.setUsage(T.DynamicDrawUsage); shape.setAttribute('position', at); shape.setAttribute('glow', glow);
     const item = new T.Points(shape, new T.ShaderMaterial({uniforms: {...G.uniforms, size: {value: flat ? 5 : 2}, scale: G.scale}, transparent: true, depthWrite: false, depthTest: false, vertexShader: `precision highp float;${FIELD}
       attribute float glow;uniform float size,scale;varying vec3 c;varying float a;
-      void main(){vec4 p=viewMatrix*vec4(position,1.);c=mix(tone(value(position),mode),vec3(1.),.22);a=glow;gl_Position=projectionMatrix*p;gl_PointSize=max(2.,size*scale*projectionMatrix[1][1]/-p.z);}`,
+      void main(){vec4 p=viewMatrix*vec4(position,1.);c=mix(tone(value(position),mode),vec3(1.),.22);a=glow;gl_Position=projectionMatrix*p;gl_PointSize=clamp(size*scale*projectionMatrix[1][1]/-p.z,2.,scale*.03);}`,
       fragmentShader: 'varying vec3 c;varying float a;void main(){vec2 q=gl_PointCoord*2.-1.;float r=1.-dot(q,q);if(r<0.)discard;gl_FragColor=vec4(c*(.7+.5*r),a*min(1.,r*1.8));}'}));
     item.frustumCulled = false; item.renderOrder = 7; G.root.add(item); G.dust = {item, at, glow, age: new Float32Array(DUST), life: new Float32Array(DUST)};
     for (let i = 0; i < DUST; i++) { puff(i); G.dust.age[i] = Math.random() * G.dust.life[i]; } looks();
@@ -145,9 +135,10 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   function tent(data, o, place, openings) {
     const {W, D, H} = data, next = random(11), tone = TONES[data.tone] || TONES.steel, root = G.root, dark = solid(0x2b2e33, {roughness: .5}), metal = solid(0xa9afb4, {metalness: .7, roughness: .35});
     const crumple = new Uint8Array(64 * 64 * 4).map((_, i) => i % 4 === 3 ? 255 : 205 + Math.floor(50 * Math.abs(Math.sin((i >> 2) % 64 * .8 + Math.sin((i >> 8) * .9) * 2)))), foil = new T.DataTexture(crumple, 64, 64); foil.wrapS = foil.wrapT = T.RepeatWrapping; foil.repeat.set(5, 4); foil.minFilter = foil.magFilter = T.LinearFilter; foil.needsUpdate = true;
-    const lining = solid(0xb9c0c4, {map: foil, roughness: .5, metalness: .25}), pole = solid(0x23262a, {roughness: .4, metalness: .5});
+    /* One-sided: a wall between the viewer and the plants is not drawn. */
+    const lining = solid(0xb9c0c4, {map: foil, roughness: .5, metalness: .25, side: T.FrontSide}), pole = solid(0x23262a, {roughness: .4, metalness: .5});
     mesh(root, new T.PlaneGeometry(W, H), lining, [0, H / 2, -D / 2]);
-    G.sides = [-1, 1].map(side => { const wall = mesh(root, new T.PlaneGeometry(D, H), lining.clone(), [side * W / 2, H / 2, 0]); wall.rotation.y = -side * Math.PI / 2; wall.material.transparent = true; return wall; });
+    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), lining, [side * W / 2, H / 2, 0]).rotation.y = -side * Math.PI / 2;
     mesh(root, new T.BoxGeometry(W + 6, 5, D + 6), solid(tone, {roughness: .6}), [0, -5.5, 0]); mesh(root, new T.PlaneGeometry(W, D), solid(0x34373b, {roughness: .55}), [0, -2.6, 0]).rotation.x = -Math.PI / 2;
     for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, H, 10), pole, [x * W / 2, H / 2, z * D / 2]);
     for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, W, 10), pole, [0, H, z * D / 2]).rotation.z = Math.PI / 2;
@@ -186,7 +177,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     /* Openings for fresh air: a blue ring. */
     for (const q of openings) { const ring = mesh(root, new T.TorusGeometry(11, 2, 10, 36), new T.MeshStandardMaterial({color: 0x9adfff, emissive: 0x2f9fe0, emissiveIntensity: .9}), [q.x, q.y, q.z], false); if (q.side !== 'front') ring.rotation.y = Math.PI / 2; }
     G.sources = openings.map(q => ({x: q.x - Math.sign(q.x) * (q.side === 'front' ? 0 : 10), y: q.y, z: q.z - (q.side === 'front' ? 10 : 0)}));
-    air(W, D, H, false); G.uniforms.wind.value = place.fans.length ? 1.6 : .4;
+    G.walk = View3D.inTent(data); air(W, D, H, false); G.uniforms.wind.value = place.fans.length ? 1.6 : .4;
     G.lamp.position.set(W * .12, H + 40, D * .35); Object.assign(G.lamp.shadow.camera, {left: -W * .6, right: W * .6, top: D, bottom: -D, near: 10, far: H + 160}); G.lamp.shadow.camera.updateProjectionMatrix(); G.front.position.set(W * .3, H * .7, D * 3);
     G.pins = [{key: 'in', text: 'Zuluft', at: [openings[0].x, openings[0].y + 20, openings[0].z]}, {key: 'out', text: 'Abluft', at: [place.sink.x, place.sink.y - 24, place.sink.z]}];
   }
@@ -195,9 +186,11 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   function room(plan, looks, links, sources) {
     const {W, D, H} = plan, root = G.root, metal = solid(0xb9c0c6, {metalness: .7, roughness: .4}), edge = color => new T.LineBasicMaterial({color, transparent: true, opacity: .95});
     mesh(root, new T.PlaneGeometry(W, D), solid(0x4b5055, {roughness: .7}), [0, -1, 0]).rotation.x = -Math.PI / 2;
-    const wall = solid(0x9aa39f, {transparent: true, opacity: .35, side: T.BackSide}); mesh(root, new T.PlaneGeometry(W, H), solid(0x8e9793), [0, H / 2, -D / 2], false);
+    /* Walls and ceiling are only drawn from inside, so they never cover the view from outside. */
+    const wall = solid(0x9aa39f, {side: T.FrontSide}); mesh(root, new T.PlaneGeometry(W, H), solid(0x8e9793, {side: T.FrontSide}), [0, H / 2, -D / 2], false); mesh(root, new T.PlaneGeometry(W, D), solid(0xb4bbb8, {side: T.FrontSide, emissive: 0x4a504e}), [0, H, 0], false).rotation.x = Math.PI / 2;
     for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), wall, [side * W / 2, H / 2, 0], false).rotation.y = -side * Math.PI / 2;
     const [l, r] = [plan.door.x - plan.door.w / 2, plan.door.x + plan.door.w / 2]; for (const [a, b] of [[-W / 2, l], [r, W / 2]]) mesh(root, new T.BoxGeometry(b - a, 14, 6), solid(0xc9cfcc), [(a + b) / 2, 6, D / 2 + 3], false);
+    for (const [a, b, low] of [[-W / 2, l, 0], [r, W / 2, 0], [l, r, Math.min(205, H - 5)]]) if (b - a > 1) mesh(root, new T.PlaneGeometry(b - a, H - low), wall, [(a + b) / 2, (H + low) / 2, D / 2], false).rotation.y = Math.PI;
     G.pins = [];
     for (const tent of plan.tents) {
       const look = looks[tent.key], color = TONES[look.tone] || TONES.steel, group = new T.Group(); group.position.set(tent.x, 0, tent.z); group.rotation.y = tent.turn * Math.PI / 180; root.add(group);
@@ -219,8 +212,18 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
       mesh(root, new T.BoxGeometry(w - 4, 5, 3), new T.MeshStandardMaterial({color: 0x9adfff, emissive: 0x2f9fe0, emissiveIntensity: 1.1}), [x, 4, D / 2 + 3], false);
     }
     G.pins.push({key: 'door', text: plan.door.gap ? 'Vorhang' : 'Eingang', at: plan.door.gap ? [plan.door.x, 120, D / 2 + 8] : [plan.door.x, 24, D / 2 + 8]});
-    G.sources = sources; air(W, D, H, true); G.glow = []; G.blades = []; G.sides = [];
+    G.sources = sources; air(W, D, H, true); G.glow = []; G.blades = []; G.walk = stroll(plan);
     G.lamp.position.set(W * .2, 600, D); Object.assign(G.lamp.shadow.camera, {left: -W * .6, right: W * .6, top: W * .4, bottom: -W * .4, near: 10, far: 1200}); G.lamp.shadow.camera.updateProjectionMatrix(); G.front.position.set(W * .3, 400, D * 4);
+  }
+
+  /* Walking in the room: around the tents, not through them. Starts at the door, or at the nearest free place. */
+  function stroll({W, D, H, door, tents}) {
+    const wide = 20, gap = 14, boxes = tents.map(tent => { const across = tent.turn % 180 !== 0, w = (across ? tent.D : tent.W) / 2 + gap, d = (across ? tent.W : tent.D) / 2 + gap; return [tent.x - w, tent.x + w, tent.z - d, tent.z + d]; });
+    const inside = (x, z) => Math.abs(x) < W / 2 - wide && Math.abs(z) < D / 2 - wide, open = (x, z) => inside(x, z) && !boxes.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+    const from = {x: clamp(door.x, wide + 1 - W / 2, W / 2 - wide - 1), z: D / 2 - wide - 5}; let best = null;
+    for (let x = wide + 1 - W / 2; x < W / 2 - wide; x += 10) for (let z = wide + 1 - D / 2; z < D / 2 - wide; z += 10) if (open(x, z)) { const far = Math.hypot(x - from.x, z - from.z); if (!best || far < best.far) best = {x, z, far}; }
+    const start = open(from.x, from.z) || !best ? from : best;
+    return {from: {x: start.x, z: start.z, y: Math.min(155, H - 30), yaw: Math.abs(start.x) < W * .15 ? 0 : Math.sign(start.x) * 1.1, pitch: -.1}, free: best ? open : inside, high: [30, H - 15], speed: 130};
   }
 
   /* Values of all boxes as one small 3D picture for the graphics card. range: which values are 0 and 1. */
@@ -247,23 +250,21 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
 
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
   function draw(now) {
-    if (!G?.root) return; const dt = Math.min(.05, (now - G.last) / 1000) || .016, {W, D, H} = G.box; G.last = now;
+    if (!G?.root) return; const gone = Math.max(0, now - G.last) / 1000, dt = Math.min(.05, gone) || .016, {W, D, H} = G.box; G.last = now;
     if (!calm() || !G.moved) { (G.look === 'dust' ? float : drift)(calm() ? .4 : dt); G.uniforms.time.value = calm() ? 0 : now / 1000; for (const blades of G.blades) blades.rotation.z += calm() ? 0 : dt * 22; G.moved = true; }
     const day = G.day = follow(G.day ?? 1, G.light ? 1 : 0, dt, 2.5); const calmer = G.look === 'dust' ? .45 : 1; G.lamp.intensity = day * 1.9 * calmer; G.sky.intensity = (G.flat ? 1.5 : .75 + .7 * day) * calmer; G.front.intensity = (G.flat ? .8 : .45 + .25 * day) * calmer; for (const glow of G.glow) glow.emissiveIntensity = .02 + 3 * day;
-    G.slice.position.set(0, G.flat ? 25 + (G.cut + 1) / 2 * 190 : H / 2, G.flat ? 0 : G.cut * (D / 2 - 6)); G.slice.visible = G.field && !G.hideSlice;
-    G.turn = follow(G.turn, G.want, dt, 9);
-    const aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), turn = G.turn, wide = G.flat ? W * 1.17 : W * (1.06 + .1 * Math.abs(Math.sin(turn))) + D * Math.abs(Math.sin(turn)) * .5, room = G.canvas.clientHeight, tall = (G.flat ? 330 : H * 1.16) * room / Math.max(200, room - 105), distance = (Math.max(tall / 2, wide / 2 / aspect) / tan + (G.flat ? 60 : D * .5)) / G.zoom, tilt = G.flat ? .82 : .1, y = G.flat ? 60 : H * .49;
-    G.sides.forEach((wall, i) => { wall.material.opacity = (i ? turn : -turn) > .06 ? .12 : 1; wall.material.depthWrite = wall.material.opacity === 1; });
-    G.camera.position.set(Math.sin(turn) * Math.cos(tilt) * distance, y + Math.sin(tilt) * distance, Math.cos(turn) * Math.cos(tilt) * distance); G.camera.lookAt(0, y, 0); G.camera.setViewOffset(G.canvas.clientWidth, room, 0, G.flat ? 20 : 42, G.canvas.clientWidth, room);
+    G.slice.position.set(0, G.flat ? 25 + (G.cut + 1) / 2 * 190 : H / 2, G.flat ? 0 : G.cut * (D / 2 - 6)); G.slice.visible = !!G.field && !G.hideSlice && !G.view.inside;
+    const aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), wide = G.flat ? W * 1.17 : W * 1.09 + D * .15, room = G.canvas.clientHeight, tall = (G.flat ? 330 : H * 1.16) * room / Math.max(200, room - 105), distance = (Math.max(tall / 2, wide / 2 / aspect) / tan + (G.flat ? 60 : D * .5)), y = G.flat ? 60 : H * .49;
+    G.view.frame(G.camera, Math.min(.1, gone) || .016, {at: [0, y, 0], far: distance, shift: G.flat ? 20 : 42, box: G.box, walk: G.walk});
     G.renderer.render(G.scene, G.camera);
   }
-  const project = at => { const v = new T.Vector3(...at).project(G.camera); return [(v.x + 1) / 2 * G.canvas.clientWidth, (1 - v.y) / 2 * G.canvas.clientHeight]; };
-  function resize(box) { if (!G) return; const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; G.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); G.renderer.setSize(w, h, false); G.scale.value = h * G.renderer.getPixelRatio() / 2; G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }
+  const project = at => View3D.project(G.camera, G.canvas, at);
+  function resize(box) { if (!G) return; const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; G.renderer.setPixelRatio(View3D.sharpness()); G.renderer.setSize(w, h, false); G.scale.value = h * G.renderer.getPixelRatio() / 2; G.camera.aspect = w / h; draw(performance.now()); }
   return {
     /* False when the device has no WebGL 2. */
-    mount(box) { try { if (!G) init(); } catch (error) { console.warn('3D', error); G = null; return false; } box.prepend(G.canvas); resize(box); return true; },
-    build(kind, ...values) { clear(); G.root = new T.Group(); G.scene.add(G.root); G.air = null; G.moved = false; ({tent, room})[kind](...values); G.canvas.setAttribute('aria-label', kind === 'tent' ? `Luft im Zelt ${values[0].name}` : 'Luft im Growraum'); },
-    show, draw, resize, project, turn(value) { G.want = value; G.zoom = 1; },
+    mount(box, key, pose) { try { if (!G) init(); } catch (error) { console.warn('3D', error); G = null; return false; } box.prepend(G.canvas); if (G.view.mount(box, key)) { clear(); G.root = null; G.view.go(pose, true); } resize(box); return true; },
+    build(kind, ...values) { clear(); G.renderer.shadowMap.needsUpdate = true; G.root = new T.Group(); G.scene.add(G.root); G.air = null; G.moved = false; ({tent, room})[kind](...values); G.canvas.setAttribute('aria-label', kind === 'tent' ? `Luft im Zelt ${values[0].name}` : 'Luft im Growraum'); },
+    show, draw, resize, project, get view() { return G?.view; },
     set(values) { if (!G) return; if ('look' in values) { G.look = values.look; if (G.root) looks(); G.moved = false; } if ('mode' in values) { G.uniforms.mode.value = values.mode; if (G.root) { settle(); looks(); } } if ('light' in values) G.light = values.light; if ('cut' in values) G.cut = values.cut; if ('slice' in values) G.hideSlice = !values.slice; },
     get ready() { return !!G?.root; }, get pins() { return G?.pins || []; },
   };
