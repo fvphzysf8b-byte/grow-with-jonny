@@ -21,8 +21,12 @@ function vRoomLog(){const q=(R.search||'').toLocaleLowerCase('de'),entries=roomL
 function editRoomLog(id,seed={}){const old=get(id),revision=old?.updated,x=old||{title:seed.title||'',category:seed.category||'Sonstiges',date:nowLocal(),note:''};
  const o=formSheet(old?'Raum-Eintrag bearbeiten':'Raumaktion eintragen',[{n:'title',l:'Was hast du gemacht?',ph:'z. B. Aufgeräumt oder Belüftung geprüft'},{n:'category',l:'Bereich',t:'select',noEmpty:true,o:ROOM_CATEGORIES},{n:'date',l:'Datum und Uhrzeit',t:'datetime-local'},{n:'note',l:'Notizen · optional',t:'textarea'}],x,async v=>{
   if(!invCurrent(id,revision,'Dieser Raum-Eintrag'))return false;if(!v.title||!v.date||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v.date)){toast('Bitte Arbeit und Datum mit Uhrzeit eintragen');return false}
-  await putFormItems([{...(get(id)||{id:uid(),type:'roomLog',source:'manual',created:new Date().toISOString(),...(seed.hintKey?{hintKey:seed.hintKey}:{})}),title:v.title,category:v.category,date:v.date,note:v.note}]);render();toast('Im Growraum-Logbuch gespeichert');
+  const picked=hints?.chosen(),todo=get(picked?.todoId),hintKey=seed.hintKey||picked?.hintKey;
+  /* Eine offene Aufgabe wird mit dem Eintrag erledigt, statt doppelt im Logbuch zu stehen */
+  if(todo&&!todo.done&&!todo.archived){const [task,entry]=roomCompletionRecords(todo,true);await putFormItems([{...task,doneAt:v.date},{...entry,category:v.category,date:v.date,note:v.note}]);render();toast('Im Logbuch gespeichert · Aufgabe erledigt');return}
+  await putFormItems([{...(get(id)||{id:uid(),type:'roomLog',source:'manual',created:new Date().toISOString(),...(hintKey?{hintKey}:{})}),title:v.title,category:v.category,date:v.date,note:v.note}]);render();toast('Im Growraum-Logbuch gespeichert');
  });
  if(!old)roomLogShortcuts(o,!seed.title);
+ const hints=old||seed.title?null:bindRoomHints(o,roomActionHints(),h=>{if(h.todoId)toast('Die Aufgabe wird beim Sichern abgehakt')});
  if(old){const b=document.createElement('button');b.type='button';b.className='btn block';b.textContent=old.archived?'Eintrag wiederherstellen':'Eintrag archivieren';$('form',o).appendChild(b);b.onclick=saveAction(o,async()=>{if(!invCurrent(id,revision,'Dieser Raum-Eintrag'))return;await putFormItems([{...get(id),archived:!old.archived}]);closeOverlay(o);render()})}
 }
