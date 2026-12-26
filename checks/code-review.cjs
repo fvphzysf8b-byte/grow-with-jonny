@@ -5575,7 +5575,7 @@ test('Simulation 2.1: calm readings stay quiet, own values and missing data are 
   await page.evaluate(async () => { for (const plant of plantsIn('pots')) await put({...plant, pot: ''}); openSimulation('pots'); });
   assert.match(await page.locator('.pot-empty').innerText(), /Topfgröße fehlt/);
 }));
-test('Simulation 2.1.1: lamps and entrance are placed in a plan, a single lamp hangs in the middle', () => isolated(async page => {
+test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single lamp hangs in the middle', () => isolated(async page => {
   await potTent(page, Array(14).fill(1950));
   const lamp = (id, maxWatt) => ({id, name: 'LED ' + maxWatt, maxWatt, dimmable: true, percent: 50, enabled: true, started: '', measuredWatt: null});
   await page.evaluate(async lamps => { await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200), lamp('two', 300)]);
@@ -5583,10 +5583,12 @@ test('Simulation 2.1.1: lamps and entrance are placed in a plan, a single lamp h
   const usual = await seen(), before = await key(); assert.equal(usual.lamps.length, 2); assert.ok(usual.lamps[0].x < 0 !== usual.lamps[1].x < 0 || usual.lamps[0].z < 0 !== usual.lamps[1].z < 0, 'Zwei Lampen hängen nebeneinander');
   await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item="0"]'), from = await item.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, {steps: 3}); await page.mouse.up();
+  await page.getByLabel('Pflanzenbereich: Breite in cm').fill('70'); await page.getByLabel('Pflanzenbereich: Mitte ab linker Wand in cm').fill('0');
   await page.getByLabel('LED 300: Breite in cm').fill('60'); await page.getByLabel('LED 300: Tiefe in cm').fill('9999'); await page.getByLabel('Eingang: Breite in cm').fill('70'); await page.getByLabel('Eingang: Mitte ab linker Wand in cm').fill('0');
   await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
   const placed = await seen(), {W, D} = await page.evaluate(() => { const {width: W, depth: D} = potData(get('pots')).tent; return {W, D}; });
   assert.ok(placed.lamps[0].x > usual.lamps[0].x, 'Ziehen verschiebt die Lampe'); assert.equal(placed.lamps[1].w, 60); assert.equal(placed.lamps[1].d, D, 'Nie größer als das Zelt'); assert.deepEqual(placed.door, {x: (70 - W) / 2, w: 70}, 'Der Eingang bleibt in der Wand');
+  assert.deepEqual(await page.evaluate(() => { const {x, w} = potData(get('pots')).stand; return {x, w}; }), {x: (70 - W) / 2, w: 70}, 'Die Töpfe stehen nur in ihrem Bereich');
   assert.equal(await key(), before, 'Plätze ändern die Rechnung nicht');
   const alone = await page.evaluate(async () => { const env = get('pots'), lamps = env.lamps.map(item => ({...item, enabled: item.id === 'two'})); await put({...env, lamps, lightingBase: lamps}); return potData(get('pots')).lamps; });
   assert.deepEqual(alone.map(({x, z, w}) => [x, z, w]), [[0, 0, 60]]);
