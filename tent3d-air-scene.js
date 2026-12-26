@@ -130,7 +130,14 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   }
 
   /* The entrance of a tent: the arch of its zip in the front, closed by a thin veil. */
-  function entrance(parent, {x, w}, H, D, thick) { const top = H * .84, r = w * .3, points = [[-w / 2, 3], [-w / 2, top - r], [-w / 2 + r * .3, top - r * .3], [-w / 2 + r, top], [w / 2 - r, top], [w / 2 - r * .3, top - r * .3], [w / 2, top - r], [w / 2, 3]].map(([a, y]) => [x + a, y, D / 2 + 1]); tube(parent, points, thick, new T.MeshBasicMaterial({color: 0xf2f6f3, transparent: true, opacity: .55, depthWrite: false})); mesh(parent, new T.PlaneGeometry(w - 2, top - 6), new T.MeshBasicMaterial({color: 0xdfe8e4, transparent: true, opacity: .07, depthWrite: false, side: T.DoubleSide}), [x, top / 2, D / 2 + 1], false); }
+  function entrance(parent, {x, w}, H, D, thick) {
+    const top = H * .84, r = w * .3;
+    const points = [[-w / 2, 3], [-w / 2, top - r], [-w / 2 + r * .3, top - r * .3], [-w / 2 + r, top], [w / 2 - r, top], [w / 2 - r * .3, top - r * .3], [w / 2, top - r], [w / 2, 3]].map(([a, y]) => [x + a, y, D / 2 + 1]);
+    tube(parent, points, thick, new T.MeshBasicMaterial({color: 0xf2f6f3, transparent: true, opacity: .46, depthWrite: false}));
+    SceneDetails.zipCurve(T, parent, points, thick);
+    mesh(parent, new T.PlaneGeometry(w - 2, top - 6), new T.MeshBasicMaterial({color: 0xdfe8e4, transparent: true, opacity: .07, depthWrite: false, side: T.DoubleSide}), [x, top / 2, D / 2 + 1], false);
+  }
+
   const random = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
   function tent(data, o, place, openings) {
     const {W, D, H} = data, next = random(11), tone = TONES[data.tone] || TONES.steel, root = G.root, dark = solid(0x2b2e33, {roughness: .5}), metal = solid(0xa9afb4, {metalness: .7, roughness: .35});
@@ -144,6 +151,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, H, 10), pole, [x * W / 2, H / 2, z * D / 2]);
     for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, W, 10), pole, [0, H, z * D / 2]).rotation.z = Math.PI / 2;
     for (const x of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
+    SceneDetails.liningSeams(T, root, W, D, H);
     const pot = SceneMaterials.surface(T, 'plastic', 0x393e40, 64, 24), dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25);
     for (const {x, z, R, H: h} of o.pots) { mesh(root, new T.CylinderGeometry(R * 1.05, R * 1.02, h * 1.08, 28, 1, true), pot, [x, h * .53, z]); mesh(root, new T.CircleGeometry(R * 1.03, 28).rotateX(-Math.PI / 2), dirt, [x, h, z]); }
 
@@ -162,18 +170,17 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     G.glow = [];
     for (const lamp of o.lamps) {
       const group = new T.Group(); group.position.set(lamp.x, lamp.y, lamp.z); root.add(group); const bars = lamp.w > 80 ? 6 : 3, glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 3}); G.glow.push(glow);
-      for (let i = 0; i < bars; i++) { const x = (i + .5 - bars / 2) * lamp.w / bars; mesh(group, new T.BoxGeometry(5, 3, lamp.d), solid(0xd6d9dc, {metalness: .6, roughness: .35}), [x, 1.5, 0], false); mesh(group, new T.BoxGeometry(3.4, .8, lamp.d * .97), glow, [x, -.4, 0], false); }
-      for (const z of [-1, 1]) mesh(group, new T.BoxGeometry(lamp.w, 2.4, 4), solid(0x8d9296, {metalness: .6, roughness: .4}), [0, 4, z * lamp.d * .3], false);
+      SceneDetails.lamp(T, group, lamp.w, lamp.d, bars, glow);
       for (const x of [-1, 1]) mesh(group, new T.CylinderGeometry(.35, .35, H - lamp.y, 5), pole, [x * lamp.w * .4, (H - lamp.y) / 2, 0], false);
     }
     /* Exhaust: filter, fan and hose. */
     const side = place.sink.x > 0 ? 1 : -1, duct = new T.Group(); duct.position.set(place.sink.x, place.sink.y, place.sink.z); root.add(duct);
-    mesh(duct, new T.CylinderGeometry(9, 9, 40, 28), solid(0x6d7378, {roughness: .7, metalness: .35}), [0, 0, 0], false).rotation.z = Math.PI / 2; for (const x of [-20, 20]) mesh(duct, new T.CylinderGeometry(9.6, 9.6, 3, 28), metal, [x, 0, 0], false).rotation.z = Math.PI / 2;
-    tube(root, [[place.sink.x + side * 20, place.sink.y, place.sink.z], [side * (W / 2 - 2), place.sink.y + 2, place.sink.z], [side * (W / 2 + 26), place.sink.y + 8, place.sink.z]], 6, metal);
+    mesh(duct, new T.CylinderGeometry(9, 9, 40, 28), SceneMaterials.surface(T, 'filter', 0x838a8d, 57, 40), [0, 0, 0], false).rotation.z = Math.PI / 2; for (const x of [-20, 20]) mesh(duct, new T.CylinderGeometry(9.6, 9.6, 3, 28), metal, [x, 0, 0], false).rotation.z = Math.PI / 2;
+    SceneDetails.hose(T, root, [[place.sink.x + side * 20, place.sink.y, place.sink.z], [side * (W / 2 - 2), place.sink.y + 2, place.sink.z], [side * (W / 2 + 26), place.sink.y + 8, place.sink.z]], 6, metal);
     G.blades = place.fans.map(q => {
       const fan = new T.Group(); fan.position.set(q.x, q.y, q.z); fan.lookAt(q.x + q.dx, q.y + q.dy, q.z + q.dz); fan.scale.setScalar(q.r / AirTent.FAN.r); root.add(fan);
       mesh(fan, new T.TorusGeometry(12, .9, 8, 32), dark, [0, 0, 0], false); mesh(fan, new T.TorusGeometry(7, .4, 6, 28), dark, [0, 0, 1], false); mesh(fan, new T.CylinderGeometry(3.6, 4.2, 9, 18).rotateX(Math.PI / 2), dark, [0, 0, -4], false);
-      const blades = new T.Group(); for (let i = 0; i < 3; i++) mesh(blades, new T.PlaneGeometry(5, 9).translate(0, 6, 0), solid(tone, {roughness: .4}), [0, 0, 0], false).rotation.set(0, .5, i * 2.094, 'ZYX'); fan.add(blades); return blades;
+      const blades = new T.Group(); for (let i = 0; i < 3; i++) mesh(blades, new T.PlaneGeometry(5, 9).translate(0, 6, 0), solid(tone, {roughness: .4}), [0, 0, 0], false).rotation.set(0, .5, i * 2.094, 'ZYX'); fan.add(blades); SceneDetails.grille(T, fan, metal); return blades;
     });
     /* Openings for fresh air: a blue ring. */
     for (const q of openings) { const ring = mesh(root, new T.TorusGeometry(11, 2, 10, 36), new T.MeshStandardMaterial({color: 0x9adfff, emissive: 0x2f9fe0, emissiveIntensity: .9}), [q.x, q.y, q.z], false); if (q.side !== 'front') ring.rotation.y = Math.PI / 2; }
@@ -200,18 +207,36 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
       const look = looks[tent.key], color = TONES[look.tone] || TONES.steel, group = new T.Group(); group.position.set(tent.x, 0, tent.z); group.rotation.y = tent.turn * Math.PI / 180; root.add(group);
       const shape = new T.BoxGeometry(tent.W - 2, tent.H, tent.D - 2), body = mesh(group, shape, SceneMaterials.surface(T, 'oxford', color, tent.W, tent.H, {transparent: true, opacity: look.ghost ? .1 : .34, depthWrite: false}), [0, tent.H / 2, 0], false); body.renderOrder = 4;
       group.add(new T.LineSegments(new T.EdgesGeometry(shape), edge(look.ghost ? 0x9aa39f : color)).translateY(tent.H / 2));
-      if (look.watt) for (const lamp of look.lamps) mesh(group, new T.BoxGeometry(lamp.w, 5, lamp.d), new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 2.4}), [lamp.x, 165, lamp.z], false);
+      if (look.watt) for (const lamp of look.lamps) {
+        const fixture = new T.Group(); fixture.position.set(lamp.x, 165, lamp.z); group.add(fixture);
+        const glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 2.4});
+        SceneDetails.lamp(T, fixture, lamp.w, lamp.d, Math.max(2, Math.round(lamp.w / 17)), glow);
+      }
       if (look.door) entrance(group, look.door, tent.H, tent.D, 2);
       /* Fresh air of the tent: a blue ring at the place, pale while the tent draws nothing. */
       for (const q of look.inlets || []) { const ring = mesh(group, new T.TorusGeometry(15, 4, 10, 36), new T.MeshStandardMaterial({color: 0x9adfff, emissive: 0x2f9fe0, emissiveIntensity: look.idle ? .25 : 1.1, transparent: true, opacity: look.idle ? .5 : 1, depthTest: false}), [q.x, 20, q.z], false); if (q.side !== 'front') ring.rotation.y = Math.PI / 2; ring.renderOrder = 6; }
       G.pins.push({key: tent.key, text: look.name, at: look.ghost ? [tent.x, 40, tent.z + tent.D / 2] : [tent.x, tent.H + 14, tent.z]});
     }
-    for (const link of links) tube(root, link.points, 7, link.open ? solid(0xe08a4a, {metalness: .3}) : metal);
+    for (const link of links) SceneDetails.hose(T, root, link.points, 7, link.open ? solid(0xe08a4a, {metalness: .3}) : metal);
     for (const shaft of plan.shafts) mesh(root, new T.CylinderGeometry(12, 12, 10, 28).rotateX(Math.PI / 2), solid(0x22272a), [shaft.x, shaft.y, D / 2 + 2], false);
     /* The curtain in the door hangs in folds, the blue strip below it is where the air is drawn in. */
     if (plan.door.gap) {
-      const {x, w, gap} = plan.door, high = 205 - gap, cloth = new T.PlaneGeometry(w, high, 60, 1), at = cloth.attributes.position; for (let i = 0; i < at.count; i++) at.setZ(i, 3.5 * Math.sin(at.getX(i) / w * Math.PI * 14)); cloth.computeVertexNormals();
-      mesh(root, cloth, SceneMaterials.surface(T, 'linen', 0xe9d8b8, w, high, {transparent: true, opacity: .62, depthWrite: false}), [x, gap + high / 2, D / 2 + 3], false).renderOrder = 5;
+      const {x, w, gap} = plan.door, high = 205 - gap;
+      const fold = u => 3.5 * Math.sin(u / w * Math.PI * 14) + .55 * Math.sin(u / w * Math.PI * 28 + .6);
+      const folded = (height, makeHem = false) => {
+        const cloth = new T.PlaneGeometry(w, height, 60, 4), at = cloth.attributes.position;
+        for (let i = 0; i < at.count; i++) {
+          const u = at.getX(i), y = at.getY(i);
+          const drape = makeHem ? 0 : (y / height + .5);
+          at.setZ(i, fold(u) * (1 - .24 * drape) + (makeHem ? .37 : 0));
+        }
+        cloth.computeVertexNormals();
+        return cloth;
+      };
+      const linen = SceneMaterials.surface(T, 'linen', 0xe9d8b8, w, high, {transparent: true, opacity: .74, depthWrite: false});
+      mesh(root, folded(high), linen, [x, gap + high / 2, D / 2 + 3], false).renderOrder = 5;
+      const hem = SceneMaterials.surface(T, 'seam', 0xb5a986, w, 2.2, {transparent: true, opacity: .8, depthWrite: false});
+      mesh(root, folded(2.2, true), hem, [x, gap + 1.12, D / 2 + 3], false).renderOrder = 6;
       mesh(root, new T.BoxGeometry(w + 10, 4, 4), metal, [x, 206, D / 2 + 3], false);
       mesh(root, new T.BoxGeometry(w - 4, 5, 3), new T.MeshStandardMaterial({color: 0x9adfff, emissive: 0x2f9fe0, emissiveIntensity: 1.1}), [x, 4, D / 2 + 3], false);
     }

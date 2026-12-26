@@ -27,11 +27,16 @@ vec3 salt(float e){vec3 a=vec3(.98,.66,.20),b=vec3(.90,.10,.36),c=vec3(1.,.84,.9
 void main(){
  vec4 f=texture2D(field,u);float wet=f.r,ec=f.g*f.g*20.;vec2 p=w+40.;
  float n=noise(p*1.6)*.5+noise(p*4.)*.5,fi=fibre(p*1.5),lump=noise(p*.55);
- vec3 dry=vec3(.66,.44,.27),damp=vec3(.24,.12,.07),c=mix(dry,damp,smoothstep(.2,.8,wet))*(.62+.35*n+.25*lump)+fi*vec3(.20,.14,.08);
+ float fine=1.-smoothstep(.15,.55,length(fwidth(p)));
+ float chips=smoothstep(.63,.82,noise(p*2.7+.17*noise(p*6.)));
+ float pores=smoothstep(.74,.97,noise(p*8.6));
+ vec3 dry=vec3(.66,.44,.27),damp=vec3(.24,.12,.07),c=mix(dry,damp,smoothstep(.2,.8,wet))*(.58+.35*n+.32*lump)+fi*vec3(.20,.14,.08);
+ c+=fine*(chips*vec3(.17,.115,.06)-pores*vec3(.19,.13,.075));
  if(view<.5)c=mix(c,salt(ec)*(.66+.38*n+.12*lump),smoothstep(1.,2.8,ec)*.82);
  else if(view<1.5)c=mix(vec3(.95,.83,.64),vec3(.03,.30,.60),smoothstep(.2,.86,wet))*(.74+.32*n);
  else c=mix(vec3(.17,.10,.08),vec3(.56,.92,.34),pow(f.b,.7))*(.74+.36*n);
  float stream=smoothstep(.74,.98,noise(vec2(w.x*2.1+7.,w.y*.55-time*5.)))*flow;
+ c*=1.+fine*(chips*.14-pores*.17);
  c+=stream*vec3(.35,.62,.85)*.75;
  float shine=smoothstep(.55,.9,wet)*smoothstep(.86,1.,noise(p*6.))*.35;
  gl_FragColor=vec4((c+shine)*(.80+.20*smoothstep(0.,.16,u.x))*(.42+.62*day),1.);
@@ -152,6 +157,8 @@ void main(){
     for (const z of [-1, 1]) mesh(G.shell, new T.CylinderGeometry(1.4, 1.4, W, 10), pole, [0, H, z * D / 2]).rotation.z = Math.PI / 2;
     for (const x of [-1, 1]) mesh(G.shell, new T.CylinderGeometry(1.4, 1.4, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
 
+    SceneDetails.liningSeams(T, G.shell, W, D, H);
+
     /* Places of the pots within their area. The chosen one stands in the middle of the front row. */
     const places = tentPotPlaces(data.plants.length, data.stand).map(({x, z}) => [x, 0, z]), middle = Math.floor(places.filter(place => place[2] === places[0][2]).length / 2), chosen = Math.max(0, data.plants.findIndex(plant => plant.id === data.plant)), order = data.plants.map((_, i) => i).filter(i => i !== chosen); order.splice(middle, 0, chosen);
     const spot = places[middle];
@@ -167,6 +174,13 @@ void main(){
     mesh(pot, new T.CylinderGeometry(R * 1.05, R * 1.02, P * 1.08, 56, 1, true, OPEN, span), plastic, [0, P * .53, 0]);
     mesh(pot, new T.TorusGeometry(R * 1.05, R * .035, 8, 56, span).rotateX(-Math.PI / 2).rotateY(OPEN - Math.PI / 2), seam, [0, P * 1.07, 0]);
     mesh(pot, new T.CylinderGeometry(R * 1.02, R * 1.02, P * .025, 56), plastic, [0, -P * .013, 0]);
+    const edge = solid(0x47443d, {roughness: .7});
+    for (const a of [-OPEN, OPEN]) {
+      const [x, , z] = around(R * 1.041, 0, a);
+      mesh(pot, new T.BoxGeometry(R * .045, P * 1.06, R * .069), edge, [x, P * .53, z], false).rotation.y = a;
+    }
+    const foot = new T.TorusGeometry(R * 1.02, R * .023, 6, 48, span).rotateX(-Math.PI / 2).rotateY(OPEN - Math.PI / 2);
+    mesh(pot, foot, seam, [0, P * .12, 0], false);
 
     /* The other pots stay closed. */
     const others = order.map((id, place) => [data.plants[id], places[place]]).filter((_, place) => place !== middle), dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, R * 2, R * 2);
@@ -219,18 +233,17 @@ void main(){
     const high = Math.min(H - 14, tall + 34); G.lamps = [];
     for (const {x: left, z: front, w: lw, d: ld, level} of data.lamps) {
       const lamp = new T.Group(), bars = Math.max(2, Math.round(lw / 18)), glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 3}); lamp.position.set(left, high, front); root.add(lamp);
-      for (let i = 0; i < bars; i++) { const x = (i + .5 - bars / 2) * lw / bars; mesh(lamp, new T.BoxGeometry(5, 3, ld), solid(0xd6d9dc, {metalness: .6, roughness: .35}), [x, 0, 0], false); mesh(lamp, new T.BoxGeometry(3.4, .8, ld * .97), glow, [x, -1.8, 0], false); }
-      for (const z of [-1, 1]) mesh(lamp, new T.BoxGeometry(lw, 2.4, 4), solid(0x8d9296, {metalness: .6, roughness: .4}), [0, 2.4, z * ld * .3], false);
+      SceneDetails.lamp(T, lamp, lw, ld, bars, glow);
       for (const x of [-1, 1]) mesh(lamp, new T.CylinderGeometry(.35, .35, H - high, 5), pole, [x * lw * .4, (H - high) / 2, 0], false);
       const beam = mesh(root, new T.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {power: {value: 0}}, vertexShader: 'varying float h;void main(){h=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float power;varying float h;void main(){gl_FragColor=vec4(1.,.86,.58,h*h*.16*power);}'}), [left, high * .5, front], false);
       beam.scale.set(lw, high, ld); G.lamps.push({glow, beam, level});
     }
 
-    /* The entrance: outline of the zip, seen through. Only in the view of the whole tent. */
-    const entrance = G.door = new T.Group(), {x: doorway, w: opening} = data.door, top = H * .84, zip = solid(0xd9483b, {roughness: .5}); entrance.position.set(doorway, 0, D / 2 + 1); root.add(entrance);
-    for (const side of [-1, 1]) mesh(entrance, new T.BoxGeometry(1.8, top, 1), zip, [side * opening / 2, top / 2 - 3, 0], false);
-    mesh(entrance, new T.BoxGeometry(opening + 1.8, 1.8, 1), zip, [0, top - 3, 0], false);
-    mesh(entrance, new T.BoxGeometry(opening, 1.6, 5), zip, [0, -2.4, 3], false);
+    /* The entrance is visible in the whole tent and while walking. */
+    const entrance = G.door = new T.Group(), {x: doorway, w: opening} = data.door;
+    entrance.position.set(doorway, 0, D / 2 + 1); root.add(entrance);
+    SceneDetails.zip(T, entrance, opening, H * .84, 0x7e4036);
+    mesh(entrance, new T.BoxGeometry(opening, 1.6, 5), solid(0xb34c37), [0, -2.4, 3], false);
 
     gear(data, root, {W, D, H, tall, high});
 
@@ -248,14 +261,16 @@ void main(){
     G.blades = [];
     if (has('fan') || has('filter')) {
       const duct = new T.Group(); duct.position.set(0, H - 13, -D * .3); root.add(duct);
-      if (has('filter')) { const filter = mesh(duct, new T.CylinderGeometry(9, 9, W * .3, 28), solid(0x6d7378, {roughness: .7, metalness: .35}), [-W * .16, 0, 0], false); filter.rotation.z = Math.PI / 2; for (const x of [-.31, -.01]) mesh(duct, new T.CylinderGeometry(9.6, 9.6, 3, 28), metal, [W * x, 0, 0], false).rotation.z = Math.PI / 2; }
+      if (has('filter')) { const filter = mesh(duct, new T.CylinderGeometry(9, 9, W * .3, 28), SceneMaterials.surface(T, 'filter', 0x838a8d, 57, W * .3), [-W * .16, 0, 0], false); filter.rotation.z = Math.PI / 2; for (const x of [-.31, -.01]) mesh(duct, new T.CylinderGeometry(9.6, 9.6, 3, 28), metal, [W * x, 0, 0], false).rotation.z = Math.PI / 2; }
       const x = W * .1; mesh(duct, new T.CylinderGeometry(8, 8, 17, 28), dark, [x, 0, 0], false).rotation.z = Math.PI / 2;
-      mesh(duct, new T.CylinderGeometry(6.2, 6.2, W * .5 - x - 8, 20), solid(0xc9cdd1, {metalness: .75, roughness: .4}), [(W * .5 + x + 8) / 2, 0, 0], false).rotation.z = Math.PI / 2;
+      const end = W * .5;
+      if (end > x + 8) SceneDetails.hose(T, duct, [[x + 8, 0, 0], [end - 3, 0, 0], [end + 4, 1, 0]], 6.2, metal);
     }
     if (has('circ')) {
       const fan = new T.Group(); fan.position.set(-W * .5 + 14, Math.min(H - 40, tall + 8), D * .28); fan.rotation.y = 1.15; root.add(fan);
       mesh(fan, new T.TorusGeometry(12, .9, 8, 32), dark, [0, 0, 0], false); mesh(fan, new T.TorusGeometry(7, .4, 6, 28), dark, [0, 0, 1], false); mesh(fan, new T.CylinderGeometry(3.6, 4.2, 9, 18).rotateX(Math.PI / 2), dark, [0, 0, -4], false);
       const blades = new T.Group(); for (let i = 0; i < 3; i++) { const blade = mesh(blades, new T.PlaneGeometry(5, 9).translate(0, 6, 0), solid(TONES[data.tone] || TONES.steel, {roughness: .4}), [0, 0, 0], false); blade.rotation.set(0, .5, i * 2.094, 'ZYX'); }
+      SceneDetails.grille(T, fan, metal);
       fan.add(blades); G.blades.push(blades); G.fan = fan;
     }
     if (has('hum')) { const box = new T.Group(); box.position.set(W * .5 - 17, 0, D * .5 - 14); root.add(box); mesh(box, new T.CylinderGeometry(8, 9, 24, 28), light, [0, 10, 0]); mesh(box, new T.CylinderGeometry(7.6, 8.4, 10, 28), solid(0x74b9e8, {transparent: true, opacity: .7, roughness: .15}), [0, 25, 0]); mesh(box, new T.CylinderGeometry(2, 3, 4, 16), dark, [0, 32, 0]); G.humidifier = [box.position.x, 34, box.position.z]; }

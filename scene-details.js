@@ -1,0 +1,109 @@
+/* Small hardware and construction details shared by the 3D views. Coordinates in cm. */
+const SceneDetails = (() => {
+  const metal = (T, color) => new T.MeshStandardMaterial({color, metalness: .36, roughness: .39});
+  const plastic = (T, color) => new T.MeshStandardMaterial({color, roughness: .58});
+  const place = (parent, item, x, y, z) => { item.position.set(x, y, z); parent.add(item); return item; };
+  const mesh = (T, parent, shape, skin, x, y, z) => place(parent, new T.Mesh(shape, skin), x, y, z);
+  const box = (T, parent, skin, w, h, d, x, y, z) => mesh(T, parent, new T.BoxGeometry(w, h, d), skin, x, y, z);
+
+  function batch(T, parent, shape, skin, list) {
+    const group = new T.InstancedMesh(shape, skin, list.length), transform = new T.Object3D();
+    list.forEach(([x, y, z, turn = 0], i) => {
+      transform.position.set(x, y, z); transform.rotation.z = turn; transform.updateMatrix();
+      group.setMatrixAt(i, transform.matrix);
+    });
+    parent.add(group);
+    return group;
+  }
+
+  /* Fins, driver and individual LED packages move with the actual lamp fixture. */
+  function lamp(T, group, w, d, bars, glow) {
+    const shell = metal(T, 0xb9c2c8), fin = metal(T, 0x737e85), cap = plastic(T, 0x363e43);
+    const board = plastic(T, 0xb5ab91), cable = plastic(T, 0x292c30);
+    const rails = Array.from({length: bars}, (_, i) => (i + .5 - bars / 2) * w / bars);
+    const count = Math.max(4, Math.min(24, Math.round(d / 4)));
+    batch(T, group, new T.BoxGeometry(5, 2.3, d), shell, rails.map(x => [x, 1.65, 0]));
+    batch(T, group, new T.BoxGeometry(3.65, .34, d * .95), board, rails.map(x => [x, .34, 0]));
+    batch(T, group, new T.BoxGeometry(5.15, 2.5, 1.3), cap, rails.flatMap(x => [-1, 1].map(side => [x, 1.65, side * (d / 2 - .3)])));
+    batch(T, group, new T.BoxGeometry(.48, .72, d * .94), fin, rails.flatMap(x => [-1.6, 0, 1.6].map(offset => [x + offset, 3.04, 0])));
+    batch(T, group, new T.BoxGeometry(2.02, .38, 1.6), glow, rails.flatMap(x => Array.from({length: count}, (_, i) => [x, .06, ((i + .5) / count - .5) * d * .91])));
+    for (const z of [-d * .32, d * .32]) box(T, group, shell, w, 1.8, 3.6, 0, 4.12, z);
+    const driver = Math.min(45, w * .56);
+    box(T, group, cap, driver, 3.4, Math.min(9, d * .24), 0, 6.72, d * .32);
+    box(T, group, shell, driver * .78, .15, Math.min(5.5, d * .15), 0, 8.48, d * .32);
+    const lead = new T.CatmullRomCurve3([[driver / 2, 6.8, d * .32], [w * .42, 5.2, d * .28], [w * .44, 4.6, d * .07]].map(point => new T.Vector3(...point)));
+    mesh(T, group, new T.TubeGeometry(lead, 14, .32, 6), cable, 0, 0, 0);
+  }
+
+  /* Taped seams stay one-sided like the lining behind them. */
+  function liningSeams(T, root, W, D, H) {
+    const tape = SceneMaterials.surface(T, 'seam', 0x9ca6aa, 130, 3, {side: T.FrontSide});
+    const edge = SceneMaterials.surface(T, 'oxford', 0x87938c, 28, 12);
+    const seam = (parent, width, x, y, z, turn = 0) => {
+      const strip = mesh(T, parent, new T.PlaneGeometry(width, 2.1), tape, x, y, z);
+      strip.rotation.z = turn;
+    };
+    for (const y of [8, H - 12]) seam(root, W - 3, 0, y, -D / 2 + .21);
+    for (const x of [-W / 2 + 5, W / 2 - 5]) seam(root, H - 14, x, H / 2, -D / 2 + .25, Math.PI / 2);
+    for (const side of [-1, 1]) {
+      const wall = place(root, new T.Group(), side * (W / 2 - .23), 0, 0);
+      wall.rotation.y = -side * Math.PI / 2;
+      for (const y of [8, H - 12]) seam(wall, D - 3, 0, y, 0);
+      seam(wall, H - 14, side * (D / 2 - 5), H / 2, 0, Math.PI / 2);
+    }
+    const rails = [[0, -D / 2 + 1, W, 2], [0, D / 2 - 1, W, 2], [-W / 2 + 1, 0, 2, D], [W / 2 - 1, 0, 2, D]];
+    for (const [x, z, w, d] of rails) box(T, root, edge, w, 1.1, d, x, -1.65, z);
+  }
+
+  function zip(T, root, width, height, color) {
+    const strap = plastic(T, color), teeth = metal(T, 0xc5c8c0), pullSkin = metal(T, 0x8c9799);
+    const columns = [-width / 2, width / 2];
+    for (const x of columns) box(T, root, strap, 1.9, height, .65, x, height / 2, 0);
+    box(T, root, strap, width + 1.9, 1.9, .65, 0, height, 0);
+    const line = (length, position) => {
+      const count = Math.ceil(length / 1.5);
+      return Array.from({length: count}, (_, i) => position((i + .5) * length / count));
+    };
+    const pieces = columns.flatMap(x => line(height, y => [x, y, .43]));
+    pieces.push(...line(width, x => [x - width / 2, height, .43, Math.PI / 2]));
+    batch(T, root, new T.BoxGeometry(.91, .61, .32), teeth, pieces);
+    box(T, root, pullSkin, 2.6, 1.9, 1, columns[1], height - 6, .75);
+    const pull = mesh(T, root, new T.TorusGeometry(1.05, .23, 8, 14), pullSkin, columns[1] + .5, height - 8, 1.15);
+    pull.scale.y = 1.55;
+  }
+
+  function zipCurve(T, root, points, width) {
+    const curve = new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)), false, 'catmullrom', .2);
+    const skin = metal(T, 0x909a9b), count = Math.ceil(curve.getLength() / 2.4);
+    const pieces = Array.from({length: count}, (_, i) => {
+      const t = (i + .5) / count, at = curve.getPointAt(t), dir = curve.getTangentAt(t);
+      return [at.x, at.y, at.z + width * .75, Math.atan2(-dir.x, dir.y)];
+    });
+    batch(T, root, new T.BoxGeometry(width * 1.65, 1, .34), skin, pieces);
+    const pull = curve.getPointAt(.94);
+    const ring = mesh(T, root, new T.TorusGeometry(1.05, .26, 7, 14), skin, pull.x, pull.y, pull.z + width + .15);
+    ring.scale.y = 1.45;
+  }
+
+  /* Corrugation follows the existing hose path and endpoints. */
+  function hose(T, parent, points, radius, skin) {
+    const curve = new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)), false, 'catmullrom', .2);
+    const rings = Math.max(20, Math.min(144, Math.round(curve.getLength() / 1.65)));
+    const spokes = 12, shape = new T.TubeGeometry(curve, rings, radius, spokes);
+    const at = shape.attributes.position, normal = shape.attributes.normal;
+    for (let ring = 0, i = 0; ring <= rings; ring++) for (let spoke = 0; spoke <= spokes; spoke++, i++) {
+      const ridge = radius * (ring % 2 ? .14 : -.055);
+      at.setXYZ(i, at.getX(i) + ridge * normal.getX(i), at.getY(i) + ridge * normal.getY(i), at.getZ(i) + ridge * normal.getZ(i));
+    }
+    shape.computeVertexNormals();
+    return mesh(T, parent, shape, skin, 0, 0, 0);
+  }
+
+  function grille(T, fan, skin) {
+    for (const radius of [10.1, 7.8, 5.4]) mesh(T, fan, new T.TorusGeometry(radius, .19, 5, 28), skin, 0, 0, 1.4);
+    batch(T, fan, new T.BoxGeometry(.23, 22.2, .29), skin, Array.from({length: 6}, (_, i) => [0, 0, 1.45, i * Math.PI / 6]));
+    mesh(T, fan, new T.CylinderGeometry(2.2, 2.2, .56, 20).rotateX(Math.PI / 2), skin, 0, 0, 1.85);
+  }
+
+  return {lamp, liningSeams, zip, zipCurve, hose, grille};
+})();

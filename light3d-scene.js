@@ -87,6 +87,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     for (const x of [-1, 1]) mesh(G.roof, new T.CylinderGeometry(1.4, 1.4, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
 
     const clippingPlanes = [G.clip];
+    SceneDetails.liningSeams(T, root, W, D, H);
     const shell = SceneMaterials.surface(T, 'plastic', 0x393640, 64, 24, {clippingPlanes});
     const dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25, {clippingPlanes});
     for (const {x, z, R, H: h} of tent.pots) {
@@ -107,10 +108,9 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
 
     /* Lamps: frames with light bars, hanging from the roof. */
     G.lamps = tent.lamps.map(lamp => {
-      const group = new T.Group(), bars = Math.max(2, Math.round(lamp.w / 17)), metal = solid(0xd6d3dc, {metalness: .6, roughness: .35}), glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffe3a6, emissiveIntensity: 3}), rope = solid(0x8d8996);
+      const group = new T.Group(), bars = Math.max(2, Math.round(lamp.w / 17)), glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffe3a6, emissiveIntensity: 3}), rope = solid(0x8d8996);
       group.position.set(lamp.x, 0, lamp.z); root.add(group);
-      for (let i = 0; i < bars; i++) { const x = (i + .5 - bars / 2) * lamp.w / bars; mesh(group, new T.BoxGeometry(5, 3, lamp.d), metal, [x, 1.9, 0], false); mesh(group, new T.BoxGeometry(3.6, .8, lamp.d * .97), glow, [x, .2, 0], false); }
-      for (const z of [-1, 1]) mesh(group, new T.BoxGeometry(lamp.w, 2.4, 4), metal, [0, 4.4, z * lamp.d * .3], false);
+      SceneDetails.lamp(T, group, lamp.w, lamp.d, bars, glow);
       const ropes = [-1, 1].map(x => mesh(root, new T.CylinderGeometry(.35, .35, 1, 5), rope, [lamp.x + x * lamp.w * .4, 0, lamp.z], false));
       return {group, glow, ropes, lamp};
     });

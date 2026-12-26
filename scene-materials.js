@@ -19,7 +19,7 @@ const SceneMaterials = (() => {
     return warp * weft * .62 + (Math.abs(warp) + Math.abs(weft) - 1) * .38;
   };
   const relief = (u, v) => {
-    const ripple = .09 * wave(v * 3) + .05 * wave(u * 2 + v * 3);
+    const ripple = .16 * wave(v * 3) + .09 * wave(u * 2 + v * 3) + .054 * wave(u * 11 - v * 7);
     const a = Math.abs(wave((u + v) * 4 + ripple)), b = Math.abs(wave((u - v) * 4 - ripple));
     return Math.pow(a * b, .32);
   };
@@ -27,9 +27,19 @@ const SceneMaterials = (() => {
     foil: {cm: 44, roughness: .42, metalness: .24, bump: .19, sample(u, v, grain, cloud) {
       // Raised diamonds with broad folds and narrow creases.
       const rise = relief(u, v), edge = rise - relief(u + .007, v - .007);
-      return 203 + 28 * rise + 125 * edge + 38 * cloud + 9 * grain;
+      const folds = .6 * wave(u * 2 + v * 3 + cloud) + .4 * wave(v * 6 - u + cloud);
+      return 199 + 29 * rise + 108 * edge + 25 * folds + 35 * cloud + 14 * grain;
     }},
     oxford: {cm: 26, roughness: .92, bump: .12, sample: (u, v, grain, cloud) => 184 + 34 * weave(u, v) + 32 * cloud + 12 * grain},
+    seam: {cm: 14, roughness: .67, bump: .05, sample(u, v, grain, cloud) {
+      const stitch = Math.pow(Math.max(0, wave(u * 12 + v * 2)), 2);
+      const rail = Math.max(0, 1 - Math.abs(v - .21) * 32, 1 - Math.abs(v - .79) * 32);
+      return 167 + 62 * rail * stitch + 23 * cloud + 11 * grain;
+    }},
+    filter: {cm: 18, roughness: .72, metalness: .18, bump: .15, sample(u, v, grain) {
+      const hole = Math.hypot(fraction(u * 13 + Math.floor(v * 15) * .5) - .5, fraction(v * 15) - .5);
+      return 198 - 105 * (1 - smooth(clamp((hole - .16) / .16, 0, 1))) + 15 * grain;
+    }},
     plastic: {cm: 24, roughness: .48, bump: .06, sample: (u, v, grain, cloud) => 218 + 15 * wave(u * 18) + 17 * cloud + 16 * grain},
     coco: {cm: 20, roughness: .96, bump: .22, sample(u, v, grain, cloud) {
       const grit = noise(u * 48, v * 48, 48), fiber = Math.pow(Math.max(0, wave(u * 19 + v * 17 + cloud)), 16) * Math.max(0, grain + .25);
@@ -64,7 +74,7 @@ const SceneMaterials = (() => {
     }
     const map = new T.DataTexture(pixels.get(name), size, size);
     map.wrapS = map.wrapT = T.RepeatWrapping;
-    map.repeat.set(Math.max(.5, width / cm), Math.max(.5, height / cm));
+    map.repeat.set(Math.max(.5, width / cm), name === 'seam' ? 1 : Math.max(.5, height / cm));
     map.generateMipmaps = true;
     map.minFilter = T.LinearMipmapLinearFilter; map.magFilter = T.LinearFilter;
     map.anisotropy = 4;
