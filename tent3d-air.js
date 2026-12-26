@@ -52,7 +52,7 @@ function airData(env) {
     W, D, H, stand: tentPots(env, W, D), places: tentPotPlaces(plants.length, tentPots(env, W, D)), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: env.tentPlan?.gap || null,
     watt: airWatt(then), lamps: then, day, night: reading('off') || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
   };
-  const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then, key = airHash([AIR_FORMAT, tent, setup]);
+  const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then, key = airHash([AIR_FORMAT, tent, airFitSetup(setup)]);
   return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), potsKnown: !!pots.size, key, waysKey: airHash([key, current])};
 }
 function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
@@ -91,6 +91,7 @@ function airPageHTML(env) {
   <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-air-tiles></div>
   <div data-air-ways></div>
+  <div data-air-duct></div>
   <div class="card air-setup"><b>Dein Aufbau</b><p class="small" data-air-setup></p><div class="pot-buttons"><button class="btn" data-air-plan>Lüftung einrichten</button><button class="btn" data-air-tent>Zelt einrichten</button></div></div>
   <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-air-basis></div></details>`;
 }
@@ -104,9 +105,13 @@ function mountAir(data) {
   if (page.data?.env !== data.env || page.data.waysKey !== data.waysKey || !page.front) {
     airStop();
     const known = airStore.all()[data.env], fit = known?.key === data.key ? known.fit : null;
-    Object.assign(page, {data, fit, ways: known?.waysKey === data.waysKey ? known.ways : null, list: [], setup: airCopy(data.setup), light: true, exhaust: 1, wind: 1, lamp: 'all', way: '', values: null, picture: null, range: null, fitting: !fit, busy: true, failed: ''});
+    Object.assign(page, {data, fit, ways: known?.waysKey === data.waysKey ? known.ways : null, list: [], setup: airCopy(data.setup), light: true, exhaust: 1, wind: 1, lamp: 'all', way: '', duct: '', values: null, picture: null, range: null, fitting: !fit, busy: true, failed: ''});
     page.front = airWorker(airHear); airRun(); airHelp();
-  } else Object.assign(page, {data});
+  } else {
+    /* Only the way of the exhaust was entered: the fit stays, what was tried out ends. */
+    const other = JSON.stringify(page.data.setup) !== JSON.stringify(data.setup); Object.assign(page, {data});
+    if (other) { Object.assign(page, {setup: airCopy(data.setup), exhaust: 1, wind: 1, way: '', duct: ''}); airRun(); }
+  }
   $$('[data-air-mode]').forEach(button => button.onclick = () => { page.mode = Number(button.dataset.airMode); AirScene.set({mode: page.mode}); airControls(); airLegend(); });
   $$('[data-air-look]').forEach(button => button.onclick = () => { page.look = button.dataset.airLook; AirScene.set({look: page.look}); airControls(); });
   airBox('cut').oninput = event => { page.cut = Number(event.target.value); AirScene.set({cut: page.cut}); };
@@ -154,7 +159,7 @@ function airRun() {
 function airHear(message) {
   const page = airPage;
   if (message.kind === 'picture') { page.fitting = message.note === 'fit'; airScale(message); page.picture = message; if (AirScene.ready) airShow(); }
-  if (message.kind === 'fit') { page.fit = message.fit; airRemember(); airBasis(); airHelp(); }
+  if (message.kind === 'fit') { page.fit = message.fit; airRemember(); airBasis(); airDuct(); airHelp(); }
   if (message.kind === 'values') { page.values = message; page.fitting = false; page.busy = !message.done; airTell(); }
 }
 const airRemember = () => { const {data, fit, ways} = airPage; airStore.save(data.env, {key: data.key, fit, waysKey: ways && data.waysKey, ways}); };
@@ -228,7 +233,7 @@ function airStages({exhaust: {stage} = {}}) {
   return [[0, 'aus'], ...[...new Set([50, 100, stage])].sort((a, b) => a - b).map(step => [step / stage, `${step === stage ? 'jetzt ' : ''}${fmtN(step, 0)} %`])];
 }
 function airSet(name, value) {
-  const page = airPage; page.way = '';
+  const page = airPage; page.way = page.duct = '';
   if (name === 'light') page.light = value === 'true';
   if (name === 'exhaust' || name === 'wind') page[name] = Number(value);
   if (name === 'lamp') Object.assign(page, {lamp: value, light: true});
@@ -237,7 +242,7 @@ function airSet(name, value) {
 }
 /* build: something in the tent looks different. */
 function airChanged(build) { airRun(); if (AirScene.ready) { if (build) airBuild(); } airAll(); }
-function airAll() { airControls(); airLegend(); airTell(); airWays(); airBasis(); airSetupText(); }
+function airAll() { airControls(); airLegend(); airTell(); airWays(); airDuct(); airBasis(); airSetupText(); }
 
 /* ---------- In words ---------- */
 
@@ -299,7 +304,7 @@ function airWays() {
   if (!shown.length) { box.innerHTML = ''; return; }
   const every = airWaysOf(data.setup), best = airBest(), chosen = way || (airAsNow() ? 'same' : ''), focus = document.activeElement?.dataset?.airWay;
   box.innerHTML = `<div class="card"><b>Was hilft gegen stehende Luft?</b><p class="small muted">Anteil der Blätter fast ohne Wind, bei Licht. Tippe auf eine Zeile, um sie oben zu sehen.</p><div class="pot-ways" role="radiogroup" aria-label="Was hilft">${shown.map(({way: key, judge}) => `<button role="radio" aria-checked="${key === chosen}" data-air-way="${key}"><span class="pot-dot"></span><span class="grow1"><b>${every.find(item => item.key === key).title}</b><small>${fmtN(judge.still * 100, 0)} % ohne Wind, ${airRange(judge.T, 1)} °C</small></span>${best?.key === key ? '<em>am besten</em>' : ''}</button>`).join('')}</div>${ways ? '' : '<p class="small muted">Weitere Möglichkeiten werden noch gerechnet …</p>'}</div>`;
-  $$('[data-air-way]', box).forEach(button => button.onclick = () => { const item = every.find(other => other.key === button.dataset.airWay); Object.assign(airPage, {way: item.key, light: true, lamp: 'all', wind: 1, exhaust: item.exhaust ?? 1, setup: airCopy(item.setup)}); airChanged(true); });
+  $$('[data-air-way]', box).forEach(button => button.onclick = () => { const item = every.find(other => other.key === button.dataset.airWay); Object.assign(airPage, {way: item.key, duct: '', light: true, lamp: 'all', wind: 1, exhaust: item.exhaust ?? 1, setup: airCopy(item.setup)}); airChanged(true); });
   if (focus) $(`[data-air-way="${focus}"]`, box)?.focus({preventScroll: true});
 }
 
@@ -307,16 +312,17 @@ function airWays() {
 
 const airName = (list, key) => AIR_CHOICES[list].find(([value]) => value === key)?.[1] || '';
 function airSetupText() {
-  const {setup, planned} = airPage.data, {inlet = {}, exhaust = {}} = setup, list = parts => parts.filter(Boolean).join(', ');
+  const {setup, planned} = airPage.data, {inlet = {}, exhaust = {}, duct = {}, filter = {}} = setup, list = parts => parts.filter(Boolean).join(', ');
   const strength = ({size, flow, stage}) => list([size && `${fmtN(size, 0)} cm`, flow && `${fmtN(flow, 0)} m³/h`, stage && `Stufe ${fmtN(stage, 0)} %`]);
   const fans = setup.fans.map(([place, height, own = {}]) => list([airName('fan', place), own.y ? `${fmtN(own.y, 0)} cm hoch` : airName('height', height), own.aim && `bläst ${airName('aim', own.aim)}`, strength(own)])).join(' und ');
-  airBox('setup').textContent = `${planned ? '' : 'Noch nicht eingetragen, angenommen ist: '}Zuluft ${inlet.y ? `${fmtN(inlet.y, 0)} cm hoch` : 'unten'}, ${airName('in', setup.in.join())}. Abluft ${list([`${exhaust.y ? `${fmtN(exhaust.y, 0)} cm hoch` : 'oben'} ${airName('out', setup.out)}`, strength({flow: exhaust.most, stage: exhaust.stage})])}. ${fans ? `Ventilator: ${fans}.` : 'Kein Ventilator.'}`;
+  const hose = list([duct.size && `${fmtN(duct.size, 0)} mm`, duct.length && `${fmtN(duct.length, 1)} m`, duct.kind && DUCT_KINDS.find(([key]) => key === duct.kind)[1], duct.bends != null && `${duct.bends} ${duct.bends === 1 ? 'Bogen' : 'Bögen'}`]), carbon = filter.none ? 'Ohne Aktivkohlefilter.' : filter.flow ? `Filter für ${fmtN(filter.flow, 0)} m³/h.` : '';
+  airBox('setup').textContent = `${planned ? '' : 'Noch nicht eingetragen, angenommen ist: '}Zuluft ${inlet.y ? `${fmtN(inlet.y, 0)} cm hoch` : 'unten'}, ${airName('in', setup.in.join())}. Abluft ${list([`${exhaust.y ? `${fmtN(exhaust.y, 0)} cm hoch` : 'oben'} ${airName('out', setup.out)}`, strength({flow: exhaust.most, stage: exhaust.stage})])}. ${[hose && `Weg nach draußen: ${hose}.`, carbon].filter(Boolean).join(' ')} ${fans ? `Ventilator: ${fans}.` : 'Kein Ventilator.'}`.replace(/\s+/g, ' ');
 }
 /* Everything can stay empty except the places. Then the usual value is used, shown in the empty field. */
-function editAirPlan(envId) {
+function editAirPlan(envId, part) {
   const env = get(envId), space = env && tentSpace(env); if (!space) return;
-  const {width: W, depth: D, height: H} = space, {in: inlets, out, fans, inlet = {}, exhaust = {}} = airSetup(env), revision = env.updated;
-  const select = (name, label, list, value) => field({n: name, l: label, t: 'select', noEmpty: true, o: AIR_CHOICES[list]}, value);
+  const {width: W, depth: D, height: H} = space, {in: inlets, out, fans, inlet = {}, exhaust = {}, ...way} = airSetup(env), revision = env.updated;
+  const select = (name, label, list, value) => field({n: name, l: label, t: 'select', noEmpty: true, o: AIR_CHOICES[list] || list}, value);
   const number = (name, label, group, value, low, high, usual) => `<label class="field"><span>${label}</span><input name="${name}" type="number" inputmode="decimal" step="any" min="${low}" max="${high}" value="${value ?? ''}" placeholder="${usual}" aria-label="${group}: ${label}"></label>`;
   const group = (name, body, more = '') => `<fieldset class="tent-plan-group" ${more}><legend>${name}</legend>${body}</fieldset>`;
   /* People measure from the walls, the picture counts from the middle. */
@@ -324,27 +330,34 @@ function editAirPlan(envId) {
     main: group(name, select(`fan${n}`, 'Platz', 'fan', place) + select(`height${n}`, 'Höhe', 'height', height) + select(`aim${n}`, 'Bläst', 'aim', own.aim || '') + number(`size${n}`, 'Durchmesser (cm)', name, own.size, 8, 60, 'üblich 22') + number(`flow${n}`, 'Luftmenge (m³/h)', name, own.flow, 20, 5000, 'vom Gerät') + number(`stage${n}`, 'Stufe (%)', name, own.stage, 1, 100, '100'), `data-air-fan="${n}"`),
     exact: group(name, number(`y${n}`, 'Höhe über Boden (cm)', name, own.y, 8, H - 8, 'wie oben') + number(`x${n}`, 'Mitte ab linker Wand (cm)', name, own.x == null ? null : own.x + W / 2, 8, W - 8, 'wie oben') + number(`z${n}`, 'Mitte ab Eingang (cm)', name, own.z == null ? null : D / 2 - own.z, 8, D - 8, 'wie oben'), `data-air-fan="${n}"`),
   }; }, both = [fan(0), fan(1)];
-  const exact = [inlet.y, inlet.w, inlet.h, exhaust.y, ...fans.flatMap(([, , own = {}]) => [own.x, own.y, own.z])].some(value => value != null);
+  const exact = [inlet.y, inlet.w, inlet.h, exhaust.y, ...fans.flatMap(([, , own = {}]) => [own.x, own.y, own.z]), exhaust.pressure, way.filter?.loss].some(value => value != null);
   const sheet = formSheet('Lüftung einrichten', [], null, async input => {
-    const wrong = $$('input[type=number]', sheet).find(item => !item.closest('[data-air-off]') && !item.validity.valid);
+    const wrong = $$('input[type=number]', sheet).find(item => !item.closest('[data-air-off]') && !item.disabled && !item.validity.valid);
     if (wrong) { wrong.closest('details')?.setAttribute('open', ''); wrong.focus(); toast(`${wrong.getAttribute('aria-label')}: bitte ${fmtN(Number(wrong.min), 0)} bis ${fmtN(Number(wrong.max), 0)}`); return false; }
     if (!invCurrent(envId, revision, 'Dieses Zelt')) return false;
     const read = name => input[name] === '' ? null : num(input[name]), known = values => Object.fromEntries(Object.entries(values).filter(([, value]) => value != null));
     const list = [1, 2].filter(n => input[`fan${n}`]).map(n => { const x = read(`x${n}`), z = read(`z${n}`); return airFan(input[`fan${n}`], input[`height${n}`], {x: x == null ? null : x - W / 2, y: read(`y${n}`), z: z == null ? null : D / 2 - z, size: read(`size${n}`), flow: read(`flow${n}`), stage: read(`stage${n}`), aim: input[`aim${n}`]}); });
     if (list.some(([, , own]) => own?.flow && AirTent.fanSpeed({size: own.size, flow: own.flow}) > AIR_FASTEST)) { toast('Luftmenge und Durchmesser eines Ventilators passen nicht zusammen'); return false; }
-    const air = {in: input.in.split(','), out: input.out, fans: list}, sizes = known({y: read('inY'), w: read('inW'), h: read('inH')}), device = known({y: read('outY'), most: read('most'), stage: read('stage')});
+    const air = {in: input.in.split(','), out: input.out, fans: list}, sizes = known({y: read('inY'), w: read('inW'), h: read('inH'), cover: input.cover || null}), device = known({y: read('outY'), most: read('most'), stage: read('stage'), pressure: read('pressure')});
     if (Object.keys(sizes).length) air.inlet = sizes;
     if (Object.keys(device).length) air.exhaust = device;
+    ductRead(air, input, read);
     await putFormItems([{...env, tentPlan: {...env.tentPlan, air}}]);
     render(); toast('Lüftung gespeichert');
   });
-  const form = $('form', sheet);
+  const form = $('form', sheet), gear = ductGear(env, 'fan');
   form.innerHTML = `<p>Von vorne auf das Zelt gesehen, der Eingang ist vorne und bleibt zu. Zahlen kannst du leer lassen, dann gilt der übliche Wert.</p>
-    ${group('Zuluft', select('in', 'Platz der Zuluft', 'in', inlets.join()))}
-    ${group('Abluft', select('out', 'Platz der Abluft', 'out', out) + number('most', 'Luftmenge laut Gerät (m³/h)', 'Abluft', exhaust.most, 20, 3000, 'vom Gerät') + number('stage', 'Stufe (%)', 'Abluft', exhaust.stage, 1, 100, 'unbekannt') + '<p class="small muted">Gemeint ist die Stufe bei deiner letzten Klimamessung. Wie viel Luft wirklich durchgeht, rechnet die App aus der Messung.</p>')}
+    ${group('Zuluft', select('in', 'Platz der Zuluft', 'in', inlets.join()) + select('cover', 'Vor der Öffnung', DUCT_COVERS, inlet.cover || ''))}
+    ${group('Abluft', select('out', 'Platz der Abluft', 'out', out) + number('most', 'Luftmenge laut Gerät (m³/h)', 'Abluft', exhaust.most, 20, 3000, gear.flow || 'vom Gerät') + number('stage', 'Stufe (%)', 'Abluft', exhaust.stage, 1, 100, 'unbekannt') + '<p class="small muted">Gemeint ist die Stufe bei deiner letzten Klimamessung. Wie viel Luft wirklich durchgeht, rechnet die App aus der Messung.</p>' + gearNote(gear), 'data-air-out')}
+    ${ductForm(env, way, {number, select, group})}
     ${both.map(item => item.main).join('')}
-    <details class="air-exact" ${exact ? 'open' : ''}><summary>Genaue Plätze und Maße</summary>${group('Zuluft', number('inY', 'Höhe über Boden (cm)', 'Zuluft', inlet.y, 5, H - 5, 'üblich 14') + number('inW', 'Öffnung breit (cm)', 'Zuluft', inlet.w, 5, 150, 'üblich 40') + number('inH', 'Öffnung hoch (cm)', 'Zuluft', inlet.h, 5, 100, 'üblich 26'))}${group('Abluft', number('outY', 'Höhe über Boden (cm)', 'Abluft', exhaust.y, 12, H - 12, `üblich ${H - 18}`))}${both.map(item => item.exact).join('')}</details>`;
-  const hide = () => $$('[data-air-fan]', form).forEach(box => box.toggleAttribute('data-air-off', !$(`[name=fan${box.dataset.airFan}]`, form).value)); form.addEventListener('change', hide); hide();
+    <details class="air-exact" ${exact ? 'open' : ''}><summary>Genaue Plätze und Maße</summary>${group('Zuluft', number('inY', 'Höhe über Boden (cm)', 'Zuluft', inlet.y, 5, H - 5, 'üblich 14') + number('inW', 'Öffnung breit (cm)', 'Zuluft', inlet.w, 5, 150, 'üblich 40') + number('inH', 'Öffnung hoch (cm)', 'Zuluft', inlet.h, 5, 100, 'üblich 26'))}${group('Abluft', number('outY', 'Höhe über Boden (cm)', 'Abluft', exhaust.y, 12, H - 12, `üblich ${H - 18}`) + number('pressure', 'Druck laut Gerät (Pa)', 'Abluft', exhaust.pressure, 30, 2000, 'üblich 300'))}${group('Aktivkohlefilter', number('carbonLoss', 'Widerstand bei Nennleistung (Pa)', 'Aktivkohlefilter', way.filter?.loss, 5, 600, 'üblich 100'), 'data-air-carbon')}${both.map(item => item.exact).join('')}</details>`;
+  const hide = () => {
+    $$('[data-air-fan]', form).forEach(box => box.toggleAttribute('data-air-off', !$(`[name=fan${box.dataset.airFan}]`, form).value));
+    const none = !!$('[name=carbon]', form).value; for (const name of ['carbonFlow', 'carbonLoss']) { const input = $(`[name=${name}]`, form); input.disabled = none; input.closest('.field').hidden = none; } $('[data-air-carbon]', form).hidden = none;
+  };
+  form.addEventListener('change', hide); hide();
+  if (part === 'duct') $('[data-air-out]', form).scrollIntoView();
 }
 
 /* ---------- What it is based on ---------- */
@@ -359,7 +372,7 @@ function airBasis() {
     ['Aus der App', `${tent.places.length} ${tent.places.length === 1 ? 'Pflanze' : 'Pflanzen'}, Töpfe mit ${fmtN(tent.liters, 1)} L${potsKnown ? '' : ' (angenommen)'}, Lampen mit ${fmtN(tent.watt, 0)} W${assumed ? '. Die Dimmung ist nicht erfasst, es gilt die volle Leistung' : ''}.`],
     ['Fester Punkt', `Deine Messung bei Licht: ${at(tent.day)}. ${tent.night ? `Ohne Licht: ${at(tent.night)}.` : 'Ohne Licht gibt es keine Messung, das ist geschätzt.'}`],
     ['Luft im Raum', tent.room.date ? `${at(tent.room)}.` : `Keine Raumklima-Messung in der Nähe. Angenommen sind ${fmtN(tent.room.T, 0)} °C und ${tent.room.rh} %. Mit einer eigenen Messung wird es genauer.`],
-    ['Daraus gesucht', fit ? `Die Abluft bewegt etwa ${round(fit.flow)} m³ pro Stunde, die Pflanzen geben etwa ${round(fit.gram)} g Wasser pro Stunde ab.${most ? ` Laut deiner Angabe schafft die Abluft${stage ? ` auf Stufe ${fmtN(stage, 0)} %` : ''} höchstens ${round(AirTent.limit(setup))} m³. Filter und Schlauch nehmen davon etwas weg.` : ''}` : 'Wird gerade berechnet.'],
+    ['Daraus gesucht', fit ? `Die Abluft bewegt etwa ${round(fit.flow)} m³ pro Stunde, die Pflanzen geben etwa ${round(fit.gram)} g Wasser pro Stunde ab.${most ? ` Laut deiner Angabe schafft die Abluft${stage ? ` auf Stufe ${fmtN(stage, 0)} %` : ''} höchstens ${round(AirTent.limit(setup))} m³. Was davon Filter und Schlauch wegnehmen, steht oben beim Abluftweg.` : ''}` : 'Wird gerade berechnet.'],
     ...(miss && (Math.abs(miss.T) > .7 || Math.abs(miss.rh) > 4) ? [['Passt nicht zusammen', `Mit diesen Angaben trifft die Rechnung deine Messung nicht, sie liegt ${fmtN(Math.abs(miss.T), 1)} °C und ${fmtN(Math.abs(miss.rh), 0)} % daneben. Prüfe Lampe, Zeltgröße${full ? ', Luftmenge der Abluft' : ''} und Raumklima.`]] : []),
     ['Angenommen', `${guessed.join(', ')}. Beim Schimmelrisiko ist angenommen, wie stark Wind die Feuchte in der Blüte senkt.${tent.tall && tent.gap ? '' : ' Höhen kannst du unter „Zelt einrichten“ eintragen.'}${own.some(fan => !fan.size || !fan.flow) ? ' Ventilatoren unter „Lüftung einrichten“.' : ''}`],
     ['Genauigkeit', 'Die Luft wird in Würfeln von etwa 10 cm gerechnet. An zwei bekannten Fällen geprüft: Ein Ventilatorstrahl passt ab 2 m auf etwa 20 %, aufsteigende Warmluft auf etwa 25 %. Näher dran ist es ungenauer.'],

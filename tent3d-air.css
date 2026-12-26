@@ -31,3 +31,10 @@ fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[d
 .room-plan .field[hidden] {display:none}
 .room-plan svg text {paint-order:stroke;stroke:#0f1614;stroke-width:3px}
 .room-plan :is([data-room-item=door],[data-room-item^=shaft]) text {stroke:none}
+.field[hidden],.tent-plan-group[hidden] {display:none}
+/* The way of the exhaust: how much each part takes away */
+.air-duct > b {display:block;margin-top:14px;font-size:15px}
+.duct-loss {display:grid;grid-template-columns:74px minmax(0,1fr) 72px;align-items:center;gap:10px;min-height:30px;font-size:14px}
+.duct-loss span:last-child {text-align:right}
+.duct-loss i {height:12px;border-radius:6px;background:var(--card2);overflow:hidden}
+.duct-loss b {display:block;height:100%;border-radius:6px;background:var(--accent)}
