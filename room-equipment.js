@@ -1,14 +1,16 @@
 const ROOM_EQUIPMENT_TYPES = new Map([
   ['airPurifier', 'Raumluftfilter'],
   ['electricPump', 'Elektrische Wasserpumpe'],
-  ['meter', 'Messgeräte']
+  ['meter', 'Messgeräte'],
+  ['phEcMeter', 'pH-/EC-Messgerät'],
+  ['waterTank', 'Wassertank']
 ]);
 
 function roomEquipment(archived = false) {
   return all('roomEquipment').filter(device => !!device.archived === archived).sort(byName);
 }
 
-function roomEquipmentRow(device) {
+function roomEquipmentRow(device, latestService) {
   const {i, l} = EQ[device.category] || EQ.other;
   const icon = {light: 'growLight', other: 'tools'}[device.category] || device.category;
   const details = [ROOM_EQUIPMENT_TYPES.get(device.category) || l, device.model, device.location].filter(Boolean).join(' · ');
@@ -18,6 +20,7 @@ function roomEquipmentRow(device) {
       <b>${esc(device.name)}</b>
       <span class="small muted">${esc(details)}</span>
       ${device.note ? `<span class="small">${esc(device.note)}</span>` : ''}
+      ${latestService ? `<span class="small muted">${esc(latestService.title)} · ${esc(fmtDay(latestService.date.slice(0,10)))}</span>` : ''}
     </span>
     <span aria-hidden="true" class="muted">›</span>
   </button>`;
@@ -26,15 +29,21 @@ function roomEquipmentRow(device) {
 function vRoomEquipment() {
   const archived = !!R.roomEquipmentArchive;
   const devices = roomEquipment(archived);
+  const latestServices = new Map();
+  for (const log of roomLogEntries()) {
+    const deviceId = log.equipmentService?.deviceId;
+    if (deviceId && log.date && !log.cancelled && !latestServices.has(deviceId)) latestServices.set(deviceId, log);
+  }
   return head('Growraum-Ausrüstung') + `<div class="wrap room-equipment">
     ${roomTodoTabs('equipment')}
     <div class="chips">
       <button class="btn primary" type="button" onclick="editRoomEquipment()">+ Gerät hinzufügen</button>
+      ${roomServiceButtons()}
       ${archived || roomEquipment(true).length ? `<button class="btn" type="button" data-room-equipment-archive onclick="R.roomEquipmentArchive=!R.roomEquipmentArchive;render()">
         ${archived ? 'Aktive Geräte' : 'Archivierte Geräte'}
       </button>` : ''}
     </div>
-    ${devices.length ? `<div class="card">${devices.map(roomEquipmentRow).join('')}</div>` :
+    ${devices.length ? `<div class="card">${devices.map(device=>roomEquipmentRow(device,latestServices.get(device.id))).join('')}</div>` :
       `<p class="empty">${archived ? 'Keine archivierten Geräte.' : 'Noch keine Geräte im Growraum eingetragen.'}</p>`}
     ${devices.some(device => device.category === 'meter') ? `<div class="know-more">${knowledgeRows(['messgeraete'])}</div>` : ''}
   </div>`;

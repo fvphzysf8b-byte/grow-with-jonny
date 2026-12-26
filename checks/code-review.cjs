@@ -2732,6 +2732,76 @@ test('Room log: manual entry, editing and reversible archive do not create tasks
  await page.evaluate(id=>editRoomLog(id),id);await page.getByRole('button',{name:'Eintrag archivieren',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});assert.equal(await page.locator('[data-room-log]').count(),0);
  await page.locator('[data-room-log-archive]').click();assert.equal(await page.locator('[data-room-log]').count(),1);await page.evaluate(id=>editRoomLog(id),id);await page.getByRole('button',{name:'Eintrag wiederherstellen',exact:true}).click();await page.locator('.overlay').waitFor({state:'hidden'});await page.locator('[data-room-log-archive]').click();assert.equal(await page.locator('[data-room-log]').count(),1);
 }));
+test('Room calibration: links meters, preserves history, and works without equipment',()=>isolated(async page=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'meter',type:'roomEquipment',name:'Handmessgerät',category:'meter'}]);
+  go({v:'roomTodos',todoFilter:'equipment'});
+ });
+ const add=page.getByRole('button',{name:'Kalibrierung eintragen',exact:true});
+ const form=page.locator('.overlay');
+ await add.click();
+ assert.equal(await form.locator('[name=method]').inputValue(),'ph');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await form.locator('[name=method]').selectOption('both');
+ await form.locator('[name=deviceId]').selectOption('meter');
+ await form.locator('[name=date]').fill('2026-12-01T10:15');
+ await form.locator('[name=reference]').fill('Zwei Referenzlösungen');
+ await form.locator('[name=note]').fill('Kontrollmessung abgeschlossen');
+ await saveSheet(page);
+ const card=page.locator('[data-room-log]');
+ assert.match(await card.innerText(),/pH und EC-Kalibrierung/);
+ assert.match(await card.innerText(),/Handmessgerät/);
+ assert.match(await card.innerText(),/Zwei Referenzlösungen/);
+ assert.match(await card.innerText(),/10:15/);
+ await page.getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ const device=page.locator('[data-room-equipment="meter"]');
+ assert.match(await device.innerText(),/pH und EC-Kalibrierung/);
+ await device.click();
+ await form.getByRole('button',{name:'Gerät archivieren',exact:true}).click();
+ await form.waitFor({state:'hidden'});
+
+ await page.reload();
+ await page.locator('.tabbar').waitFor();
+ await page.evaluate(()=>go({v:'roomTodos',todoFilter:'log'}));
+ assert.match(await card.innerText(),/Handmessgerät/);
+ await card.getByRole('button',{name:'Eintrag bearbeiten',exact:true}).click();
+ assert.equal(await form.locator('[name=deviceId]').inputValue(),'meter');
+ await form.locator('[name=note]').fill('Nachtrag zur Kontrollmessung');
+ await saveSheet(page);
+ assert.match(await card.innerText(),/Nachtrag zur Kontrollmessung/);
+ await add.click();
+ await form.locator('[name=method]').selectOption('ec');
+ await saveSheet(page);
+ const records=await page.evaluate(()=>all('roomLog').map(log=>({
+  title:log.title,deviceId:log.equipmentService.deviceId,pendingSync:outbox.has('i:'+log.id)
+ })));
+ assert.deepEqual(records.sort((a,b)=>a.title.localeCompare(b.title)),[
+  {title:'EC-Kalibrierung',deviceId:null,pendingSync:true},
+  {title:'pH und EC-Kalibrierung',deviceId:'meter',pendingSync:true}
+ ]);
+}));
+test('Room pump cleaning: records Purolyt, lists only pumps and stays in the room log',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'pump',type:'roomEquipment',name:'Wasserpumpe',category:'electricPump'},
+                      {id:'meter',type:'roomEquipment',name:'Messgerät',category:'meter'}]);
+  go({v:'roomTodos',todoFilter:'equipment'});
+ });
+ await page.getByRole('button',{name:'Pumpenreinigung mit Purolyt eintragen',exact:true}).click();
+ const form=page.locator('.overlay');
+ assert.deepEqual(await form.locator('[name=deviceId] option').allTextContents(),['Ohne Gerätezuordnung','Wasserpumpe']);
+ assert.equal(await form.locator('[name=method]').count(),0);
+ await form.locator('[name=deviceId]').selectOption('pump');
+ await form.locator('[name=note]').fill('Pumpe überprüft');
+ await saveSheet(page);
+ const card=page.locator('[data-room-log]');
+ assert.match(await card.innerText(),/Pumpenreinigung mit Purolyt/);
+ assert.match(await card.innerText(),/Wasserpumpe/);
+ assert.match(await card.innerText(),/Pumpe überprüft/);
+ assert.equal(await page.evaluate(()=>all('log').some(log=>log.note==='Pumpe überprüft')),false);
+ await page.getByRole('button',{name:'Ausrüstung',exact:true}).click();
+ assert.match(await page.locator('[data-room-equipment="pump"]').innerText(),/Pumpenreinigung mit Purolyt/);
+}));
 test('Room log: failed completion is atomic and duplicate clicks create one history record',()=>isolated(async page=>{
  await page.evaluate(async()=>{await putFormItems([{id:'atomic-room',type:'roomTodo',title:'Reinigen',category:'Reinigung',done:false,archived:false}]);go({v:'roomTodos'});window.roomOriginalTransaction=idb.transaction.bind(idb);idb.transaction=(stores,mode)=>{const tx=roomOriginalTransaction(stores,mode);if(Array.isArray(stores)&&stores.includes('outbox')&&mode==='readwrite')queueMicrotask(()=>tx.abort());return tx;}});
  await page.locator('[data-room-id=atomic-room] .chk').click();await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>get('atomic-room').done),false);assert.equal(await page.evaluate(()=>all('roomLog').length),0);
@@ -5554,14 +5624,20 @@ test('Simulation 2.1: water and salt add up, and more run-off keeps the pot less
 test('Simulation 2.1: rising readings warn at the tent, the line opens the page and nothing is saved', () => isolated(async page => {
   await potTent(page, Array.from({length: 14}, (_, i) => 3000 - i * 110));
   await page.evaluate(() => { localStorage.removeItem('gwj.potWarn'); go({v: 'today'}); });
-  const line = page.locator('.ecard [data-pot-line=pots]'); assert.equal(await line.innerHTML(), '', 'Vor der Rechnung steht nichts auf der Karte');
-  await line.locator('button').waitFor({timeout: 60000}); assert.match(await line.innerText(), /^Übersalzung in etwa \d+ Tagen/);
+  const line = page.locator('.ecard [data-pot-line=pots]'); assert.equal(await line.locator('button').innerText(), 'Simulation\n›');
+  await line.getByText(/^Übersalzung/).waitFor({timeout: 60000}); assert.match(await line.innerText(), /^Übersalzung in etwa \d+ Tagen/);
   assert.match(await page.evaluate(() => aiTentText(get('pots'), all('log'), gpwMemo()).join('\n')), /Simulation der App: Übersalzung in etwa/);
   const before = await page.evaluate(() => mem.items.size);
   await line.locator('button').click(); assert.equal(await page.evaluate(() => R.v), 'simulation'); await potDone(page);
   assert.match(await page.locator('.pot-ahead h2').innerText(), /^Übersalzung /); assert.match(await page.locator('.pot-ahead').innerText(), /Mein Rat:/);
-  assert.match(await page.locator('.pot-time').innerText(), /^Jetzt/);
-  await page.locator('[data-pot-way=flush]').click(); await page.locator('[data-pot-remind]').click();
+  assert.match(await page.locator('[data-pot-snapshot]').innerText(), /Zuletzt gemessen[\s\S]*Heute berechnet/);
+  assert.equal(await page.locator('[data-pot-stage] canvas').count(), 0, 'WebGL startet erst im 3D-Reiter');
+  const chart = page.locator('[data-pot-chart]');
+  const scales = await chart.locator('.grid').evaluateAll(lines => lines.map(line => line.getAttribute('y1')));
+  await page.locator('[data-pot-way=flush]').click();
+  assert.equal(await chart.locator('path.other').count(), 1);
+  assert.deepEqual(await chart.locator('.grid').evaluateAll(lines => lines.map(line => line.getAttribute('y1'))), scales);
+  await page.locator('[data-pot-remind]').click();
   assert.equal(await page.locator('.overlay [name=title]').inputValue(), 'Spülen statt düngen');
   assert.equal(await page.evaluate(() => mem.items.size), before, 'Ohne Sichern wird nichts gespeichert');
 }));
@@ -5571,9 +5647,34 @@ test('Simulation 2.1: calm readings stay quiet, own values and missing data are 
   assert.match(await page.locator('.pot-ahead').getAttribute('data-state'), /ok|warn/); assert.match(await page.locator('.pot-lock').innerText(), /Nährstoff-Sperren: niedrig/);
   await page.locator('.pot-own summary').click(); await page.locator('[data-pot-own] [data-by="50"]').click();
   await page.waitForFunction(() => /^Ergebnis/.test(document.querySelector('[data-pot-result]').textContent), null, {timeout: 30000}); assert.equal(await page.evaluate(() => potPage.pick), 'own');
-  await page.evaluate(() => go({v: 'today'})); assert.equal(await page.locator('.ecard [data-pot-line=pots]').innerHTML(), '', 'Ohne Gefahr keine Zeile');
+  await page.evaluate(() => go({v: 'today'})); assert.match(await page.locator('.ecard [data-pot-line=pots]').innerText(), /^Simulation/);
   await page.evaluate(async () => { for (const plant of plantsIn('pots')) await put({...plant, pot: ''}); openSimulation('pots'); });
   assert.match(await page.locator('.pot-empty').innerText(), /Topfgröße fehlt/);
+}));
+test('Simulation: Warnungen und fehlende Messwerte bleiben dem richtigen Topf zugeordnet', () => isolated(async page => {
+  await page.setViewportSize({width: 390, height: 844});
+  await potTent(page, [1900]);
+  await page.evaluate(async () => {
+    const log = get('feed0');
+    await put({...log, plantIds: ['pot0'], water: {...log.water, rec: 3900}});
+    await put({...log, id: 'calm-pot', plantIds: ['pot1']});
+    go({v: 'today'});
+  });
+  const button = page.locator('.ecard [data-pot-line=pots] button');
+  assert.match(await button.innerText(), /1 Topf prüfen/);
+  await button.click();
+  const select = page.locator('[data-pot-plant]');
+  assert.equal(await select.inputValue(), 'pot0');
+  assert.deepEqual(await page.evaluate(() => ['pot0', 'pot1'].map(id => potData(get('pots'), id).flushNow)), [true, false]);
+  await select.selectOption('pot2');
+  assert.match(await page.locator('.pot-empty').innerText(), /Dünge-Eintrag/);
+  await page.getByRole('button', {name: 'Düngen und Drain eintragen'}).click();
+  assert.ok(await page.locator('.overlay').isVisible());
+  await page.locator('.overlay [data-x]').click();
+  await select.selectOption('pot1');
+  await potDone(page);
+  assert.match(await page.locator('[data-pot-snapshot]').innerText(), /1.900/);
+  assert.ok(await page.locator('.pot-page').evaluate(element => element.scrollWidth <= element.clientWidth));
 }));
 test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single lamp hangs in the middle', () => isolated(async page => {
   await potTent(page, Array(14).fill(1950));
@@ -5581,6 +5682,8 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   await page.evaluate(async lamps => { await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200), lamp('two', 300)]);
   const seen = () => page.evaluate(() => { const {lamps, door} = potData(get('pots')); return {lamps, door}; }), key = () => page.evaluate(() => potKey(potData(get('pots'))));
   const usual = await seen(), before = await key(); assert.equal(usual.lamps.length, 2); assert.ok(usual.lamps[0].x < 0 !== usual.lamps[1].x < 0 || usual.lamps[0].z < 0 !== usual.lamps[1].z < 0, 'Zwei Lampen hängen nebeneinander');
+  await page.locator('[data-pot-tab=scene]').click();
+  await page.locator('[data-pot-near="0"]').click();
   await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item=one]'), from = await item.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, {steps: 3}); await page.mouse.up();
   await page.getByLabel('Pflanzenbereich: Breite in cm').fill('70'); await page.getByLabel('Pflanzenbereich: Mitte ab linker Wand in cm').fill('0');

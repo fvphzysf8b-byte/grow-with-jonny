@@ -53,13 +53,20 @@ function openSimPart(key, envId = R.id) { R = {v: 'simulation', id: envId, sim: 
 const simTents = (tents, env) => tents.length > 1 ? `<div class="chips" role="group" aria-label="Zelt">${tents.map(item => `<button class="chip ${item.id === env.id ? 'on' : ''}" aria-pressed="${item.id === env.id}" data-user-text onclick="openSimPart(R.sim||'','${item.id}')">${esc(item.name)}</button>`).join('')}</div>` : `<b data-user-text>${esc(env.name)}</b>`;
 function vSimulation() { return `${head('Simulation')}<div class="wrap pot-page">${simTabs()}${(SIM_PARTS.find(([key]) => key === R.sim) || SIM_PARTS[0])[2]()}</div>`; }
 
-function openSimulation(envId) { potPage.live = true; potPage.playing = false; go({v: 'simulation', id: envId}); }
+function openSimulation(envId, plantId) {
+  potPage.live = true; potPage.playing = false;
+  if (plantId) Object.assign(potPage, {env: envId, plant: plantId, pick: '', own: null});
+  go({v: 'simulation', id: envId});
+}
+
+const potDrainAction = (envId, plantId, label = 'Drain-Messung eintragen') =>
+  `<button class="btn" data-color="feed" onclick="${invCall('editLog', {envId, plantIds: [plantId], acts: ['feed']})}">${label}</button>`;
 
 const POT_MISSING = {
   plants: () => ['Hier wächst gerade keine Pflanze.', ''],
   area: env => ['Die Zeltgröße fehlt, zum Beispiel 120x240x200.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
   pot: (env, data) => ['Die Topfgröße fehlt, zum Beispiel 11 L.', `<button class="btn block" onclick="editPlant(get('${data.plant}'))">Pflanze bearbeiten</button>`],
-  feeds: env => ['Es fehlt noch ein Dünge-Eintrag mit EC aus den letzten sechs Wochen.', `<button class="btn block" data-color="feed" onclick="${invCall('editLog', {envId: env.id, acts: ['feed']})}">Düngen eintragen</button>`],
+  feeds: (env, data) => ['Es fehlt noch ein Dünge-Eintrag mit EC aus den letzten sechs Wochen.', potDrainAction(env.id, data.plant, 'Düngen und Drain eintragen')],
 };
 
 function vPot() {
@@ -68,13 +75,26 @@ function vPot() {
   const data = potData(env, potPage.env === env.id ? potPage.plant : '');
   if (potPage.env !== env.id) Object.assign(potPage, {env: env.id, plant: data.plant || '', pick: '', own: null});
   const choose = `<div class="pot-choose">${simTents(tents, env)}
-    ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)} · ${fmtN(plant.pot)} L</option>`).join('')}</select></label>` : ''}</div>`;
+    ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)}${plant.pot ? ` · ${fmtN(plant.pot)} L` : ''}</option>`).join('')}</select></label>` : ''}</div>`;
+  R.after = () => {
+    const select = potBox('plant');
+    if (select) select.onchange = () => {
+      Object.assign(potPage, {plant: select.value, pick: '', own: null});
+      render(); potBox('plant')?.focus({preventScroll: true});
+    };
+    if (!data.missing) mountPot(data);
+  };
   if (data.missing) return `${choose}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>`;
-  R.after = () => mountPot(data);
-  return choose + potPageHTML();
+  return choose + potPageHTML(data);
 }
 
-const potPageHTML = () => `<div class="pot-stage" data-pot-stage>
+const potPageHTML = data => `
+  <div class="chips pot-tabs" role="group" aria-label="Ansicht">
+    <button class="chip on" data-pot-tab="overview" aria-pressed="true">Übersicht</button>
+    <button class="chip" data-pot-tab="scene" aria-pressed="false">3D-Ansicht</button>
+  </div>
+  <div data-pot-panel="scene" hidden>
+  <div class="pot-stage" data-pot-stage>
     <div class="pot-time" data-pot-time></div>
     <div class="pot-near" role="group" aria-label="Ausschnitt"><button data-pot-near="1">Topf</button><button data-pot-near="0">Zelt</button></div>
     <div class="pot-legend" data-pot-legend></div>
@@ -82,13 +102,18 @@ const potPageHTML = () => `<div class="pot-stage" data-pot-stage>
     <p class="pot-wait" data-pot-wait role="status">Dein Topf wird berechnet …</p></div>
   <div class="card pot-player"><div class="pot-buttons"><button class="btn" data-pot-play></button><button class="btn" data-pot-live>Echtzeit</button></div>
     <div class="pot-track"><input type="range" min="0" max="1000" step="any" data-pot-slider aria-label="Zeitpunkt"><div class="pot-marks" data-pot-marks></div></div>
-    <button class="btn block" data-pot-tent>Zelt einrichten</button></div>
+    </div>
+  <button class="btn block" data-pot-tent hidden>Zelt einrichten</button>
   <div class="tiles pot-tiles" data-pot-tiles></div>
+  </div>
+  <div data-pot-panel="overview">
+  <div class="pot-snapshot" data-pot-snapshot aria-live="polite"></div>
+  ${potDrainAction(data.env, data.plant)}
   <div class="card pot-lock" data-pot-lock></div>
   <div data-pot-ahead></div>
   <div class="card pot-chart"><b>Drain-EC in µS/cm</b><div data-pot-chart></div></div>
   <details class="card pot-own"><summary><span class="grow1">Selbst durchspielen</span></summary><p class="small muted">Startet mit deinen echten Werten. Es ändert nichts an deinen Einträgen.</p><div data-pot-own></div></details>
-  <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-pot-basis></div></details>`;
+  <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-pot-basis></div></details></div>`;
 
 const potBox = name => $(`[data-pot-${name}]`);
 function mountPot(data) {
@@ -103,21 +128,44 @@ function mountPot(data) {
   const run = page.run, stage = potBox('stage');
   if (page.cursor == null || page.live || page.cursorKey !== run.data.midnight) { page.cursor = potNow(run.data); page.cursorKey = run.data.midnight; page.live = true; }
   $$('[data-pot-view]').forEach(button => button.onclick = () => { page.view = Number(button.dataset.potView); page.drawn = null; potControls(); });
-  $$('[data-pot-near]').forEach(button => button.onclick = () => { page.near = Number(button.dataset.potNear); PotScene.near(page.near); potControls(); });
-  const select = potBox('plant'); if (select) select.onchange = () => { page.plant = select.value; page.pick = ''; render(); };
+  $$('[data-pot-near]').forEach(button => button.onclick = () => { page.near = Number(button.dataset.potNear); PotScene.near(page.near); potBox('tent').hidden = !!page.near; potControls(); });
   potBox('play').onclick = () => { page.playing = !page.playing; if (page.playing) { page.live = false; if (page.cursor >= potEnd(run) - .5) page.cursor = run.data.start; } potControls(); };
   potBox('tent').onclick = () => editTentPlan(run.data.env);
   potBox('live').onclick = () => { page.live = true; page.playing = false; page.cursor = potNow(run.data); potControls(); potValues(true); };
   potBox('slider').oninput = event => { page.live = page.playing = false; page.cursor = run.data.start + event.target.value / 1000 * (potEnd(run) - run.data.start); potControls(); potValues(true); };
   potControls(); potAll();
-  PotScene.load().then(() => {
-    if (!stage.isConnected || !PotScene.mount(stage, run.data, potNodes(run.data))) { if (stage.isConnected) potNo3d(); return; }
-    PotScene.near(page.near); page.drawn = null;
-    new ResizeObserver((_, observer) => { if (stage.isConnected) { PotScene.resize(stage); potChart(); } else observer.disconnect(); }).observe(stage);
-  }).catch(() => { if (stage.isConnected) potNo3d(); });
-  cancelAnimationFrame(potFrameId); page.last = performance.now(); potFrameId = requestAnimationFrame(potLoop);
+  potBox('tent').hidden = !!page.near;
+  const chart = potBox('chart');
+  new ResizeObserver((_, observer) => {
+    if (chart.isConnected) potChart(); else observer.disconnect();
+  }).observe(chart);
+  let requested = false;
+  $$('[data-pot-tab]').forEach(button => button.onclick = () => {
+    const scene = button.dataset.potTab === 'scene';
+    R.simPanel = button.dataset.potTab;
+    $$('[data-pot-panel]').forEach(panel => { panel.hidden = panel.dataset.potPanel !== button.dataset.potTab; });
+    $$('[data-pot-tab]').forEach(tab => {
+      tab.classList.toggle('on', tab === button);
+      tab.setAttribute('aria-pressed', tab === button);
+    });
+    cancelAnimationFrame(potFrameId);
+    if (!scene) { page.playing = false; potControls(); return; }
+    page.last = performance.now(); potFrameId = requestAnimationFrame(potLoop);
+    if (requested) { if ($('canvas', stage)) PotScene.resize(stage); return; }
+    requested = true;
+    PotScene.load().then(() => {
+      if (!stage.isConnected) return;
+      if (!PotScene.mount(stage, run.data, potNodes(run.data))) return potNo3d();
+      PotScene.near(page.near); page.drawn = null;
+      new ResizeObserver((_, observer) => {
+        if (stage.isConnected && stage.clientWidth) PotScene.resize(stage);
+        else if (!stage.isConnected) observer.disconnect();
+      }).observe(stage);
+    }).catch(() => { if (stage.isConnected) potNo3d(); });
+  });
+  if (R.simPanel === 'scene') $('[data-pot-tab=scene]').click();
 }
-function potNo3d() { const wait = potBox('wait'); wait.hidden = false; wait.dataset.failed = ''; wait.textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Werte und Vorhersage stehen trotzdem unten.'; }
+function potNo3d() { const wait = potBox('wait'); wait.hidden = false; wait.dataset.failed = ''; wait.textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Werte und Vorhersage findest du in der Übersicht.'; }
 
 /* First the pot up to now, then the ways to go on. */
 async function potCalculate(run) {
@@ -157,7 +205,7 @@ function potLoop(now) {
     page.cursor += dt * (moment.a.pour || moment.b.pour || moment.a.drain > 40 ? POT_SLOW : POT_SPEED);
     if (page.cursor >= potEnd(run)) { page.cursor = potEnd(run); page.playing = false; potControls(); }
   }
-  if (moment && PotScene.ready) {
+  if (moment && PotScene.ready && $('canvas', potBox('stage'))) {
     const mark = [run.key, page.cursor.toFixed(3), page.view, page.pick, run.ways.length > 0].join();
     if (mark !== page.drawn) {
       page.drawn = mark;
@@ -194,9 +242,10 @@ function potValues(force) {
     potTile('water', potEc(potValue(moment, 'bottom')), 'EC unten im Topf', `µS/cm, so käme der Drain. Im Wurzelraum ${potEc(potValue(moment, 'root'))}`),
     potTile('hum', `${fmtN(water / full * 100, 0)} %`, 'Wasser im Topf', `etwa ${fmtN(Math.max(0, full - water), 1)} kg leichter als voll`),
     potTile('veg', potLitersText(drinks), 'trinkt der Topf am Tag', potValue(moment, 'ratio') < .8 ? 'gebremst, zu trocken oder zu salzig' : ''),
-    next?.amount ? potTile(next.flush ? 'water' : 'feed', next.flush ? potFlushText(data) : `ca. ${potLitersText(next.amount)}`, `je Topf ${next.flush ? 'beim Spülen' : 'bei der nächsten Gabe'}`, `${fmtShort(potDay(data, next.t))}${next.flush ? '' : ` · ca. ${potLitersText(next.amount * data.plants.length)} für alle`}`) : '',
+    next?.amount ? potTile(next.flush ? 'water' : 'feed', next.flush ? potFlushText(data) : `ca. ${potLitersText(next.amount)}`, `je Topf ${next.flush ? 'beim Spülen' : 'bei der nächsten Gabe'}`, `${fmtShort(potDay(data, next.t))}`) : '',
   ].join('');
-  potLock(data, potValue(moment, 'root'));
+  const current = potMoment(run, data.now);
+  if (current) potLock(data, potValue(current, 'root'));
   if (tiles !== potPage.tiles || !potBox('tiles').childElementCount) { potPage.tiles = tiles; potBox('tiles').innerHTML = tiles; }
 }
 
@@ -232,6 +281,10 @@ function potAll() {
   const {run} = potPage; if (!run || !potBox('ahead')) return;
   const {data} = run, way = potWay(run);
   potPage.drawn = null;
+  const measured = data.events.filter(event => event.rec != null).at(-1), current = potMoment(run, data.now);
+  potBox('snapshot').innerHTML = `
+    <div class="card"><span>Zuletzt gemessen</span><strong>${measured ? potEc(measured.rec) + ' µS/cm' : '–'}</strong><small>${measured ? fmtShort(potDay(data, measured.t)) + ' · Drain-EC' : 'Keine Drain-Messung im Modellzeitraum'}</small></div>
+    <div class="card"><span>Heute berechnet</span><strong>${current ? potEc(potValue(current, 'bottom')) + ' µS/cm' : '–'}</strong><small>EC unten im Topf · Modellwert</small></div>`;
   if (!way) potBox('ahead').innerHTML = '<div class="card pot-ahead"><p class="muted">Die Vorhersage folgt gleich.</p></div>';
   else {
     const [state, title, text] = potHeadline(run), chosen = potPage.pick || 'same', events = way.events.slice(0, 5);
@@ -252,7 +305,7 @@ function potAll() {
 function potChart() {
   const {run} = potPage, box = potBox('chart'); if (!run?.past || !box || !box.clientWidth) return;
   const {data, past} = run, way = potWay(run), W = box.clientWidth, H = 210, left = 42, bottom = H - 24, top = 10, ahead = way ? way.drains.filter(drain => drain.t > data.now) : [];
-  const last = past.drains.at(-1), edges = way?.span?.map(edge => edge.drains.filter(drain => drain.t > data.now)) || [], values = [...past.drains.flatMap(drain => [drain.ec, drain.rec || 0]), ...ahead.map(drain => drain.ec), ...edges.flat().map(drain => drain.ec), ...(run.ways[0]?.drains || []).map(drain => drain.ec), data.ec + data.limit];
+  const last = past.drains.at(-1), edges = way?.span?.map(edge => edge.drains.filter(drain => drain.t > data.now)) || [], values = [...past.drains.flatMap(drain => [drain.ec, drain.rec || 0]), ...ahead.map(drain => drain.ec), ...edges.flat().map(drain => drain.ec), ...run.ways.flatMap(item => [...item.drains, ...item.span.flatMap(edge => edge.drains)].map(drain => drain.ec)), data.ec + data.limit];
   const most = Math.ceil(Math.max(...values) * 1.06 / 500) * 500, least = Math.max(0, Math.floor(Math.min(data.ec, ...values.filter(Boolean)) * .85 / 500) * 500);
   const X = t => left + (t - data.start) / (data.end - data.start) * (W - left - 8), Y = value => bottom - (value - least) / (most - least) * (bottom - top), line = list => list.map((drain, index) => `${index ? 'L' : 'M'}${X(drain.t).toFixed(1)} ${Y(drain.ec).toFixed(1)}`).join('');
   const step = most - least > 3000 ? 1000 : 500, ticks = []; for (let value = least; value <= most; value += step) ticks.push(value);
@@ -266,7 +319,7 @@ function potChart() {
     ${edges.length && edges[0].length ? `<path class="span" d="${line([last, ...edges[0]])}${line([...edges[1]].reverse()).replace('M', 'L')}Z"/>` : ''}
     ${way && way !== run.ways[0] ? `<path class="other" d="${line([last, ...run.ways[0].drains.filter(drain => drain.t > data.now)])}"/>` : ''}<path class="sim" d="${line(past.drains)}"/><path class="sim ahead" d="${ahead.length ? line([last, ...ahead]) : ''}"/>
     ${past.drains.filter(drain => drain.rec != null).map(drain => `<circle class="dot" cx="${X(drain.t)}" cy="${Y(drain.rec)}" r="4.5"/>`).join('')}<line class="cursor" data-pot-cursor y1="${top}" y2="${bottom}"/></svg>
-    <p class="pot-key"><span><i class="dot"></i>gemessen</span><span><i class="sim"></i>berechnet</span><span><i class="ahead"></i>Vorhersage</span>${way && way !== run.ways[0] ? '<span><i class="other"></i>wie bisher</span>' : ''}</p>`;
+    <p class="pot-key"><span><i class="dot"></i>gemessen</span><span><i class="sim"></i>berechnet</span><span><i class="ahead"></i>${way ? esc(way.title) : 'Vorhersage'}</span>${way && way !== run.ways[0] ? '<span><i class="other"></i>wie bisher</span>' : ''}</p>`;
   potChart.X = X; potNowLine();
 }
 function potNowLine() { const line = potBox('cursor'), {run, cursor} = potPage; if (!line || !run) return; const x = potChart.X(PotModel.clamp(cursor, run.data.start, run.data.end)); line.setAttribute('x1', x); line.setAttribute('x2', x); }
@@ -313,7 +366,7 @@ function potBasis(run) {
     ['Letzte Gabe', `${fmtShort(potDay(data, last.t))}, EC ${potEc(last.ec)}, Leitungswasser ${potEc(last.tap)}`],
     ['Rhythmus', data.gap === 1 ? 'jeden Tag' : `alle ${data.gap} Tage`],
     ['Lampe', `${fmtN(day.watts, 0)} W, ${fmtN(data.hours)} Stunden`],
-    ['Plätze im Zelt', data.placed ? 'von dir eingetragen, hier nur für das Bild' : 'üblich angenommen, unter dem Bild änderbar'],
+    ['Plätze im Zelt', data.placed ? 'von dir eingetragen, hier nur für das Bild' : 'üblich angenommen, in der 3D-Ansicht änderbar'],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
     ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(POT_POUR * data.liters)} je Topf und Gabe`],
@@ -339,15 +392,21 @@ function potRemember({data, ways, key}) {
 /* The day the pots will be too salty if everything goes on, empty when nothing is coming up. Tents that need a flush already say so. */
 function potWarnDay(env) {
   const known = potCache()[env.id];
-  if (!known?.limit || known.on !== ymd() || !isPotTent(env) || !growingPlants(env.id).length || needsFlush(env) || dayDiff(ymd(), known.limit) > POT_WARN_DAYS) return '';
-  const data = potData(env); return !data.missing && potKey(data) === known.key ? known.limit : '';
+  if (!known?.limit || known.on !== ymd() || !isPotTent(env) || !growingPlants(env.id).length || dayDiff(ymd(), known.limit) > POT_WARN_DAYS) return '';
+  const data = potData(env); return !data.missing && !data.flushNow && potKey(data) === known.key ? known.limit : '';
 }
 function potWarnText(day) { const days = Math.max(0, dayDiff(ymd(), day)); return `Übersalzung ${days < 1 ? 'droht heute' : days === 1 ? 'droht morgen' : `in etwa ${days} Tagen`}`; }
-/* A line only when something is coming up, the place stays empty otherwise. */
+/* The simulation stays accessible even when there is no warning. */
 function potLine(env) { return isPotTent(env) && growingPlants(env.id).length ? `<div data-pot-line="${esc(env.id)}">${potLineHTML(env)}</div>` : ''; }
 function potLineHTML(env) {
-  const day = potWarnDay(env);
-  return day ? `<button class="tent-line small pot-warn" onclick="event.stopPropagation();${invCall('openSimulation', env.id)}">${picsartIcon('simulation', '🪴')}<span><b>${potWarnText(day)}</b>, wenn du so weitermachst</span><span aria-hidden="true">›</span></button>` : '';
+  const logs = recentLogs(env).filter(log => log.date <= nowLocal());
+  const flagged = growingPlants(env.id).filter(plant =>
+    drainState(env, logs.filter(log => log.plantIds?.includes(plant.id)))?.state === 'flush');
+  const day = flagged.length ? '' : potWarnDay(env);
+  const target = flagged[0] || (day ? potMain(env) : null);
+  const label = flagged.length ? `${flagged.length} ${flagged.length === 1 ? 'Topf' : 'Töpfe'} prüfen` : day ? potWarnText(day) : 'Simulation';
+  const detail = target ? `<small data-user-text>${esc(target.name)}${day ? ' · Prognose' : ''}</small>` : '';
+  return `<button type="button" class="tent-line small ${target ? 'pot-warn' : 'pot-link'}" onclick="event.stopPropagation();${invCall('openSimulation', env.id, target?.id || '')}">${picsartIcon('simulation', '🪴')}<span><b>${label}</b>${detail}</span><span aria-hidden="true">›</span></button>`;
 }
 
 /* Quietly calculates the tents on screen once a day and after new entries, in very small slices. */
@@ -356,8 +415,8 @@ async function potWatch() {
   if (potWatching) return; potWatching = true;
   try {
     for (const env of potTents()) {
-      if (!$(`[data-pot-line="${CSS.escape(env.id)}"]`) || needsFlush(env)) continue;
-      const data = potData(env); if (data.missing || data.readings < 2) continue;
+      if (!$(`[data-pot-line="${CSS.escape(env.id)}"]`)) continue;
+      const data = potData(env); if (data.missing || data.flushNow || data.readings < 2) continue;
       const key = potKey(data), known = potCache()[env.id]; if (known?.key === key && known.on === ymd()) continue;
       const wanted = () => ['today', 'garden', 'env'].includes(R.v) && !document.hidden, past = await potWork(potPast(data, potShare()), wanted, 5, 25), same = past && await potWork(potAhead(data, past, {key: 'same'}), wanted, 5, 25);
       if (!same) return;

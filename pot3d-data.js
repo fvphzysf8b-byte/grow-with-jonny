@@ -44,6 +44,7 @@ function potData(env, plantId, now = Date.now()) {
   const plants = growingPlants(env.id), plant = plants.find(item => item.id === plantId) || potMain(env);
   if (!plant) return {missing: ['plants']};
   const volume = potVolume(env), liters = potLiters(plant.pot) || volume.size, area = tentArea(env), missing = [];
+  const choices = plants.map(item => ({id: item.id, name: item.name, pot: potLiters(item.pot) || volume.size}));
   if (!area) missing.push('area');
   if (!liters) missing.push('pot');
   const today = ymd(new Date(now)), oldest = addDays(today, -POT_DAYS), stamp = nowLocal();
@@ -51,7 +52,7 @@ function potData(env, plantId, now = Date.now()) {
   const repotted = logs.filter(log => (log.acts || []).includes('transplant')).at(-1)?.date || '';
   const feeds = logs.filter(log => isFeed(log) && log.date.slice(0, 10) >= oldest && log.date >= repotted), known = feeds.filter(log => feedEc(log) != null);
   if (!known.length) missing.push('feeds');
-  if (missing.length) return {missing, plant: plant.id};
+  if (missing.length) return {missing, plant: plant.id, plants: choices};
 
   const plan = planOf(env), usual = known.filter(log => !isFlush(log)).at(-1) || known.at(-1), tapDefault = waterEc(plan) ?? DEF_ECIN, assumed = [];
   /* The first drain reading tells how much salt is in the pot. Freshly repotted coco starts with the first feed. */
@@ -98,10 +99,10 @@ function potData(env, plantId, now = Date.now()) {
   const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(POT_POUR * Math.max(POT_MIN, liters) * (1 - POT_RUNOFF) / gap / calculated, .4, 1.3) : 1;
   const tent = tentSpace(env);
   return {
-    thirst, env: env.id, name: env.name, plant: plant.id, plants: plants.map(item => ({id: item.id, name: item.name, pot: potLiters(item.pot) || volume.size, sized: !!potLiters(item.pot)})),
+    thirst, env: env.id, name: env.name, plant: plant.id, plants: choices,
     midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share,
     events, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
-    gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: needsFlush(env),
+    gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: drainState(env, logs.filter(log => log.date.slice(0, 10) >= addDays(today, -DRAIN_DAYS)).reverse())?.state === 'flush',
     tent, door: tentDoor(env, tent.width), stand: tentPots(env, tent.width, tent.depth), placed: Object.values(env.tentPlan?.lamps || {}).some(lamp => lamp.x != null || lamp.w), tone: envTone(env),
     gear: (env.equipment || []).map(item => item.type), lamps: tentLamps(env, tent.width, tent.depth), phase: curPhase(plant).k, flowerDay: goal?.day || 0, flowerStart: goal?.start || '', drainPh: logs.filter(log => log.water?.rph != null && log.date >= oldest && log.date >= repotted).at(-1)?.water.rph ?? null, readings: events.filter(event => event.rec != null).length, climateCount: readings.length, assumed,
   };
