@@ -5857,6 +5857,38 @@ test('Climate simulation: figures of exhaust, fans and openings can be entered a
   await page.evaluate(() => editAirPlan('air')); assert.equal(await page.locator('.overlay .air-exact').getAttribute('open'), ''); assert.deepEqual([await page.locator('.overlay [name=x1]').inputValue(), await page.locator('.overlay [name=z1]').inputValue()], ['20', '30']);
   await page.locator('.overlay [name=fan1]').selectOption(''); await saveSheet(page); assert.deepEqual(await page.evaluate(() => get('air').tentPlan.air.fans), []);
 }));
+test('Exhaust way: every obstacle takes air away, measured hose factors and the step of the fan hold', async () => {
+  const code = fs.readFileSync(path.join(root, 'tent3d-duct.js'), 'utf8').split('/* ---------- What the app knows')[0], duct = vm.runInNewContext(code + ';AirDuct');
+  const free = {most: 600, pressure: 300, size: 150, length: 4, bends: 2, kind: 'loose', filter: {flow: 600, loss: 100}, inlet: {area: .1}}, flow = more => duct.flow({...free, ...more}, 100), now = flow({});
+  assert.ok(now > 200 && now < 450, `${now} von 600 m³/h`);
+  for (const worse of [{length: 8}, {bends: 4}, {size: 125}, {kind: 'squeezed'}, {filter: {flow: 300, loss: 100}}, {inlet: {area: .02}}, {inlet: {area: .1, cover: 'mat'}}, {gap: {area: .01, times: 2}}]) assert.ok(flow(worse) < now, JSON.stringify(worse));
+  for (const better of [{filter: null}, {kind: 'pipe'}, {kind: 'tight'}, {size: 200}, {pressure: 500}]) assert.ok(flow(better) > now, JSON.stringify(better));
+  const hose = kind => { const base = {...free, kind, bends: 0}; return duct.losses(300, {...base, length: 2}).hose - duct.losses(300, {...base, length: 1}).hose; };
+  assert.ok(Math.abs(hose('squeezed') / hose('tight') - (1 + 25.4 * .3) / (1 + 25.4 * .04)) < 1e-6); assert.ok(Math.abs(duct.losses(600, free).filter - 100) < 1e-9);
+  assert.ok(Math.abs(duct.flow(free, 50) / now - .5) < .06); const [low, middle, high] = duct.span(duct.usual({most: 600, filter: {}, inlet: {area: .1}}).parts, 100); assert.ok(low < middle && middle < high);
+  assert.ok(duct.flow({...duct.usual({most: duct.rated(250, {filter: {}, inlet: {area: .1}}), filter: {}, inlet: {area: .1}}).parts}, 100) >= 250);
+});
+test('Exhaust way: example without data, entries keep the fit, trying out saves nothing', () => isolated(async page => {
+  await airTent(page); await airKnown(page); await page.setViewportSize({width: 390, height: 844});
+  const card = page.locator('.air-duct');
+  await page.evaluate(() => go({v: 'simulation', id: 'air', sim: 'air'})); await airValues(page); const before = await page.evaluate(() => JSON.stringify(get('air')));
+  assert.match(await card.innerText(), /Nötig ist ein Lüfter mit etwa[^]*Beispiel mit einem Lüfter[^]*Angenommen: /);
+  await card.locator('[data-duct-way]').nth(1).click(); assert.ok(await page.evaluate(() => airPage.exhaust > 1 && !airAsNow())); assert.equal(await card.locator('[aria-checked=true]').count(), 1); assert.equal(await page.evaluate(() => JSON.stringify(get('air'))), before, 'Ausprobieren speichert nichts');
+  await page.locator('[data-air-set=exhaust][data-value="1"]').click(); assert.equal(await page.evaluate(() => airPage.duct), '');
+  const key = await page.evaluate(() => airPage.data.key);
+  await page.evaluate(async () => { const env = get('air'); await put({...env, equipment: [...env.equipment, {id: 'f', type: 'fan', name: 'Rohrlüfter', note: '1.200 m³/h'}, {id: 'k', type: 'filter', name: 'Kohle 700 m³/h', note: ''}]}); });
+  assert.deepEqual(await page.evaluate(() => { const {most, filter} = ductGiven(get('air'), airSetup(get('air'))); return [most, filter.flow]; }), [1200, 700], 'Angaben aus der Ausrüstung');
+  /* The places have to be the assumed ones, then nothing about the air in the tent changes. */
+  await page.evaluate(() => { render(); editAirPlan('air', 'duct'); });
+  const fill = async values => { for (const [name, value] of Object.entries(values)) await page.locator(`.overlay [name=${name}]`).fill(String(value)); };
+  await fill({most: 500, stage: 50, carbonFlow: 200, ductSize: 150, ductLength: 4, ductBends: 0}); await page.locator('.overlay [name=ductKind]').selectOption('squeezed'); await page.locator('.overlay [name=cover]').selectOption('net'); await saveSheet(page);
+  assert.deepEqual(await page.evaluate(() => get('air').tentPlan.air), {in: ['sideRight'], out: 'left', fans: [['right', 'top']], inlet: {cover: 'net'}, exhaust: {most: 500, stage: 50}, duct: {size: 150, length: 4, bends: 0, kind: 'squeezed'}, filter: {flow: 200}});
+  await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front); await airKnown(page); await page.evaluate(() => go({v: 'simulation', id: 'air', sim: 'air'})); await card.waitFor(); assert.match(await card.innerText(), /Dein Lüfter[^]*Der Filter ist zu klein: Er schafft 200 m³\/h/); assert.match(await page.locator('[data-air-setup]').innerText(), /150 mm, 4 m, Flex, gestaucht, 0 Bögen\. Filter für 200 m³\/h/);
+  const [same, other] = await page.evaluate(() => { const env = get('air'), {air} = env.tentPlan, {duct, filter, ...rest} = air, keyOf = value => airData({...env, tentPlan: {air: value}}).key, plain = {in: air.in, out: air.out, fans: air.fans}; return [[keyOf(air), keyOf({...rest, exhaust: {most: 500, stage: 50, pressure: 250}})], keyOf(plain)]; });
+  assert.equal(same[0], same[1], 'Der Weg löst keinen neuen Abgleich aus'); assert.equal(other, key); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.evaluate(() => editAirPlan('air', 'duct')); await page.locator('.overlay [name=carbon]').selectOption('none'); assert.equal(await page.locator('.overlay [name=carbonFlow]').isVisible(), false); await saveSheet(page);
+  assert.deepEqual(await page.evaluate(() => [get('air').tentPlan.air.filter, ductGiven(get('air'), airSetup(get('air'))).filter]), [{none: true}, null]);
+}));
 /* Neutral example: one tent that blows into the room, an empty one, a drying tent. */
 const roomExample = {id: 'room-plan', type: 'roomPlan', size: {w: 500, d: 300, h: 240}, door: {x: 180, w: 90, gap: 15}, fresh: {temp: 19, rh: 50}, shafts: [{key: 'one', name: 'Schacht 1', x: -100, y: 215}], tents: [{env: 'air', x: -140, z: -90, turn: 0, shaft: '', next: 'one', air: {in: ['sideLeft'], out: 'right', fans: []}}, {env: 'spare', x: 100, z: -90, turn: 0, shaft: 'one', next: ''}, {env: 'dryer', x: -200, z: 90, turn: 90, shaft: '', next: ''}]};
 const roomTent = async page => {
