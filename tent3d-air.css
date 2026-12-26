@@ -15,3 +15,5 @@
 .air-row button[aria-pressed=true] {background:var(--accent);color:var(--accentInk)}
 .air-setup p {margin:6px 0 10px;line-height:1.5}
 [data-air-tiles] .climate-humidity {display:none}
+.air-exact summary {padding:11px 0;font-weight:600;cursor:pointer}
+fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[data-air-off] {display:none}

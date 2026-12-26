@@ -178,7 +178,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     mesh(duct, new T.CylinderGeometry(9, 9, 40, 28), solid(0x6d7378, {roughness: .7, metalness: .35}), [0, 0, 0], false).rotation.z = Math.PI / 2; for (const x of [-20, 20]) mesh(duct, new T.CylinderGeometry(9.6, 9.6, 3, 28), metal, [x, 0, 0], false).rotation.z = Math.PI / 2;
     tube(root, [[place.sink.x + side * 20, place.sink.y, place.sink.z], [side * (W / 2 - 2), place.sink.y + 2, place.sink.z], [side * (W / 2 + 26), place.sink.y + 8, place.sink.z]], 6, metal);
     G.blades = place.fans.map(q => {
-      const fan = new T.Group(); fan.position.set(q.x, q.y, q.z); fan.lookAt(q.x + q.dx, q.y + q.dy, q.z + q.dz); root.add(fan);
+      const fan = new T.Group(); fan.position.set(q.x, q.y, q.z); fan.lookAt(q.x + q.dx, q.y + q.dy, q.z + q.dz); fan.scale.setScalar(q.r / AirTent.FAN.r); root.add(fan);
       mesh(fan, new T.TorusGeometry(12, .9, 8, 32), dark, [0, 0, 0], false); mesh(fan, new T.TorusGeometry(7, .4, 6, 28), dark, [0, 0, 1], false); mesh(fan, new T.CylinderGeometry(3.6, 4.2, 9, 18).rotateX(Math.PI / 2), dark, [0, 0, -4], false);
       const blades = new T.Group(); for (let i = 0; i < 3; i++) mesh(blades, new T.PlaneGeometry(5, 9).translate(0, 6, 0), solid(tone, {roughness: .4}), [0, 0, 0], false).rotation.set(0, .5, i * 2.094, 'ZYX'); fan.add(blades); return blades;
     });

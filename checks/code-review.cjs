@@ -5668,13 +5668,40 @@ test('Climate simulation: controls try things out, the setup is saved with the t
   await page.locator('[data-air-set=lamp][data-value="0"]').click(); assert.equal(await page.evaluate(() => airLit().watt), 200);
   await page.locator('[data-air-set=light][data-value=false]').click(); await page.locator('[data-air-way=under]').click();
   assert.deepEqual(await page.evaluate(() => [airPage.light, airPage.lamp, airPage.setup.fans.length]), [true, 'all', 2]); assert.equal(await page.evaluate(() => get('air').tentPlan?.air), undefined, 'Ausprobieren speichert nichts');
-  await page.locator('[data-air-plan]').click(); await page.getByLabel('Zuluft, unten').selectOption('sideLeft'); await page.getByLabel('Abluft, oben hinten').selectOption('right'); await page.locator('.overlay [name=fan1]').selectOption('left'); await saveSheet(page);
+  await page.locator('[data-air-plan]').click(); await page.getByLabel('Platz der Zuluft').selectOption('sideLeft'); await page.getByLabel('Platz der Abluft').selectOption('right'); await page.locator('.overlay [name=fan1]').selectOption('left'); await saveSheet(page);
   assert.deepEqual(await page.evaluate(() => get('air').tentPlan?.air), {in: ['sideLeft'], out: 'right', fans: [['left', 'top']]}); assert.match(await page.locator('[data-air-setup]').innerText(), /^Zuluft unten, linke Zeltwand/);
   await page.evaluate(() => editTentPlan('air')); await page.getByLabel('Pflanzen über dem Topf in cm').fill('60'); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
   assert.equal(await page.evaluate(() => airData(get('air')).tent.tall), 60);
   assert.equal(await page.evaluate(() => get('air').tentPlan?.air.out), 'right', 'Zelt einrichten lässt die Lüftung stehen');
 }));
-test('Climate simulation: says what is missing and what is only assumed', () => isolated(async page => {
+test('Climate simulation: figures of exhaust, fans and openings can be entered and reach the calculation', () => isolated(async page => {
+  await airTent(page); await airKnown(page); await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(() => { editAirPlan('air'); $('.air-exact').open = true; });
+  assert.ok(await page.locator('.overlay input,.overlay select').evaluateAll(list => list.every(input => input.getAttribute('aria-label') || input.closest('label'))));
+  assert.equal(await page.locator('.overlay [name=flow2]').isVisible(), false, 'Ohne zweiten Ventilator keine Felder dafür');
+  const fill = async values => { for (const [name, value] of Object.entries(values)) await page.locator(`.overlay [name=${name}]`).fill(String(value)); };
+  const refused = async text => { await page.locator('.overlay [data-s]').click(); await page.getByText(text).waitFor(); assert.equal(await page.evaluate(() => get('air').tentPlan?.air), undefined); };
+  await page.locator('.overlay [name=fan1]').selectOption('left'); await page.locator('.overlay [name=aim1]').selectOption('right');
+  await fill({most: 300, stage: 150, size1: 30, flow1: 900, stage1: 50, y1: 120, x1: 20, z1: 30, inY: 40, inW: 20, inH: 20, outY: 170});
+  await refused('Abluft: Stufe (%): bitte 1 bis 100'); await fill({stage: 60, size1: 8, flow1: 5000}); await refused('passen nicht zusammen'); await fill({size1: 30, flow1: 900}); await saveSheet(page);
+  const air = await page.evaluate(() => get('air').tentPlan.air), {W, D} = await page.evaluate(() => airData(get('air')).tent);
+  assert.deepEqual(air, {in: ['sideRight'], out: 'left', fans: [['left', 'top', {x: 20 - W / 2, y: 120, z: D / 2 - 30, size: 30, flow: 900, stage: 50, aim: 'right'}]], inlet: {y: 40, w: 20, h: 20}, exhaust: {y: 170, most: 300, stage: 60}});
+  const place = await page.evaluate(() => { const {tent, setup} = airData(get('air')); return {...AirTent.place(tent, AirTent.shape(tent), setup), limit: AirTent.limit(setup)}; }), [fan] = place.fans;
+  assert.deepEqual([fan.x, fan.y, fan.z, fan.dx, fan.r], [20 - W / 2, 120, D / 2 - 30, 1, 15]); assert.ok(Math.abs(fan.speed - 900 / 3600 / (Math.PI * .15 ** 2) / 2) < 1e-6);
+  assert.deepEqual([place.sink.y, place.inlets[0].y, place.inlets[0].w, place.limit], [170, 40, 20, 180]);
+  await airKnown(page); await page.evaluate(() => go({v: 'simulation', id: 'air', sim: 'air'})); await airValues(page);
+  assert.deepEqual(await page.locator('[data-air-set=exhaust]').allInnerTexts(), ['aus', '50 %', 'jetzt 60 %', '100 %']); assert.match(await page.locator('[data-air-ways]').innerText(), /Abluft auf Stufe 90 %/);
+  assert.match(await page.locator('[data-air-setup]').innerText(), /300 m³\/h, Stufe 60 %.*120 cm hoch, bläst nach rechts, 30 cm, 900 m³\/h, Stufe 50 %/);
+  await page.locator('[data-air-set=wind][data-value="2"]').click(); assert.deepEqual(await page.evaluate(() => [airBlow(airPage).fans[0][2].boost, airAsNow()]), [2, false]); assert.deepEqual(await page.evaluate(() => get('air').tentPlan.air), air, 'Ausprobieren speichert nichts');
+  await page.evaluate(() => editAirPlan('air')); assert.equal(await page.locator('.overlay .air-exact').getAttribute('open'), ''); assert.deepEqual([await page.locator('.overlay [name=x1]').inputValue(), await page.locator('.overlay [name=z1]').inputValue()], ['20', '30']);
+  await page.locator('.overlay [name=fan1]').selectOption(''); await saveSheet(page); assert.deepEqual(await page.evaluate(() => get('air').tentPlan.air.fans), []);
+}));
+test('Climate simulation: an opening smaller than a cell lets the air in', () => {
+  const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'tent3d-air-model.js'), 'utf8') + ';AirModel', {performance}), air = {T: 20, m: 10}, S = model.create({W: 120, D: 100, H: 180, start: air});
+  model.setup(S, {flow: 100, air, sinks: [{x: 0, y: 160, z: 0, w: 40, h: 24, d: 30}], inlets: [{side: 'right', x: 60, y: 20, z: 0, w: 5, h: 5}], fans: []});
+  assert.ok(S.inlets.length > 0); assert.ok(Math.abs(S.inlets.reduce((sum, {share}) => sum + share, 0) - 1) < 1e-9);
+});
+test('Climate simulation: says what is missing and what is only assumed',() => isolated(async page => {
   await airTent(page); await airKnown(page);
   await page.evaluate(async () => { await del('air-room'); }); assert.ok(await page.evaluate(() => !airData(get('air')).tent.room.date));
   await page.evaluate(async () => { await del('air-day'); await put({...get('air'), size: ''}); go({v: 'simulation', id: 'air', sim: 'air'}); });
