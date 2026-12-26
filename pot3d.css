@@ -104,8 +104,8 @@
 .pot-basis p,.pot-basis li {font-size:14px;line-height:1.5}
 .pot-basis ul {margin:0 0 12px;padding-left:20px}
 .pot-compare div {display:grid;grid-template-columns:58px 1fr 1fr;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
-.pot-warn {width:100%;min-height:44px;text-align:left;color:inherit}
-.pot-warn > span:last-child {flex:none}
+.pot-link, .pot-warn {width:100%;min-height:44px;text-align:left;color:inherit}
+.pot-link > span:last-child, .pot-warn > span:last-child {flex:none}
 [data-pot-line]:empty {display:none}
 @media (min-width:760px) {.pot-tiles {grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tent-plan-group p {grid-column:1/-1;margin:0 0 6px}
@@ -119,3 +119,12 @@
 .tent-plan .lamp-editor summary::after {content:'▾';color:var(--muted)}
 .tent-plan .lamp-editor details[open] > summary::after,.tent-plan .lamp-editor[open] > summary::after {content:'▴'}
 .tent-plan .lamp-more summary {font-weight:700}
+
+.pot-tabs {margin-bottom:12px}
+.pot-page [data-pot-panel][hidden], .pot-page [data-pot-tent][hidden] {display:none}
+.pot-page [data-pot-tent] {margin:10px 0}
+.pot-snapshot {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.pot-snapshot .card {display:grid;align-content:start;gap:4px;padding:12px}
+.pot-snapshot strong {font-size:clamp(1rem, 3.8vw, 1.4rem)}
+.pot-snapshot small, .pot-link {color:var(--muted)}
+.pot-link small, .pot-warn small {display:block}

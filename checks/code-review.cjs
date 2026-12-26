@@ -5554,14 +5554,20 @@ test('Simulation 2.1: water and salt add up, and more run-off keeps the pot less
 test('Simulation 2.1: rising readings warn at the tent, the line opens the page and nothing is saved', () => isolated(async page => {
   await potTent(page, Array.from({length: 14}, (_, i) => 3000 - i * 110));
   await page.evaluate(() => { localStorage.removeItem('gwj.potWarn'); go({v: 'today'}); });
-  const line = page.locator('.ecard [data-pot-line=pots]'); assert.equal(await line.innerHTML(), '', 'Vor der Rechnung steht nichts auf der Karte');
-  await line.locator('button').waitFor({timeout: 60000}); assert.match(await line.innerText(), /^Übersalzung in etwa \d+ Tagen/);
+  const line = page.locator('.ecard [data-pot-line=pots]'); assert.equal(await line.locator('button').innerText(), 'Simulation\n›');
+  await line.getByText(/^Übersalzung/).waitFor({timeout: 60000}); assert.match(await line.innerText(), /^Übersalzung in etwa \d+ Tagen/);
   assert.match(await page.evaluate(() => aiTentText(get('pots'), all('log'), gpwMemo()).join('\n')), /Simulation der App: Übersalzung in etwa/);
   const before = await page.evaluate(() => mem.items.size);
   await line.locator('button').click(); assert.equal(await page.evaluate(() => R.v), 'simulation'); await potDone(page);
   assert.match(await page.locator('.pot-ahead h2').innerText(), /^Übersalzung /); assert.match(await page.locator('.pot-ahead').innerText(), /Mein Rat:/);
-  assert.match(await page.locator('.pot-time').innerText(), /^Jetzt/);
-  await page.locator('[data-pot-way=flush]').click(); await page.locator('[data-pot-remind]').click();
+  assert.match(await page.locator('[data-pot-snapshot]').innerText(), /Zuletzt gemessen[\s\S]*Heute berechnet/);
+  assert.equal(await page.locator('[data-pot-stage] canvas').count(), 0, 'WebGL startet erst im 3D-Reiter');
+  const chart = page.locator('[data-pot-chart]');
+  const scales = await chart.locator('.grid').evaluateAll(lines => lines.map(line => line.getAttribute('y1')));
+  await page.locator('[data-pot-way=flush]').click();
+  assert.equal(await chart.locator('path.other').count(), 1);
+  assert.deepEqual(await chart.locator('.grid').evaluateAll(lines => lines.map(line => line.getAttribute('y1'))), scales);
+  await page.locator('[data-pot-remind]').click();
   assert.equal(await page.locator('.overlay [name=title]').inputValue(), 'Spülen statt düngen');
   assert.equal(await page.evaluate(() => mem.items.size), before, 'Ohne Sichern wird nichts gespeichert');
 }));
@@ -5571,9 +5577,34 @@ test('Simulation 2.1: calm readings stay quiet, own values and missing data are 
   assert.match(await page.locator('.pot-ahead').getAttribute('data-state'), /ok|warn/); assert.match(await page.locator('.pot-lock').innerText(), /Nährstoff-Sperren: niedrig/);
   await page.locator('.pot-own summary').click(); await page.locator('[data-pot-own] [data-by="50"]').click();
   await page.waitForFunction(() => /^Ergebnis/.test(document.querySelector('[data-pot-result]').textContent), null, {timeout: 30000}); assert.equal(await page.evaluate(() => potPage.pick), 'own');
-  await page.evaluate(() => go({v: 'today'})); assert.equal(await page.locator('.ecard [data-pot-line=pots]').innerHTML(), '', 'Ohne Gefahr keine Zeile');
+  await page.evaluate(() => go({v: 'today'})); assert.match(await page.locator('.ecard [data-pot-line=pots]').innerText(), /^Simulation/);
   await page.evaluate(async () => { for (const plant of plantsIn('pots')) await put({...plant, pot: ''}); openSimulation('pots'); });
   assert.match(await page.locator('.pot-empty').innerText(), /Topfgröße fehlt/);
+}));
+test('Simulation: Warnungen und fehlende Messwerte bleiben dem richtigen Topf zugeordnet', () => isolated(async page => {
+  await page.setViewportSize({width: 390, height: 844});
+  await potTent(page, [1900]);
+  await page.evaluate(async () => {
+    const log = get('feed0');
+    await put({...log, plantIds: ['pot0'], water: {...log.water, rec: 3900}});
+    await put({...log, id: 'calm-pot', plantIds: ['pot1']});
+    go({v: 'today'});
+  });
+  const button = page.locator('.ecard [data-pot-line=pots] button');
+  assert.match(await button.innerText(), /1 Topf prüfen/);
+  await button.click();
+  const select = page.locator('[data-pot-plant]');
+  assert.equal(await select.inputValue(), 'pot0');
+  assert.deepEqual(await page.evaluate(() => ['pot0', 'pot1'].map(id => potData(get('pots'), id).flushNow)), [true, false]);
+  await select.selectOption('pot2');
+  assert.match(await page.locator('.pot-empty').innerText(), /Dünge-Eintrag/);
+  await page.getByRole('button', {name: 'Düngen und Drain eintragen'}).click();
+  assert.ok(await page.locator('.overlay').isVisible());
+  await page.locator('.overlay [data-x]').click();
+  await select.selectOption('pot1');
+  await potDone(page);
+  assert.match(await page.locator('[data-pot-snapshot]').innerText(), /1.900/);
+  assert.ok(await page.locator('.pot-page').evaluate(element => element.scrollWidth <= element.clientWidth));
 }));
 test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single lamp hangs in the middle', () => isolated(async page => {
   await potTent(page, Array(14).fill(1950));
@@ -5581,6 +5612,8 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   await page.evaluate(async lamps => { await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200), lamp('two', 300)]);
   const seen = () => page.evaluate(() => { const {lamps, door} = potData(get('pots')); return {lamps, door}; }), key = () => page.evaluate(() => potKey(potData(get('pots'))));
   const usual = await seen(), before = await key(); assert.equal(usual.lamps.length, 2); assert.ok(usual.lamps[0].x < 0 !== usual.lamps[1].x < 0 || usual.lamps[0].z < 0 !== usual.lamps[1].z < 0, 'Zwei Lampen hängen nebeneinander');
+  await page.locator('[data-pot-tab=scene]').click();
+  await page.locator('[data-pot-near="0"]').click();
   await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item=one]'), from = await item.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, {steps: 3}); await page.mouse.up();
   await page.getByLabel('Pflanzenbereich: Breite in cm').fill('70'); await page.getByLabel('Pflanzenbereich: Mitte ab linker Wand in cm').fill('0');
