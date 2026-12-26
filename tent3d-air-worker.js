@@ -1,5 +1,5 @@
-/* Runs the air model beside the page and sends pictures, started by tent3d-air.js. */
-importScripts(`tent3d-air-model.js${location.search}`, `tent3d-air-tent.js${location.search}`);
+/* Runs the air model beside the page and sends pictures, started by tent3d-air.js and room3d.js. */
+importScripts(`tent3d-air-model.js${location.search}`, `tent3d-air-tent.js${location.search}`, `room3d-model.js${location.search}`);
 let job = null, token = 0, last = 0, S = null;
 const send = (kind, data, moves) => postMessage({kind, token, ...data}, moves || []);
 function show(state, note) { const at = performance.now(); if (at - last < 140) return; last = at; const p = AirModel.picture(state); send('picture', {...p, note}, [p.flow.buffer, p.value.buffer, p.ways.line.buffer]); }
@@ -36,4 +36,27 @@ function* help({tent, now, fit, ways}) {
   }
   send('ways', {});
 }
-onmessage = ({data}) => work({live, help}[data.do](data), data.token);
+/* The room needs the fits of all tents that run. */
+function* fits({tents}) {
+  for (const {key, tent, setup} of tents) { const form = AirTent.shape(tent), fitting = AirTent.fitDay(tent, form, setup, first(tent, form)); let step; while (!(step = fitting.next()).done) yield; send('fit', {key, fit: step.value}); }
+  send('fits', {});
+}
+/* Every change starts from the air that is there, moved to the mean it will have. */
+function* room({plan, loads, base}) {
+  const next = {T: base.seen.T, m: base.seen.m}; S ||= Object.assign(AirRoom.start(plan, base.seen), {at: next});
+  const mean = AirRoom.mixed(plan, loads, S, base); AirTent.shift(S, mean.T - S.at.T, mean.m - S.at.m); S.at = mean; AirModel.setup(S, AirRoom.config(plan, loads, base));
+  const end = S.t + 500; while (S.t < end) { AirModel.step(S, .25); show(S); yield; }
+  last = 0; show(S); send('settled', {});
+}
+/* Room air and the air at the openings of every tent, for each way to vent. */
+function* compare({plan, cases, base}) {
+  const result = {};
+  for (const [name, loads] of Object.entries(cases)) {
+    const state = AirRoom.start(plan, base.seen), mean = AirRoom.mixed(plan, loads, state, base), o = AirRoom.config(plan, loads, base); AirTent.shift(state, mean.T - base.seen.T, mean.m - base.seen.m);
+    AirModel.setup(state, o); while (state.t < 220) { AirModel.step(state, .25); yield; }
+    const intake = {}; for (const tent of plan.tents) if (loads[tent.key]) { const list = AirRoom.ports(plan, tent, loads[tent.key].setup).intakes.map(at => AirModel.around(state, at, 25)), part = name => list.reduce((sum, at) => sum + at[name], 0) / list.length; intake[tent.key] = {T: part('T'), m: part('m')}; }
+    result[name] = {...AirRoom.mean(state), fresh: o.fresh, intake};
+  }
+  send('compared', {result});
+}
+onmessage = ({data}) => work({live, help, fits, room, compare}[data.do](data), data.token);

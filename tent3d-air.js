@@ -4,7 +4,7 @@
 
 const AIR_MODES = [['Wärme', '#1a5cdb,#29bdb8,#fac73d,#eb331f'], ['Feuchte', '#f5d18c,#85ccc7,#1f80db,#292499'], ['Luftstrom', '#db294d,#fab842 33%,#5cd199 67%,#b8f5ff'], ['Schimmel', '#339e5c,#b8cc47,#fa9e29,#db1a29']];
 /* Raise the number when the model changes, then every tent is fitted again. */
-const AIR_CACHE = 'gwj.airFit', AIR_FORMAT = 1;
+const AIR_CACHE = 'gwj.airFit', AIR_FORMAT = 2;
 /* Readings older than this say little about the tent now. The room counts when it was measured close to the reading in the tent. Both in days. */
 const AIR_READING_DAYS = 14, AIR_ROOM_DAYS = 3;
 const AIR_CHOICES = {
@@ -29,9 +29,11 @@ function airLamps(env, {width, depth}, date) {
   return on.map((lamp, index) => { const {x, z, w, d} = places[index]; return {x, z, w, d, watt: airLampWatt(lamp), name: lamp.name || `Lampe ${index + 1}`, assumed: lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null}; }).filter(lamp => lamp.watt > 0);
 }
 const airWatt = lamps => lamps.reduce((sum, lamp) => sum + lamp.watt, 0);
+/* Entered at the tent, else what the plan of the room says about it. */
+const airEntered = env => env.tentPlan?.air || roomPlan()?.tents.find(tent => tent.env === env.id)?.air;
 /* Without an entry: fresh air low on one side, exhaust high on the other, fans as in the equipment. */
 function airSetup(env) {
-  if (env.tentPlan?.air) return env.tentPlan.air;
+  const air = airEntered(env); if (air) return air;
   const fans = (env.equipment || []).filter(item => item.type === 'circ').length;
   return {in: ['sideRight'], out: 'left', fans: [['right', 'top'], ['left', 'top']].slice(0, fans)};
 }
@@ -51,7 +53,7 @@ function airData(env) {
     watt: airWatt(then), lamps: then, day, night: reading('off') || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
   };
   const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then, key = airHash([AIR_FORMAT, tent, setup]);
-  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!env.tentPlan?.air, potsKnown: !!pots.size, key, waysKey: airHash([key, current])};
+  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), potsKnown: !!pots.size, key, waysKey: airHash([key, current])};
 }
 function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
 const airStore = {
@@ -66,10 +68,13 @@ const AIR_MISSING = {
   lamp: env => ['Es ist keine Lampe mit Leistung eingetragen, die an ist.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
   climate: env => [`Es fehlt eine Klimamessung bei Licht aus den letzten ${AIR_READING_DAYS} Tagen, mit Temperatur und Luftfeuchte.`, `<button class="btn block" data-color="climate" onclick="${invCall('quickClimate', env.id)}">Klima eintragen</button>`],
 };
+/* The tents and the whole room, the last chip. */
+const airChoose = (tents, id) => `<div class="pot-choose"><div class="chips" role="group" aria-label="Zelt oder Raum">${[...tents, {id: ROOM_VIEW, name: 'Ganzer Raum'}].map(item => `<button class="chip ${item.id === id ? 'on' : ''}" aria-pressed="${item.id === id}" data-user-text onclick="openSimPart('air','${item.id}')">${esc(item.name)}</button>`).join('')}</div></div>`;
 function vAir() {
+  if (R.id === ROOM_VIEW) return vRoom();
   const tents = airTents(), env = tents.find(item => item.id === R.id) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Sobald in einem Zelt Pflanzen wachsen, siehst du hier die Luft in 3D.</p></div>';
-  return `<div class="pot-choose">${simTents(tents, env)}</div>${airPageHTML(env)}`;
+  return `${airChoose(tents, env.id)}${airPageHTML(env)}`;
 }
 function airPageHTML(env) {
   const data = airData(env);
@@ -168,38 +173,48 @@ function airHelp() {
 
 function airBuild() {
   const {data, setup} = airPage, tent = {...airLit(), name: data.name, tone: data.tone, door: data.door}, shape = AirTent.shape(tent), place = AirTent.place(tent, shape, setup);
-  airPage.shape = shape; AirScene.build(tent, shape, place, AirTent.openings(tent, setup).map((opening, index) => ({...opening, y: place.inlets[index].y + 4})));
+  airPage.shape = shape; AirScene.build('tent', tent, shape, place, AirTent.openings(tent, setup).map((opening, index) => ({...opening, y: place.inlets[index].y + 4})));
   AirScene.set({mode: airPage.mode, look: airPage.look, light: airPage.light, cut: Number(airBox('cut').value)}); if (airPage.picture) airShow();
 }
 const airShow = () => AirScene.show(airPage.picture, airPage.range, airFlower(), AirModel.inside, AirModel.risk);
 /* Color range: wide enough that small differences do not look dramatic, steady while something is tried out. */
-function airScale({value, t}) {
-  const page = airPage, T = [], rh = []; for (let c = 0; c < value.length; c += 21) { T.push(value[c]); rh.push(value[c + 1]); }
-  const range = (list, before, least) => {
+function airSpread({value}, before, least) {
+  const T = [], rh = []; for (let c = 0; c < value.length; c += 21) { T.push(value[c]); rh.push(value[c + 1]); }
+  const range = (list, was, least) => {
     list.sort((a, b) => a - b); const low = list[Math.floor(.02 * (list.length - 1))], high = list[Math.floor(.98 * (list.length - 1))], middle = (low + high) / 2, half = Math.max(least / 2, (high - low) / 2 * 1.15);
-    return before ? [Math.min(before[0], low - .02 * least), Math.max(before[1], high + .02 * least)] : [middle - half, middle + half];
+    return was ? [Math.min(was[0], low - .02 * least), Math.max(was[1], high + .02 * least)] : [middle - half, middle + half];
   };
-  if (page.fitting && t < 40) page.range = null;
-  page.range = {T: range(T, page.range?.T, 5), rh: range(rh, page.range?.rh, 14)}; airLegend();
+  return {T: range(T, before?.T, least.T), rh: range(rh, before?.rh, least.rh)};
 }
-function airLegend() {
-  const {mode, range} = airPage, box = airBox('legend'), ends = [range ? range.T.map(value => `${fmtN(value, 0)}°`) : ['kühl', 'warm'], range ? range.rh.map(value => `${fmtN(value, 0)} %`) : ['trocken', 'feucht'], ['steht', 'weht'], ['niedrig', 'hoch']][mode];
+function airScale(picture) {
+  const page = airPage; if (page.fitting && picture.t < 40) page.range = null;
+  page.range = airSpread(picture, page.range, {T: 5, rh: 14}); airLegend();
+}
+const airLegend = () => airLegendIn(airBox('legend'), airPage);
+function airLegendIn(box, {mode, range}) {
+  const ends = [range ? range.T.map(value => `${fmtN(value, 0)}°`) : ['kühl', 'warm'], range ? range.rh.map(value => `${fmtN(value, 0)} %`) : ['trocken', 'feucht'], ['steht', 'weht'], ['niedrig', 'hoch']][mode];
   const html = `<span>${ends[0]}</span><i style="background:linear-gradient(90deg,${AIR_MODES[mode][1]})"></i><span>${ends[1]}</span>`; if (box.dataset.now !== html) { box.dataset.now = html; box.innerHTML = html; }
 }
-/* Labels at places in the tent, kept inside the picture. */
 function airPins() {
-  const box = airBox('pins'), judge = airPage.values?.judge, list = [...AirScene.pins], width = box.parentNode.clientWidth;
+  const judge = airPage.values?.judge, list = [...AirScene.pins];
   if (judge) { const [at, text] = [[judge.warm, `${fmtN(judge.warm.T, 1)} °C`], [judge.moist, `${fmtN(judge.moist.rh, 0)} %`], [judge.calm, 'steht fast'], [judge.moist, `in der Blüte ${fmtN(judge.moist.bud, 0)} %`]][airPage.mode]; if (airPage.mode !== 3 || airFlower()) list.push({text, at: [at.x, at.y, at.z], hot: true}); }
+  airPinsIn(airBox('pins'), list);
+}
+/* Labels at places in the picture, kept inside of it. */
+function airPinsIn(box, list) {
+  const width = box.parentNode.clientWidth;
   while (box.childElementCount > list.length) box.lastChild.remove(); while (box.childElementCount < list.length) box.append(document.createElement('span'));
   list.forEach((pin, index) => { const item = box.children[index]; if (item.textContent !== pin.text) item.textContent = pin.text; item.className = pin.hot ? 'hot' : ''; const [x, y] = AirScene.project(pin.at), half = item.offsetWidth / 2 + 6; item.style.transform = `translate(${Math.round(PotModel.clamp(x, half, width - half) - half + 6)}px,${Math.round(y - 12)}px)`; });
 }
 
 /* ---------- Controls ---------- */
 
+/* kind: the page the buttons belong to, the tent (air) or the room. */
+const airRow = kind => (label, name, options, value) => `<div class="air-row"><span data-user-text>${esc(label)}</span><div role="group" aria-label="${esc(label)}">${options.map(([key, text]) => `<button data-${kind}-set="${name}" data-value="${key}" aria-pressed="${String(key) === String(value)}" data-user-text>${esc(text)}</button>`).join('')}</div></div>`;
 function airControls() {
   const {data, mode, look, light, exhaust, wind, lamp, setup} = airPage;
   $$('[data-air-mode]').forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.airMode) === mode)); $$('[data-air-look]').forEach(button => button.setAttribute('aria-pressed', button.dataset.airLook === look));
-  const row = (label, name, options, value) => `<div class="air-row"><span>${label}</span><div role="group" aria-label="${label}">${options.map(([key, text]) => `<button data-air-set="${name}" data-value="${key}" aria-pressed="${String(key) === String(value)}" data-user-text>${esc(text)}</button>`).join('')}</div></div>`;
+  const row = airRow('air');
   const box = airBox('controls'), focus = document.activeElement?.closest('[data-air-set]')?.dataset;
   box.innerHTML = '<b>Ausprobieren</b>' + row('Licht', 'light', [[true, 'an'], [false, 'aus']], light) + (data.current.length > 1 ? row('Lampen', 'lamp', [['all', 'alle'], ...data.current.map((item, index) => [index, `nur ${item.name}`])], lamp) : '')
     + row('Abluft', 'exhaust', airStages(data.setup), exhaust) + row('Ventilator', 'fans', [[0, 'aus'], [1, 'einer'], [2, 'zwei']], setup.fans.length)

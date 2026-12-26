@@ -61,7 +61,7 @@ const AirTent = (() => {
   /* Mean state of a well mixed tent, to jump close to the result of a change. */
   function mixed(S, o) { const flow = o.flow / 3600; return {T: o.air.T + (o.watt - M.VAPOR * o.gram / 3600) / (M.HEAT * flow + M.wallArea(S) * M.WALL), m: o.air.m + o.gram / o.flow}; }
 
-  /* The last reading in the tent and in the room are fixed. Searched: how much air the exhaust moves and how much water the plants give off.
+  /* The last reading in the tent and in the room are fixed. Searched: how much air the exhaust moves and how much water the plants give off. out: the air it blows out.
      In the dark only the incoming air is searched, because the exhaust was already found. A generator, so pictures can be shown meanwhile. */
   function* fitDay(tent, o, setup, S) {
     const seen = {T: tent.day.T, m: M.vapor(tent.day.T, tent.day.rh)}, air = {T: tent.room.T, m: M.vapor(tent.room.T, tent.room.rh)}, area = M.wallArea(S), most = limit(setup);
@@ -81,7 +81,7 @@ const AirTent = (() => {
       if (round > 1 && Math.abs(fit.miss.T) < .2 && Math.abs(fit.miss.rh) < 1.2) break;
       const flow = Math.min(most, fit.flow * part); fit.gram *= flow / fit.flow * clamp((seen.m - air.m) / Math.max(.2, here.m - air.m), .8, 1.25); fit.flow = flow; M.setup(S, config(tent, o, setup, fit, {light: true, exhaust: 1}));
     }
-    return fit;
+    fit.out = M.outlet(S); return fit;
   }
   function* fitNight(tent, o, setup, S, fit) {
     if (!tent.night) { fit.nightAir = {T: fit.air.T - .5, m: fit.air.m}; fit.nightVpd = fit.vpd; fit.nightGuess = true; return fit; }
@@ -95,5 +95,5 @@ const AirTent = (() => {
     return fit;
   }
 
-  return {shift, mixed, shape, place, config, start, fitDay, fitNight, openings, limit, fanSize, fanSpeed, FAN};
+  return {shift, mixed, shape, place, config, start, fitDay, fitNight, openings, limit, fanSize, fanSpeed, FAN, EXHAUST};
 })();
