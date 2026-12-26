@@ -142,7 +142,7 @@ void main(){
 
   /* Tent, pots and equipment. Rebuilt only when one of them changes. */
   function build(data, nodes) {
-    const key = JSON.stringify([data.env, data.plant, data.liters, data.plants.map(plant => plant.pot), data.tent, data.gear, data.lamps, data.tone, data.flowerDay > 0, Math.round(data.flowerDay / 4), data.days[Math.floor(data.now / 24)]?.canopy]);
+    const key = JSON.stringify([data.env, data.plant, data.liters, data.plants.map(plant => plant.pot), data.tent, data.gear, data.lamps, data.door, data.tone, data.flowerDay > 0, Math.round(data.flowerDay / 4), data.days[Math.floor(data.now / 24)]?.canopy]);
     if (key === G.stageKey) return;
     G.stageKey = key;
     if (G.root) { G.scene.remove(G.root); dispose(G.root); }
@@ -228,22 +228,30 @@ void main(){
     for (const item of [leaf, stem, bud]) if (item) { item.castShadow = item.receiveShadow = true; item.frustumCulled = false; root.add(item); }
     const tall = G.tall = Math.max(...all.map(plant => plant.base + plant.kind.height));
 
-    /* Lamp: a frame with light bars above the canopy. */
-    const lamp = G.fixture = new T.Group(), high = Math.min(H - 14, tall + 34), bars = 6, lw = W * .84, ld = D * .8;
-    lamp.position.y = high; root.add(lamp); G.glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 3});
-    for (let i = 0; i < bars; i++) { const x = (i + .5 - bars / 2) * lw / bars; mesh(lamp, new T.BoxGeometry(5, 3, ld), solid(0xd6d9dc, {metalness: .6, roughness: .35}), [x, 0, 0], false); mesh(lamp, new T.BoxGeometry(3.4, .8, ld * .97), G.glow, [x, -1.8, 0], false); }
-    for (const z of [-1, 1]) mesh(lamp, new T.BoxGeometry(lw, 2.4, 4), solid(0x8d9296, {metalness: .6, roughness: .4}), [0, 2.4, z * ld * .3], false);
-    for (const x of [-1, 1]) mesh(lamp, new T.CylinderGeometry(.35, .35, H - high, 5), pole, [x * lw * .4, (H - high) / 2, 0], false);
-    /* Soft light below the lamp. */
-    G.beam = mesh(root, new T.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {power: {value: 0}}, vertexShader: 'varying float h;void main(){h=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float power;varying float h;void main(){gl_FragColor=vec4(1.,.86,.58,h*h*.16*power);}'}), [0, high * .5, 0], false);
-    G.beam.scale.set(lw, high, ld);
+    /* Lamps: frames with light bars above the canopy, each at its place, with soft light below. */
+    const high = Math.min(H - 14, tall + 34); G.lamps = [];
+    for (const {x: left, z: front, w: lw, d: ld, level} of data.lamps) {
+      const lamp = new T.Group(), bars = Math.max(2, Math.round(lw / 18)), glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 3}); lamp.position.set(left, high, front); root.add(lamp);
+      for (let i = 0; i < bars; i++) { const x = (i + .5 - bars / 2) * lw / bars; mesh(lamp, new T.BoxGeometry(5, 3, ld), solid(0xd6d9dc, {metalness: .6, roughness: .35}), [x, 0, 0], false); mesh(lamp, new T.BoxGeometry(3.4, .8, ld * .97), glow, [x, -1.8, 0], false); }
+      for (const z of [-1, 1]) mesh(lamp, new T.BoxGeometry(lw, 2.4, 4), solid(0x8d9296, {metalness: .6, roughness: .4}), [0, 2.4, z * ld * .3], false);
+      for (const x of [-1, 1]) mesh(lamp, new T.CylinderGeometry(.35, .35, H - high, 5), pole, [x * lw * .4, (H - high) / 2, 0], false);
+      const beam = mesh(root, new T.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {power: {value: 0}}, vertexShader: 'varying float h;void main(){h=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float power;varying float h;void main(){gl_FragColor=vec4(1.,.86,.58,h*h*.16*power);}'}), [left, high * .5, front], false);
+      beam.scale.set(lw, high, ld); G.lamps.push({glow, beam, level});
+    }
+
+    /* The entrance: zipped open, the flap is rolled up. Only in the view of the whole tent. */
+    const entrance = G.door = new T.Group(), {x: doorway, w: opening} = data.door, top = H * .84, zip = solid(0xd9483b, {roughness: .5}); entrance.position.set(doorway, 0, D / 2 + 1); root.add(entrance);
+    for (const side of [-1, 1]) mesh(entrance, new T.BoxGeometry(1.8, top, 1), zip, [side * opening / 2, top / 2 - 3, 0], false);
+    mesh(entrance, new T.CylinderGeometry(4, 4, opening + 4, 18), solid(0x24272b, {roughness: .8}), [0, top, 0], false).rotation.z = Math.PI / 2;
+    for (const side of [-.3, .3]) mesh(entrance, new T.CylinderGeometry(4.3, 4.3, 3, 18), trim, [side * opening, top, 0], false).rotation.z = Math.PI / 2;
+    mesh(entrance, new T.BoxGeometry(opening, 1.6, 5), zip, [0, -2.4, 3], false);
 
     gear(data, root, {W, D, H, tall, high});
 
     const round = material => { material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a*=smoothstep(.5,.15,length(gl_PointCoord-.5));'); }; return material; };
     const points = (number, tint, large) => { const shape = new T.BufferGeometry(); shape.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(number * 3).fill(-9999), 3)); const item = new T.Points(shape, round(new T.PointsMaterial({color: tint, size: large, transparent: true, opacity: .9, depthWrite: false}))); item.frustumCulled = false; root.add(item); return item; };
     G.rain = points(150, 0xbfe6ff, 1.7); G.drip = points(26, 0xd58a55, 1.3); G.air = points(data.gear.includes('circ') ? 70 : 0, 0xffffff, 1.1); G.air.material.opacity = .28; G.mist = points(data.gear.includes('hum') ? 60 : 0, 0xe6f4ff, 3); G.mist.material.opacity = .22;
-    G.lamp.position.set(W * .12, high + 60, D * .35); G.lamp.target.position.set(0, 0, 0);
+    const center = data.lamps.reduce((sum, lamp) => sum + lamp.x, 0) / data.lamps.length; G.lamp.position.set(center + W * .12, high + 60, D * .35); G.lamp.target.position.set(center * .5, 0, 0);
     Object.assign(G.lamp.shadow.camera, {left: -W * .6, right: W * .6, top: D, bottom: -D, near: 10, far: H + 160}); G.lamp.shadow.camera.updateProjectionMatrix();
     G.front.position.set(W * .3, H * .7, D * 3); G.sway.wind.value = data.gear.includes('circ') ? 1.7 : .7;
   }
@@ -291,7 +299,7 @@ void main(){
     const dt = Math.min(.1, (now - G.last) / 1000) || .016, time = now / 1000, still = calm(), {W, D, H, R, P} = G.size, state = G.state, day = G.day = follow(G.day ?? +state.light, state.light ? 1 : 0, dt, 2.5);
     G.last = now; G.sway.time.value = still ? 0 : time; G.sway.droop.value = follow(G.sway.droop.value, state.droop, dt, 3); G.sway.burn.value = follow(G.sway.burn.value, state.burn, dt, 3);
     G.lamp.intensity = day * (1.7 + 1.9 * state.power); G.sky.intensity = .42 + 1.05 * day; G.sky.color.setHSL(.6, .35 * (1 - day), .9); G.front.intensity = .25 + .55 * day;
-    G.glow.emissiveIntensity = day * (1 + 3 * state.power); G.beam.material.uniforms.power.value = day * (.4 + .8 * state.power); G.cut.uniforms.day.value = .35 + .65 * day;
+    for (const {glow, beam, level} of G.lamps) { glow.emissiveIntensity = day * (1 + 3 * state.power) * level; beam.material.uniforms.power.value = day * (.4 + .8 * state.power) * level; } G.cut.uniforms.day.value = .35 + .65 * day;
     G.cut.uniforms.time.value = still ? 0 : time; const pouring = follow(G.pouring || 0, state.pour ? 1 : 0, dt, 6), dripping = PotModel.clamp(state.drain / 900); G.pouring = pouring; G.cut.uniforms.flow.value = Math.max(pouring, Math.min(.7, dripping));
     G.pool.scale.setScalar(.35 + .65 * follow(G.pooled || 0, dripping > .02 ? 1 : 0, dt, 1.2)); G.pooled = follow(G.pooled || 0, dripping > .02 ? 1 : 0, dt, 1.2); G.pool.visible = G.pooled > .04;
     for (const blades of G.blades) blades.rotation.z = still ? 0 : time * 14;
@@ -302,7 +310,7 @@ void main(){
     if (G.mist.geometry.attributes.position.count && !still) move(G.mist, i => { const q = (time * .16 + i * .618) % 1; return [G.humidifier[0] + Math.sin(i * 5 + q * 4) * 16 * q, G.humidifier[1] + q * 46, G.humidifier[2] + Math.cos(i * 3 + q * 3) * 13 * q]; });
 
     /* Two views: into the pot, or the whole tent. */
-    G.near = follow(G.near, G.wantNear, dt, 4); G.turn = follow(G.turn, G.want, dt, 9);
+    G.near = follow(G.near, G.wantNear, dt, 4); G.door.visible = G.near < .6; G.turn = follow(G.turn, G.want, dt, 9);
     const n = G.near * G.near * (3 - 2 * G.near), aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), fit = (wide, tall) => Math.max(tall / 2, wide / 2 / aspect) / tan;
     const potTall = P * 1.5 + Math.min(34, G.tall - P) , close = fit(R * 3.3, potTall) * 1.04, far = fit(W * 1.12, H * 1.32) + D * .45, lerp = (x, y) => x + (y - x) * n;
     const target = [lerp(0, sx), lerp(H * .4, P * .28 + Math.min(34, G.tall - P) * .3), lerp(0, sz)], distance = lerp(far, close) / G.zoom, turn = G.turn * lerp(.45, 1), tilt = lerp(.03, .24);
