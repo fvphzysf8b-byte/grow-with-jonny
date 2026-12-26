@@ -582,3 +582,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Ein Finger dreht und kippt, zwei Finger zoomen und schieben, das Bild folgt dem Finger. Wischen im Bild scrollt die Seite nicht (`touch-action:none`), daneben bleibt Platz zum Scrollen.
 - „Hineingehen“ öffnet das Bild auf dem ganzen Bildschirm: wischen zum Umsehen, Kreis oder Tipp auf den Boden zum Gehen, zwei Knöpfe für die Höhe. Im Raum geht man um die Zelte herum. Solange man darin ist, baut die App die Seite nicht neu auf.
 - Bei Bewegung volle Bildrate, sonst die halbe. Schatten nur beim Neuaufbau der Szene rechnen. Wird es zu langsam, sinkt die Schärfe. Wände sind von außen nicht zu sehen.
+
+## Vorschläge für Einträge und Erinnerungen (26.12.2026)
+- Nutzerwunsch: „intelligente Vorschläge für Aktion und Erinnerungen“ bei „Was hast du gemacht?“ und „Was ist zu tun?“. Unter „Passt gerade“ stehen höchstens drei Vorschläge mit Grund, im Zelt und im Growraum. Alles in `action-hints.js`, Regeln und Annahmen in `docs/vorschlaege.md`, dort und im Code gemeinsam ändern.
+- Berechnet beim Öffnen, nie gespeichert. Antippen füllt nur das Formular. Nur bei neuen Einträgen und Erinnerungen.
+- Ein Vorschlag aus einer offenen Erinnerung (im Growraum: aus einer offenen Aufgabe) hakt sie beim Sichern mit ab, in einem Schritt mit dem Eintrag. Die Zeile sagt, dass es eine Erinnerung ist, eine Meldung kündigt das Abhaken an.
+- Düngen nie als neue Erinnerung vorschlagen, Abwehrmittel nie nach Rhythmus.
+- Schritte wie Netz spannen oder Entlauben kommen vom selben Phasentag des letzten Runs, nie aus erfundenen Richtwerten.
