@@ -77,3 +77,13 @@
 .plan-stage-note {margin:6px 2px 0}
 .plan-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .card > p + .know-list {margin-top:10px}
+
+.overlay .pour .lbl:first-child {margin:14px 2px 4px}
+.pour [hidden] {display:none}
+.pour .chip {margin-top:8px;min-height:44px}
+.pour-summary {margin-top:10px;padding:10px 14px}
+.pour-summary table {width:100%;border-collapse:collapse}
+.pour-summary :is(th, td) {padding:6px 0 6px 8px;text-align:right;font-weight:600}
+.pour-summary :is(th, td):first-child {padding-left:0;text-align:left}
+.pour-summary thead th {color:var(--muted);font-size:13px}
+.pour-summary p {margin:6px 0 2px;line-height:1.5}

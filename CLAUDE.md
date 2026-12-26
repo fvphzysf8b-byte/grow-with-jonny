@@ -5,11 +5,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Gießen / Düngen
 - Es wird **immer mit Dünger gegossen**. Ein separates „Gießen“ gibt es nicht:
   keine Gießen-/Wasser-Knöpfe (Zelt-Karten, Sofortmaßnahmen, Plus-Menü, Erinnerungen, Aktions-Kacheln).
-- Im Eintrag-Formular erscheint beim Düngen **kein** Abschnitt „Wasser“ (keine Wassermenge).
+- Im Eintrag-Formular erscheint beim Düngen **kein** eigener Abschnitt „Wasser“. Die Gießmenge steht seit 2.2 im Düngen-Abschnitt, siehe unten.
   Der Abschnitt `data-sec="water"` ist nur für alte reine Gieß-Einträge sichtbar:
   `acts.has('water') && !acts.has('feed')`.
 - pH, EC, Runoff pH und Runoff EC stehen **im Düngen-Abschnitt** unter den Produkten.
 - Dünge-Einträge speichern intern weiterhin `acts:['water','feed']` (für pH/EC-Verläufe) – das ist gewollt.
+- Nutzerwunsch (26.12.2026): „eine Gießmengenangabe … für die Simulation oder allgemein einfach für die Aufnahme und die Statistik“. Das löst die frühere Regel „keine Wassermenge“ ab. „Gießmenge“ steht beim Düngen und Spülen zwischen pH-Minus und Runoff, als „Liter je Pflanze“ und „Liter für alle“ (`bindPour`): Das getippte Feld gilt, das andere rechnet mit den gewählten Pflanzen mit.
+- Die Gießmenge ist freiwillig und nie vorbelegt, „Wie zuletzt“ übernimmt sie nur auf Antippen. Gespeichert wird je Pflanze (`water.amount`), die Summe wird berechnet. Fehlende Mengen nie schätzen, sondern als fehlend zählen.
+- Auswertung: Verlauf → Düngung → „Gießmenge“ (Düngen und Spülen getrennt, darunter Gaben, Mittel und Summe), Tagebuch, KI-PDF und der Vergleich mit der Rechnung im Artikel „Gießmenge und Rhythmus“. Auf den Zeltkarten steht sie nicht.
 - Einheiten für Produkte: ml/L, g/L, % (Pflanzenschutz zusätzlich „Stück“).
 - Nährstoff-Mixe haben einen pH-Wert, der beim Laden in den Eintrag übernommen wird.
 

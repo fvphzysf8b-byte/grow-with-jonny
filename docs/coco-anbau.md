@@ -33,6 +33,8 @@ Beispiel: 120 × 240 cm mit zwölf 11-L-Töpfen, Grenze 2,5 kg.
 
 „Zuletzt etwa alle N Tage gedüngt“ ist der mittlere Abstand der Düngetage aus den letzten 14 Tagen, ab drei Düngetagen. Fehlen Zelt- oder Topfgröße, bittet der Artikel darum, statt etwas anzunehmen. Alle Zahlen entstehen auf dem Gerät und werden nicht gespeichert.
 
+Eingetragene Gießmengen (Dünge-Einträge der letzten 14 Tage, ohne Spülungen) stehen seit 2.2 als Mittel je Topf darunter. Verglichen wird mit derselben Rechnung für den mittleren Abstand: L je m² und Tag × Fläche × Tage ÷ 0,825. Bis 5 % außerhalb der Spanne gilt noch als passend, das ist eine eigene Annahme. Die Rechnung ist kein Sollwert, entscheidend bleibt der Ablauf.
+
 Die Tabelle „Abstand je Phase“ rechnet genauso für etwa vier Töpfe je m². Im Wachstum gelten 1,9 bis 3,4 L je m² und Tag (PMC11190854, dort berechnet). Der Wert für Blütewoche 1 und 2 liegt dazwischen und ist geschätzt.
 
 ### Wie sicher ist das?
