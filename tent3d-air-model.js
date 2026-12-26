@@ -100,12 +100,14 @@ const AirModel = (() => {
     S.u.forEach((_, i) => { if (!S.openU[i]) S.u[i] = 0; }); S.v.forEach((_, i) => { if (!S.openV[i]) S.v[i] = 0; }); S.w.forEach((_, i) => { if (!S.openW[i]) S.w[i] = 0; });
     S.inlets = [];
     for (const q of o.inlets) {
-      const faces = [];
+      const every = [];
       each(S, (c, x, y, z, i, j, k) => {
-        if (S.solid[c] || Math.abs(y - q.y) > q.h / 2) return;
+        if (S.solid[c]) return;
         const edge = {left: i === 0, right: i === S.nx - 1, back: k === 0, front: k === S.nz - 1}[q.side], along = q.side === 'left' || q.side === 'right' ? z - q.z : x - q.x;
-        if (edge && Math.abs(along) <= q.w / 2) faces.push(q.side === 'left' ? ['u', (S.nx + 1) * (j + S.ny * k), 1, c, 0] : q.side === 'right' ? ['u', S.nx + (S.nx + 1) * (j + S.ny * k), -1, c, 0] : q.side === 'back' ? ['w', i + S.nx * j, 1, c, 2] : ['w', i + S.nx * (j + S.ny * S.nz), -1, c, 2]);
+        if (edge) every.push({away: Math.max(0, Math.abs(y - q.y) - q.h / 2) + Math.max(0, Math.abs(along) - q.w / 2), face: q.side === 'left' ? ['u', (S.nx + 1) * (j + S.ny * k), 1, c, 0] : q.side === 'right' ? ['u', S.nx + (S.nx + 1) * (j + S.ny * k), -1, c, 0] : q.side === 'back' ? ['w', i + S.nx * j, 1, c, 2] : ['w', i + S.nx * (j + S.ny * S.nz), -1, c, 2]});
       });
+      /* An opening smaller than a cell still gets the nearest one. */
+      const near = every.reduce((least, {away}) => Math.min(least, away), Infinity), faces = every.filter(({away}) => away <= near + 1e-6).map(({face}) => face);
       S.inlets.push(...faces.map(face => ({face, share: (q.share ?? 1) / faces.length})));
     }
     for (const {face: [key, at, sign, , axis], share} of S.inlets) S[key][at] = sign * flow * share / (axis ? S.hx * S.hy : S.hy * S.hz);

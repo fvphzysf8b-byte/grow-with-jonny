@@ -14,6 +14,9 @@ Die Simulation zeigt, wo die Luft steht, wo es warm oder feucht wird und was ein
 | Klima im Dunkeln | wie oben | einströmende Luft 0,5 °C kühler als am Tag |
 | Luft im Raum | Raumklima, höchstens 3 Tage neben der Messung im Zelt | 20 °C (mindestens 3 °C kühler als das Zelt) und 55 %, als angenommen gekennzeichnet |
 | Zuluft, Abluft, Ventilatoren | „Lüftung einrichten“ (`env.tentPlan.air`) | Zuluft unten rechts, Abluft oben links, so viele Ventilatoren wie in der Ausrüstung (höchstens zwei), als angenommen gekennzeichnet |
+| Abluft: Luftmenge laut Gerät, Stufe, Höhe | „Lüftung einrichten“ | Luftmenge nur aus der Messung gesucht, höchstens 800 m³/h, 18 cm unter der Decke |
+| Ventilator: Durchmesser, Luftmenge, Stufe, Richtung, genauer Platz | „Lüftung einrichten“ | 22 cm, 2,8 m/s, volle Stufe, bläst über die Pflanzen |
+| Zuluft: Höhe und Größe der Öffnung | „Lüftung einrichten“ | 14 cm über dem Boden, 40 × 26 cm |
 | Töpfe | Pflanzen | 11 L |
 
 Der Eingang ist zu und lässt keine Luft herein.
@@ -24,6 +27,8 @@ Der Eingang ist zu und lässt keine Luft herein.
 - **Pflanzen:** bremsen die Luft, geben Wasser ab und nehmen dafür Wärme auf.
 - **Lampe:** halbe Leistung als warme Luft an der Lampe, der Rest als Licht auf Blättern und Boden. Zeltwand 3 W je m² und K.
 - **Abgleich:** Messung im Zelt und im Raum sind fest. Gesucht werden Luftmenge der Abluft und Verdunstung, im Dunkeln die einströmende Luft. Trifft die Rechnung die Messung nicht, sagt es die Seite.
+- **Abluft vom Gerät:** Luftmenge mal Stufe ist nur die Obergrenze, weil Filter und Schlauch etwas wegnehmen. Die tatsächliche Menge kommt weiter aus der Messung. Beim Ausprobieren ändert sie sich im Verhältnis der Stufen (angenommen).
+- **Ventilator:** Luftmenge ÷ Fläche ergibt die Geschwindigkeit, mal Stufe. Mehr als 12 m/s gilt als Tippfehler.
 - **Was hilft:** Jede Möglichkeit startet mit derselben Luft. Bewertet werden stehende Luft an den Blättern, Feuchte in Blüten und Temperatur. Einen Rat gibt es nur, wenn etwas nicht passt und die Änderung deutlich besser ist.
 - **Schimmelrisiko:** In Blüten wurden im Mittel 75 % bei 55 % im Raum gemessen, also etwa 20 Punkte mehr. Ab 85 % kann Grauschimmel keimen. Wie stark Wind den Aufschlag senkt, ist angenommen.
 
@@ -36,7 +41,7 @@ Gerechnet wird in Workern, nur solange die Ansicht offen ist. Der Abgleich dauer
 - Nicht geprüft: Vergleich mit einem Windmesser im Zelt.
 
 ## Angenommen
-Ventilator mit 22 cm und 2,8 m/s (`FAN`), seine Plätze am Rand, Blattmenge und Luftwiderstand der Blätter, Verdunstung im Dunkeln 15 % vom Tag, Anordnung der Töpfe in gleichmäßigen Reihen.
+Ohne Eintrag Ventilator mit 22 cm und 2,8 m/s (`FAN`), seine Plätze am Rand, Blattmenge und Luftwiderstand der Blätter, Verdunstung im Dunkeln 15 % vom Tag, Anordnung der Töpfe in gleichmäßigen Reihen.
 
 ## Quellen
 - Feuchte in Cannabisblüten: https://pmc.ncbi.nlm.nih.gov/articles/PMC10294073/
