@@ -1,0 +1,313 @@
+/* Climate in the tent in 3D, the view „Klima“ of the page „Simulation“: what the app knows about the tent, the controls and the result in words.
+   The calculation runs in workers that end with the view. Saved is only env.tentPlan.air = {in: [side], out, fans: [[place, height]]} from the form.
+   Finished fits stay on this device. Background: docs/klima-3d.md */
+
+const AIR_MODES = [['Wärme', '#1a5cdb,#29bdb8,#fac73d,#eb331f'], ['Feuchte', '#f5d18c,#85ccc7,#1f80db,#292499'], ['Luftstrom', '#db294d,#fab842 33%,#5cd199 67%,#b8f5ff'], ['Schimmel', '#339e5c,#b8cc47,#fa9e29,#db1a29']];
+/* Raise the number when the model changes, then every tent is fitted again. */
+const AIR_CACHE = 'gwj.airFit', AIR_FORMAT = 1;
+/* Readings older than this say little about the tent now. The room counts when it was measured close to the reading in the tent. Both in days. */
+const AIR_READING_DAYS = 14, AIR_ROOM_DAYS = 3;
+const AIR_CHOICES = {
+  in: [['sideRight', 'rechte Zeltwand'], ['sideLeft', 'linke Zeltwand'], ['frontRight', 'vorne rechts'], ['frontLeft', 'vorne links'], ['frontMiddle', 'vorne Mitte'], ['frontLeft,frontRight', 'vorne, beide Ecken']],
+  out: [['left', 'links'], ['middle', 'Mitte'], ['right', 'rechts']],
+  fan: [['', 'keiner'], ['right', 'rechtes Ende'], ['left', 'linkes Ende'], ['frontRight', 'Ecke vorne rechts'], ['frontLeft', 'Ecke vorne links'], ['backRight', 'Ecke hinten rechts'], ['backLeft', 'Ecke hinten links']],
+  height: [['top', 'über den Pflanzen'], ['tips', 'auf Höhe der Spitzen'], ['low', 'unter dem Blätterdach']],
+};
+const AIR_OPPOSITE = {left: 'right', right: 'left', frontLeft: 'backRight', backRight: 'frontLeft', frontRight: 'backLeft', backLeft: 'frontRight'};
+let airPage = {mode: 2, look: 'bands'}, airFrameId = 0;
+
+/* ---------- What the app knows ---------- */
+
+const airTents = () => envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env) && growingPlants(env.id).length);
+const airLampWatt = lamp => lamp.measuredWatt ?? (lamp.dimmable && lamp.percent != null ? lamp.maxWatt * lamp.percent / 100 : lamp.maxWatt) ?? 0;
+/* The lamps that hang at a time, with their places and their power. */
+function airLamps(env, {width, depth}, date) {
+  const every = effectiveLamps(env, date), on = every.filter(lamp => lamp.enabled), places = tentHang(env, on, every, width, depth);
+  return on.map((lamp, index) => ({...places[index], watt: airLampWatt(lamp), name: lamp.name || `Lampe ${index + 1}`, assumed: lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null})).filter(lamp => lamp.watt > 0);
+}
+const airWatt = lamps => lamps.reduce((sum, lamp) => sum + lamp.watt, 0);
+/* Without an entry: fresh air low on one side, exhaust high on the other, fans as in the equipment. */
+function airSetup(env) {
+  if (env.tentPlan?.air) return env.tentPlan.air;
+  const fans = (env.equipment || []).filter(item => item.type === 'circ').length;
+  return {in: ['sideRight'], out: 'left', fans: [['right', 'top'], ['left', 'top']].slice(0, fans)};
+}
+
+function airData(env) {
+  const plants = growingPlants(env.id), size = tentSpace(env), missing = [], stamp = nowLocal(), oldest = addDays(ymd(), -AIR_READING_DAYS);
+  const readings = logsOfEnv(env.id).filter(log => log.envId === env.id && log.env?.temp != null && log.env.rh != null && log.date <= stamp && log.date.slice(0, 10) >= oldest).sort((a, b) => b.date.localeCompare(a.date));
+  const reading = light => { const log = readings.find(item => (climateLightState(item) || 'on') === light); return log && {T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date}; }, day = reading('on');
+  const then = size && airLamps(env, size, day?.date), now = size && airLamps(env, size);
+  if (!size) missing.push('area'); else if (!then.length) missing.push('lamp');
+  if (!day) missing.push('climate');
+  if (missing.length) return {missing};
+  const away = item => Math.abs(potMs(item.date) - potMs(day.date)) / (24 * POT_HOUR), near = roomMeasurements().filter(item => away(item) <= AIR_ROOM_DAYS).sort((a, b) => away(a) - away(b))[0];
+  const main = plants.find(plant => curPhase(plant).k === 'flower') || plants[0], phase = curPhase(main).k, week = Math.max(1, Math.floor(dayDiff(main.phases?.[phase] || ymd(), ymd()) / 7) + 1), pots = potVolume(env), {width: W, depth: D, height: H} = size;
+  const tent = {
+    W, D, H, stand: tentPots(env, W, D), places: tentPotPlaces(plants.length, tentPots(env, W, D)), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: env.tentPlan?.gap || null,
+    watt: airWatt(then), lamps: then, day, night: reading('off') || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
+  };
+  const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then, key = airHash([AIR_FORMAT, tent, setup]);
+  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!env.tentPlan?.air, potsKnown: !!pots.size, key, waysKey: airHash([key, current])};
+}
+function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
+const airStore = {
+  all() { try { return JSON.parse(localStorage.getItem(AIR_CACHE)) || {}; } catch { return {}; } },
+  save(env, values) { try { localStorage.setItem(AIR_CACHE, JSON.stringify({...this.all(), [env]: values})); } catch { /* The next visit calculates again. */ } },
+};
+
+/* ---------- Page ---------- */
+
+const AIR_MISSING = {
+  area: env => ['Die Zeltgröße fehlt, zum Beispiel 120x240x200.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
+  lamp: env => ['Es ist keine Lampe mit Leistung eingetragen, die an ist.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
+  climate: env => [`Es fehlt eine Klimamessung bei Licht aus den letzten ${AIR_READING_DAYS} Tagen, mit Temperatur und Luftfeuchte.`, `<button class="btn block" data-color="climate" onclick="${invCall('quickClimate', env.id)}">Klima eintragen</button>`],
+};
+function vAir() {
+  const tents = airTents(), env = tents.find(item => item.id === R.id) || tents[0];
+  if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Sobald in einem Zelt Pflanzen wachsen, siehst du hier die Luft in 3D.</p></div>';
+  return `<div class="pot-choose">${simTents(tents, env)}</div>${airPageHTML(env)}`;
+}
+function airPageHTML(env) {
+  const data = airData(env);
+  if (data.missing) return `<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+  R.after = () => mountAir(data);
+  return `<div class="pot-stage air-stage" data-air-stage>
+    <div class="pot-time" data-air-state role="status"></div>
+    <div class="pot-near" role="group" aria-label="Luft zeigen als"><button data-air-look="bands">Bahnen</button><button data-air-look="dust">Partikel</button></div>
+    <div class="air-pins" data-air-pins aria-hidden="true"></div>
+    <div class="pot-legend" data-air-legend></div>
+    <div class="pot-views" role="group" aria-label="Was zeigen die Farben?">${AIR_MODES.map(([name], index) => `<button data-air-mode="${index}">${name}</button>`).join('')}</div></div>
+  <label class="air-cut"><span>Schnitt</span><input type="range" min="-1" max="1" step=".02" value="${airPage.cut ?? -.1}" data-air-cut></label>
+  <div class="card air-controls" data-air-controls></div>
+  <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
+  <div class="tiles pot-tiles" data-air-tiles></div>
+  <div data-air-ways></div>
+  <div class="card air-setup"><b>Dein Aufbau</b><p class="small" data-air-setup></p><div class="pot-buttons"><button class="btn" data-air-plan>Lüftung einrichten</button><button class="btn" data-air-tent>Zelt einrichten</button></div></div>
+  <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-air-basis></div></details>`;
+}
+
+const airBox = name => $(`[data-air-${name}]`), airCopy = value => JSON.parse(JSON.stringify(value));
+const airRange = ([low, high], digits) => fmtN(low, digits) === fmtN(high, digits) ? fmtN(low, digits) : `${fmtN(low, digits)} – ${fmtN(high, digits)}`;
+const airFlower = () => airPage.data.tent.phase === 'flower';
+
+function mountAir(data) {
+  const page = airPage, stage = airBox('stage');
+  if (page.data?.env !== data.env || page.data.waysKey !== data.waysKey || !page.front) {
+    airStop();
+    const known = airStore.all()[data.env], fit = known?.key === data.key ? known.fit : null;
+    Object.assign(page, {data, fit, ways: known?.waysKey === data.waysKey ? known.ways : null, list: [], setup: airCopy(data.setup), light: true, exhaust: 1, lamp: 'all', way: '', values: null, picture: null, range: null, fitting: !fit, busy: true, failed: ''});
+    page.front = airWorker(airHear); airRun(); airHelp();
+  } else Object.assign(page, {data});
+  $$('[data-air-mode]').forEach(button => button.onclick = () => { page.mode = Number(button.dataset.airMode); AirScene.set({mode: page.mode}); airControls(); airLegend(); });
+  $$('[data-air-look]').forEach(button => button.onclick = () => { page.look = button.dataset.airLook; AirScene.set({look: page.look}); airControls(); });
+  airBox('cut').oninput = event => { page.cut = Number(event.target.value); AirScene.set({cut: page.cut}); };
+  airBox('plan').onclick = () => editAirPlan(data.env);
+  airBox('tent').onclick = () => editTentPlan(data.env);
+  airAll();
+  PotScene.load().then(() => {
+    if (!stage.isConnected) return;
+    if (!AirScene.mount(stage)) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    airBuild(); if (!page.turned || page.turned !== data.env) { page.turned = data.env; AirScene.turn(data.setup.in.includes('sideRight') ? -.3 : .3); }
+    new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
+  }).catch(() => { if (stage.isConnected) airFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
+  cancelAnimationFrame(airFrameId); airFrameId = requestAnimationFrame(airLoop);
+}
+function airFail(text) { airPage.failed = text; airTell(); }
+function airStop() { const {front, back} = airPage; front?.terminate(); back?.terminate(); airPage.front = airPage.back = null; }
+/* Draws while the view is open. Leaving it ends the calculation. */
+function airLoop(now) {
+  if (!airBox('stage')) return airStop();
+  airFrameId = requestAnimationFrame(airLoop);
+  if (document.hidden || !AirScene.ready || now - (airPage.last || 0) < 30) return;
+  airPage.last = now; AirScene.draw(now); airPins();
+}
+
+/* ---------- Talking to the workers ---------- */
+
+let airToken = 0;
+function airWorker(hear) {
+  const worker = new Worker(`tent3d-air-worker.js?v=${APP_BUILD}`);
+  worker.onmessage = ({data}) => { if ((worker === airPage.back || worker === airPage.front && data.token === airToken) && airBox('stage')) hear(data); };
+  worker.onerror = () => { if (worker === airPage.front) airFail('Die Berechnung ist abgebrochen. Bitte die Seite neu öffnen.'); };
+  return worker;
+}
+/* The tent with the lamps chosen on the page. A single lamp hangs in the middle, like in the plan. */
+function airLit() {
+  const {data, lamp} = airPage, {stand} = data.tent, one = data.current[lamp], lamps = one ? [{...one, x: stand.x, z: stand.z}] : data.current;
+  return {...data.tent, lamps, watt: airWatt(lamps)};
+}
+function airRun() {
+  const {data, front, setup, light, exhaust, fit} = airPage; if (!front) return;
+  airPage.busy = true; airPage.values = null;
+  front.postMessage({do: 'live', token: ++airToken, tent: data.tent, setup, measured: data.setup, fit, now: {light, exhaust, tent: airLit()}});
+}
+function airHear(message) {
+  const page = airPage;
+  if (message.kind === 'picture') { page.fitting = message.note === 'fit'; airScale(message); page.picture = message; if (AirScene.ready) airShow(); }
+  if (message.kind === 'fit') { page.fit = message.fit; airRemember(); airBasis(); airHelp(); }
+  if (message.kind === 'values') { page.values = message; page.fitting = false; page.busy = !message.done; airTell(); }
+}
+const airRemember = () => { const {data, fit, ways} = airPage; airStore.save(data.env, {key: data.key, fit, waysKey: ways && data.waysKey, ways}); };
+/* The comparison runs once, beside the picture. */
+function airHelp() {
+  const page = airPage; if (page.ways || page.back || !page.fit) return;
+  page.back = airWorker(message => {
+    if (message.kind === 'way') page.list.push({way: message.way, judge: message.judge});
+    if (message.kind === 'ways') { page.ways = page.list; page.back.terminate(); page.back = null; airRemember(); airTell(); }
+    airWays();
+  });
+  page.back.postMessage({do: 'help', tent: page.data.tent, fit: page.fit, now: {light: true, exhaust: 1, tent: {...page.data.tent, lamps: page.data.current, watt: airWatt(page.data.current)}}, ways: airWaysOf(page.data.setup)});
+}
+
+/* ---------- Picture ---------- */
+
+function airBuild() {
+  const {data, setup} = airPage, tent = {...airLit(), name: data.name, tone: data.tone, door: data.door}, shape = AirTent.shape(tent), place = AirTent.place(tent, shape, setup);
+  airPage.shape = shape; AirScene.build(tent, shape, place, AirTent.openings(tent, setup).map((opening, index) => ({...opening, y: place.inlets[index].y + 4})));
+  AirScene.set({mode: airPage.mode, look: airPage.look, light: airPage.light, cut: Number(airBox('cut').value)}); if (airPage.picture) airShow();
+}
+const airShow = () => AirScene.show(airPage.picture, airPage.range, airFlower(), AirModel.inside, AirModel.risk);
+/* Color range: wide enough that small differences do not look dramatic, steady while something is tried out. */
+function airScale({value, t}) {
+  const page = airPage, T = [], rh = []; for (let c = 0; c < value.length; c += 21) { T.push(value[c]); rh.push(value[c + 1]); }
+  const range = (list, before, least) => {
+    list.sort((a, b) => a - b); const low = list[Math.floor(.02 * (list.length - 1))], high = list[Math.floor(.98 * (list.length - 1))], middle = (low + high) / 2, half = Math.max(least / 2, (high - low) / 2 * 1.15);
+    return before ? [Math.min(before[0], low - .02 * least), Math.max(before[1], high + .02 * least)] : [middle - half, middle + half];
+  };
+  if (page.fitting && t < 40) page.range = null;
+  page.range = {T: range(T, page.range?.T, 5), rh: range(rh, page.range?.rh, 14)}; airLegend();
+}
+function airLegend() {
+  const {mode, range} = airPage, box = airBox('legend'), ends = [range ? range.T.map(value => `${fmtN(value, 0)}°`) : ['kühl', 'warm'], range ? range.rh.map(value => `${fmtN(value, 0)} %`) : ['trocken', 'feucht'], ['steht', 'weht'], ['niedrig', 'hoch']][mode];
+  const html = `<span>${ends[0]}</span><i style="background:linear-gradient(90deg,${AIR_MODES[mode][1]})"></i><span>${ends[1]}</span>`; if (box.dataset.now !== html) { box.dataset.now = html; box.innerHTML = html; }
+}
+/* Labels at places in the tent, kept inside the picture. */
+function airPins() {
+  const box = airBox('pins'), judge = airPage.values?.judge, list = [...AirScene.pins], width = box.parentNode.clientWidth;
+  if (judge) { const [at, text] = [[judge.warm, `${fmtN(judge.warm.T, 1)} °C`], [judge.moist, `${fmtN(judge.moist.rh, 0)} %`], [judge.calm, 'steht fast'], [judge.moist, `in der Blüte ${fmtN(judge.moist.bud, 0)} %`]][airPage.mode]; if (airPage.mode !== 3 || airFlower()) list.push({text, at: [at.x, at.y, at.z], hot: true}); }
+  while (box.childElementCount > list.length) box.lastChild.remove(); while (box.childElementCount < list.length) box.append(document.createElement('span'));
+  list.forEach((pin, index) => { const item = box.children[index]; if (item.textContent !== pin.text) item.textContent = pin.text; item.className = pin.hot ? 'hot' : ''; const [x, y] = AirScene.project(pin.at), half = item.offsetWidth / 2 + 6; item.style.transform = `translate(${Math.round(PotModel.clamp(x, half, width - half) - half + 6)}px,${Math.round(y - 12)}px)`; });
+}
+
+/* ---------- Controls ---------- */
+
+function airControls() {
+  const {data, mode, look, light, exhaust, lamp, setup} = airPage;
+  $$('[data-air-mode]').forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.airMode) === mode)); $$('[data-air-look]').forEach(button => button.setAttribute('aria-pressed', button.dataset.airLook === look));
+  const row = (label, name, options, value) => `<div class="air-row"><span>${label}</span><div role="group" aria-label="${label}">${options.map(([key, text]) => `<button data-air-set="${name}" data-value="${key}" aria-pressed="${String(key) === String(value)}" data-user-text>${esc(text)}</button>`).join('')}</div></div>`;
+  const box = airBox('controls'), focus = document.activeElement?.closest('[data-air-set]')?.dataset;
+  box.innerHTML = '<b>Ausprobieren</b>' + row('Licht', 'light', [[true, 'an'], [false, 'aus']], light) + (data.current.length > 1 ? row('Lampen', 'lamp', [['all', 'alle'], ...data.current.map((item, index) => [index, `nur ${item.name}`])], lamp) : '')
+    + row('Abluft', 'exhaust', [[0, 'aus'], [1, 'jetzt'], [1.5, '+50 %'], [2, '2-fach']], exhaust) + row('Ventilator', 'fans', [[0, 'aus'], [1, 'einer'], [2, 'zwei']], setup.fans.length);
+  $$('[data-air-set]', box).forEach(button => button.onclick = () => airSet(button.dataset.airSet, button.dataset.value));
+  if (focus) $(`[data-air-set="${focus.airSet}"][data-value="${focus.value}"]`, box)?.focus({preventScroll: true});
+}
+function airSet(name, value) {
+  const page = airPage; page.way = '';
+  if (name === 'light') page.light = value === 'true';
+  if (name === 'exhaust') page.exhaust = Number(value);
+  if (name === 'lamp') Object.assign(page, {lamp: value, light: true});
+  if (name === 'fans') { const {fans} = page.data.setup, first = fans[0] || ['right', 'top'], second = fans[1] || [AIR_OPPOSITE[first[0]], first[1]]; page.setup = {...page.setup, fans: [first, second].slice(0, Number(value))}; }
+  airChanged(name !== 'exhaust');
+}
+/* build: something in the tent looks different. */
+function airChanged(build) { airRun(); if (AirScene.ready) { if (build) airBuild(); } airAll(); }
+function airAll() { airControls(); airLegend(); airTell(); airWays(); airBasis(); airSetupText(); }
+
+/* ---------- In words ---------- */
+
+function airWhere(at) {
+  const {W, D} = airPage.data.tent, {bottom, top} = airPage.shape ||= AirTent.shape(airLit()), high = (at.y - bottom) / (top - bottom);
+  return `${high < .4 ? 'unten' : high > .75 ? 'oben' : 'auf halber Höhe'}${at.z < -D / 6 ? ' hinten' : at.z > D / 6 ? ' vorne' : ''} ${at.x < -W / 6 ? 'links' : at.x > W / 6 ? 'rechts' : 'in der Mitte'}`;
+}
+/* The most important thing first: how bad, headline, sentence. */
+function airFinding() {
+  const {values: {judge, sensor}, data: {target: {T, rh}}, light} = airPage, warm = judge.T[1] > T[1] + .3, cool = sensor.T < T[0] - .5, moist = judge.rh[1] > rh[1] + 4;
+  if (airFlower() && judge.damp > .02) return ['bad', 'Schimmelgefahr in den Blüten', `Bei ${fmtN(judge.damp * 100, 0)} % der Blätter und Blüten ist es innen feuchter als 85 %, am stärksten ${airWhere(judge.moist)}. Ab dort kann Grauschimmel keimen, wenn es stundenlang so bleibt.`];
+  if (light && warm) return [judge.T[1] > T[1] + 3 ? 'bad' : 'warn', 'Es wird zu warm', `Bis ${fmtN(judge.T[1], 1)} °C zwischen den Pflanzen, am wärmsten ${airWhere(judge.warm)}. Gut wären höchstens ${T[1]} °C.`];
+  if (light && cool) return ['warn', 'Es ist zu kühl', `In der Mitte sind es ${fmtN(sensor.T, 1)} °C. Gut wären mindestens ${T[0]} °C.`];
+  if (moist) return ['warn', 'Zu feucht zwischen den Blättern', `Bis ${fmtN(judge.rh[1], 0)} % Luftfeuchte, am feuchtesten ${airWhere(judge.moist)}. Gut wären höchstens ${rh[1]} %.`];
+  if (judge.still > .4) return ['warn', 'Zwischen den Blättern steht die Luft', `Bei ${fmtN(judge.still * 100, 0)} % der Blätter bewegt sich die Luft kaum, am wenigsten ${airWhere(judge.calm)}. Genau dort staut sich Feuchte.${light ? ' Temperatur und Feuchte passen.' : ''}`];
+  return ['ok', 'Das Klima passt', `${airRange(judge.T, 1)} °C und ${airRange(judge.rh, 0)} % Luftfeuchte zwischen den Pflanzen, die Luft bewegt sich fast überall.`];
+}
+const airAsNow = () => airPage.light && airPage.exhaust === 1 && airPage.lamp === 'all' && JSON.stringify(airPage.setup) === JSON.stringify(airPage.data.setup);
+function airTell() {
+  const {values, fit, fitting, busy, light, failed} = airPage, box = airBox('finding'); if (!box) return;
+  airBox('state').innerHTML = `<b>${light ? 'Licht an' : 'Licht aus'}</b>${failed || (!fit || fitting ? 'Abgleich mit deiner Messung …' : busy ? 'Luft stellt sich ein …' : 'Luft ist eingependelt')}`;
+  if (!values?.judge) { box.dataset.state = ''; box.innerHTML = `<h2>${fit ? 'Die Luft stellt sich um' : 'Ich gleiche mit deiner Messung ab'}</h2><p class="muted">${fit ? 'Du kannst oben schon zuschauen.' : 'Das dauert beim ersten Mal etwa eine Minute. Du kannst oben schon zuschauen.'}</p>`; airBox('tiles').innerHTML = ''; return; }
+  const {judge, sensor} = values, [state, title, text] = airFinding(), best = airAsNow() && airBest();
+  box.dataset.state = state; box.innerHTML = `<h2>${title}</h2><p>${text}</p>${best ? `<p><b>Mein Rat:</b> ${best.advice}</p>` : ''}<p class="small muted">Berechnet und noch nicht nachgemessen. Gut, um zu sehen, wo die Luft steht, nicht für Kommastellen.</p>`;
+  airBox('tiles').innerHTML = [
+    potTile('climate', `${airRange(judge.T, 1)} °C`, 'zwischen den Pflanzen', `in der Mitte ${fmtN(sensor.T, 1)} °C`), potTile('hum', `${airRange(judge.rh, 0)} %`, 'Luftfeuchte dort', `in der Mitte ${fmtN(sensor.rh, 0)} %`),
+    potTile('circ', `${fmtN(judge.still * 100, 0)} %`, 'der Blätter fast ohne Wind', 'Luft langsamer als 0,1 m/s'),
+    airFlower() ? potTile('mildew', judge.bud >= 85 ? 'hoch' : judge.bud >= 75 ? 'mittel' : 'niedrig', 'Schimmelrisiko', `in dichten Blüten bis etwa ${fmtN(judge.bud, 0)} % feucht`) : potTile('fan', `${fmtN(judge.speed, 2)} m/s`, 'Luft an den Blättern', 'gut sind etwa 0,2 bis 0,5'),
+  ].join('');
+}
+
+/* ---------- What helps ---------- */
+
+function airWaysOf(setup) {
+  const [fan, more] = setup.fans, list = [{key: 'same', title: 'So wie jetzt', setup}];
+  if (!fan) list.push({key: 'one', title: 'Einen Ventilator aufhängen', advice: 'Häng einen Ventilator auf, der über die Pflanzen bläst.', setup: {...setup, fans: [['right', 'top']]}});
+  else {
+    const across = AIR_OPPOSITE[fan[0]];
+    if (!more) list.push({key: 'two', title: 'Zweiter Ventilator gegenüber', advice: 'Häng einen zweiten Ventilator am anderen Ende auf, auf gleicher Höhe.', setup: {...setup, fans: [fan, [across, fan[1]]]}}, {key: 'under', title: 'Zweiter Ventilator unter dem Blätterdach', advice: 'Stell einen zweiten Ventilator unten neben die Töpfe, er bläst unter dem Blätterdach durch.', setup: {...setup, fans: [fan, [across, 'low']]}});
+    if (fan[1] !== 'tips') list.push({key: 'tips', title: 'Ventilator auf Höhe der Spitzen', advice: 'Häng den Ventilator tiefer, auf Höhe der Triebspitzen.', setup: {...setup, fans: [[fan[0], 'tips'], ...setup.fans.slice(1)]}});
+  }
+  return [...list, {key: 'more', title: 'Abluft 50 % stärker', advice: 'Stell die Abluft etwa 50 % stärker.', setup, exhaust: 1.5}];
+}
+/* Lower is better: standing air, moist flowers, and too warm or too cold leaves. */
+const airScore = judge => { const {T} = airPage.data.target; return judge.still * 40 + Math.max(0, judge.bud - 70) * 1.5 + Math.max(0, judge.T[1] - T[1]) * 5 + Math.max(0, T[0] - judge.T[0]) * 3; };
+/* Only something that is clearly better than now. */
+function airBest() {
+  const {ways, data} = airPage; if (!ways?.length) return null;
+  const best = ways.reduce((a, b) => airScore(b.judge) < airScore(a.judge) ? b : a);
+  return best.way !== 'same' && airScore(best.judge) < airScore(ways[0].judge) * .85 - 1 ? airWaysOf(data.setup).find(item => item.key === best.way) : null;
+}
+function airWays() {
+  const {ways, list, data, way} = airPage, box = airBox('ways'), shown = ways || list; if (!box) return;
+  if (!shown.length) { box.innerHTML = ''; return; }
+  const every = airWaysOf(data.setup), best = airBest(), chosen = way || (airAsNow() ? 'same' : ''), focus = document.activeElement?.dataset?.airWay;
+  box.innerHTML = `<div class="card"><b>Was hilft gegen stehende Luft?</b><p class="small muted">Anteil der Blätter fast ohne Wind, bei Licht. Tippe auf eine Zeile, um sie oben zu sehen.</p><div class="pot-ways" role="radiogroup" aria-label="Was hilft">${shown.map(({way: key, judge}) => `<button role="radio" aria-checked="${key === chosen}" data-air-way="${key}"><span class="pot-dot"></span><span class="grow1"><b>${every.find(item => item.key === key).title}</b><small>${fmtN(judge.still * 100, 0)} % ohne Wind, ${airRange(judge.T, 1)} °C</small></span>${best?.key === key ? '<em>am besten</em>' : ''}</button>`).join('')}</div>${ways ? '' : '<p class="small muted">Weitere Möglichkeiten werden noch gerechnet …</p>'}</div>`;
+  $$('[data-air-way]', box).forEach(button => button.onclick = () => { const item = every.find(other => other.key === button.dataset.airWay); Object.assign(airPage, {way: item.key, light: true, lamp: 'all', exhaust: item.exhaust ?? 1, setup: airCopy(item.setup)}); airChanged(true); });
+  if (focus) $(`[data-air-way="${focus}"]`, box)?.focus({preventScroll: true});
+}
+
+/* ---------- Where the air comes and goes ---------- */
+
+const airName = (list, key) => AIR_CHOICES[list].find(([value]) => value === key)?.[1] || '';
+function airSetupText() {
+  const {setup, planned} = airPage.data, fans = setup.fans.map(([place, height]) => `${airName('fan', place)}, ${airName('height', height)}`).join(' und ');
+  airBox('setup').textContent = `${planned ? '' : 'Noch nicht eingetragen, angenommen ist: '}Zuluft unten, ${airName('in', setup.in.join())}. Abluft oben hinten, ${airName('out', setup.out)}. ${fans ? `Ventilator: ${fans}.` : 'Kein Ventilator.'}`;
+}
+function editAirPlan(envId) {
+  const env = get(envId); if (!env) return;
+  const {in: inlets, out, fans: [one = ['', 'top'], two = ['', 'top']]} = airSetup(env), revision = env.updated, select = (n, l, o) => ({n, l, t: 'select', noEmpty: true, o});
+  const sheet = formSheet('Lüftung einrichten', [
+    select('in', 'Zuluft, unten', AIR_CHOICES.in), select('out', 'Abluft, oben hinten', AIR_CHOICES.out),
+    [select('fan1', 'Ventilator 1', AIR_CHOICES.fan), select('height1', 'Höhe Ventilator 1', AIR_CHOICES.height)], [select('fan2', 'Ventilator 2', AIR_CHOICES.fan), select('height2', 'Höhe Ventilator 2', AIR_CHOICES.height)],
+  ], {in: inlets.join(), out, fan1: one[0], height1: one[1], fan2: two[0], height2: two[1]}, async values => {
+    if (!invCurrent(envId, revision, 'Dieses Zelt')) return false;
+    await putFormItems([{...env, tentPlan: {...env.tentPlan, air: {in: values.in.split(','), out: values.out, fans: [[values.fan1, values.height1], [values.fan2, values.height2]].filter(([place]) => place)}}}]);
+    render(); toast('Lüftung gespeichert');
+  });
+  $('form', sheet).insertAdjacentHTML('afterbegin', '<p>Von vorne auf das Zelt gesehen, der Eingang ist vorne und bleibt zu.</p>');
+}
+
+/* ---------- What it is based on ---------- */
+
+const AIR_SOURCES = [['Feuchte in Cannabisblüten', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10294073/'], ['Grauschimmel ab 85 %', 'https://www.umass.edu/agriculture-food-environment/greenhouse-floriculture/fact-sheets/botrytis-blight-of-greenhouse-crops'], ['Luftbewegung im Gewächshaus', 'https://www.canr.msu.edu/uploads/resources/pdfs/boundary-layer.pdf'], ['Wirbelmodell nach FDS (NIST)', 'https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1018e6.pdf']];
+function airBasis() {
+  const {data: {tent, potsKnown}, fit} = airPage, box = airBox('basis'); if (!box) return;
+  const at = item => `${fmtN(item.T, 1)} °C und ${fmtN(item.rh, 0)} % (${fmtShort(item.date.slice(0, 10))}, ${item.date.slice(11, 16)})`, round = value => fmtN(Math.round(value / 10) * 10, 0), miss = fit?.miss, assumed = tent.lamps.some(lamp => lamp.assumed);
+  const rows = [
+    ['Aus der App', `${tent.places.length} ${tent.places.length === 1 ? 'Pflanze' : 'Pflanzen'}, Töpfe mit ${fmtN(tent.liters, 1)} L${potsKnown ? '' : ' (angenommen)'}, Lampen mit ${fmtN(tent.watt, 0)} W${assumed ? '. Die Dimmung ist nicht erfasst, es gilt die volle Leistung' : ''}.`],
+    ['Fester Punkt', `Deine Messung bei Licht: ${at(tent.day)}. ${tent.night ? `Ohne Licht: ${at(tent.night)}.` : 'Ohne Licht gibt es keine Messung, das ist geschätzt.'}`],
+    ['Luft im Raum', tent.room.date ? `${at(tent.room)}.` : `Keine Raumklima-Messung in der Nähe. Angenommen sind ${fmtN(tent.room.T, 0)} °C und ${tent.room.rh} %. Mit einer eigenen Messung wird es genauer.`],
+    ['Daraus gesucht', fit ? `Die Abluft bewegt etwa ${round(fit.flow)} m³ pro Stunde, die Pflanzen geben etwa ${round(fit.gram)} g Wasser pro Stunde ab.` : 'Wird gerade berechnet.'],
+    ...(miss && (Math.abs(miss.T) > .7 || Math.abs(miss.rh) > 4) ? [['Passt nicht zusammen', `Mit diesen Angaben trifft die Rechnung deine Messung nicht, sie liegt ${fmtN(Math.abs(miss.T), 1)} °C und ${fmtN(Math.abs(miss.rh), 0)} % daneben. Prüfe Lampe, Zeltgröße und Raumklima.`]] : []),
+    ['Angenommen', `Ventilator mit 22 cm und 2,8 m/s, ${[tent.tall ? '' : 'Höhe der Pflanzen', tent.gap ? '' : 'Abstand der Lampe'].filter(Boolean).map(name => name + ', ').join('')}Wärmeverlust der Zeltwand. Beim Schimmelrisiko ist angenommen, wie stark Wind die Feuchte in der Blüte senkt.${tent.tall && tent.gap ? '' : ' Höhen kannst du unter „Zelt einrichten“ eintragen.'}`],
+    ['Genauigkeit', 'Die Luft wird in Würfeln von etwa 10 cm gerechnet. An zwei bekannten Fällen geprüft: Ein Ventilatorstrahl passt ab 2 m auf etwa 20 %, aufsteigende Warmluft auf etwa 25 %. Näher dran ist es ungenauer.'],
+  ];
+  box.innerHTML = `<dl>${rows.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')}</dl><p class="small">Quellen: ${AIR_SOURCES.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(', ')}</p>`;
+}

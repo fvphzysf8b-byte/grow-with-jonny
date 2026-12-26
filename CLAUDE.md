@@ -570,4 +570,6 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nährstoff-Sperren nur als Risikostufe mit Bild aus `LEAF_SIGNS` und als Hinweis gekennzeichnet, nie einen einzelnen Nährstoff vorhersagen.
 - three.js r160 liegt lokal (`assets/vendor/three.min.js`, MIT) und wird erst beim Öffnen der Seite geladen. Eine neuere Fassung gibt es nicht mehr als einzelne klassische Datei.
 - Angaben des Nutzers (26.12.2026): 11-Liter-Plastiktöpfe, etwa 3 L je Topf und Gabe, etwa 15 % Ablauf (`POT_POUR`, `POT_RUNOFF`). Gießmengen und der Drain-EC nach der letzten Spülung waren laut Nutzer nur geschätzt: Anpassung vorläufig, Vorhersage und Spülmenge immer als grobe Schätzung zeigen, bis eine saubere Messung vorliegt.
-- Geplant: Einen Belüftungsplan reicht der Nutzer nach.
+- Klima (Nutzerwunsch 26.12.2026): dritter Reiter seit 2.4 mit Wärme, Feuchte, Luftstrom und Schimmelrisiko, Luft als Bahnen oder Partikel. Alles in `tent3d-air*.js` und `tent3d-air.css`, Rechenweg und Annahmen in `docs/klima-3d.md`, dort und im Code gemeinsam ändern.
+- Das Klima richtet sich nach der letzten Messung bei Licht im Zelt und nach dem Raumklima. Zuluft, Abluft und Ventilatoren trägt der Nutzer mit „Lüftung einrichten“ ein (`env.tentPlan.air`), ohne Eintrag steht „angenommen“ dabei. Ausprobieren speichert nichts.
+- Der Raum mit allen Zelten ist nicht in der App: Raumplan, echte Maße und Lüftungsskizze gehören nicht ins öffentliche Repository. Daten der Ventilatoren und Lüfter reicht der Nutzer nach.

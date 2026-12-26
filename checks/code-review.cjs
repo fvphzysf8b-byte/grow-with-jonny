@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -5624,6 +5624,62 @@ test('Simulation 2.3: light uses lamps and places of the tent, trying out saves 
   await page.evaluate(() => editTentPlan('pots')); await page.locator('[data-plan-reset]').click(); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
   assert.deepEqual(await page.evaluate(() => get('pots').tentPlan), {air: {keep: 1}, gap: 38}, 'Übliche Plätze lassen gemessene Höhen stehen');
   await page.evaluate(async () => { await put({...get('pots'), lamps: [], lightingBase: []}); render(); }); assert.match(await page.locator('.pot-empty').innerText(), /Lampe mit Watt/);
+}));
+
+/* Beispielzelt mit zwei Lampen und Messungen bei Licht, im Dunkeln und im Raum. */
+const airTent = page => page.evaluate(async () => {
+  AirScene.draw = () => {}; /* Der Zeichner braucht ohne Grafikkarte die ganze Rechenzeit */
+  const yesterday = addDays(ymd(), -1), lamps = ['one', 'two'].map(id => ({id, name: 'Lampe ' + id, maxWatt: 250, dimmable: true, percent: 80, enabled: true, started: '', measuredWatt: null}));
+  await put({id: 'air', type: 'env', kind: 'grow', name: 'Klimazelt', schedule: '12/12', lightOn: '08:00', lightOff: '20:00', size: '200x100x200', medium: 'Erde', order: -1, lamps, lightingBase: lamps, equipment: [{id: 'c', type: 'circ', name: 'Umluft'}]});
+  for (let i = 0; i < 6; i++) await put({id: 'air' + i, type: 'plant', name: 'Pflanze ' + i, envId: 'air', pot: '10 L', phases: {flower: addDays(ymd(), -35)}, created: nowLocal()});
+  for (const [id, time, temp, rh] of [['day', '14:00', 25, 55], ['night', '23:00', 19, 58]]) await put({id: 'air-' + id, type: 'log', envId: 'air', plantIds: [], date: yesterday + 'T' + time, acts: [], env: {temp, rh}, photos: []});
+  await put({id: 'air-room', type: 'roomClimate', date: yesterday + 'T13:30', temp: 20, rh: 55, note: ''});
+});
+/* Ein fertiger Abgleich und Vergleich, damit nicht jeder Test die Minute Rechenzeit braucht. */
+const airKnown = page => page.evaluate(() => {
+  const data = airData(get('air')), {tent} = data, vapor = item => ({T: item.T, m: AirModel.vapor(item.T, item.rh)}), at = {x: 0, y: 60, z: 0, T: 26, rh: 58, s: .05, bud: 78}, judge = still => ({T: [24, 26], rh: [52, 58], speed: .2, still, bud: 78, damp: 0, warm: at, moist: at, calm: at});
+  airStore.save('air', {key: data.key, waysKey: data.waysKey, fit: {air: vapor(tent.room), vpd: 1.2, flow: 90, gram: 180, miss: {T: 0, rh: 0}}, ways: airWaysOf(data.setup).map(({key}) => ({way: key, judge: judge(key === 'under' ? .1 : .5)}))});
+});
+const airValues = page => page.waitForFunction(() => airPage.values?.judge, null, {timeout: 90000});
+
+test('Climate simulation: what goes in as heat and water comes out again', async () => {
+  const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'tent3d-air-model.js'), 'utf8') + ';AirModel', {performance});
+  const air = {T: 20, m: model.vapor(20, 60)}, S = model.create({W: 120, D: 100, H: 180, start: air});
+  model.setup(S, {flow: 150, air, sinks: [{x: -35, y: 160, z: -25, w: 40, h: 24, d: 30}], inlets: [{side: 'front', x: 30, y: 15, w: 40, h: 25}], heats: [{x: 0, y: 130, z: 0, w: 90, h: 10, d: 70, watt: 300}], waters: [{x: 0, y: 60, z: 0, w: 90, h: 40, d: 70, gram: 200}], fans: []});
+  model.run(S, 500); const out = model.outlet(S); let heat = 150 / 3600 * model.HEAT * (out.T - air.T); for (let c = 0; c < S.n; c++) heat += S.wall[c] * (S.meanT[c] - air.T) * S.hx * S.hy * S.hz * model.HEAT;
+  assert.ok(Math.abs(heat / 300 - 1) < .05, `Wärme ${heat} von 300 W`); assert.ok(Math.abs(150 * (out.m - air.m) / 200 - 1) < .05, `Wasser ${150 * (out.m - air.m)} von 200 g/h`);
+});
+test('Climate simulation: fits to the reading of the tent, compares ways, saves nothing and stops when left', () => isolated(async page => {
+  await airTent(page); const before = await page.evaluate(() => mem.items.size);
+  await page.evaluate(() => openSimulation('air')); await page.locator('[data-sim=air]').click();
+  assert.match(await page.locator('[data-air-state]').innerText(), /Abgleich mit deiner Messung/); await airValues(page);
+  const {fit, sensor} = await page.evaluate(() => ({fit: airPage.fit, sensor: airPage.values.sensor}));
+  assert.ok(Math.abs(fit.miss.T) < .5 && Math.abs(fit.miss.rh) < 3, JSON.stringify(fit.miss)); assert.ok(Math.abs(sensor.T - 25) < 1.2, 'Der Messwert bleibt stehen, ' + sensor.T); assert.ok(fit.flow > 40 && fit.gram > 0);
+  assert.equal(await page.locator('[data-air-tiles] .tile').count(), 4); assert.match(await page.locator('[data-air-basis]').textContent(), /25 °C und 55 %.*20 °C und 55 %/s);
+  assert.equal(await page.evaluate(() => mem.items.size), before, 'Die Rechnung speichert nichts'); assert.ok(await page.evaluate(() => airStore.all().air.fit.flow > 0), 'Der Abgleich bleibt auf dem Gerät');
+  await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front && !airPage.back);
+  assert.equal(await page.locator('.ecard [data-air-stage]').count(), 0);
+}));
+test('Climate simulation: controls try things out, the setup is saved with the tent and only there', () => isolated(async page => {
+  await airTent(page); await airKnown(page); await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(() => go({v: 'simulation', id: 'air', sim: 'air'})); await airValues(page);
+  assert.match(await page.locator('[data-air-ways]').innerText(), /unter dem Blätterdach[^]*am besten/); assert.match(await page.locator('[data-air-setup]').innerText(), /^Noch nicht eingetragen/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button, .air-controls button').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
+  await page.locator('[data-air-set=lamp][data-value="0"]').click(); assert.equal(await page.evaluate(() => airLit().watt), 200);
+  await page.locator('[data-air-set=light][data-value=false]').click(); await page.locator('[data-air-way=under]').click();
+  assert.deepEqual(await page.evaluate(() => [airPage.light, airPage.lamp, airPage.setup.fans.length]), [true, 'all', 2]); assert.equal(await page.evaluate(() => get('air').tentPlan?.air), undefined, 'Ausprobieren speichert nichts');
+  await page.locator('[data-air-plan]').click(); await page.getByLabel('Zuluft, unten').selectOption('sideLeft'); await page.getByLabel('Abluft, oben hinten').selectOption('right'); await page.locator('.overlay [name=fan1]').selectOption('left'); await saveSheet(page);
+  assert.deepEqual(await page.evaluate(() => get('air').tentPlan?.air), {in: ['sideLeft'], out: 'right', fans: [['left', 'top']]}); assert.match(await page.locator('[data-air-setup]').innerText(), /^Zuluft unten, linke Zeltwand/);
+  await page.evaluate(() => editTentPlan('air')); await page.getByLabel('Pflanzen über dem Topf in cm').fill('60'); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
+  assert.equal(await page.evaluate(() => airData(get('air')).tent.tall), 60);
+  assert.equal(await page.evaluate(() => get('air').tentPlan?.air.out), 'right', 'Zelt einrichten lässt die Lüftung stehen');
+}));
+test('Climate simulation: says what is missing and what is only assumed', () => isolated(async page => {
+  await airTent(page); await airKnown(page);
+  await page.evaluate(async () => { await del('air-room'); }); assert.ok(await page.evaluate(() => !airData(get('air')).tent.room.date));
+  await page.evaluate(async () => { await del('air-day'); await put({...get('air'), size: ''}); go({v: 'simulation', id: 'air', sim: 'air'}); });
+  assert.match(await page.locator('.pot-empty').innerText(), /Zeltgröße fehlt[^]*Klimamessung bei Licht/); assert.equal(await page.locator('[data-air-stage]').count(), 0);
+  await page.getByRole('button', {name: 'Klima eintragen'}).click(); assert.equal(await page.locator('.overlay [data-env=air]').evaluate(node => node.classList.contains('on')), true);
 }));
 
 (async () => {

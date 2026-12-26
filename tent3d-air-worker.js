@@ -1,0 +1,39 @@
+/* Runs the air model beside the page and sends pictures, started by tent3d-air.js. */
+importScripts(`tent3d-air-model.js${location.search}`, `tent3d-air-tent.js${location.search}`);
+let job = null, token = 0, last = 0, S = null;
+const send = (kind, data, moves) => postMessage({kind, token, ...data}, moves || []);
+function show(state, note) { const at = performance.now(); if (at - last < 140) return; last = at; const p = AirModel.picture(state); send('picture', {...p, note}, [p.flow.buffer, p.value.buffer, p.ways.line.buffer]); }
+/* A job is a generator, so new wishes get through between the steps. */
+function work(generator, id) {
+  token = id; job = generator;
+  const go = () => { if (job !== generator) return; const end = performance.now() + 40; let step; do step = generator.next(); while (!step.done && performance.now() < end); if (!step.done) setTimeout(go, 0); };
+  go();
+}
+
+const flowers = tent => tent.phase === 'flower', first = (tent, form) => AirTent.start(tent, form, {T: tent.day.T, m: AirModel.vapor(tent.day.T, tent.day.rh)});
+/* Shows the pictures of a fit and returns its result. */
+function* watch(generator) { for (;;) { const step = generator.next(); if (step.done) return step.value; show(step.value, 'fit'); yield; } }
+
+/* The tent as chosen on the page. measured: where everything is when the readings were taken, setup: what is being tried out. */
+function* live({tent, setup, measured, now, fit: known}) {
+  const form = AirTent.shape(tent); let fit = known;
+  S ||= first(tent, form);
+  if (!fit) { fit = yield* watch(AirTent.fitDay(tent, form, measured, S)); send('fit', {fit}); }
+  if (!now.light && !fit.nightAir) { yield* watch(AirTent.fitNight(tent, form, measured, S, fit)); send('fit', {fit}); }
+  AirModel.setup(S, AirTent.config(tent, form, setup, fit, now));
+  const tell = done => send('values', {judge: AirModel.judge(S, flowers(tent)), sensor: AirModel.around(S, form.sensor), done}), end = S.t + 300; let told = 0;
+  while (S.t < end) { AirModel.step(S, .12); show(S); if (performance.now() - told > 500) { told = performance.now(); tell(false); } yield; }
+  last = 0; show(S); tell(true);
+}
+/* What would help: every way starts from the same air, moved to the mean it will have. */
+function* help({tent, now, fit, ways}) {
+  const form = AirTent.shape(tent), base = first(tent, form), before = AirTent.config(tent, form, ways[0].setup, fit, now), was = AirTent.mixed(base, before);
+  AirModel.setup(base, before); while (base.t < 150) { AirModel.step(base); yield; }
+  for (const way of ways) {
+    const state = structuredClone(base), o = AirTent.config(tent, form, way.setup, fit, {...now, exhaust: way.exhaust ?? 1}), next = AirTent.mixed(state, o);
+    AirTent.shift(state, next.T - was.T, next.m - was.m); AirModel.setup(state, o); const end = state.t + 80; while (state.t < end) { AirModel.step(state); yield; }
+    send('way', {way: way.key, judge: AirModel.judge(state, flowers(tent))});
+  }
+  send('ways', {});
+}
+onmessage = ({data}) => work({live, help}[data.do](data), data.token);

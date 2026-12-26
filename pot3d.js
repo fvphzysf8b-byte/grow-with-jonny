@@ -46,7 +46,7 @@ const potNodes = data => { const factor = Math.cbrt(data.liters / 11); return po
 /* ---------- Page ---------- */
 
 /* The simulations of the page. R.sim says which one is open, '' is the pot. A new one only needs a line here and its function. */
-const SIM_PARTS = [['', 'Topf', () => vPot()], ['light', 'Licht', () => vLight()]];
+const SIM_PARTS = [['', 'Topf', () => vPot()], ['light', 'Licht', () => vLight()], ['air', 'Klima', () => vAir()]];
 const simTabs = () => `<div class="tabs sim-tabs" role="group" aria-label="Simulation">${SIM_PARTS.map(([key, name]) => { const on = key === (R.sim || ''); return `<button class="tab ${on ? 'on' : ''}" data-color="action" aria-pressed="${on}" data-sim="${key}" onclick="openSimPart('${key}')">${name}</button>`; }).join('')}</div>`;
 /* Changing the part or the tent stays one step in the history. */
 function openSimPart(key, envId = R.id) { R = {v: 'simulation', id: envId, sim: key}; render(); }
