@@ -4,6 +4,8 @@ const POT_THREE = 'assets/vendor/three.min.js';
 
 const PotScene = (() => {
   const OPEN = 1.08;
+  /* Where the view starts: whole tent, or into the pot. */
+  const POSE = [{turn: .13, tilt: .05}, {turn: .28, tilt: .24}];
   const TONES = {teal: 0x2aa198, indigo: 0x5b66c9, olive: 0x8a9a3c, steel: 0x4d86b5, brown: 0x9a7048};
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   let T, G = null, loading = null;
@@ -42,32 +44,18 @@ void main(){
     T = window.THREE;
     const canvas = document.createElement('canvas'); canvas.className = 'pot-canvas'; canvas.setAttribute('role', 'img');
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true, powerPreference: 'high-performance'});
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 5, 2200), field = new Uint8Array(PotModel.N * 4), texture = new T.DataTexture(field, PotModel.NR, PotModel.NZ);
     texture.minFilter = texture.magFilter = T.LinearFilter;
     const cut = new T.ShaderMaterial({uniforms: {field: {value: texture}, view: {value: 0}, time: {value: 0}, flow: {value: 0}, day: {value: 1}, size: {value: new T.Vector2(12, 24)}}, vertexShader: CUT_VERTEX, fragmentShader: CUT_FRAGMENT, side: T.DoubleSide});
     const sky = new T.HemisphereLight(0xffffff, 0x8a7a68, 1), lamp = new T.DirectionalLight(0xfff0d8, 3), front = new T.DirectionalLight(0xffffff, .5);
     lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -.002; lamp.shadow.normalBias = .6;
     scene.add(sky, lamp, lamp.target, front);
-    G = {canvas, renderer, scene, camera, field, texture, cut, sky, lamp, front, sway: {time: {value: 0}, droop: {value: 0}, burn: {value: 0}, wind: {value: 1}}, turn: .28, want: .28, tilt: .2, zoom: 1, near: 1, wantNear: 1, stageKey: '', last: 0};
-    gestures(canvas);
+    const view = View3D.create(canvas, () => { if (canvas.parentElement) resize(canvas.parentElement); });
+    G = {canvas, renderer, view, scene, camera, field, texture, cut, sky, lamp, front, sway: {time: {value: 0}, droop: {value: 0}, burn: {value: 0}, wind: {value: 1}}, near: 1, wantNear: 1, stageKey: '', last: 0};
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); G = null; });
   }
 
-  /* Turn with one finger, zoom with two. Vertical swipes still scroll the page. */
-  function gestures(canvas) {
-    const touches = new Map(); let spread = 0;
-    canvas.onpointerdown = event => { touches.set(event.pointerId, [event.clientX, event.clientY]); if (event.pointerType === 'mouse') canvas.setPointerCapture(event.pointerId); };
-    canvas.onpointermove = event => {
-      const before = touches.get(event.pointerId); if (!before || !G) return;
-      touches.set(event.pointerId, [event.clientX, event.clientY]);
-      const [a, b] = [...touches.values()];
-      if (b) { const distance = Math.hypot(a[0] - b[0], a[1] - b[1]); if (spread) G.zoom = PotModel.clamp(G.zoom * distance / spread, .7, 2.2); spread = distance; }
-      else G.want = PotModel.clamp(G.want + (event.clientX - before[0]) * .008, -1.25, 1.25);
-    };
-    canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = event => { touches.delete(event.pointerId); spread = 0; };
-    canvas.onwheel = event => { if (!event.ctrlKey || !G) return; event.preventDefault(); G.zoom = PotModel.clamp(G.zoom * Math.exp(-event.deltaY * .01), .7, 2.2); };
-  }
 
   const solid = (color, more = {}) => new T.MeshStandardMaterial({color, roughness: .85, side: T.DoubleSide, ...more});
   function mesh(parent, geometry, material, [x, y, z] = [0, 0, 0], shadow = true) {
@@ -146,6 +134,7 @@ void main(){
     if (key === G.stageKey) return;
     G.stageKey = key;
     if (G.root) { G.scene.remove(G.root); dispose(G.root); }
+    G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
     const {width: W, depth: D, height: H} = data.tent, tone = TONES[data.tone] || TONES.steel, {R, H: P} = PotModel.potSize(data.liters), next = random(11);
     G.size = {W, D, H, R, P}; G.cut.uniforms.size.value.set(R, P);
@@ -153,7 +142,8 @@ void main(){
     /* Silver lining with a soft crumple, black poles, colored edge of the tent. */
     const crumple = new Uint8Array(64 * 64 * 4).map((_, i) => i % 4 === 3 ? 255 : 205 + Math.floor(50 * Math.abs(Math.sin((i >> 2) % 64 * .8 + Math.sin((i >> 8) * .9) * 2))));
     const foil = new T.DataTexture(crumple, 64, 64); foil.wrapS = foil.wrapT = T.RepeatWrapping; foil.repeat.set(5, 4); foil.minFilter = foil.magFilter = T.LinearFilter; foil.needsUpdate = true;
-    const lining = solid(0xdfe3e6, {map: foil, roughness: .5, metalness: .25}), pole = solid(0x23262a, {roughness: .4, metalness: .5}), trim = solid(tone, {roughness: .6});
+    /* One-sided: a wall between the viewer and the plants is not drawn. */
+    const lining = solid(0xdfe3e6, {map: foil, roughness: .5, metalness: .25, side: T.FrontSide}), pole = solid(0x23262a, {roughness: .4, metalness: .5}), trim = solid(tone, {roughness: .6});
     G.shell = new T.Group(); root.add(G.shell);
     mesh(G.shell, new T.PlaneGeometry(W, H), lining, [0, H / 2, -D / 2]);
     for (const side of [-1, 1]) mesh(G.shell, new T.PlaneGeometry(D, H), lining, [side * W / 2, H / 2, 0]).rotation.y = -side * Math.PI / 2;
@@ -293,7 +283,7 @@ void main(){
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
   function draw(now) {
     if (!G?.root || !G.state) return;
-    const dt = Math.min(.1, (now - G.last) / 1000) || .016, time = now / 1000, still = calm(), {W, D, H, R, P} = G.size, state = G.state, day = G.day = follow(G.day ?? +state.light, state.light ? 1 : 0, dt, 2.5);
+    const dt = Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, time = now / 1000, still = calm(), {W, D, H, R, P} = G.size, state = G.state, day = G.day = follow(G.day ?? +state.light, state.light ? 1 : 0, dt, 2.5);
     G.last = now; G.sway.time.value = still ? 0 : time; G.sway.droop.value = follow(G.sway.droop.value, state.droop, dt, 3); G.sway.burn.value = follow(G.sway.burn.value, state.burn, dt, 3);
     G.lamp.intensity = day * (1.7 + 1.9 * state.power); G.sky.intensity = .42 + 1.05 * day; G.sky.color.setHSL(.6, .35 * (1 - day), .9); G.front.intensity = .25 + .55 * day;
     for (const {glow, beam, level} of G.lamps) { glow.emissiveIntensity = day * (1 + 3 * state.power) * level; beam.material.uniforms.power.value = day * (.4 + .8 * state.power) * level; } G.cut.uniforms.day.value = .35 + .65 * day;
@@ -307,29 +297,29 @@ void main(){
     if (G.mist.geometry.attributes.position.count && !still) move(G.mist, i => { const q = (time * .16 + i * .618) % 1; return [G.humidifier[0] + Math.sin(i * 5 + q * 4) * 16 * q, G.humidifier[1] + q * 46, G.humidifier[2] + Math.cos(i * 3 + q * 3) * 13 * q]; });
 
     /* Two views: into the pot, or the whole tent. */
-    G.near = follow(G.near, G.wantNear, dt, 4); G.door.visible = G.near < .6; G.turn = follow(G.turn, G.want, dt, 9);
+    G.near = follow(G.near, G.wantNear, dt, 4); G.door.visible = G.near < .6 || G.view.walking;
     const n = G.near * G.near * (3 - 2 * G.near), aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), fit = (wide, tall) => Math.max(tall / 2, wide / 2 / aspect) / tan;
     const potTall = P * 1.5 + Math.min(34, G.tall - P) , close = fit(R * 3.3, potTall) * 1.04, far = fit(W * 1.12, H * 1.32) + D * .45, lerp = (x, y) => x + (y - x) * n;
-    const target = [lerp(0, sx), lerp(H * .4, P * .28 + Math.min(34, G.tall - P) * .3), lerp(0, sz)], distance = lerp(far, close) / G.zoom, turn = G.turn * lerp(.45, 1), tilt = lerp(.03, .24);
-    G.camera.position.set(target[0] + Math.sin(turn) * Math.cos(tilt) * distance, target[1] + Math.sin(tilt) * distance, target[2] + Math.cos(turn) * Math.cos(tilt) * distance); G.camera.lookAt(...target);
+    const target = [lerp(0, sx), lerp(H * .4, P * .28 + Math.min(34, G.tall - P) * .3), lerp(0, sz)];
+    G.view.frame(G.camera, dt, {at: target, far: lerp(far, close), box: {W, D, H}, walk: View3D.inTent({W, D, H})});
     G.renderer.render(G.scene, G.camera);
   }
 
   function resize(box) {
     if (!G) return;
     const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-    G.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
+    G.renderer.setPixelRatio(View3D.sharpness()); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; draw(performance.now());
   }
 
   return {
     load,
     /* Puts the canvas into the box. False when the device has no WebGL. */
-    mount(box, data, nodes) {
+    mount(box, data, nodes, near) {
       try { if (!G) init(); } catch (error) { console.warn('3D', error); G = null; return false; }
-      box.prepend(G.canvas); G.canvas.setAttribute('aria-label', `Aufgeschnittener Topf im Zelt ${data.name}`); build(data, nodes); resize(box); return true;
+      box.prepend(G.canvas); G.canvas.setAttribute('aria-label', `Aufgeschnittener Topf im Zelt ${data.name}`); build(data, nodes); if (G.view.mount(box, `${data.env}|${data.plant}`)) { G.near = G.wantNear = near; G.view.go(POSE[near], true); } resize(box); return true;
     },
     /* The same plants for the other simulations. */
     shapes() { T = window.THREE; return {leafShape, budShape, growPlant}; },
-    resize, show, draw, near(value) { if (G) { G.wantNear = value; G.zoom = 1; } }, get ready() { return !!G?.root; },
+    resize, show, draw, near(value) { if (G) { G.wantNear = value; G.view.go(POSE[value]); } }, get ready() { return !!G?.root; }, get view() { return G?.view; },
   };
 })();

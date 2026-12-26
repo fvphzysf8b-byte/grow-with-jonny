@@ -31,9 +31,10 @@ function potWork(job, wanted, slice, pause) {
   return new Promise(done => {
     const go = () => {
       if (!wanted()) return done(null);
-      const end = performance.now() + slice; let step;
+      /* A moving view goes first. */
+      const calmly = View3D.busy, end = performance.now() + (calmly ? 3 : slice); let step;
       do step = job.next(); while (!step.done && performance.now() < end);
-      if (step.done) done(step.value); else setTimeout(go, pause);
+      if (step.done) done(step.value); else setTimeout(go, calmly ? 14 : pause);
     };
     setTimeout(go, pause);
   });
@@ -155,8 +156,8 @@ function mountPot(data) {
     requested = true;
     PotScene.load().then(() => {
       if (!stage.isConnected) return;
-      if (!PotScene.mount(stage, run.data, potNodes(run.data))) return potNo3d();
-      PotScene.near(page.near); page.drawn = null;
+      if (!PotScene.mount(stage, run.data, potNodes(run.data), page.near)) return potNo3d();
+      page.drawn = null;
       new ResizeObserver((_, observer) => {
         if (stage.isConnected && stage.clientWidth) PotScene.resize(stage);
         else if (!stage.isConnected) observer.disconnect();
@@ -193,10 +194,9 @@ const potValue = (moment, key) => moment.a[key] + (moment.b[key] - moment.a[key]
 
 function potLoop(now) {
   const page = potPage, run = page.run;
-  if (!run || !potBox('stage')) { page.run = page.run?.complete ? page.run : null; return; }
+  if (!run || !potBox('stage')) { PotScene.view?.leave(); page.run = page.run?.complete ? page.run : null; return; }
   potFrameId = requestAnimationFrame(potLoop);
-  /* Half the frames are enough while nothing moves quickly. */
-  if (!page.playing && now - page.last < 30 || document.hidden) return;
+  if (document.hidden || !page.playing && !(PotScene.view ? PotScene.view.due(now) : now - page.last >= 30)) return;
   const dt = Math.min(.1, (now - page.last) / 1000); page.last = now;
   if (page.live) page.cursor = Math.min(potNow(run.data), potEnd(run));
   const moment = potMoment(run, page.cursor);

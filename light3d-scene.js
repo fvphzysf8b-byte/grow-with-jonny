@@ -4,6 +4,8 @@ const LightScene = (() => {
   const TONES = {teal: 0x2aa198, indigo: 0x5b66c9, olive: 0x8a9a3c, steel: 0x4d86b5, brown: 0x9a7048};
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = LightModel.clamp;
   const MX = 40, MZ = 22, SY = 40;
+  /* Where each view starts. */
+  const POSE = {tent: {turn: .25, tilt: .16}, top: {turn: 0, tilt: 1.545}, cut: {turn: 0, tilt: .02}};
   let T, G = null;
 
   /* Percent to color. The same steps as --ramp in the page. */
@@ -27,27 +29,14 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     T = window.THREE;
     const canvas = document.createElement('canvas'); canvas.className = 'pot-canvas'; canvas.setAttribute('role', 'img');
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true, powerPreference: 'high-performance'});
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.localClippingEnabled = true;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.localClippingEnabled = true;
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 5, 2600), sky = new T.HemisphereLight(0xffffff, 0x6a5a68, .8), sun = new T.DirectionalLight(0xfff0d8, 2.6), front = new T.DirectionalLight(0xffffff, .35);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .6;
     scene.add(sky, sun, sun.target, front);
     const map = texture(MX, MZ), cut = texture(MX, SY), plane = field => new T.ShaderMaterial({...PLANE, uniforms: {field: {value: field}, alpha: {value: 0}, flip: {value: 0}}, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false});
-    G = {canvas, renderer, scene, camera, sky, sun, front, map, cut, mapSkin: plane(map), cutSkin: plane(cut), clip: new T.Plane(new T.Vector3(0, 0, -1), 9999), time: {value: 0}, size: {value: new T.Vector2(1, 1)}, lampAt: {value: 150}, lampPower: {value: 1}, top: {value: 1}, tall: {value: 1}, mapUniform: {value: map}, turn: .25, want: .25, zoom: 1, view: 'tent', mix: {tent: 1, top: 0, cut: 0}, last: 0};
-    gestures(canvas);
+    const eye = View3D.create(canvas, () => { if (canvas.parentElement) resize(canvas.parentElement); });
+    G = {canvas, renderer, view: eye, scene, camera, sky, sun, front, map, cut, mapSkin: plane(map), cutSkin: plane(cut), clip: new T.Plane(new T.Vector3(0, 0, -1), 9999), time: {value: 0}, size: {value: new T.Vector2(1, 1)}, lampAt: {value: 150}, lampPower: {value: 1}, top: {value: 1}, tall: {value: 1}, mapUniform: {value: map}, look: 'tent', mix: {tent: 1, top: 0, cut: 0}, last: 0};
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); G = null; });
-  }
-  /* Turn with one finger, zoom with two. Vertical swipes still scroll the page. */
-  function gestures(canvas) {
-    const touches = new Map(); let spread = 0;
-    canvas.onpointerdown = event => { touches.set(event.pointerId, [event.clientX, event.clientY]); if (event.pointerType === 'mouse') canvas.setPointerCapture(event.pointerId); };
-    canvas.onpointermove = event => {
-      const before = touches.get(event.pointerId); if (!before || !G) return;
-      touches.set(event.pointerId, [event.clientX, event.clientY]);
-      const [a, b] = [...touches.values()];
-      if (b) { const distance = Math.hypot(a[0] - b[0], a[1] - b[1]); if (spread) G.zoom = clamp(G.zoom * distance / spread, .8, 2.2); spread = distance; }
-      else G.want = clamp(G.want + (event.clientX - before[0]) * .007, -.95, .95);
-    };
-    canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = event => { touches.delete(event.pointerId); spread = 0; };
   }
 
   /* Leaves move with the air and are as bright as the calculated light at their place. */
@@ -72,13 +61,15 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
   /* Tent, pots, plants and lamps. Rebuilt only when one of them changes. */
   function build(tent) {
     if (G.root) { G.scene.remove(G.root); dispose(G.root); }
+    G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
     const {W, D, H} = tent, dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), next = random(11);
     G.tent = tent; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.pots[0].H;
 
     const crumple = new Uint8Array(64 * 64 * 4).map((_, i) => i % 4 === 3 ? 255 : 205 + Math.floor(50 * Math.abs(Math.sin((i >> 2) % 64 * .8 + Math.sin((i >> 8) * .9) * 2))));
     const foil = new T.DataTexture(crumple, 64, 64); foil.wrapS = foil.wrapT = T.RepeatWrapping; foil.repeat.set(5, 4); foil.minFilter = foil.magFilter = T.LinearFilter; foil.needsUpdate = true;
-    const lining = solid(0xcfd0dc, {map: foil, roughness: .5, metalness: .25}), pole = solid(0x23202a, {roughness: .4, metalness: .5}), tone = solid(TONES[tent.tone] || TONES.steel, {roughness: .6});
+    /* One-sided: a wall between the viewer and the plants is not drawn. */
+    const lining = solid(0xcfd0dc, {map: foil, roughness: .5, metalness: .25, side: T.FrontSide}), pole = solid(0x23202a, {roughness: .4, metalness: .5}), tone = solid(TONES[tent.tone] || TONES.steel, {roughness: .6});
     /* The lining is brightest a little below the lamp. */
     lining.onBeforeCompile = shader => {
       shader.uniforms.lampY = G.lampAt; shader.uniforms.power = G.lampPower;
@@ -134,7 +125,8 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
 
   /* New light: map over the canopy, cut, lamp height and power. */
   function show(tent, view) {
-    G.view = view; const y = tent.lamps[0].y;
+    if (G.look !== view) { G.look = view; G.view.go(POSE[view]); }
+    const y = tent.lamps[0].y;
     fill(G.map, LightModel.map(tent, tent.canopy.top, MX, MZ));
     if (view === 'cut') fill(G.cut, LightModel.slice(tent, G.row, y, MX, SY));
     G.cutPlane.scale.y = y; G.cutPlane.position.y = y / 2;
@@ -148,32 +140,32 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
   function draw(now, jump) {
     if (!G?.root) return;
-    const dt = jump ? 9 : Math.min(.1, (now - G.last) / 1000) || .016, {W, D, H, canopy} = G.tent; G.last = now; G.time.value = calm() ? 0 : now / 1000;
-    for (const key in G.mix) G.mix[key] = follow(G.mix[key], G.view === key ? 1 : 0, dt, 5);
-    const {top, cut} = G.mix, tentView = G.mix.tent; G.turn = follow(G.turn, G.want, dt, 9);
+    const dt = jump ? 9 : Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, {W, D, H, canopy} = G.tent; G.last = now; G.time.value = calm() ? 0 : now / 1000;
+    for (const key in G.mix) G.mix[key] = follow(G.mix[key], G.look === key ? 1 : 0, dt, 5);
+    const {top, cut} = G.mix, tentView = G.mix.tent;
     G.mapSkin.uniforms.alpha.value = .5 * tentView + .84 * top; G.mapPlane.visible = tentView + top > .02;
-    G.cutSkin.uniforms.alpha.value = .96 * cut; G.cutPlane.visible = cut > .02; G.clip.constant = G.view === 'cut' ? G.row + 24 : 9999;
+    G.cutSkin.uniforms.alpha.value = .96 * cut; G.cutPlane.visible = cut > .02; G.clip.constant = G.look === 'cut' ? G.row + 24 : 9999;
     G.roof.visible = top < .5;
     G.sun.intensity = .4 + 2.6 * G.power; G.sky.intensity = .5 + 1.15 * G.power;
     for (const item of G.lamps) {
       item.group.visible = top < .4; for (const rope of item.ropes) rope.visible = top < .4; item.glow.emissiveIntensity = .2 + 3.4 * item.power;
     }
     const aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), fit = (wide, tall) => Math.max(tall / 2, wide / 2 / aspect) / tan;
-    const far = {tent: fit(W * 1.1, H * 1.3) + D * .5, top: fit(W * 1.08, D * 1.5) + 10, cut: fit(W * 1.06, H * 1.14) + D * .5}, tilt = {tent: .16, top: 1.545, cut: .02}, target = {tent: H * .47, top: canopy.top, cut: H * .5}, turn = {tent: G.turn, top: 0, cut: G.turn * .4}, blend = list => list.tent * tentView + list.top * top + list.cut * cut;
-    const sum = tentView + top + cut || 1, distance = blend(far) / sum / G.zoom, t = blend(tilt) / sum, a = blend(turn) / sum, y = blend(target) / sum;
-    G.camera.position.set(Math.sin(a) * Math.cos(t) * distance, y + Math.sin(t) * distance, Math.cos(a) * Math.cos(t) * distance); G.camera.lookAt(0, y, 0);
+    const far = {tent: fit(W * 1.1, H * 1.3) + D * .5, top: fit(W * 1.08, D * 1.5) + 10, cut: fit(W * 1.06, H * 1.14) + D * .5}, target = {tent: H * .47, top: canopy.top, cut: H * .5}, blend = list => list.tent * tentView + list.top * top + list.cut * cut;
+    const sum = tentView + top + cut || 1;
+    G.view.frame(G.camera, dt, {at: [0, blend(target) / sum, 0], far: blend(far) / sum, /* Room for the buttons at the bottom. */ shift: 30, box: {W, D, H}, walk: View3D.inTent({W, D, H})});
     G.renderer.render(G.scene, G.camera);
   }
   /* Where a place in the tent lies in the picture, in CSS pixels. */
-  function spot(x, y, z) { const v = new T.Vector3(x, y, z).project(G.camera); return [(v.x + 1) / 2 * G.canvas.clientWidth, (1 - v.y) / 2 * G.canvas.clientHeight]; }
+  const spot = (x, y, z) => View3D.project(G.camera, G.canvas, [x, y, z]);
   function resize(box) {
     if (!G) return; const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-    G.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; /* Room for the buttons at the bottom. */ G.camera.setViewOffset(w, h, 0, 30, w, h);
+    G.renderer.setPixelRatio(View3D.sharpness()); G.renderer.setSize(w, h, false); G.camera.aspect = w / h; draw(performance.now());
   }
   return {
     /* Puts the canvas into the box. False when the device has no WebGL. */
-    mount(box) { try { if (!G) init(); box.prepend(G.canvas); resize(box); return true; } catch (error) { console.warn('3D', error); G = null; return false; } },
+    mount(box, key) { try { if (!G) init(); box.prepend(G.canvas); if (G.view.mount(box, key)) G.view.go(POSE[G.look], true); resize(box); return true; } catch (error) { console.warn('3D', error); G = null; return false; } },
     say(text) { G?.canvas.setAttribute('aria-label', text); },
-    build, show, draw, spot, resize, zoom() { if (G) G.zoom = 1; }, get ready() { return !!G?.root; }, get row() { return G.row; },
+    build, show, draw, spot, resize, front() { G?.view.go(); }, get view() { return G?.view; }, get ready() { return !!G?.root; }, get row() { return G.row; },
   };
 })();

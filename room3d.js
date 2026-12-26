@@ -80,8 +80,8 @@ function mountRoom(data) {
   roomAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!AirScene.mount(stage)) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
-    roomBuild(); AirScene.turn(-.12);
+    if (!AirScene.mount(stage, ROOM_VIEW, {turn: -.12, tilt: .82})) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    roomBuild();
     new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
   }).catch(() => { if (stage.isConnected) roomFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
   cancelAnimationFrame(roomFrameId); roomFrameId = requestAnimationFrame(roomLoop);
@@ -90,10 +90,10 @@ function roomFail(text) { roomPage.failed = text; roomTell(); }
 /* Leaving the view ends the calculation and gives the 3D settings of the tents back. */
 function roomStop() { const {front, back} = roomPage; front?.terminate(); back?.terminate(); roomPage.front = roomPage.back = null; }
 function roomLoop(now) {
-  if (!roomBox('stage')) { AirScene.set({slice: true}); return roomStop(); }
+  if (!roomBox('stage')) { AirScene.set({slice: true}); if (!airBox('stage')) AirScene.view?.leave(); return roomStop(); }
   roomFrameId = requestAnimationFrame(roomLoop);
-  if (document.hidden || !AirScene.ready || now - (roomPage.last || 0) < 30) return;
-  roomPage.last = now; AirScene.draw(now); airPinsIn(roomBox('pins'), AirScene.pins);
+  if (!AirScene.ready || !AirScene.view.due(now)) return;
+  AirScene.draw(now); airPinsIn(roomBox('pins'), AirScene.pins);
 }
 
 /* ---------- Talking to the workers ---------- */
