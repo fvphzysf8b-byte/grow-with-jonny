@@ -11,6 +11,8 @@ const potDate = (data, t) => new Date(data.midnight + t * POT_HOUR), potDay = (d
 const potClock = date => `${z2(date.getHours())}:${z2(date.getMinutes())}`;
 const potNow = data => (Date.now() - data.midnight) / POT_HOUR;
 const potEc = value => value == null || !Number.isFinite(value) ? '–' : fmtN(Math.round(value / 10) * 10, 0);
+/* The flush is a span like in the flush guide, a single number would look too exact. */
+const potFlushText = data => `${FLUSH_SHARE.map(share => fmtN(Math.round(data.liters * share), 0)).join(' bis ')} L`;
 const potLitersText = value => `${fmtN(value, value < 10 ? 1 : 0)} L`;
 /* „Do. 5. Jan., Blütetag 47“ */
 const potWhen = (data, t) => `${fmtShort(potDay(data, t))}${data.flowerStart ? `, Blütetag ${dayDiff(data.flowerStart, potDay(data, t)) + 1}` : ''}`;
@@ -183,7 +185,7 @@ function potValues(force) {
     potTile('water', potEc(potValue(moment, 'bottom')), 'EC unten im Topf', `µS/cm, so käme der Drain. Im Wurzelraum ${potEc(potValue(moment, 'root'))}`),
     potTile('hum', `${fmtN(water / full * 100, 0)} %`, 'Wasser im Topf', `etwa ${fmtN(Math.max(0, full - water), 1)} kg leichter als voll`),
     potTile('veg', potLitersText(drinks), 'trinkt der Topf am Tag', potValue(moment, 'ratio') < .8 ? 'gebremst, zu trocken oder zu salzig' : ''),
-    next?.amount ? potTile(next.flush ? 'water' : 'feed', potLitersText(next.amount), `je Topf ${next.flush ? 'beim Spülen' : 'bei der nächsten Gabe'}`, `${fmtShort(potDay(data, next.t))} · ${potLitersText(next.amount * data.plants.length)} für alle`) : '',
+    next?.amount ? potTile(next.flush ? 'water' : 'feed', next.flush ? potFlushText(data) : `ca. ${potLitersText(next.amount)}`, `je Topf ${next.flush ? 'beim Spülen' : 'bei der nächsten Gabe'}`, `${fmtShort(potDay(data, next.t))}${next.flush ? '' : ` · ca. ${potLitersText(next.amount * data.plants.length)} für alle`}`) : '',
   ].join('');
   potLock(data, potValue(moment, 'root'));
   if (tiles !== potPage.tiles || !potBox('tiles').childElementCount) { potPage.tiles = tiles; potBox('tiles').innerHTML = tiles; }
@@ -212,7 +214,7 @@ function potAdvice(run) {
   const {data, best} = run; if (!best) return '';
   if (best.key === 'same') return 'Mach so weiter.';
   const flush = best.events.find(event => event.flush);
-  if (flush) return `<b>Mein Rat:</b> ${data.flushNow ? 'die nächste Gabe durch Spülen ersetzen' : `am ${potWhen(data, flush.t)} spülen statt düngen`}, etwa ${potLitersText(flush.amount)} je Topf. Danach bei jeder Gabe 15–20 % ablaufen lassen.`;
+  if (flush) return `<b>Mein Rat:</b> ${data.flushNow ? 'die nächste Gabe durch Spülen ersetzen' : `am ${potWhen(data, flush.t)} spülen statt düngen`}, etwa ${potFlushText(data)} je Topf, bis der Drain-EC passt. Danach bei jeder Gabe 15–20 % ablaufen lassen.`;
   return `<b>Mein Rat:</b> ${esc(best.title)}. Damit liegt der Drain-EC am Ende bei etwa ${potEc(best.last)} µS.`;
 }
 const potWayResult = (data, way) => way.limitAt != null ? `über der Spülgrenze ${potIn(data, way.limitAt)}` : `am Ende etwa ${potEc(way.last)} µS`;
@@ -226,10 +228,10 @@ function potAll() {
     const [state, title, text] = potHeadline(run), chosen = potPage.pick || 'same', events = way.events.slice(0, 5);
     const flush = [way, run.best].map(item => item?.events.find(event => event.flush)).find(Boolean);
     potBox('ahead').innerHTML = `<div class="card pot-ahead" data-state="${state}"><h2>${title}</h2><p>${text}</p>${run.complete ? `<p>${potAdvice(run)}</p>` : '<p class="muted">Ich vergleiche noch, was hilft …</p>'}
-      ${data.readings < 2 ? '<p class="small muted">Noch ist das eine grobe Schätzung. Mit jedem eingetragenen Runoff EC wird sie genauer.</p>' : ''}
+      <p class="small muted">Grobe Schätzung, noch nicht an echten Töpfen bestätigt. Entscheidend ist der gemessene Runoff EC.</p>
       ${flush ? `<button class="btn block" data-color="reminder" data-pot-remind>Spülen am ${fmtShort(potDay(data, flush.t))} vormerken</button>` : ''}
       <div class="pot-ways" role="radiogroup" aria-label="So könnte es weitergehen">${run.ways.map(item => `<button role="radio" aria-checked="${item.key === chosen}" data-pot-way="${item.key}"><span class="pot-dot"></span><span class="grow1"><b>${esc(item.title)}</b><small class="${item.limitAt != null ? 'bad' : ''}">${potWayResult(data, item)}</small></span>${item === run.best ? '<em>Mein Rat</em>' : ''}</button>`).join('')}</div>
-      <div class="pot-plan"><b>Die nächsten Gaben</b>${events.map(event => `<div><span>${fmtShort(potDay(data, event.t))}</span><span>${event.flush ? 'Spülen' : 'Düngen'}, EC ${potEc(event.ec)}</span><b>${potLitersText(event.amount || 0)} je Topf</b></div>`).join('')}</div></div>`;
+      <div class="pot-plan"><b>Die nächsten Gaben</b>${events.map(event => `<div><span>${fmtShort(potDay(data, event.t))}</span><span>${event.flush ? 'Spülen' : 'Düngen'}, EC ${potEc(event.ec)}</span><b>${event.flush ? potFlushText(data) : `ca. ${potLitersText(event.amount || 0)}`} je Topf</b></div>`).join('')}</div></div>`;
     $$('[data-pot-way]').forEach(button => button.onclick = () => { potPage.pick = button.dataset.potWay; potAll(); $(`[data-pot-way="${potPage.pick}"]`)?.focus({preventScroll: true}); });
     const remind = potBox('remind'); if (remind) remind.onclick = () => { editTask(null, data.env, potDay(data, flush.t)); const field = $('.overlay [name=title]'); if (field) field.value = 'Spülen statt düngen'; };
   }

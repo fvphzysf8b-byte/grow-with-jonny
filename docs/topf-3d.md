@@ -27,7 +27,7 @@ Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` un
 - **Pflanzen getrennt:** Jede Pflanze rechnet mit ihren eigenen Einträgen, denn oft werden nur einige gespült. Für die Warnzeile zählt die mit dem höchsten letzten Drain-EC.
 - **Spülgrenze:** Alle Wege werden an der Grenze der bisherigen Gabe gemessen, sonst sähe eine schwächere Mischung schlechter aus.
 - **Vorhersage:** Steigen oder fallen die Messungen der letzten 14 Tage (mindestens drei), geht das zunächst so weiter, auch wenn die Rechnung allein flacher verliefe.
-- **Spanne:** einmal mit 20 % weniger und einmal mit 20 % mehr Salzaufnahme, dazu die bisherige Abweichung von den Messungen.
+- **Spanne:** einmal mit 40 % weniger und einmal mit 40 % mehr Salzaufnahme, dazu die bisherige Abweichung von den Messungen.
 
 ## Eigene Annahmen
 Nicht an echten Töpfen geprüft: Salzaufnahme, Aufnahme von Leitungswassersalz, Verdunstung über die Oberfläche, Salztoleranz, Blattfläche je Woche, Wirkung des Ventilators. 
@@ -35,6 +35,8 @@ Nicht an echten Töpfen geprüft: Salzaufnahme, Aufnahme von Leitungswassersalz,
 Vom Nutzer angegeben (26.12.2026): Plastiktöpfe mit 11 L, etwa 3 L je Topf und Gabe, etwa 15 % laufen ab. Durch die Wand verdunstet deshalb nichts. Der Verbrauch in der Blüte wird so angepasst, dass er zu dieser Menge und dem Düngerhythmus passt (`thirst`, Faktor 0,4 bis 1,3). Andere Topfgrößen bekommen die Menge im Verhältnis.
 
 Gegen einen veröffentlichten Topfversuch mit einer anderen Pflanze und anderem Substrat lag eine frühere Fassung ohne Abgleich 10 bis 37 % zu hoch (https://www.frontiersin.org/journals/horticulture/articles/10.3389/fhort.2026.1728576/full). Deshalb zählen die eigenen Messungen immer mehr als die Rechnung.
+
+**Stand der Anpassung: vorläufig.** Laut Nutzer war nur ein Teil der Werte gemessen: der hohe Drain-EC vor der Spülung. Der Drain-EC danach und die Gießmengen waren geschätzt. Nach einer Spülung lag die Rechnung deutlich über dem eingetragenen Drain-EC. Bis eine saubere Messung mit Litern hinein und heraus vorliegt, bleibt alles eine grobe Schätzung und wird nicht weiter angepasst.
 
 ## Prüfen
 - Topf nach dem Düngen und vor der nächsten Gabe wiegen: Der Unterschied ist das getrunkene und verdunstete Wasser (1 kg = 1 L).

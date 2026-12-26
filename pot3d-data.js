@@ -212,9 +212,9 @@ function* potAhead(data, past, way) {
   const events = potFeeds(data, way), copy = events.map(event => ({...event})), run = yield* potRun(data, structuredClone(past.S), {to: data.end, events, share: way.share ?? past.share, change: way.change, trend: Math.pow(past.trend, (way.gap || data.gap) / data.gap), keep: true});
   const feeds = run.drains.filter(drain => !drain.flush), over = drain => drain.ec - data.ec, limitOf = drains => drains.find(drain => !drain.flush && over(drain) > data.limit)?.t ?? null;
   /* The span: once with less and once with more salt taken up, and as uncertain as the readings showed. */
-  const span = [], doubt = PotModel.clamp((past.error ?? 300) / data.ec / 3, .01, .05);
+  const span = [], doubt = PotModel.clamp((past.error ?? 300) / data.ec / 3, .02, .06);
   if (way.key === 'same') for (const sign of [1, -1]) {
-    const S = structuredClone(past.S); S.uptake *= 1 - .2 * sign;
+    const S = structuredClone(past.S); S.uptake *= 1 - .4 * sign;
     const edge = yield* potRun(data, S, {to: data.end, events: copy.map(event => ({...event})), share: past.share, trend: past.trend * (1 + sign * doubt)});
     span.push({drains: edge.drains, limitAt: limitOf(edge.drains)});
   }
