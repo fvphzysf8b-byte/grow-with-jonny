@@ -62,11 +62,10 @@ const PotModel = (() => {
     const share = Math.min(1, sum / COMPENSATION), factor = sum > 1e-9 ? need.plant * share / sum : 0;
     S.ratio = share;
     for (let k = 0; k < N; k++) S.up[k] *= factor;
-    /* Evaporation from the surface and through the fabric takes water only, the salt stays. */
+    /* Evaporation from the surface and takes water only, the salt stays. Nothing passes the wall of a plastic pot. */
     S.ev.fill(0);
     const slow = k => 1 / (1 + Math.pow(Math.max(0, -S.h[k]) / 300, 2));
     for (let i = 0; i < NR; i++) S.ev[i] += need.surface * S.Az[i] * slow(i);
-    for (let j = 0; j < NZ; j++) { const k = j * NR + NR - 1; S.ev[k] += need.surface * S.Ar[k] * slow(k); }
     for (let k = 0; k < N; k++) S.sink[k] = S.up[k] + S.ev[k];
   }
 

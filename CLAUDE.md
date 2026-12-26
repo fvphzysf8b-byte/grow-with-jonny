@@ -565,4 +565,5 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Grenzen für Drain-EC und Spülen immer aus `mixing.js` und dem Plan. Nie raten, Coco abtrocknen zu lassen.
 - Nährstoff-Sperren nur als Risikostufe mit Bild aus `LEAF_SIGNS` und als Hinweis gekennzeichnet, nie einen einzelnen Nährstoff vorhersagen.
 - three.js r160 liegt lokal (`assets/vendor/three.min.js`, MIT) und wird erst beim Öffnen der Seite geladen. Eine neuere Fassung gibt es nicht mehr als einzelne klassische Datei.
+- Angaben des Nutzers (26.12.2026): 11-Liter-Plastiktöpfe, etwa 3 L je Topf und Gabe, etwa 15 % Ablauf (`POT_POUR`, `POT_RUNOFF`).
 - Geplant: Einen Belüftungsplan reicht der Nutzer nach.

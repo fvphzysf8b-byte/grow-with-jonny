@@ -6,7 +6,9 @@ const POT_HOUR = 36e5;
 /* Smallest pot the calculation can follow in a reasonable time. */
 const POT_MIN = 2;
 /* Share of a feed that runs off and how much salt the plants take compared with the assumption. The pair that explains the measured drain EC best is used. */
-const POT_TUNES = [.03, .1, .175, .27].flatMap(share => [1, .7, .4].map(uptake => [share, uptake])).concat([[.27, 1.4]]);
+/* Told by the user: about 3 L for each 11 L pot at every feed, 15 % of it runs off. */
+const POT_POUR = 3 / 11, POT_RUNOFF = .15;
+const POT_TUNES = [POT_RUNOFF, .1, .2].flatMap(share => [1, .7, .4, .15, 1.4].map(uptake => [share, uptake]));
 /* Water use per m² of closed canopy: liters per MJ of lamp power, and per hour and kPa of VPD.
    Set so that 250 W/m² over 12 hours at VPD 1.2 use 5 L, the middle of COCO_USE. */
 const POT_LIGHT_USE = .29, POT_AIR_USE = .13, POT_NIGHT = .15, POT_WATTS = 250;
@@ -31,8 +33,15 @@ const potTents = () => envs().filter(isPotTent);
 const isPotTent = env => env.kind !== 'dry' && !isDomeEnv(env) && (!env.medium || env.medium === 'Coco');
 
 /* Everything the calculation needs as plain values. Times are hours since the start of the first day. EC in µS/cm. */
+/* Some pots of a tent may have been flushed, others not. The one with the highest drain EC speaks for the tent. */
+function potMain(env) {
+  const plants = growingPlants(env.id), latest = new Map();
+  for (const log of all('log')) if (isFeed(log) && log.date <= nowLocal()) for (const id of log.plantIds || []) { const seen = latest.get(id) || latest.set(id, {}).get(id); if (!(seen.date > log.date)) { seen.date = log.date; seen.flush = isFlush(log); } if (log.water?.rec != null && !(seen.at > log.date)) { seen.at = log.date; seen.rec = log.water.rec; } }
+  const salt = plant => { const seen = latest.get(plant.id); return !seen || seen.flush && seen.date > seen.at ? 0 : seen.rec || 0; };
+  return plants.reduce((most, plant) => !most || salt(plant) > salt(most) ? plant : most, null);
+}
 function potData(env, plantId, now = Date.now()) {
-  const plants = growingPlants(env.id), plant = plants.find(item => item.id === plantId) || plants[0];
+  const plants = growingPlants(env.id), plant = plants.find(item => item.id === plantId) || potMain(env);
   if (!plant) return {missing: ['plants']};
   const volume = potVolume(env), liters = potLiters(plant.pot) || volume.size, area = tentArea(env), missing = [];
   if (!area) missing.push('area');
@@ -69,7 +78,7 @@ function potData(env, plantId, now = Date.now()) {
   };
   if (!readings.some(item => item.temp != null) || !readings.some(item => item.rh != null)) assumed.push('climate');
   const nowHour = hour(now), days = Math.ceil(nowHour / 24) + POT_AHEAD + 2, recent = Math.min(nowHour, readings.at(-1)?.t ?? nowHour);
-  let lampAssumed = false;
+  let lampAssumed = false; const fan = (env.equipment || []).some(item => item.type === 'circ'), share = Math.min(POT_CANOPY, area / plants.length);
   const calendar = Array.from({length: days}, (_, index) => {
     const date = addDays(ymd(new Date(midnight + 12 * POT_HOUR)), index), t = Math.min(index * 24 + 12, recent), age = phaseAt(plant, date), begun = plant.phases?.[age.k];
     const lamp = envWattOn(env, date > today ? today : date);
@@ -85,10 +94,13 @@ function potData(env, plantId, now = Date.now()) {
   if (dates.length < 2) assumed.push('gap');
   const last = events.at(-1), goal = flowerTarget(plant), end = goal && !goal.reached ? Math.min(POT_AHEAD, dayDiff(today, goal.date)) : POT_AHEAD;
   const sizes = (env.size || '').match(/\d+([.,]\d+)?/g)?.map(num) || [], centimeters = sizes.map(side => sizes.slice(0, 2).every(part => part < 10) ? side * 100 : side);
+  /* Flowering plants drink what the usual feed leaves in the pot. This scales the use calculated from lamp and climate. */
+  const day0 = Math.floor(nowHour / 24), calculated = potMean(Array.from({length: Math.min(14, day0 + 1)}, (_, back) => Array.from({length: 24}, (_, h) => potNeed({days: calendar, hours, on, fan, area, share}, (day0 - back) * 24 + h).plant).reduce((sum, value) => sum + value, 0) / 1000));
+  const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(POT_POUR * Math.max(POT_MIN, liters) * (1 - POT_RUNOFF) / gap / calculated, .4, 1.3) : 1;
   return {
-    env: env.id, name: env.name, plant: plant.id, plants: plants.map(item => ({id: item.id, name: item.name, pot: potLiters(item.pot) || volume.size, sized: !!potLiters(item.pot)})),
-    midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share: Math.min(POT_CANOPY, area / plants.length),
-    events, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan: (env.equipment || []).some(item => item.type === 'circ'),
+    thirst, env: env.id, name: env.name, plant: plant.id, plants: plants.map(item => ({id: item.id, name: item.name, pot: potLiters(item.pot) || volume.size, sized: !!potLiters(item.pot)})),
+    midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share,
+    events, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
     gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: needsFlush(env),
     tent: {width: Math.max(centimeters[0], centimeters[1]), depth: Math.min(centimeters[0], centimeters[1]), height: centimeters[2] >= 100 ? centimeters[2] : 200}, tone: envTone(env),
     gear: (env.equipment || []).map(item => item.type), lamps: effectiveLamps(env).filter(lamp => lamp.enabled).length, phase: curPhase(plant).k, flowerDay: goal?.day || 0, flowerStart: goal?.start || '', drainPh: logs.filter(log => log.water?.rph != null && log.date >= oldest && log.date >= repotted).at(-1)?.water.rph ?? null, readings: events.filter(event => event.rec != null).length, climateCount: readings.length, assumed,
@@ -103,7 +115,7 @@ function potNeed(data, t, change = {}) {
   const day = data.days[PotModel.clamp(Math.floor(t / 24), 0, data.days.length - 1)], light = potLight(data, t) && change.light !== 0, air = light ? day.on : day.off;
   const vpd = Math.max(.05, PotModel.vpd(air.temp + (change.temp || 0), PotModel.clamp(air.rh + (change.rh || 0), 5, 100))), wind = data.fan ? POT_FAN : 1;
   const perArea = light ? POT_LIGHT_USE * day.watts * (change.light ?? 1) / data.area * .0036 + POT_AIR_USE * vpd * wind : POT_NIGHT * POT_AIR_USE * vpd * wind;
-  return {plant: perArea * day.canopy * data.share * 1000, surface: POT_SURFACE * vpd * wind / 24, vpd};
+  return {plant: perArea * day.canopy * data.share * 1000 * (data.thirst ?? 1), surface: POT_SURFACE * vpd * wind / 24, vpd};
 }
 
 /* Picture of one moment for the 3D view and the values next to it. */
@@ -155,7 +167,7 @@ const potStart = (data, roots, uptake = 1, from = data.start, ec = data.startEc)
 function* potPast(data, roots) {
   const from = Math.max(data.start, data.now - POT_TUNE_DAYS * 24), first = data.events.find(event => event.t >= from && (event.rec != null || from === data.start));
   const compared = first ? data.events.filter(event => event.t > first.t && event.rec != null).length : 0;
-  let share = COCO_RUNOFF, uptake = 1, best = Infinity, tuned = false;
+  let share = POT_RUNOFF, uptake = 1, best = Infinity, tuned = false;
   if (compared) for (const [part, factor] of POT_TUNES) {
     const run = yield* potRun(data, potStart(data, roots, factor, first.t, first === data.events[0] ? data.startEc : first.rec), {to: data.now, events: data.events.map(event => ({...event})), share: part, follow: true});
     /* Close results: rather stay with the assumption. */
@@ -198,7 +210,7 @@ const potLockout = root => root < POT_LOCKOUT[0] ? 0 : root < POT_LOCKOUT[1] ? 1
 /* One way to go on, with the first day above the limits. */
 function* potAhead(data, past, way) {
   const events = potFeeds(data, way), copy = events.map(event => ({...event})), run = yield* potRun(data, structuredClone(past.S), {to: data.end, events, share: way.share ?? past.share, change: way.change, trend: Math.pow(past.trend, (way.gap || data.gap) / data.gap), keep: true});
-  const feeds = run.drains.filter(drain => !drain.flush), over = drain => drain.ec - (way.ec ?? data.ec), limitOf = drains => drains.find(drain => !drain.flush && over(drain) > data.limit)?.t ?? null;
+  const feeds = run.drains.filter(drain => !drain.flush), over = drain => drain.ec - data.ec, limitOf = drains => drains.find(drain => !drain.flush && over(drain) > data.limit)?.t ?? null;
   /* The span: once with less and once with more salt taken up, and as uncertain as the readings showed. */
   const span = [], doubt = PotModel.clamp((past.error ?? 300) / data.ec / 3, .01, .05);
   if (way.key === 'same') for (const sign of [1, -1]) {
@@ -228,7 +240,7 @@ function* potWays(data, past, report = () => {}) {
 function potBest(data, ways) {
   if (data.flushNow) return ways.find(way => way.key === 'flush');
   const calm = ways.filter(way => way.limitAt == null);
-  return calm.find(way => way.last - (way.ec ?? data.ec) < data.raised) || calm.sort((a, b) => a.last - b.last)[0] || ways.find(way => way.key === 'flush') || ways[0];
+  return calm.find(way => way.last - data.ec < data.raised) || calm.sort((a, b) => a.last - b.last)[0] || ways.find(way => way.key === 'flush') || ways[0];
 }
 
 /* Space colonization (Runions 2007): free spots in the coco pull the nearest root towards them. */

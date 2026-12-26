@@ -298,12 +298,13 @@ const POT_ASSUMED = {ec: 'Bei einzelnen Gaben fehlt der EC, dort gilt der Wert d
 function potBasis(run) {
   const {data, past} = run, day = potToday(data), last = data.events.at(-1), measured = past?.drains.filter(drain => drain.rec != null).slice(1) || [];
   const rows = [
-    ['Topf', `${fmtN(data.liters)} L, Stofftopf angenommen${data.potKnown ? '' : ', Durchschnitt des Zelts'} · ${data.plants.length} im Zelt`],
+    ['Topf', `${fmtN(data.liters)} L, Plastiktopf${data.potKnown ? '' : ', Durchschnitt des Zelts'} · ${data.plants.length} im Zelt`],
     ['Letzte Gabe', `${fmtShort(potDay(data, last.t))}, EC ${potEc(last.ec)}, Leitungswasser ${potEc(last.tap)}`],
     ['Rhythmus', data.gap === 1 ? 'jeden Tag' : `alle ${data.gap} Tage`],
     ['Lampe', `${fmtN(day.watts, 0)} W, ${fmtN(data.hours)} Stunden`],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
+    ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(POT_POUR * data.liters)} je Topf und Gabe`],
     ['Drain-Messungen', `${data.readings} in diesem Zeitraum`],
     past && ['Ablauf', past.tuned ? `etwa ${fmtN(past.share * 100, 0)} % passen am besten zu deinen Messungen` : `${fmtN(past.share * 100, 0)} % angenommen`],
   ].filter(Boolean);
@@ -319,7 +320,7 @@ const potCache = () => { try { return JSON.parse(localStorage.getItem(POT_CACHE)
 /* Only on this device and only the day the limit is passed. It counts for one day and as long as the entries stay the same. */
 function potRemember({data, ways, key}) {
   const cache = potCache(), at = ways[0].limitAt;
-  if (data.plant !== growingPlants(data.env)[0]?.id) return;
+  if (data.plant !== potMain(get(data.env))?.id) return;
   cache[data.env] = {key, on: ymd(), limit: at == null || data.readings < 2 ? '' : potDay(data, at)};
   try { localStorage.setItem(POT_CACHE, JSON.stringify(cache)); } catch { /* without storage it is calculated again */ }
 }

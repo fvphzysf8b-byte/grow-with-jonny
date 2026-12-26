@@ -171,7 +171,7 @@ void main(){
     G.spot = spot;
 
     const pot = G.pot = new T.Group(); pot.position.set(...spot); root.add(pot);
-    const fabric = solid(0x2f3034, {roughness: 1}), seam = solid(0x1d1e21, {roughness: 1}), span = 2 * Math.PI - 2 * OPEN;
+    const fabric = solid(0x2a2b2f, {roughness: .42}), seam = solid(0x1d1e21, {roughness: .35}), span = 2 * Math.PI - 2 * OPEN;
     const face = (at, uv, index) => { const shape = new T.BufferGeometry(); shape.setAttribute('position', new T.Float32BufferAttribute(at, 3)); shape.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); shape.setIndex(index); const item = new T.Mesh(shape, G.cut); pot.add(item); };
     for (const a of [-OPEN, OPEN]) face([...around(0, P, a), ...around(R, P, a), ...around(R, 0, a), ...around(0, 0, a)], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
     const at = [], uv = [], index = [];

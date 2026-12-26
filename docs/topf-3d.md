@@ -24,11 +24,15 @@ Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` un
 - **Wurzeln:** trinken dort mehr, wo es feucht und wenig salzig ist. Die Form wächst zu freien Stellen im Coco hin (Runions 2007). Sie ist erfunden und bei jedem Topf gleich.
 - **Verbrauch:** aus Lampe, VPD, Umluft und Größe der Pflanzen.
 - **Abgleich:** Bei jedem Runoff EC rückt das Salz im Topf zum gemessenen Wert. Ablauf und Salzaufnahme werden so gewählt, dass die Rechnung am besten zu den letzten drei Wochen passt.
+- **Pflanzen getrennt:** Jede Pflanze rechnet mit ihren eigenen Einträgen, denn oft werden nur einige gespült. Für die Warnzeile zählt die mit dem höchsten letzten Drain-EC.
+- **Spülgrenze:** Alle Wege werden an der Grenze der bisherigen Gabe gemessen, sonst sähe eine schwächere Mischung schlechter aus.
 - **Vorhersage:** Steigen oder fallen die Messungen der letzten 14 Tage (mindestens drei), geht das zunächst so weiter, auch wenn die Rechnung allein flacher verliefe.
 - **Spanne:** einmal mit 20 % weniger und einmal mit 20 % mehr Salzaufnahme, dazu die bisherige Abweichung von den Messungen.
 
 ## Eigene Annahmen
-Nicht an echten Töpfen geprüft: Salzaufnahme, Aufnahme von Leitungswassersalz, Verdunstung über Oberfläche und Stoffwand, Salztoleranz, Blattfläche je Woche, Wirkung des Ventilators. Es gilt ein Stofftopf. In einem Plastiktopf sammelt sich weniger Salz.
+Nicht an echten Töpfen geprüft: Salzaufnahme, Aufnahme von Leitungswassersalz, Verdunstung über die Oberfläche, Salztoleranz, Blattfläche je Woche, Wirkung des Ventilators. 
+
+Vom Nutzer angegeben (26.12.2026): Plastiktöpfe mit 11 L, etwa 3 L je Topf und Gabe, etwa 15 % laufen ab. Durch die Wand verdunstet deshalb nichts. Der Verbrauch in der Blüte wird so angepasst, dass er zu dieser Menge und dem Düngerhythmus passt (`thirst`, Faktor 0,4 bis 1,3). Andere Topfgrößen bekommen die Menge im Verhältnis.
 
 Gegen einen veröffentlichten Topfversuch mit einer anderen Pflanze und anderem Substrat lag eine frühere Fassung ohne Abgleich 10 bis 37 % zu hoch (https://www.frontiersin.org/journals/horticulture/articles/10.3389/fhort.2026.1728576/full). Deshalb zählen die eigenen Messungen immer mehr als die Rechnung.
 
