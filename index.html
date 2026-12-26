@@ -373,14 +373,9 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=dark] .tb.on{color:var(--accent)}
 :root[data-theme=dark] .tbplus{background:linear-gradient(135deg,var(--accent),var(--aqua))}
 :root[data-theme=dark] button:focus-visible,:root[data-theme=dark] summary:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
-:root[data-theme=dark] .welcome-art{border-radius:20px;overflow:hidden;border:1px solid var(--line);margin:0 0 16px;padding:24px;background:#082019 url('assets/botanical-fractal.webp') center/cover;color:#eaf1ec;text-align:center}
-:root[data-theme=dark] .welcome-art .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8e4cb}
-:root[data-theme=dark] .welcome-art h2{font-size:27px;line-height:1.15;letter-spacing:-.03em;margin:8px 0}
-:root[data-theme=dark] .welcome-art p{font-size:14px;max-width:28ch;margin:0 auto;color:#d4e4db}
 @media(min-width:900px){:root[data-theme=dark] body::before{left:236px}
 :root[data-theme=dark] .wrap{padding-top:24px}
 :root[data-theme=dark] .ecard{padding:18px}
-:root[data-theme=dark] .welcome-art{padding:40px}
 }
 :root[data-theme=dark]{
  --k-feed:#2f9e44;--k-feed-bg:#d3f2da;--k-climate:#1c7ed6;--k-climate-bg:#d6e9fb;--k-photo:#d6336c;--k-photo-bg:#fbdbe7;
@@ -464,7 +459,6 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 :root[data-theme=light] .hchip{background:#fffffff5;color:#25364a}
 :root[data-theme=light] .hero:not(:has(img)){background:linear-gradient(120deg,var(--tent-bg,#e8f5f3),#d6dfe9)}
 :root[data-theme=light] .hero:not(:has(img)):after{background:linear-gradient(transparent 25%,#263c4ad9)}
-:root[data-theme=light] .welcome-art{background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px;text-align:center}
 
 :root[data-theme=light] [data-color="feed"]{--cb:#e0f3e5;--ce:#a1c8ab;--ci:#246e37}
 :root[data-theme=light] [data-color="climate"]{--cb:#e2effe;--ce:#a5c1e3;--ci:#175b98}
@@ -1068,50 +1062,101 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
     border-radius: 10px;
   }
 }
+
+.pgrid.entry-menu{grid-template-columns:1fr;gap:12px}
+.entry-menu h2{margin:0 0 6px;font-size:15px}
+.entry-quick,.entry-other,.garden-add{display:grid;gap:6px}
+.entry-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+.entry-other{grid-template-columns:repeat(3,minmax(0,1fr))}
+.garden-add{margin-top:12px;gap:8px}
+@media(min-width:900px){
+ .dlg:has(.entry-menu){max-width:620px;padding:20px}
+ :root[data-theme] .entry-other button{flex-direction:row;min-height:48px;gap:8px}
+ .garden-add{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.desktop-shortcuts{display:none}
+.today-sync,.setup-layout,.setup-card,.setup-actions{display:grid;gap:12px}
+.today-sync{align-items:center;font-size:14px}
+.today-sync p,.setup-copy p{color:var(--muted);margin:4px 0 0}
+.setup-copy h2{margin:8px 0;font-size:22px}
+.setup-copy .ui-symbol{width:36px;height:36px}
+.setup-actions{gap:8px}
+.setup-actions .btn{min-height:44px}
+.more-layout > div{min-width:0}
+@media(min-width:900px){
+ .tabbar{overflow-y:auto}
+ .desktop-shortcuts{display:grid;gap:4px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+ .desktop-shortcuts button[aria-current]{background:var(--card2);font-weight:750}
+ .tabbar:has(.desktop-shortcuts [aria-current]) > .tb.on{background:transparent;box-shadow:none;color:var(--muted)}
+ #app:is([data-view=today],[data-view=gallery],[data-view=garden]){--overview-width:1680px}
+ #app:is([data-view=today],[data-view=gallery],[data-view=garden]) > .wrap{max-width:var(--overview-width)}
+ #app:is([data-view=today],[data-view=gallery],[data-view=garden]) .header-inner{max-width:calc(var(--overview-width) - 56px)}
+ #app:is([data-view=today],[data-view=garden]) .egrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,345px),1fr))}
+ #app[data-view=today]{min-height:100vh}
+ #app[data-view=today] .tent-cols[data-n="1"]{grid-auto-columns:minmax(0,min(100%,720px))}
+ #app[data-view=today] .egrid{align-items:stretch}
+ #app[data-view=today] .egrid > .ecard{display:flex;flex-direction:column}
+ #app[data-view=today] .ecard > .eqa{margin-top:auto;padding-top:10px}
+ #app[data-view=garden] .cards2{grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))}
+ .page-header[data-task-header] .header-top{margin-bottom:10px}
+ .today-sync{grid-template-columns:1fr auto;padding:10px 16px}
+ .today-sync .btn{min-height:44px;padding:8px 14px}
+ .setup-layout{max-width:1100px;margin:auto;align-items:start}
+ .setup-card{grid-template-columns:minmax(0,1.3fr) minmax(210px,1fr);align-items:center;gap:24px;padding:24px}
+ .setup-copy p{max-width:54ch}
+ #app[data-view=garden] .setup-card{max-width:850px;margin:auto}
+ .more-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:0 28px}
+ .more-settings > .h2:first-child{margin-top:0}
+ .more-layout > p{grid-column:1/-1}
+}
+@media(min-width:1200px){
+ .setup-layout:has(.today-sync){grid-template-columns:minmax(0,2fr) minmax(240px,1fr)}
+ .setup-layout .today-sync{grid-template-columns:1fr;align-content:center;align-self:stretch;padding:24px}
+}
 </style>
-<link rel="stylesheet" href="inventory.css?v=205">
-<link rel="stylesheet" href="microscopy.css?v=205">
-<link rel="stylesheet" href="trichomes.css?v=205">
-<link rel="stylesheet" href="dome.css?v=205">
-<link rel="stylesheet" href="beneficials.css?v=205">
-<link rel="stylesheet" href="compat.css?v=205">
-<link rel="stylesheet" href="knowledge.css?v=205">
-<link rel="stylesheet" href="mixing.css?v=205">
-<link rel="stylesheet" href="leaves.css?v=205">
-<link rel="stylesheet" href="ai-share.css?v=205">
+<link rel="stylesheet" href="inventory.css?v=208">
+<link rel="stylesheet" href="microscopy.css?v=208">
+<link rel="stylesheet" href="trichomes.css?v=208">
+<link rel="stylesheet" href="dome.css?v=208">
+<link rel="stylesheet" href="beneficials.css?v=208">
+<link rel="stylesheet" href="compat.css?v=208">
+<link rel="stylesheet" href="knowledge.css?v=208">
+<link rel="stylesheet" href="mixing.css?v=208">
+<link rel="stylesheet" href="leaves.css?v=208">
+<link rel="stylesheet" href="ai-share.css?v=208">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=205"></script>
-<script src="stock-editor.js?v=205"></script>
-<script src="microscopy.js?v=205"></script>
-<script src="trichomes.js?v=205"></script>
-<script src="product-icons.js?v=205"></script>
-<script src="prices.js?v=205"></script>
-<script src="maintenance.js?v=205"></script>
-<script src="harvest-runs.js?v=205"></script>
-<script src="room-todos.js?v=205"></script>
-<script src="room-log.js?v=205"></script>
-<script src="room-hints.js?v=205"></script>
-<script src="room-equipment.js?v=205"></script>
-<script src="room-climate.js?v=205"></script>
-<script src="dome.js?v=205"></script>
-<script src="pest-data.js?v=205"></script>
-<script src="sprays.js?v=205"></script>
-<script src="compat.js?v=205"></script>
-<script src="beneficials.js?v=205"></script>
-<script src="mixing.js?v=205"></script>
-<script src="coco.js?v=205"></script>
-<script src="guides.js?v=205"></script>
-<script src="leaves.js?v=205"></script>
-<script src="knowledge.js?v=205"></script>
-<script src="tutorials.js?v=205"></script>
-<script src="ai-share.js?v=205"></script>
-<script src="ai-tips.js?v=205"></script>
+<script src="inventory.js?v=208"></script>
+<script src="stock-editor.js?v=208"></script>
+<script src="microscopy.js?v=208"></script>
+<script src="trichomes.js?v=208"></script>
+<script src="product-icons.js?v=208"></script>
+<script src="prices.js?v=208"></script>
+<script src="maintenance.js?v=208"></script>
+<script src="harvest-runs.js?v=208"></script>
+<script src="room-todos.js?v=208"></script>
+<script src="room-log.js?v=208"></script>
+<script src="room-hints.js?v=208"></script>
+<script src="room-equipment.js?v=208"></script>
+<script src="room-climate.js?v=208"></script>
+<script src="dome.js?v=208"></script>
+<script src="pest-data.js?v=208"></script>
+<script src="sprays.js?v=208"></script>
+<script src="compat.js?v=208"></script>
+<script src="beneficials.js?v=208"></script>
+<script src="mixing.js?v=208"></script>
+<script src="coco.js?v=208"></script>
+<script src="guides.js?v=208"></script>
+<script src="leaves.js?v=208"></script>
+<script src="knowledge.js?v=208"></script>
+<script src="tutorials.js?v=208"></script>
+<script src="ai-share.js?v=208"></script>
+<script src="ai-tips.js?v=208"></script>
 <script>
 "use strict";
-const APP_VERSION='1.9.2';
-const APP_BUILD=205;
+const APP_VERSION='1.9.3';
+const APP_BUILD=208;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -1392,7 +1437,8 @@ function render(){
 // Reiterleisten beginnen nach jedem Aufbau links; den gewählten Reiter auf schmalen Displays sichtbar machen
 function showActiveTab(){document.querySelectorAll('#app .tabs').forEach(bar=>{const on=bar.querySelector('.tab.on');if(!on||bar.scrollWidth<=bar.clientWidth)return;const b=bar.getBoundingClientRect(),t=on.getBoundingClientRect();bar.scrollLeft+=t.left-b.left-(b.width-t.width)/2})}
 function tabbar(){const r=rootOf(),T=(k,l,svg)=>`<button class="tb ${r===k?'on':''}" onclick="tab('${k}')">${svg}<span>${l}</span></button>`;
- return `<nav class="tabbar"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',picsartIcon('today','🏠'))}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="sbsync" data-sync>${syncText()}</div></nav>`}
+ const shortcut=(view,label,icon)=>`<button class="tb" ${R.v===view?'aria-current="page" disabled':''} onclick="go({v:'${view}'})">${picsartIcon(icon)}<span>${label}</span></button>`;
+ return `<nav class="tabbar" aria-label="Hauptnavigation"><div class="brand"><img class="brand-mark" src="${HEADER_ICON}" alt=""><span class="brand-text"><small>Grow with</small><strong>Jonny</strong></span></div>${T('today','Heute',picsartIcon('today','🏠'))}${T('garden','Garten',IC.leaf)}<button class="tbplus" onclick="plusMenu()" aria-label="Neuer Eintrag">${IC.plus}<span class="pl">Neuer Eintrag</span></button>${T('gallery','Galerie',IC.gallery)}${T('more','Mehr',IC.more)}<div class="desktop-shortcuts" role="group" aria-label="Schnellzugriff">${shortcut('cal','Kalender','calendar')}${shortcut('inventory','Inventar','stock')}</div><div class="sbsync" data-sync>${syncText()}</div></nav>`}
 const head=(title,menu)=>makeHeader(title,'','',menu,true);
 const bighead=(title,sub,right='')=>makeHeader(title,sub,right);
 const tabs=(list,on)=>`<div class="tabs">${list.map(([k,l])=>`<button data-tab="${k}" class="tab ${k==on?'on':''}" onclick="tabTo('${k}')">${l}</button>`).join('')}</div>`;
@@ -1419,8 +1465,12 @@ function vToday(){
  const recentLimit=Math.max(RECENT_INITIAL_LIMIT,R.recentLimit||0),shown=Math.min(recentLimit,recent.length);
  let h=bighead('Heute',new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),`<button class="ib" onclick="go({v:'cal'})" aria-label="Kalender">${IC.cal}</button>`)+`<div class="wrap">`;
  if(!storeOK)h+=`<div class="banner">Speichern ist in dieser Ansicht nicht möglich. Öffne die App in Safari und lege sie auf den Home-Bildschirm.</div>`;
- if(sb&&!signedIn()&&ls.get('gwj.hideSync')!=='1')h+=`<div class="card synccard" style="margin-bottom:12px"><span style="font-size:26px">☁️</span><div class="grow1 small"><b>Cloud-Sync ist aus.</b> Melde dich an, damit iPhone und Mac dieselben Daten haben.<div class="row" style="margin-top:8px"><button class="btn primary" style="padding:8px 14px" onclick="authSheet()">Anmelden</button><button class="btn" style="padding:8px 14px" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div></div></div>`;
- if(!es.length)return h+`<section class="welcome-art"><div class="eyebrow">Grow with Jonny</div><h2>Dein Garten. Dein Rhythmus.</h2><p>Beobachtungen sammeln. Fortschritte sehen. Alles an einem Ort.</p></section>`+setupCard()+`</div>`;
+ const syncPrompt=sb&&!signedIn()&&ls.get('gwj.hideSync')!=='1'?`<aside class="card today-sync">
+  <div><strong>Cloud-Sync ist aus.</strong><p>Melde dich an, um iPhone und Mac abzugleichen.</p></div>
+  <div class="row"><button class="btn primary" onclick="authSheet()">Anmelden</button><button class="btn" onclick="ls.set('gwj.hideSync','1');render()">Später</button></div>
+ </aside>`:'';
+ if(!es.length)return h+`<div class="setup-layout">`+setupCard()+syncPrompt+`</div></div>`;
+ h+=syncPrompt;
  h+=`<div class="h2">${standaloneEnvironments(es).some(isDomeEnv)?'Deine Umgebungen':'Deine Zelte'}</div><div class="egrid">`+standaloneEnvironments(es).map(e=>envCard(e,false)).join('')+`</div>`;
  const jars=activePlants().filter(activeCuringPlant);if(jars.length)h+=`<button class="btn block" onclick="go({v:'curing'})">🫙 Curing · ${jars.length} ${jars.length===1?'Pflanze':'Pflanzen'} ›</button>`;
  h+=`<section class="recent-activity" aria-label="Letzte Einträge"><div class="h2">Zuletzt</div><div class="chips" role="group" aria-label="Zeitraum">${[[7,'7 Tage'],[RECENT_DEFAULT_DAYS,RECENT_DEFAULT_DAYS+' Tage'],[0,'Alle']].map(([n,label])=>`<button class="chip ${days===n?'on':''}" aria-pressed="${days===n}" onclick="setRecentPeriod(${n})">${label}</button>`).join('')}</div>`;
@@ -1429,7 +1479,12 @@ function vToday(){
  }else h+=`<div class="card muted small" style="margin-top:10px">Keine Einträge im gewählten Zeitraum.</div>`;
  h+=`</section>`;
  return h+`</div>`}
-function setupCard(){return `<div class="card" style="text-align:center;margin-top:10px"><div style="font-size:38px">⛺ ⛺ ⛺ 🍂</div><div style="font-size:20px;font-weight:700;margin-top:6px">Richte dein Setup ein</div><p class="muted small">Ein Tipp legt deine drei Growzelte und das Trockenzelt an. Größe, Licht und Medium trägst du danach beim jeweiligen Zelt ein.</p><button class="btn primary block" onclick="quickSetup()">3 Zelte + Trockenzelt anlegen</button><button data-new-item class="btn block" style="margin-top:8px" onclick="editEnv()">Zelt einzeln anlegen</button><button class="btn block" style="margin-top:8px" onclick="editDome()">+ Anzuchtdome hinzufügen</button></div>`}
+function setupCard(){return `<section class="card setup-card">
+ <div class="setup-copy"><div aria-hidden="true">${picsartIcon('tent')} ${picsartIcon('dryingTent')}</div>
+ <h2>Richte deinen Garten ein</h2><p>Starte mit drei Growzelten und einem Trockenzelt oder lege deine Umgebung einzeln an. Größe, Licht und Medium kannst du danach ergänzen.</p></div>
+ <div class="setup-actions"><button class="btn primary" onclick="quickSetup()">3 Zelte + Trockenzelt anlegen</button>
+ <button data-new-item class="btn" onclick="editEnv()">Zelt einzeln anlegen</button><button class="btn" onclick="editDome()">Anzuchtdome hinzufügen</button></div>
+ </section>`}
 function quickSetup(){const t=new Date().toISOString();['Zelt 1','Zelt 2','Zelt 3'].forEach((n,i)=>put({id:uid(),type:'env',kind:'grow',name:n,schedule:'18/6',order:i,created:t}));
  put({id:uid(),type:'env',kind:'dry',name:'Trockenzelt',order:9,created:t});toast('Setup angelegt – jetzt Pflanzen hinzufügen');tab('garden')}
 
@@ -1444,7 +1499,9 @@ function vGarden(){const es=envs(),jars=jarPlants(),gt=R.gt||ls.get('gwj.gtab')|
  if(gt==='plants')return h+gardenPlants()+`</div>`;
  h+=`<div class="egrid">`+standaloneEnvironments([...es.filter(isDomeEnv),...es.filter(e=>!isDomeEnv(e))]).map(e=>envCard(e,true)).join('');
  if(jars.length)h+=`<div class="ecard"><div class="ename">🫙 Gläser (Curing)</div><div class="muted small">${jars.length} Pflanze${jars.length>1?'n':''} im Glas</div><div class="pstrip">${jars.map(plantMini).join('')}</div></div>`;
- return h+`</div><button data-new-item class="btn block" style="margin-top:12px" onclick="editEnv()">+ Zelt hinzufügen</button><button class="btn block" style="margin-top:8px" onclick="editDome()">+ Anzuchtdome hinzufügen</button></div>`}
+ return h+`</div><div class="garden-add" role="group" aria-label="Umgebung hinzufügen">
+ <button data-new-item class="btn" onclick="editEnv()">+ Zelt hinzufügen</button>
+ <button class="btn" onclick="editDome()">+ Anzuchtdome hinzufügen</button></div></div>`}
 function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
  const groups=[...envs().map(e=>({key:e.id,name:envIcon(e)+' '+e.name,ps:plantsIn(e.id)})),{key:'jar',name:'🫙 Gläser',ps:jarPlants()}]
   .filter(g=>!fenv||g.key===fenv).map(g=>({...g,ps:g.ps.filter(p=>!fph||curPhase(p).k===fph)})).filter(g=>g.ps.length);
@@ -2222,18 +2279,18 @@ function editTask(t,envId,due){
 /* ================= Mehr / Mixe / Archiv ================= */
 function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(s=>{const el=$('#stor');if(el&&s.usage!=null)el.textContent=`Belegt: ${fmtN(s.usage/1048576,1)} MB`}).catch(()=>{})};
  const arch=all('plant').filter(p=>p.archived).length;
- return bighead('Mehr')+`<div class="wrap">
+ return bighead('Mehr')+`<div class="wrap more-layout"><div class="more-tools">
  <button class="lrow" data-room-link onclick="go({v:'roomTodos'})"><span class="ico">${picsartIcon('roomTodo','📝')}</span><span class="grow1">Growraum</span><span class="muted">${roomTodos().filter(t=>!t.done&&!t.archived).length} offen ›</span></button>
  <button class="lrow" data-inventory-link onclick="go({v:'inventory'})"><span class="ico">${picsartIcon('shopping','🛒')}</span><span class="grow1">Inventar & Bestellliste</span><span class="muted">${buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length} offen ›</span></button>
  <button class="lrow" data-ai-link onclick="go({v:'ai'})"><span class="ico">${picsartIcon('ai')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
  <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('knowledge')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'tutorials'})"><span class="ico">${picsartIcon('tutorials')}</span><span class="grow1">Tutorials</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
- <div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
+ </div><div class="more-settings"><div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
  <div class="card small muted" style="margin-top:10px">${signedIn()?'Deine Daten liegen auf diesem Gerät und verschlüsselt übertragen in deiner privaten Cloud (Frankfurt).':'Ohne Cloud-Sync liegen alle Daten nur auf diesem Gerät – App löschen heißt Daten weg.'} <span id="stor"></span><br>Die Cloud ersetzt kein Backup: Gelöschtes ist auch dort weg. Sichere etwa alle zwei Wochen eine Datei außerhalb der App.</div>
  <div class="h2">Installieren</div><div class="card small"><b>iPhone:</b> In Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br><b>Mac:</b> In Safari öffnen → Menü <b>Ablage → Zum Dock hinzufügen</b> (macOS 14 Sonoma oder neuer). In Chrome: Symbol „Installieren“ rechts in der Adressleiste.</div>
  <div class="h2">Cloud-Sync</div>${signedIn()?`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>${esc(session?.user.email||ls.get('gwj.email')||'Dein Konto')}</b><div class="muted small" data-sync>${syncText()}</div></div></div><div class="row" style="margin-top:12px"><button class="btn grow1" onclick="syncNow()">Jetzt abgleichen</button><button class="btn" onclick="signOut()">Abmelden</button></div></div>`
   :`<div class="card"><div class="synccard"><span style="font-size:26px">☁️</span><div class="grow1"><b>iPhone & Mac abgleichen</b><div class="muted small">${sb?'Mit demselben Konto auf beiden Geräten anmelden – Einträge und Fotos erscheinen dann überall.':'Cloud gerade nicht erreichbar (offline?). Die App funktioniert trotzdem.'}</div></div></div>${sb?`<button class="btn primary block" style="margin-top:12px" onclick="authSheet()">Anmelden / Konto erstellen</button>`:''}</div>`}
  <div class="h2">Darstellung</div><div class="card"><div class="chips">${[['light','Hell','lightOn'],['dark','Dunkel','lightOff'],['auto','Wie iPhone/Mac','device']].map(([k,l,icon])=>`<button class="chip ${themePref()===k?'on':''}" onclick="setTheme('${k}')">${picsartIcon(icon)} ${l}</button>`).join('')}</div></div>
- <p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${environmentCount()} · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
+ </div><p class="muted tiny" style="text-align:center;margin:24px 0">Version ${APP_VERSION} · Grow with Jonny · ${environmentCount()} · ${activePlants().length} Pflanzen · ${all('log').length} Einträge</p></div>`}
 function pestSymbolKey(product){
  const explicit=validProductSymbol(product?.iconKey);if(explicit)return explicit;
  const specific=productSymbolKey(product,'defense');if(['yellowTrap','blueTrap','pestTraps','beneficial','pestSpruzit'].includes(specific))return specific;
@@ -2807,8 +2864,23 @@ function stageFlow(phase,c={}){
 
 /* ================= Plus-Menü & Klima ================= */
 async function plusMenu(){const c=ctx(),dry=get(c.envId)?.kind==='dry',dome=isDomeEnv(get(c.envId));
- const items=dome?domeMenuItems(get(c.envId)):dry?[['env','🌡️','Klima'],['curing','🫙',JAR_PLANTS_LABEL],['photo','📷','Foto'],['note','📝','Notiz']]:[['feed','🧪','Düngen'],['flush','💧','Spülen'],['env','🌡️','Klima'],['light','💡','Licht einstellen'],['photo','📷','Foto'],['train','✂️','Training'],['transplant','🪴','Umtopfen'],['measure','📏','Messen'],['problem','🐛','Problem'],['note','📝','Notiz'],['harvest','🌾','Ernten'],['task','🔔','Erinnerung'],['plant','🌱','Pflanze']];
- const k=await dialog(`<div class="pgrid${dry?' dry-tent-actions':''}">${items.map(([k,i,l])=>`<button data-k="${k}" ${k==='curing'?`data-color="harvest" ${hasDryingPlants(c.envId)?'':'disabled'}`:''}><span>${i}</span>${l}</button>`).join('')}</div><button class="btn" data-k="">Abbrechen</button>`);
+ const button=([key,icon,label])=>{
+  const curing=key==='curing'?`data-color="harvest" ${hasDryingPlants(c.envId)?'':'disabled'}`:'';
+  return `<button data-k="${key}" ${curing}><span>${icon}</span>${label}</button>`;
+ };
+ let menu;
+ if(dome||dry){
+  const items=dome?domeMenuItems(get(c.envId)):[['env','🌡️','Klima'],['curing','🫙',JAR_PLANTS_LABEL],['photo','📷','Foto'],['note','📝','Notiz']];
+  menu=`<div class="pgrid${dry?' dry-tent-actions':''}">${items.map(button).join('')}</div>`;
+ }else{
+  const quick=[['feed','🧪','Düngen'],['flush','💧','Spülen'],['env','🌡️','Klima'],['photo','📷','Foto']];
+  const other=[['light','💡','Licht einstellen'],['train','✂️','Training'],['transplant','🪴','Umtopfen'],['measure','📏','Messen'],['problem','🐛','Problem'],['note','📝','Notiz'],['harvest','🌾','Ernten'],['task','🔔','Erinnerung'],['plant','🌱','Pflanze']];
+  menu=`<div class="pgrid entry-menu">
+   <section aria-labelledby="entry-quick-heading"><h2 id="entry-quick-heading">Schnelleintrag</h2><div class="entry-quick">${quick.map(button).join('')}</div></section>
+   <section aria-labelledby="entry-other-heading"><h2 id="entry-other-heading">Weitere Aktionen</h2><div class="entry-other">${other.map(button).join('')}</div></section>
+  </div>`;
+ }
+ const k=await dialog(menu+'<button class="btn" data-k="">Abbrechen</button>');
  if(!k)return;if(!envs().length&&k!=='task'){toast('Lege zuerst deine Zelte an');tab('garden');return}
  if(DOME_ACTIONS[k])return quickAct(k,c.envId,c.plantIds);
  if(k==='env')return quickClimate(c.envId);
@@ -3547,6 +3619,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
   const goals=headerFlowerGroups(activePlants()),next=goals[0],flowering=goals.reduce((n,g)=>n+g.count,0);
   const dueAll=due+filterDueTents().length+roomDueTodos().length+(stockReorder().length?1:0);
   facts=[fact(dueAll,'heute fällig',false,dueAll>0),fact(flowering,flowering===1?'Pflanze in Blüte':'Pflanzen in Blüte'),next?fact('ca. '+fmtFlowerTarget(next.target.date),next.target.reached?'Blüteziel erreicht':'Nächstes Blüteziel',true,false,'go('+JSON.stringify({v:'env',id:next.envId,tab:'plants'})+')',next.envName):fact('—','Blüteziel',true,false,'','Keine Blüte aktiv')];
+  if(!envs().length&&!activePlants().length&&!dueAll)facts=[];
   subtitle=new Date().toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' · '+environmentCount()+' · '+activePlants().length+(activePlants().length===1?' Pflanze':' Pflanzen');
   actions=roomClimateHeader()+headerButton('Kalender',IC.cal,"go({v:'cal'})")+headerButton('Neuer Eintrag',IC.plus,'plusMenu()',true);
  }else if(view==='garden'){
