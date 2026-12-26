@@ -10,7 +10,7 @@ Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzu
 | Topfgröße, Anzahl | Pflanzen | Durchschnitt des Zelts, sonst fragt die Seite danach |
 | Zeltfläche | Größe des Zelts | die Seite fragt danach |
 | EC der Gabe, Leitungswasser | Dünge-Einträge | EC der Gabe davor |
-| Gießmenge je Topf (seit 2.9) | „Gießmenge“ im Dünge-Eintrag, auch beim Spülen | bis der Topf voll ist und der übliche Ablauf dazukommt |
+| Gießmenge je Topf (seit 2.10) | „Gießmenge“ im Dünge-Eintrag, auch beim Spülen | bis der Topf voll ist und der übliche Ablauf dazukommt |
 | Runoff EC | Dünge-Einträge | Start angenommen, Hinweis auf der Seite |
 | Rhythmus | letzte sechs Düngetage | alle 2 Tage |
 | Lampe | Lichtstand am Tag (`envWattOn`) | volle Leistung |

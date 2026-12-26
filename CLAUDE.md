@@ -5,7 +5,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 ## Gießen / Düngen
 - Es wird **immer mit Dünger gegossen**. Ein separates „Gießen“ gibt es nicht:
   keine Gießen-/Wasser-Knöpfe (Zelt-Karten, Sofortmaßnahmen, Plus-Menü, Erinnerungen, Aktions-Kacheln).
-- Im Eintrag-Formular erscheint beim Düngen **kein** eigener Abschnitt „Wasser“. Die Gießmenge steht seit 2.9 im Düngen-Abschnitt, siehe unten.
+- Im Eintrag-Formular erscheint beim Düngen **kein** eigener Abschnitt „Wasser“. Die Gießmenge steht seit 2.10 im Düngen-Abschnitt, siehe unten.
   Der Abschnitt `data-sec="water"` ist nur für alte reine Gieß-Einträge sichtbar:
   `acts.has('water') && !acts.has('feed')`.
 - pH, EC, Runoff pH und Runoff EC stehen **im Düngen-Abschnitt** unter den Produkten.
@@ -13,7 +13,7 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Nutzerwunsch (26.12.2026): „eine Gießmengenangabe … für die Simulation oder allgemein einfach für die Aufnahme und die Statistik“. Das löst die frühere Regel „keine Wassermenge“ ab. „Gießmenge“ steht beim Düngen und Spülen zwischen pH-Minus und Runoff, als „Liter je Pflanze“ und „Liter für alle“ (`bindPour`): Das getippte Feld gilt, das andere rechnet mit den gewählten Pflanzen mit.
 - Die Gießmenge ist freiwillig und nie vorbelegt, „Wie zuletzt“ übernimmt sie nur auf Antippen. Gespeichert wird je Pflanze (`water.amount`), die Summe wird berechnet. Fehlende Mengen nie schätzen, sondern als fehlend zählen.
 - Auswertung: Verlauf → Düngung → „Gießmenge“ (Düngen und Spülen getrennt, darunter Gaben, Mittel und Summe), Tagebuch, KI-PDF und der Vergleich mit der Rechnung im Artikel „Gießmenge und Rhythmus“. Auf den Zeltkarten steht sie nicht.
-- Die Topf-Simulation nimmt seit 2.9 eingetragene Gießmengen (`event.given`, `data.pour` in `pot3d-data.js`), sonst rechnet sie wie bisher. Kommende Gaben bleiben gerechnet.
+- Die Topf-Simulation nimmt seit 2.10 eingetragene Gießmengen (`event.given`, `data.pour` in `pot3d-data.js`), sonst rechnet sie wie bisher. Kommende Gaben bleiben gerechnet.
 - Einheiten für Produkte: ml/L, g/L, % (Pflanzenschutz zusätzlich „Stück“).
 - Nährstoff-Mixe haben einen pH-Wert, der beim Laden in den Eintrag übernommen wird.
 
@@ -586,3 +586,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Ein Finger dreht und kippt, zwei Finger zoomen und schieben, das Bild folgt dem Finger. Wischen im Bild scrollt die Seite nicht (`touch-action:none`), daneben bleibt Platz zum Scrollen.
 - „Hineingehen“ öffnet das Bild auf dem ganzen Bildschirm: wischen zum Umsehen, Kreis oder Tipp auf den Boden zum Gehen, zwei Knöpfe für die Höhe. Im Raum geht man um die Zelte herum. Solange man darin ist, baut die App die Seite nicht neu auf.
 - Bei Bewegung volle Bildrate, sonst die halbe. Schatten nur beim Neuaufbau der Szene rechnen. Wird es zu langsam, sinkt die Schärfe. Wände sind von außen nicht zu sehen.
+
+## Vorschläge für Einträge und Erinnerungen (26.12.2026)
+- Nutzerwunsch: „intelligente Vorschläge für Aktion und Erinnerungen“ bei „Was hast du gemacht?“ und „Was ist zu tun?“. Unter „Passt gerade“ stehen höchstens drei Vorschläge mit Grund, im Zelt und im Growraum. Alles in `action-hints.js`, Regeln und Annahmen in `docs/vorschlaege.md`, dort und im Code gemeinsam ändern.
+- Berechnet beim Öffnen, nie gespeichert. Antippen füllt nur das Formular. Nur bei neuen Einträgen und Erinnerungen.
+- Ein Vorschlag aus einer offenen Erinnerung (im Growraum: aus einer offenen Aufgabe) hakt sie beim Sichern mit ab, in einem Schritt mit dem Eintrag. Die Zeile sagt, dass es eine Erinnerung ist, eine Meldung kündigt das Abhaken an.
+- Düngen nie als neue Erinnerung vorschlagen, Abwehrmittel nie nach Rhythmus.
+- Schritte wie Netz spannen oder Entlauben kommen vom selben Phasentag des letzten Runs, nie aus erfundenen Richtwerten.

@@ -37,9 +37,10 @@ function editRoomTodo(id,seed={}){const ex=get(id),revision=ex?.updated,x=ex||{t
  {n:'material',l:'Material · optional, ein Teil pro Zeile',t:'textarea',ph:'z. B.\nAbluftschlauch 125 mm\nSchlauchschellen'},
  {n:'note',l:'Notizen · optional',t:'textarea',ph:'Was ist noch zu beachten?'}],x,async v=>{
   if(!invCurrent(id,revision,'Diese Aufgabe'))return false;if(!v.title){toast('Bitte eine Aufgabe eintragen');return false}
-  const current=get(id),material=(v.material||'').split('\n').map(s=>s.trim()).filter(Boolean).join('\n');
-  await putFormItems([{...(current||{id:uid(),type:'roomTodo',created:new Date().toISOString(),done:false,archived:false,...(seed.hintKey?{hintKey:seed.hintKey}:{})}),title:v.title,category:v.category,priority:v.priority,due:v.due||null,material,note:v.note}]);render();toast('Growraum-Aufgabe gespeichert');
+  const hintKey=seed.hintKey||hints?.chosen()?.hintKey,current=get(id),material=(v.material||'').split('\n').map(s=>s.trim()).filter(Boolean).join('\n');
+  await putFormItems([{...(current||{id:uid(),type:'roomTodo',created:new Date().toISOString(),done:false,archived:false,...(hintKey?{hintKey}:{})}),title:v.title,category:v.category,priority:v.priority,due:v.due||null,material,note:v.note}]);render();toast('Growraum-Aufgabe gespeichert');
  });
+ const hints=ex||seed.title?null:bindRoomHints(o,roomTaskHints(),h=>{$('[name=due]',o).value=h.due||''});
  if(ex){const b=document.createElement('button');b.type='button';b.className='btn block';b.textContent=ex.archived?'Aus Archiv holen':'Ins Archiv legen';$('form',o).appendChild(b);b.onclick=saveAction(o,async()=>{if(!invCurrent(id,revision,'Diese Aufgabe'))return;await archiveRoomTodo(id,!ex.archived);closeOverlay(o)})}
 }
 async function toggleRoomTodo(id){const row=document.querySelector('[data-room-id="'+CSS.escape(id)+'"]');if(!row)return;await saveAction(row,async()=>{const t=get(id);if(!t||t.archived)return;const done=!t.done;await putFormItems(roomCompletionRecords(t,done));render()})()}

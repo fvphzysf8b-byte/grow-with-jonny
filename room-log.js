@@ -94,7 +94,8 @@ function editRoomLog(id,preset){
   if(!v.date||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v.date)){
    toast('Bitte Datum und Uhrzeit eintragen');return false;
   }
-  const record={...(old||{id:uid(),type:'roomLog',source:'manual',created:new Date().toISOString(),...(seed.hintKey?{hintKey:seed.hintKey}:{})}),date:v.date,note:v.note};
+  const picked=hints?.chosen(),todo=get(picked?.todoId),hintKey=seed.hintKey||picked?.hintKey;
+  const record={...(old||{id:uid(),type:'roomLog',source:'manual',created:new Date().toISOString(),...(hintKey?{hintKey}:{})}),date:v.date,note:v.note};
   if(action){
    const device=v.deviceId?get(v.deviceId):null;
    const sameDevice=!!v.deviceId&&v.deviceId===service?.deviceId;
@@ -115,10 +116,17 @@ function editRoomLog(id,preset){
    record.title=v.title;
    record.category=v.category;
   }
+  /* Eine offene Aufgabe wird mit dem Eintrag erledigt, statt doppelt im Logbuch zu stehen */
+  if(todo&&!todo.done&&!todo.archived){
+   const [task,entry]=roomCompletionRecords(todo,true);
+   await putFormItems([{...task,doneAt:v.date},{...entry,category:v.category,date:v.date,note:v.note}]);
+   render();toast('Im Logbuch gespeichert · Aufgabe erledigt');return;
+  }
   await putFormItems([record]);
   if(action&&!old){R.todoFilter='log';R.roomLogArchive=false;R.search=''}
   render();toast('Im Growraum-Logbuch gespeichert');
  });
  if(!old)roomLogShortcuts(o,!action&&!seed.title);
+ const hints=old||action||seed.title?null:bindRoomHints(o,roomActionHints(),h=>{if(h.todoId)toast('Die Aufgabe wird beim Sichern abgehakt')});
  if(old){const b=document.createElement('button');b.type='button';b.className='btn block';b.textContent=old.archived?'Eintrag wiederherstellen':'Eintrag archivieren';$('form',o).appendChild(b);b.onclick=saveAction(o,async()=>{if(!invCurrent(id,revision,'Dieser Raum-Eintrag'))return;await putFormItems([{...get(id),archived:!old.archived}]);closeOverlay(o);render()})}
 }
