@@ -1,0 +1,45 @@
+# Simulation der Töpfe in 3D
+
+Stand 26.12.2026. Rubrik „Simulation“ unter Mehr. Dateien: `pot3d-model.js` (Rechenkern), `pot3d-data.js` (Daten der App, Vorhersage), `pot3d-scene.js` (3D-Bild), `pot3d.js` und `pot3d.css` (Seite, Warnzeile).
+
+Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzung warnen. Sie ist keine Messung. Fest sind nur die eingetragenen Werte, alles dazwischen ist gerechnet.
+
+## Was aus den Einträgen kommt
+| Angabe | Quelle | Wenn sie fehlt |
+|---|---|---|
+| Topfgröße, Anzahl | Pflanzen | Durchschnitt des Zelts, sonst fragt die Seite danach |
+| Zeltfläche | Größe des Zelts | die Seite fragt danach |
+| EC der Gabe, Leitungswasser | Dünge-Einträge | EC der Gabe davor |
+| Runoff EC | Dünge-Einträge | Start angenommen, Hinweis auf der Seite |
+| Rhythmus | letzte sechs Düngetage | alle 2 Tage |
+| Lampe | Lichtstand am Tag (`envWattOn`) | volle Leistung |
+| Klima bei Licht und im Dunkeln | Messungen bis 3,5 Tage davor und danach | Zielbereich der Phase |
+| Umluft | Ausrüstung | ohne Ventilator |
+
+Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` und dem Düngeplan.
+
+## Rechenweg
+- **Wasser:** Richards-Gleichung im runden Topf, 8 × 14 Ringe, Verfahren nach Celia 1990. Messwerte für Coco (Wasserhaltung und Durchlässigkeit): https://www.mdpi.com/2073-4441/10/6/722
+- **Salz:** wandert mit dem Wasser und verteilt sich. Düngersalz und Salz aus dem Leitungswasser zählen getrennt. Das grobe Gitter verschmiert schon um eine halbe Zelle, das wird abgezogen.
+- **Wurzeln:** trinken dort mehr, wo es feucht und wenig salzig ist. Die Form wächst zu freien Stellen im Coco hin (Runions 2007). Sie ist erfunden und bei jedem Topf gleich.
+- **Verbrauch:** aus Lampe, VPD, Umluft und Größe der Pflanzen.
+- **Abgleich:** Bei jedem Runoff EC rückt das Salz im Topf zum gemessenen Wert. Ablauf und Salzaufnahme werden so gewählt, dass die Rechnung am besten zu den letzten drei Wochen passt.
+- **Vorhersage:** Steigen oder fallen die Messungen der letzten 14 Tage (mindestens drei), geht das zunächst so weiter, auch wenn die Rechnung allein flacher verliefe.
+- **Spanne:** einmal mit 20 % weniger und einmal mit 20 % mehr Salzaufnahme, dazu die bisherige Abweichung von den Messungen.
+
+## Eigene Annahmen
+Nicht an echten Töpfen geprüft: Salzaufnahme, Aufnahme von Leitungswassersalz, Verdunstung über Oberfläche und Stoffwand, Salztoleranz, Blattfläche je Woche, Wirkung des Ventilators. Es gilt ein Stofftopf. In einem Plastiktopf sammelt sich weniger Salz.
+
+Gegen einen veröffentlichten Topfversuch mit einer anderen Pflanze und anderem Substrat lag eine frühere Fassung ohne Abgleich 10 bis 37 % zu hoch (https://www.frontiersin.org/journals/horticulture/articles/10.3389/fhort.2026.1728576/full). Deshalb zählen die eigenen Messungen immer mehr als die Rechnung.
+
+## Prüfen
+- Topf nach dem Düngen und vor der nächsten Gabe wiegen: Der Unterschied ist das getrunkene und verdunstete Wasser (1 kg = 1 L).
+- Runoff EC messen und eintragen. „Womit gerechnet wird“ zeigt gemessen und berechnet nebeneinander.
+
+## Risiko für Nährstoff-Sperren
+Stufen nach dem EC im Wurzelraum: unter 3.000 µS niedrig, bis 6.000 mittel, darüber hoch. Die Grenzen sind eine eigene Festlegung. Angelehnt an:
+- Cannabis in Hydrokultur wuchs ab EC 3 schlechter: https://ishs.org/ishs-article/1377_97/
+- EC 4 kostete dagegen keinen Ertrag: https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2025.1433985/full
+- Calciummangel durch hohen EC ist bei Tomaten belegt, auch in Coco: https://www.frontiersin.org/articles/10.3389/fpls.2017.01327/full
+
+Welcher Nährstoff fehlt, verrät der EC nicht. Beim pH zählt nur der gemessene Drain-pH, mit den Grenzen aus `leaves.js`.

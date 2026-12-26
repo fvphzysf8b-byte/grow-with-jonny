@@ -1,0 +1,97 @@
+/* Simulation: the own pots in 3D */
+.pot-page {--pot-salt:linear-gradient(90deg,#6b442b,#faa833 35%,#e61a5c 68%,#ffd6e6);--pot-water:linear-gradient(90deg,#f2d4a3,#084d99);--pot-roots:linear-gradient(90deg,#3a241b,#8feb57);--pot-line:#e0563f;--pot-dot:#1f6fb8;padding-bottom:12px}
+:root[data-theme=dark] .pot-page {--pot-line:#ff8a70;--pot-dot:#7cc0ff}
+.pot-choose {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.pot-choose .chip {min-height:44px}
+.pot-plant {display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.pot-plant select {min-height:44px;max-width:220px}
+.pot-empty p {margin:8px 0}
+.pot-stage {position:relative;height:min(68vh,520px);min-height:380px;overflow:hidden;border-radius:var(--r);background:radial-gradient(120% 80% at 50% 12%,#4b5a55,#1d2724 62%,#101614);color:#fff}
+.pot-canvas {position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.pot-stage > div {position:absolute;z-index:1}
+.pot-time {top:12px;left:12px;padding:7px 11px;border-radius:12px;background:#0f1614c7;font-size:13px;line-height:1.35;pointer-events:none}
+.pot-time b {display:block;font-size:16px}
+.pot-time i {display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:#5fe08a}
+.pot-near,.pot-views {display:flex;gap:2px;padding:3px;border-radius:14px;background:#0f1614c7}
+.pot-near {top:12px;right:12px}
+.pot-views {bottom:12px;left:50%;transform:translateX(-50%)}
+.pot-near button,.pot-views button {min-width:58px;min-height:44px;padding:0 13px;border-radius:11px;color:#fff;font-size:14px;font-weight:650}
+.pot-near button[aria-pressed=true],.pot-views button[aria-pressed=true] {background:#fff;color:#15211c}
+.pot-legend {bottom:72px;left:50%;display:flex;align-items:center;gap:8px;transform:translateX(-50%);padding:4px 10px;border-radius:10px;background:#0f1614a8;font-size:12px;white-space:nowrap;pointer-events:none}
+.pot-legend i {width:84px;height:8px;border-radius:4px;background:var(--pot-salt)}
+.pot-legend[data-view="1"] i {background:var(--pot-water)}
+.pot-legend[data-view="2"] i {background:var(--pot-roots)}
+.pot-wait {position:absolute;inset:44% 24px auto;margin:0;text-align:center;font-weight:600}
+.pot-player {margin-top:10px}
+.pot-buttons {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pot-buttons .btn {min-height:46px}
+.pot-buttons .btn[aria-pressed=true] {background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.pot-track input {display:block;width:100%;height:44px;margin:4px 0 0;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--accent)}
+.pot-marks {position:relative;height:18px;color:var(--muted);font-size:12px}
+.pot-marks span {position:absolute;white-space:nowrap}
+.pot-marks .now {transform:translateX(-50%);color:var(--text);font-weight:700}
+.pot-tiles {margin-top:10px}
+.pot-tiles .tile {position:relative;min-width:0;padding-right:40px}
+.pot-tiles .ui-symbol {position:absolute;top:10px;right:8px;width:30px;height:30px}
+.pot-tiles small {display:block;margin-top:3px;font-size:12px;line-height:1.35;color:var(--muted)}
+.pot-tiles span {display:block;font-size:13px;color:var(--text)}
+.pot-lock {display:flex;align-items:center;gap:12px;margin-top:10px;border-left:5px solid var(--accent)}
+.pot-lock:empty {display:none}
+.pot-lock[data-level="1"] {border-left-color:var(--warn)}
+.pot-lock[data-level="2"] {border-left-color:var(--danger)}
+.pot-lock img {flex:none;width:72px;height:72px;object-fit:contain}
+.pot-lock p {margin:4px 0;font-size:14px;line-height:1.45}
+.pot-lock small {font-size:12px;color:var(--muted)}
+.pot-ahead {margin-top:10px;border-left:5px solid var(--accent)}
+.pot-ahead[data-state=warn] {border-left-color:var(--warn)}
+.pot-ahead[data-state=bad] {border-left-color:var(--danger)}
+.pot-ahead h2 {margin:0 0 6px;font-size:20px;line-height:1.25}
+.pot-ahead p {margin:0 0 8px;line-height:1.5}
+.pot-ways {margin:12px 0;border-top:1px solid var(--line)}
+.pot-ways button {display:flex;align-items:center;gap:11px;width:100%;min-height:56px;padding:9px 0;border-bottom:1px solid var(--line);text-align:left}
+.pot-ways b {display:block;font-size:15px}
+.pot-ways small {font-size:13px;color:var(--muted)}
+.pot-ways small.bad {color:var(--danger);font-weight:600}
+.pot-ways em {flex:none;padding:4px 9px;border-radius:9px;background:var(--card2);font-size:12px;font-style:normal;font-weight:700}
+.pot-dot {flex:none;width:22px;height:22px;border:2px solid var(--muted);border-radius:50%}
+[aria-checked=true] > .pot-dot {border:7px solid var(--accent)}
+.pot-plan > b {font-size:15px}
+.pot-plan div {display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pot-plan div:last-child {border:0;padding-bottom:0}
+.pot-chart,.pot-own,.pot-basis {margin-top:10px}
+.pot-chart svg {display:block;margin-top:8px;font:12px system-ui,sans-serif}
+.pot-chart text {fill:var(--muted)}
+.pot-chart .grid {stroke:var(--line)}
+.pot-chart .zone.bad {fill:var(--danger);opacity:.16}
+.pot-chart .zone.warn {fill:var(--warn);opacity:.12}
+.pot-chart .zone-text {fill:var(--text);font-weight:650}
+.pot-chart .now {stroke:var(--muted);stroke-dasharray:2 3}
+.pot-chart .cursor {stroke:var(--text);stroke-width:1.5}
+.pot-chart path {fill:none;stroke-linejoin:round;stroke-linecap:round}
+.pot-chart .sim {stroke:var(--pot-line);stroke-width:2.5}
+.pot-chart .sim.ahead {stroke-dasharray:6 6}
+.pot-chart path.span {fill:var(--pot-line);opacity:.2}
+.pot-chart .other {stroke:var(--muted);stroke-width:2;stroke-dasharray:2 5}
+.pot-chart .dot {fill:var(--pot-dot);stroke:var(--card);stroke-width:2}
+.pot-key {display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--muted)}
+.pot-key i {display:inline-block;width:18px;margin-right:5px;border-top:3px solid var(--pot-line);vertical-align:middle}
+.pot-key i.dot {width:10px;height:10px;border:0;border-radius:50%;background:var(--pot-dot)}
+.pot-key i.ahead {border-top-style:dashed}
+.pot-key i.other {border-top:3px dotted var(--muted)}
+.pot-own summary,.pot-basis summary {display:flex;align-items:center;min-height:44px;font-weight:650;cursor:pointer}
+.pot-field {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-bottom:1px solid var(--line)}
+.pot-field > span {min-width:0;font-size:14px;font-weight:600}
+.pot-page .stepper {display:grid;flex:none;grid-template-columns:44px 74px 44px;gap:5px}
+.pot-page .stepper .btn {min-height:44px;padding:0;font-size:20px}
+.pot-page .stepper input {min-width:0;min-height:44px;padding:4px;text-align:center}
+.pot-own .btn.block {margin-top:12px}
+.pot-basis dl {display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:8px 14px;margin:4px 0 12px;font-size:14px;line-height:1.45}
+.pot-basis dt {color:var(--muted)}
+.pot-basis dd {margin:0}
+.pot-basis p,.pot-basis li {font-size:14px;line-height:1.5}
+.pot-basis ul {margin:0 0 12px;padding-left:20px}
+.pot-compare div {display:grid;grid-template-columns:58px 1fr 1fr;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.pot-warn {width:100%;min-height:44px;text-align:left;color:inherit}
+.pot-warn > span:last-child {flex:none}
+[data-pot-line]:empty {display:none}
+@media (min-width:760px) {.pot-tiles {grid-template-columns:repeat(4,minmax(0,1fr))}}
