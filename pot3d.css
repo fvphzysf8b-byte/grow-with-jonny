@@ -38,7 +38,7 @@
 .tent-plan .door .edge {fill:#d9483b}
 .tent-plan .door .grip {fill:transparent}
 .tent-plan .door text {fill:var(--text)}
-.tent-plan-group {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:14px 0;padding:0;border:0}
+.tent-plan-group {display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:14px 0;padding:0;border:0}
 .tent-plan-group legend {padding:0;font-weight:700}
 .pot-marks {position:relative;height:18px;color:var(--muted);font-size:12px}
 .pot-marks span {position:absolute;white-space:nowrap}
@@ -109,3 +109,13 @@
 [data-pot-line]:empty {display:none}
 @media (min-width:760px) {.pot-tiles {grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tent-plan-group p {grid-column:1/-1;margin:0 0 6px}
+.tent-plan h3 {margin:20px 0 4px}
+.tent-plan details.lamp-editor {padding:0 12px}
+.tent-plan details.lamp-editor[open] {padding-bottom:12px}
+.tent-plan .lamp-editor summary {display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer}
+.tent-plan .lamp-editor > summary span {text-align:right}
+.tent-plan select {min-width:0;width:100%}
+.tent-plan .lamp-editor .grid2 {align-items:end}
+.tent-plan .lamp-editor summary::after {content:'▾';color:var(--muted)}
+.tent-plan .lamp-editor details[open] > summary::after,.tent-plan .lamp-editor[open] > summary::after {content:'▴'}
+.tent-plan .lamp-more summary {font-weight:700}

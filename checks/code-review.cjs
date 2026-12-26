@@ -5581,10 +5581,10 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   await page.evaluate(async lamps => { await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200), lamp('two', 300)]);
   const seen = () => page.evaluate(() => { const {lamps, door} = potData(get('pots')); return {lamps, door}; }), key = () => page.evaluate(() => potKey(potData(get('pots'))));
   const usual = await seen(), before = await key(); assert.equal(usual.lamps.length, 2); assert.ok(usual.lamps[0].x < 0 !== usual.lamps[1].x < 0 || usual.lamps[0].z < 0 !== usual.lamps[1].z < 0, 'Zwei Lampen hängen nebeneinander');
-  await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item="0"]'), from = await item.boundingBox();
+  await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item=one]'), from = await item.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, {steps: 3}); await page.mouse.up();
   await page.getByLabel('Pflanzenbereich: Breite in cm').fill('70'); await page.getByLabel('Pflanzenbereich: Mitte ab linker Wand in cm').fill('0');
-  await page.getByLabel('LED 300: Breite in cm').fill('60'); await page.getByLabel('LED 300: Tiefe in cm').fill('9999'); await page.getByLabel('Eingang: Breite in cm').fill('70'); await page.getByLabel('Eingang: Mitte ab linker Wand in cm').fill('0');
+  await page.locator('[data-lamp-id=two] > summary').click(); await page.getByLabel('LED 300: Breite in cm').fill('60'); await page.getByLabel('LED 300: Tiefe in cm').fill('9999'); await page.getByLabel('Eingang: Breite in cm').fill('70'); await page.getByLabel('Eingang: Mitte ab linker Wand in cm').fill('0');
   await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
   const placed = await seen(), {W, D} = await page.evaluate(() => { const {width: W, depth: D} = potData(get('pots')).tent; return {W, D}; });
   assert.ok(placed.lamps[0].x > usual.lamps[0].x, 'Ziehen verschiebt die Lampe'); assert.equal(placed.lamps[1].w, 60); assert.equal(placed.lamps[1].d, D, 'Nie größer als das Zelt'); assert.deepEqual(placed.door, {x: (70 - W) / 2, w: 70}, 'Der Eingang bleibt in der Wand');
@@ -5593,7 +5593,7 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   const alone = await page.evaluate(async () => { const env = get('pots'), lamps = env.lamps.map(item => ({...item, enabled: item.id === 'two'})); await put({...env, lamps, lightingBase: lamps}); return potData(get('pots')).lamps; });
   assert.deepEqual(alone.map(({x, z, w}) => [x, z, w]), [[0, 0, 60]]);
   await page.evaluate(() => editTentPlan('pots')); await page.locator('[data-plan-reset]').click(); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
-  assert.equal(await page.evaluate(() => get('pots').tentPlan), null);
+  assert.deepEqual(await page.evaluate(() => get('pots').tentPlan), {lamps: {two: {w: 60, d: D}}}, 'Gemessene Maße bleiben, nur die Plätze sind wieder üblich');
 }));
 
 test('Simulation 2.3: the light model keeps the energy, follows the height and the power', async () => {
@@ -5680,6 +5680,23 @@ test('Climate simulation: says what is missing and what is only assumed', () => 
   await page.evaluate(async () => { await del('air-day'); await put({...get('air'), size: ''}); go({v: 'simulation', id: 'air', sim: 'air'}); });
   assert.match(await page.locator('.pot-empty').innerText(), /Zeltgröße fehlt[^]*Klimamessung bei Licht/); assert.equal(await page.locator('[data-air-stage]').count(), 0);
   await page.getByRole('button', {name: 'Klima eintragen'}).click(); assert.equal(await page.locator('.overlay [data-env=air]').evaluate(node => node.classList.contains('on')), true);
+}));
+
+test('Simulation 2.5: every value of a lamp is set in one sheet and counts in the light and the diary', () => isolated(async page => {
+  await potTent(page, Array(3).fill(1950));
+  const lamp = {id: 'one', name: 'LED 400', maxWatt: 400, dimmable: true, percent: 50, enabled: true, started: '', measuredWatt: null};
+  await page.evaluate(async lamps => { LightScene.draw = () => {}; await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp]);
+  await page.locator('[data-sim=light]').click(); assert.match(await page.locator('.light-say').innerText(), /die Maße der Lampe\./);
+  const logs = () => page.evaluate(() => all('log').filter(log => log.lighting).length), used = () => page.evaluate(() => lightPage.tent.lamps.map(({w, d, watt, focus, yield: light}) => ({w, d, watt, focus, light}))), open = () => page.locator('[data-light-plan]').click();
+  const save = async () => { await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'}); }, before = await logs();
+  await open(); assert.equal(await page.getByLabel('LED 400: Breite in cm').inputValue(), '', 'Geschätzte Maße stehen nicht als eingetragen da'); await page.getByLabel('LED 400: Breite in cm').fill('60'); await page.getByLabel('LED 400: Tiefe in cm').fill('50');
+  await page.locator('.lamp-more summary').click(); await page.getByLabel('LED 400: Abstrahlung').selectOption('2'); await page.getByLabel('LED 400: Lichtausbeute').fill('2,9'.replace(',', '.')); await save();
+  assert.deepEqual(await page.evaluate(() => get('pots').tentPlan), {lamps: {one: {w: 60, d: 50, focus: 2, yield: 2.9}}}, 'Nur Eingetragenes wird gespeichert'); assert.deepEqual(await used(), [{w: 60, d: 50, watt: 200, focus: 2, light: 2.9}]);
+  assert.equal(await logs(), before, 'Maße sind keine Lichtänderung'); assert.doesNotMatch(await page.locator('.light-say').innerText(), /die Maße/);
+  await open(); await page.locator('[data-lamp-dim]').uncheck(); assert.equal(await page.getByLabel('LED 400: Breite in cm').inputValue(), '60', 'Maße bleiben beim Umschalten stehen'); await save();
+  assert.equal(await logs(), before + 1, 'Nicht dimmbar ist eine Lichtänderung'); assert.equal((await used())[0].watt, 400); assert.equal(await page.locator('[data-light-dimmer]').isVisible(), false); assert.equal(await page.evaluate(() => effectiveLamps(get('pots'))[0].dimmable), false);
+  await open(); await page.locator('[data-lamp-add]').click(); const added = page.locator('[data-lamp-id]').nth(1); await added.locator('[data-lamp-max]').fill('150'); await added.locator('[data-lamp-enabled]').check(); assert.equal(await page.locator('[data-plan-item]').count(), 4, 'Die neue Lampe steht im Plan'); await save();
+  assert.deepEqual((await used()).map(item => item.watt), [400, 150]); assert.equal(await page.evaluate(() => airLamps(get('pots'), tentSpace(get('pots'))).length + potData(get('pots')).lamps.length), 4, 'Gilt auch für Klima und Topf');
 }));
 
 (async () => {
