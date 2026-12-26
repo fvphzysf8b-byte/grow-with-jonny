@@ -1,9 +1,21 @@
-/* The own pots in 3D: where the lamps hang, where the pots stand and where the tent opens. Entered once per tent in a plan seen from above.
+/* The tent of all simulations: where the lamps hang, where the pots stand and where the tent opens. Entered once per tent in a plan seen from above.
    Units: cm. Origin: middle of the tent floor, x to the right, z to the front. The entrance is always in front, so the picture shows the tent as seen when opening it.
-   Saved in env.tentPlan = {door: {x, w}, pots: {x, z, w, d}, lamps: {[lampId]: {x, z, w, d}}}. Changes the picture only, not the forecast. */
+   Saved in env.tentPlan = {door: {x, w}, pots: {x, z, w, d}, lamps: {[lampId]: {x, z, w, d}}, gap, tall}. The light is calculated from it, the forecast of the pots is not.
+   gap: from the lamp to the plants, tall: height of the plants above the pot. Both are missing until they are measured. */
 
 /* Smallest sides of a lamp, the entrance and the area with the pots. */
 const TENT_LEAST = {lamp: 10, door: 20, pots: 40};
+
+/* Size of the tent in cm, the longer side is the width. Empty without an entered size. */
+function tentSpace(env) {
+  const sizes = (env.size || '').match(/\d+([.,]\d+)?/g)?.map(num) || [], [a, b, height] = sizes.map(side => sizes.slice(0, 2).every(part => part < 10) ? side * 100 : side);
+  return tentArea(env) ? {width: Math.max(a, b), depth: Math.min(a, b), height: height >= 100 ? height : 200} : null;
+}
+/* Even places for the pots in their area, the first row is in front. Which plant stands where is unknown. */
+function tentPotPlaces(count, {x, z, w, d}) {
+  const columns = Math.min(count, Math.max(1, Math.round(Math.sqrt(count * w / d)))), rows = Math.ceil(count / columns);
+  return Array.from({length: count}, (_, i) => { const row = Math.floor(i / columns), inRow = Math.min(columns, count - row * columns); return {x: x + (i % columns + .5 - inRow / 2) * w / columns, z: z + d / 2 - (row + .5) * d / rows}; });
+}
 
 /* The usual places as long as nothing is entered: one lamp in the middle, several next to each other. */
 function tentLampPlaces(count, W, D) {
@@ -26,16 +38,19 @@ const tentPlace = (env, lamp, usual, W, D) => tentLampFit(env.tentPlan?.lamps?.[
 function tentLamps(env, W, D) {
   const every = effectiveLamps(env), used = every.filter(lamp => lamp.enabled), list = used.length ? used : every;
   if (!list.length) return [{...tentLampPlaces(1, W, D)[0], level: 1}];
-  const places = tentLampPlaces(list.length, W, D), sizes = tentLampPlaces(every.length, W, D), level = lamp => !lamp.enabled ? 0 : lamp.dimmable && lamp.percent != null ? lamp.percent / 100 : 1, most = Math.max(...list.map(level)) || 1;
-  const alone = list.length === 1 && every.length > 1;
-  return list.map((lamp, index) => ({...(alone ? {...tentPlace(env, lamp, sizes[0], W, D), x: 0, z: 0} : tentPlace(env, lamp, places[index], W, D)), level: level(lamp) / most}));
+  const places = tentHang(env, list, every, W, D), level = lamp => !lamp.enabled ? 0 : lamp.dimmable && lamp.percent != null ? lamp.percent / 100 : 1, most = Math.max(...list.map(level)) || 1;
+  return list.map((lamp, index) => ({...places[index], level: level(lamp) / most}));
+}
+function tentHang(env, list, every, W, D) {
+  const usual = tentLampPlaces(list.length, W, D), alone = list.length === 1 && every.length > 1;
+  return list.map((lamp, index) => alone ? {...tentPlace(env, lamp, tentLampPlaces(every.length, W, D)[0], W, D), x: 0, z: 0} : tentPlace(env, lamp, usual[index], W, D));
 }
 
 /* ---------- Plan from above ---------- */
 
 function editTentPlan(envId) {
-  const env = get(envId), data = env && potData(env); if (!data?.tent) return;
-  const {width: W, depth: D} = data.tent, lamps = effectiveLamps(env), usual = tentLampPlaces(lamps.length, W, D);
+  const env = get(envId), space = env && tentSpace(env); if (!space) return;
+  const {width: W, depth: D, height: H} = space, lamps = effectiveLamps(env), usual = tentLampPlaces(lamps.length, W, D);
   const start = saved => ({door: tentDoor(saved, W), pots: tentPots(saved, W, D), lamps: lamps.map((lamp, index) => tentPlace(saved, lamp, usual[index], W, D))});
   let plan = start(env), reset = false;
   /* People measure from the walls, the picture counts from the middle. */
@@ -55,6 +70,7 @@ function editTentPlan(envId) {
       ${lamps.map((lamp, index) => `<g class="lamp" data-plan-item="${index}"><rect rx="3"/><text>${esc(lamp.maxWatt ? `${fmtN(lamp.maxWatt, 0)} W` : `Lampe ${index + 1}`)}</text></g>`).join('')}
       <g class="door" data-plan-item="door"><rect class="grip" height="26"/><rect class="edge" height="5" rx="2"/><text>Eingang</text></g></svg>
     ${lamps.length > 1 ? '<p class="small muted">Ist nur eine Lampe an, hängt sie in der Simulation in der Mitte.</p>' : ''}
+    <fieldset class="tent-plan-group"><legend>Höhen</legend><p class="small muted">Für das Licht. Leer lassen, solange du nicht gemessen hast.</p>${[['gap', 'Lampe über den Pflanzen'], ['tall', 'Pflanzen über dem Topf']].map(([key, label]) => `<label class="field"><span>${label} (cm)</span><input type="number" inputmode="decimal" min="1" max="${H}" step="any" data-plan-high="${key}" value="${env.tentPlan?.[key] ?? ''}" aria-label="${label} in cm"></label>`).join('')}</fieldset>
     ${lamps.map((lamp, index) => group(index, lamp.name || `Lampe ${index + 1}`)).join('')}${group('pots', 'Pflanzenbereich')}${group('door', 'Eingang')}
     <button type="button" class="btn block" data-plan-reset>Übliche Plätze verwenden</button></div></div>`);
   const svg = $('svg', sheet);
@@ -76,7 +92,10 @@ function editTentPlan(envId) {
     const now = get(envId); if (!now) { toast('Dieses Zelt gibt es nicht mehr'); return; }
     const round = item => Object.fromEntries(Object.entries(item).map(([key, value]) => [key, Math.round(value)]));
     /* Lamps that are not shown any more keep their place, they may come back. */
-    await putFormItems([{...now, tentPlan: reset ? null : {door: round(plan.door), pots: round(plan.pots), lamps: {...now.tentPlan?.lamps, ...Object.fromEntries(lamps.map((lamp, index) => [lamp.id, round(plan.lamps[index])]))}}}]);
+    const {door: _door, pots: _pots, lamps: places, gap: _gap, tall: _tall, ...next} = now.tentPlan || {};
+    for (const input of $$('[data-plan-high]', sheet)) { const value = num(input.value); if (value > 0) next[input.dataset.planHigh] = Math.min(H, value); }
+    if (!reset) Object.assign(next, {door: round(plan.door), pots: round(plan.pots), lamps: {...places, ...Object.fromEntries(lamps.map((lamp, index) => [lamp.id, round(plan.lamps[index])]))}});
+    await putFormItems([{...now, tentPlan: Object.keys(next).length ? next : null}]);
     closeOverlay(sheet); render(); toast('Plätze gespeichert');
   });
   draw();

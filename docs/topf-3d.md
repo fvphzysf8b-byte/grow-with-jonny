@@ -1,6 +1,6 @@
 # Simulation der Töpfe in 3D
 
-Stand 26.12.2026. Rubrik „Simulation“ unter Mehr. Dateien: `pot3d-model.js` (Rechenkern), `pot3d-data.js` (Daten der App, Vorhersage), `pot3d-scene.js` (3D-Bild), `pot3d-tent.js` (Plätze von Lampen, Töpfen und Eingang), `pot3d.js` und `pot3d.css` (Seite, Warnzeile).
+Stand 26.12.2026. Reiter „Topf“ in der Rubrik „Simulation“ unter Mehr, das Licht steht in `licht-3d.md`. Dateien: `pot3d-model.js` (Rechenkern), `pot3d-data.js` (Daten der App, Vorhersage), `pot3d-scene.js` (3D-Bild), `pot3d-tent.js` (Plätze von Lampen, Töpfen und Eingang), `pot3d.js` und `pot3d.css` (Seite, Warnzeile).
 
 Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzung warnen. Sie ist keine Messung. Fest sind nur die eingetragenen Werte, alles dazwischen ist gerechnet.
 
@@ -16,7 +16,7 @@ Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzu
 | Klima bei Licht und im Dunkeln | Messungen bis 3,5 Tage davor und danach | Zielbereich der Phase |
 | Umluft | Ausrüstung | ohne Ventilator |
 
-**Zelt einrichten:** Lampen, Pflanzenbereich und Eingang trägt der Nutzer in einem Plan von oben ein (`env.tentPlan`, cm ab Mitte Zeltboden, Eingang immer vorn). Ohne Eintrag hängt eine Lampe in der Mitte und mehrere nebeneinander, die Töpfe stehen im ganzen Zelt. Ist von mehreren nur eine an, hängt sie in der Mitte. Lampen, die aus sind, werden nicht gezeigt. Die Plätze ändern nur das Bild: Licht ist im Zelt ungleich verteilt, aber welche Pflanze wo steht, weiß die App nicht.
+**Zelt einrichten:** Lampen, Pflanzenbereich und Eingang trägt der Nutzer in einem Plan von oben ein (`env.tentPlan`, cm ab Mitte Zeltboden, Eingang immer vorn). Ohne Eintrag hängt eine Lampe in der Mitte und mehrere nebeneinander, die Töpfe stehen im ganzen Zelt. Ist von mehreren nur eine an, hängt sie in der Mitte. Lampen, die aus sind, werden nicht gezeigt. Die Plätze ändern hier nur das Bild: Licht ist im Zelt ungleich verteilt, aber welche Pflanze wo steht, weiß die App nicht.
 
 Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` und dem Düngeplan.
 

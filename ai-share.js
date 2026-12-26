@@ -296,6 +296,7 @@ function aiTentText(env, logs, memo, since = '') {
     `### ${env.name} (${dome ? domeLabel(env) : dry ? 'Trockenzelt' : isNurseryEnv(env) ? 'Anzuchtzelt' : 'Growzelt'})`,
     [env.size && 'Größe ' + env.size, env.medium && 'Medium ' + env.medium, !dry && env.schedule && `Licht ${env.schedule}${env.lightOn && env.lightOff ? ` (${env.lightOn}–${env.lightOff})` : ''}`].filter(Boolean).join(' · '),
     lamps.length && `Lampen: ${lamps.map(lamp => aiPlain(lampSetting(lamp))).join(' + ')}${watts == null ? '' : ` = ${fmtN(watts, 0)} W`}`,
+    env.tentPlan?.gap && `Lampenabstand zu den Pflanzen: ${fmtN(env.tentPlan.gap)} cm (vom Nutzer gemessen)`,
     gear.length && 'Ausrüstung: ' + gear.join(', '),
     aiGranulateText(env),
     target && aiPlain(targetText(target)),

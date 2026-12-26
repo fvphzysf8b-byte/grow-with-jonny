@@ -1114,55 +1114,59 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
  .setup-layout .today-sync{grid-template-columns:1fr;align-content:center;align-self:stretch;padding:24px}
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=211">
-<link rel="stylesheet" href="microscopy.css?v=211">
-<link rel="stylesheet" href="trichomes.css?v=211">
-<link rel="stylesheet" href="dome.css?v=211">
-<link rel="stylesheet" href="beneficials.css?v=211">
-<link rel="stylesheet" href="compat.css?v=211">
-<link rel="stylesheet" href="knowledge.css?v=211">
-<link rel="stylesheet" href="mixing.css?v=211">
-<link rel="stylesheet" href="leaves.css?v=211">
-<link rel="stylesheet" href="ai-share.css?v=211">
-<link rel="stylesheet" href="pot3d.css?v=211">
+<link rel="stylesheet" href="inventory.css?v=212">
+<link rel="stylesheet" href="microscopy.css?v=212">
+<link rel="stylesheet" href="trichomes.css?v=212">
+<link rel="stylesheet" href="dome.css?v=212">
+<link rel="stylesheet" href="beneficials.css?v=212">
+<link rel="stylesheet" href="compat.css?v=212">
+<link rel="stylesheet" href="knowledge.css?v=212">
+<link rel="stylesheet" href="mixing.css?v=212">
+<link rel="stylesheet" href="leaves.css?v=212">
+<link rel="stylesheet" href="ai-share.css?v=212">
+<link rel="stylesheet" href="pot3d.css?v=212">
+<link rel="stylesheet" href="light3d.css?v=212">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=211"></script>
-<script src="stock-editor.js?v=211"></script>
-<script src="microscopy.js?v=211"></script>
-<script src="trichomes.js?v=211"></script>
-<script src="product-icons.js?v=211"></script>
-<script src="prices.js?v=211"></script>
-<script src="maintenance.js?v=211"></script>
-<script src="harvest-runs.js?v=211"></script>
-<script src="room-todos.js?v=211"></script>
-<script src="room-log.js?v=211"></script>
-<script src="room-hints.js?v=211"></script>
-<script src="room-equipment.js?v=211"></script>
-<script src="room-climate.js?v=211"></script>
-<script src="dome.js?v=211"></script>
-<script src="pest-data.js?v=211"></script>
-<script src="sprays.js?v=211"></script>
-<script src="compat.js?v=211"></script>
-<script src="beneficials.js?v=211"></script>
-<script src="mixing.js?v=211"></script>
-<script src="coco.js?v=211"></script>
-<script src="guides.js?v=211"></script>
-<script src="leaves.js?v=211"></script>
-<script src="knowledge.js?v=211"></script>
-<script src="tutorials.js?v=211"></script>
-<script src="ai-share.js?v=211"></script>
-<script src="ai-tips.js?v=211"></script>
-<script src="pot3d-model.js?v=211"></script>
-<script src="pot3d-data.js?v=211"></script>
-<script src="pot3d-tent.js?v=211"></script>
-<script src="pot3d-scene.js?v=211"></script>
-<script src="pot3d.js?v=211"></script>
+<script src="inventory.js?v=212"></script>
+<script src="stock-editor.js?v=212"></script>
+<script src="microscopy.js?v=212"></script>
+<script src="trichomes.js?v=212"></script>
+<script src="product-icons.js?v=212"></script>
+<script src="prices.js?v=212"></script>
+<script src="maintenance.js?v=212"></script>
+<script src="harvest-runs.js?v=212"></script>
+<script src="room-todos.js?v=212"></script>
+<script src="room-log.js?v=212"></script>
+<script src="room-hints.js?v=212"></script>
+<script src="room-equipment.js?v=212"></script>
+<script src="room-climate.js?v=212"></script>
+<script src="dome.js?v=212"></script>
+<script src="pest-data.js?v=212"></script>
+<script src="sprays.js?v=212"></script>
+<script src="compat.js?v=212"></script>
+<script src="beneficials.js?v=212"></script>
+<script src="mixing.js?v=212"></script>
+<script src="coco.js?v=212"></script>
+<script src="guides.js?v=212"></script>
+<script src="leaves.js?v=212"></script>
+<script src="knowledge.js?v=212"></script>
+<script src="tutorials.js?v=212"></script>
+<script src="ai-share.js?v=212"></script>
+<script src="ai-tips.js?v=212"></script>
+<script src="pot3d-model.js?v=212"></script>
+<script src="pot3d-data.js?v=212"></script>
+<script src="pot3d-tent.js?v=212"></script>
+<script src="pot3d-scene.js?v=212"></script>
+<script src="light3d-model.js?v=212"></script>
+<script src="light3d-scene.js?v=212"></script>
+<script src="light3d.js?v=212"></script>
+<script src="pot3d.js?v=212"></script>
 <script>
 "use strict";
-const APP_VERSION='2.1.2';
-const APP_BUILD=211;
+const APP_VERSION='2.3';
+const APP_BUILD=212;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -2288,7 +2292,7 @@ function vMore(){R.after=()=>{if(navigator.storage&&navigator.storage.estimate)n
  return bighead('Mehr')+`<div class="wrap more-layout"><div class="more-tools">
  <button class="lrow" data-room-link onclick="go({v:'roomTodos'})"><span class="ico">${picsartIcon('roomTodo','📝')}</span><span class="grow1">Growraum</span><span class="muted">${roomTodos().filter(t=>!t.done&&!t.archived).length} offen ›</span></button>
  <button class="lrow" data-inventory-link onclick="go({v:'inventory'})"><span class="ico">${picsartIcon('shopping','🛒')}</span><span class="grow1">Inventar & Bestellliste</span><span class="muted">${buyItems().filter(x=>!x.archived&&!x.bought&&!stockReceipt(x.id)).length} offen ›</span></button>
- <button class="lrow" data-simulation-link onclick="openSimulation()"><span class="ico">${picsartIcon('simulation','🪴')}</span><span class="grow1">Simulation</span><span class="muted">Deine Töpfe in 3D ›</span></button>
+ <button class="lrow" data-simulation-link onclick="openSimulation()"><span class="ico">${picsartIcon('simulation','🪴')}</span><span class="grow1">Simulation</span><span class="muted">Topf und Licht in 3D ›</span></button>
  <button class="lrow" data-ai-link onclick="go({v:'ai'})"><span class="ico">${picsartIcon('ai')}</span><span class="grow1">KI-Auswertung</span><span class="muted">Mit Claude ›</span></button>
  <div class="h2">Grow</div><div><button class="lrow" onclick="go({v:'cal'})"><span class="ico">📅</span><span class="grow1">Kalender</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'strains'})"><span class="ico">🧬</span><span class="grow1">Sorten-Bibliothek</span><span class="muted">${strains().length} ›</span></button><button class="lrow" onclick="go({v:'plans'})"><span class="ico">📋</span><span class="grow1">Düngepläne & Zusatzpläne</span><span class="muted">${plans().length+addons().length} ›</span></button><button class="lrow" onclick="go({v:'mixes'})"><span class="ico">🧪</span><span class="grow1">Nährstoff-Mixe</span><span class="muted">${mixes().length} ›</span></button><button class="lrow" onclick="go({v:'pests'})"><span class="ico">🐞</span><span class="grow1">Pflanzenschutz</span><span class="muted">${pestProducts().length} ›</span></button><button class="lrow" onclick="go({v:'knowledge'})"><span class="ico">${picsartIcon('knowledge')}</span><span class="grow1">Wissen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'tutorials'})"><span class="ico">${picsartIcon('tutorials')}</span><span class="grow1">Tutorials</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'curing'})"><span class="ico">🫙</span><span class="grow1">Curing-Chargen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'runs'})"><span class="ico">🌾</span><span class="grow1">Run-Zusammenfassungen</span><span class="muted">›</span></button><button class="lrow" onclick="go({v:'archive'})"><span class="ico">📦</span><span class="grow1">Archiv (abgeschlossene Pflanzen)</span><span class="muted">${arch} ›</span></button><button data-new-item class="lrow" onclick="editEnv()"><span class="ico">⛺</span><span class="grow1">Zelt hinzufügen</span><span class="muted">›</span></button></div>
  </div><div class="more-settings"><div class="h2">Daten</div><div><button class="lrow" onclick="exportData()"><span class="ico">💾</span><span class="grow1">Backup exportieren<span class="small ${backupDue()?'st bad':'muted'}" data-backup-status style="display:block">${backupText()}</span></span><span class="muted">›</span></button><label class="lrow"><span class="ico">📥</span><span class="grow1">Backup importieren</span><span class="muted">›</span><input type="file" accept="application/json,.json" hidden onchange="importData(this.files[0])"></label><button class="lrow" onclick="wipe()"><span class="ico">🗑️</span><span class="grow1" style="color:var(--danger)">Alle Daten löschen</span></button></div>
@@ -3662,7 +3666,7 @@ function makeHeader(title,sub='',right='',menu='',withBack=false){
   }
  }else if(view==='plant'&&p){const a=ageAt(p);subtitle=[p.strain,p.archived?'Archiv':env?env.name:'Gläser (Curing)'].filter(Boolean).join(' · ');facts=[fact(a.age,'Tage gesamt'),fact(a.ph.l,'aktuelle Phase',true),fact(a.pday,'Tag dieser Phase')];
  }else if(view==='cal'){subtitle='Ernteplanung, Phasen, Einträge und Erinnerungen.';facts=[fact(all('task').filter(t=>!t.done).length+roomTodos().filter(t=>!t.done&&!t.archived).length,'offene Aufgaben')];
- } else {const subtitles={simulation:'Deine Töpfe in 3D, gerechnet aus deinen Einträgen.',runs:'Erträge, Dauer und Archivstatus.',curing:'Chargen und Erinnerungen.',roomClimate:'Messwerte im Raum außerhalb der Zelte.',plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',beneficials:'Vorbeugen, erkennen und gezielt einsetzen.',mildew:'Erkennen, vorbeugen und eindämmen.',compat:'Nützlinge und Mittel, Abstände und Resistenz.',knowledge:'Vergleiche und Anleitungen zum Nachlesen.',tutorials:'Die App in kurzen Filmen erklärt.',ai:'Tipps von Claude, passend zu deinem Grow.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
+ } else {const subtitles={simulation:'Dein Zelt in 3D, gerechnet aus deinen Einträgen.',runs:'Erträge, Dauer und Archivstatus.',curing:'Chargen und Erinnerungen.',roomClimate:'Messwerte im Raum außerhalb der Zelte.',plans:'Grund- und Zusatzpläne im Überblick.',mixes:'Deine gespeicherten Rezepturen.',pests:'Deine Mittel und Methoden.',beneficials:'Vorbeugen, erkennen und gezielt einsetzen.',mildew:'Erkennen, vorbeugen und eindämmen.',compat:'Nützlinge und Mittel, Abstände und Resistenz.',knowledge:'Vergleiche und Anleitungen zum Nachlesen.',tutorials:'Die App in kurzen Filmen erklärt.',ai:'Tipps von Claude, passend zu deinem Grow.',strains:'Sorten, Eigenschaften und Erfahrungen.',archive:'Abgeschlossene Pflanzen und ihre Tagebücher.'};subtitle=subtitle||subtitles[view]||'Grow with Jonny';}
  if(menu)actions+=headerButton('Menü',IC.more,menu);
  const crumb=withBack?`<button onclick="back()">Zurück</button><span> / </span>${esc(view==='env'&&isDomeEnv(env)?'Domeübersicht':HEADER_LABELS[view]||'Details')}`:esc(HEADER_LABELS[view]||'Grow with Jonny');
  if(view==='inventory')facts=facts.map((f,i)=>({...f,icon:['shopping','stock','reorder'][i]}));
