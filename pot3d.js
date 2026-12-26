@@ -45,6 +45,14 @@ const potNodes = data => { const factor = Math.cbrt(data.liters / 11); return po
 
 /* ---------- Page ---------- */
 
+/* The simulations of the page. R.sim says which one is open, '' is the pot. A new one only needs a line here and its function. */
+const SIM_PARTS = [['', 'Topf', () => vPot()], ['light', 'Licht', () => vLight()]];
+const simTabs = () => `<div class="tabs sim-tabs" role="group" aria-label="Simulation">${SIM_PARTS.map(([key, name]) => { const on = key === (R.sim || ''); return `<button class="tab ${on ? 'on' : ''}" data-color="action" aria-pressed="${on}" data-sim="${key}" onclick="openSimPart('${key}')">${name}</button>`; }).join('')}</div>`;
+/* Changing the part or the tent stays one step in the history. */
+function openSimPart(key, envId = R.id) { R = {v: 'simulation', id: envId, sim: key}; render(); }
+const simTents = (tents, env) => tents.length > 1 ? `<div class="chips" role="group" aria-label="Zelt">${tents.map(item => `<button class="chip ${item.id === env.id ? 'on' : ''}" aria-pressed="${item.id === env.id}" data-user-text onclick="openSimPart(R.sim||'','${item.id}')">${esc(item.name)}</button>`).join('')}</div>` : `<b data-user-text>${esc(env.name)}</b>`;
+function vSimulation() { return `${head('Simulation')}<div class="wrap pot-page">${simTabs()}${(SIM_PARTS.find(([key]) => key === R.sim) || SIM_PARTS[0])[2]()}</div>`; }
+
 function openSimulation(envId) { potPage.live = true; potPage.playing = false; go({v: 'simulation', id: envId}); }
 
 const POT_MISSING = {
@@ -54,17 +62,16 @@ const POT_MISSING = {
   feeds: env => ['Es fehlt noch ein Dünge-Eintrag mit EC aus den letzten sechs Wochen.', `<button class="btn block" data-color="feed" onclick="${invCall('editLog', {envId: env.id, acts: ['feed']})}">Düngen eintragen</button>`],
 };
 
-function vSimulation() {
-  const title = 'Simulation', tents = potTents().filter(env => growingPlants(env.id).length), env = tents.find(item => item.id === R.id) || tents.find(item => drainState(item)) || tents[0];
-  const top = head(title) + '<div class="wrap pot-page">';
-  if (!env) return top + '<div class="card pot-empty"><b>Noch kein Topf zum Simulieren</b><p>Sobald in einem Zelt mit Coco Pflanzen wachsen, siehst du sie hier in 3D.</p></div></div>';
+function vPot() {
+  const tents = potTents().filter(env => growingPlants(env.id).length), env = tents.find(item => item.id === R.id) || tents.find(item => drainState(item)) || tents[0];
+  if (!env) return '<div class="card pot-empty"><b>Noch kein Topf zum Simulieren</b><p>Sobald in einem Zelt mit Coco Pflanzen wachsen, siehst du sie hier in 3D.</p></div>';
   const data = potData(env, potPage.env === env.id ? potPage.plant : '');
   if (potPage.env !== env.id) Object.assign(potPage, {env: env.id, plant: data.plant || '', pick: '', own: null});
-  const choose = `<div class="pot-choose">${tents.length > 1 ? `<div class="chips" role="group" aria-label="Zelt">${tents.map(item => `<button class="chip ${item.id === env.id ? 'on' : ''}" aria-pressed="${item.id === env.id}" data-user-text onclick="go({v:'simulation',id:'${item.id}'})">${esc(item.name)}</button>`).join('')}</div>` : `<b data-user-text>${esc(env.name)}</b>`}
+  const choose = `<div class="pot-choose">${simTents(tents, env)}
     ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)} · ${fmtN(plant.pot)} L</option>`).join('')}</select></label>` : ''}</div>`;
-  if (data.missing) return `${top}${choose}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div></div>`;
+  if (data.missing) return `${choose}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>`;
   R.after = () => mountPot(data);
-  return `${top}${choose}${potPageHTML()}</div>`;
+  return choose + potPageHTML();
 }
 
 const potPageHTML = () => `<div class="pot-stage" data-pot-stage>
@@ -306,7 +313,7 @@ function potBasis(run) {
     ['Letzte Gabe', `${fmtShort(potDay(data, last.t))}, EC ${potEc(last.ec)}, Leitungswasser ${potEc(last.tap)}`],
     ['Rhythmus', data.gap === 1 ? 'jeden Tag' : `alle ${data.gap} Tage`],
     ['Lampe', `${fmtN(day.watts, 0)} W, ${fmtN(data.hours)} Stunden`],
-    ['Plätze im Zelt', data.placed ? 'von dir eingetragen, nur für das Bild' : 'üblich angenommen, unter dem Bild änderbar'],
+    ['Plätze im Zelt', data.placed ? 'von dir eingetragen, hier nur für das Bild' : 'üblich angenommen, unter dem Bild änderbar'],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
     ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(POT_POUR * data.liters)} je Topf und Gabe`],

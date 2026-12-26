@@ -164,9 +164,7 @@ void main(){
     for (const x of [-1, 1]) mesh(G.shell, new T.CylinderGeometry(1.4, 1.4, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
 
     /* Places of the pots within their area. The chosen one stands in the middle of the front row. */
-    const {x: areaX, z: areaZ, w: wide, d: deep} = data.stand, count = data.plants.length, columns = Math.min(count, Math.max(1, Math.round(Math.sqrt(count * wide / deep)))), rows = Math.ceil(count / columns), places = [];
-    for (let i = 0; i < count; i++) { const row = Math.floor(i / columns), inRow = Math.min(columns, count - row * columns); places.push([areaX + (i % columns + .5 - inRow / 2) * wide / columns, 0, areaZ + deep / 2 - (row + .5) * deep / rows]); }
-    const middle = Math.floor(Math.min(columns, count) / 2), chosen = Math.max(0, data.plants.findIndex(plant => plant.id === data.plant)), order = data.plants.map((_, i) => i).filter(i => i !== chosen); order.splice(middle, 0, chosen);
+    const places = tentPotPlaces(data.plants.length, data.stand).map(({x, z}) => [x, 0, z]), middle = Math.floor(places.filter(place => place[2] === places[0][2]).length / 2), chosen = Math.max(0, data.plants.findIndex(plant => plant.id === data.plant)), order = data.plants.map((_, i) => i).filter(i => i !== chosen); order.splice(middle, 0, chosen);
     const spot = places[middle];
     G.spot = spot;
 
@@ -330,6 +328,8 @@ void main(){
       try { if (!G) init(); } catch (error) { console.warn('3D', error); G = null; return false; }
       box.prepend(G.canvas); G.canvas.setAttribute('aria-label', `Aufgeschnittener Topf im Zelt ${data.name}`); build(data, nodes); resize(box); return true;
     },
+    /* The same plants for the other simulations. */
+    shapes() { T = window.THREE; return {leafShape, budShape, growPlant}; },
     resize, show, draw, near(value) { if (G) { G.wantNear = value; G.zoom = 1; } }, get ready() { return !!G?.root; },
   };
 })();

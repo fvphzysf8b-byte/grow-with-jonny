@@ -51,13 +51,13 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','pot3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ['light', 'dark']) {
-      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'simulation' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte', 'dome', 'messgeraete', 'trichome', 'blatt-mikroskop', 'mikroskop-mac'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
+      for (const route of [{ v: 'today' }, { v: 'garden' }, { v: 'gallery' }, { v: 'more' }, { v: 'cal' }, { v: 'mixes' }, { v: 'strains' }, { v: 'pests' }, { v: 'beneficials' }, { v: 'mildew' }, { v: 'compat' }, { v: 'tutorials' }, { v: 'simulation' }, { v: 'simulation', sim: 'light' }, { v: 'knowledge' }, { v: 'knowledge', id: 'duengervergleich' }, { v: 'knowledge', id: 'mischen' }, ...['coco', 'coco-rhythmus', 'coco-topf', 'coco-blaetter', 'coco-ernte', 'dome', 'messgeraete', 'trichome', 'blatt-mikroskop', 'mikroskop-mac'].map(id => ({ v: 'knowledge', id })), { v: 'archive' }, ...['plants', 'log', 'charts', 'gallery', 'equip'].map(tab => ({ v: 'env', id: 'a', tab })), ...['log', 'charts', 'gallery', 'info'].map(tab => ({ v: 'plant', id: 'plant', tab }))]) {
         await page.evaluate(({ theme, route }) => { setTheme(theme); go(route); }, { theme, route });
         assert.equal(await page.locator('.tabbar').count(), 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} ${width} ${route.v}/${route.tab || ''}: kein horizontaler Überlauf`);
@@ -5594,6 +5594,36 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   assert.deepEqual(alone.map(({x, z, w}) => [x, z, w]), [[0, 0, 60]]);
   await page.evaluate(() => editTentPlan('pots')); await page.locator('[data-plan-reset]').click(); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
   assert.equal(await page.evaluate(() => get('pots').tentPlan), null);
+}));
+
+test('Simulation 2.3: the light model keeps the energy, follows the height and the power', async () => {
+  const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'light3d-model.js'), 'utf8') + ';LightModel');
+  const tent = (gap, watt, wide = 100) => ({W: 240, D: 120, H: 200, phase: 'flower', pots: [-80, 0, 80].map(x => ({x, z: 0, H: 24, plantH: 76, plantR: 18})), canopy: {top: 100}, lamps: [{on: true, watt, max: 600, x: 0, z: 0, w: wide, d: 90, y: 100 + gap}]});
+  const near = model.pots(tent(30, 600)), far = model.pots(tent(80, 600)), half = model.pots(tent(30, 300)), small = model.pots(tent(30, 600, 50));
+  assert.ok(near.max > far.max && near.min < far.min, 'Höher heißt in der Mitte dunkler und am Rand heller');
+  assert.ok(Math.abs(half.mean / near.mean - .52) < .005, 'Halber Strom, etwa halbes Licht'); assert.ok(small.even < near.even, 'Kleine Lampen leuchten ungleicher');
+  const {share} = model.reach(tent(30, 600)); assert.ok(share > .7 && share < 1, 'Nie mehr Licht als die Lampe abgibt');
+});
+test('Simulation 2.3: light uses lamps and places of the tent, trying out saves nothing', () => isolated(async page => {
+  await potTent(page, Array(3).fill(1950));
+  const lamp = (id, maxWatt, dimmable) => ({id, name: 'LED ' + maxWatt, maxWatt, dimmable, percent: dimmable ? 50 : 100, enabled: true, started: '', measuredWatt: null});
+  await page.evaluate(async lamps => { LightScene.draw = () => {}; await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200, false), lamp('two', 300, true)]);
+  await page.locator('[data-sim=light]').click(); await page.locator('.light-say h2').waitFor();
+  assert.doesNotMatch(await page.locator('.pot-page').innerText(), /PPFD|DLI|µmol|CO₂/); assert.match(await page.locator('.light-say').innerText(), /Noch angenommen: der Abstand der Lampe/);
+  const before = await page.evaluate(() => JSON.stringify(get('pots'))), watts = () => page.evaluate(() => lightPage.tent.lamps.map(item => item.watt));
+  assert.deepEqual(await watts(), [200, 150]);
+  await page.locator('[data-light-dim]').fill('100'); await page.waitForFunction(() => lightPage.tent.lamps[1].watt === 300);
+  await page.locator('[data-light-use="0"]').click(); assert.deepEqual(await page.evaluate(() => lightPage.tent.lamps.map(({x, z, watt}) => [x, z, watt])), [[0, 0, 200]], 'Eine einzelne Lampe hängt mittig');
+  assert.equal(await page.locator('[data-light-dimmer]').isVisible(), false); await page.locator('[data-light-reset]').click(); assert.deepEqual(await watts(), [200, 150]);
+  assert.equal(await page.evaluate(() => JSON.stringify(get('pots'))), before, 'Ausprobieren ändert nichts am Zelt');
+  await page.evaluate(async () => { await put({...get('pots'), tentPlan: {air: {keep: 1}}}); }); await page.locator('[data-light-plan]').click();
+  await page.getByLabel('Lampe über den Pflanzen in cm').fill('38'); await page.getByLabel('Pflanzenbereich: Breite in cm').fill('100'); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
+  const plan = await page.evaluate(() => get('pots').tentPlan); assert.equal(plan.gap, 38); assert.equal(plan.tall, undefined); assert.deepEqual(plan.air, {keep: 1}, 'Andere Angaben bleiben');
+  assert.equal(await page.locator('[data-light-gap-out]').innerText(), '38 cm'); assert.ok(await page.evaluate(() => lightPage.tent.pots.every(pot => Math.abs(pot.x) < 50)), 'Pflanzen stehen in ihrem Bereich');
+  assert.match(await page.evaluate(() => aiTentText(get('pots'), all('log'), gpwMemo()).join('\n')), /Lampenabstand zu den Pflanzen: 38 cm/);
+  await page.evaluate(() => editTentPlan('pots')); await page.locator('[data-plan-reset]').click(); await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
+  assert.deepEqual(await page.evaluate(() => get('pots').tentPlan), {air: {keep: 1}, gap: 38}, 'Übliche Plätze lassen gemessene Höhen stehen');
+  await page.evaluate(async () => { await put({...get('pots'), lamps: [], lightingBase: []}); render(); }); assert.match(await page.locator('.pot-empty').innerText(), /Lampe mit Watt/);
 }));
 
 (async () => {
