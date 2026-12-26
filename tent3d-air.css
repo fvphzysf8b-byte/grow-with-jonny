@@ -31,3 +31,20 @@ fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[d
 .room-plan .field[hidden] {display:none}
 .room-plan svg text {paint-order:stroke;stroke:#0f1614;stroke-width:3px}
 .room-plan :is([data-room-item=door],[data-room-item^=shaft]) text {stroke:none}
+
+.air-stage .air-look {padding:2px}
+.air-look select {width:151px;min-height:44px;margin:0;padding:4px 8px;border:1px solid #ffffff40;border-radius:11px;color:#fff;background:#182520;font-size:14px;font-weight:650;color-scheme:dark;box-shadow:none}
+.air-look select:focus-visible {outline:2px solid #fff;outline-offset:2px}
+.air-stage .pot-time {max-width:calc(100% - 183px)}
+.air-view-controls {margin-top:10px}
+.air-view-top {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.air-view-top .btn {min-height:44px;padding-inline:11px;font-size:13px}
+.air-view-top .btn[hidden] {display:none}
+.air-axis {display:flex;gap:5px}
+.air-view-top .btn[aria-pressed=true]:not(:disabled) {background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.air-view-controls .air-cut {margin-top:4px}
+.air-view-controls output {min-width:5ch;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.air-view-controls p {margin:3px 0 0;line-height:1.45}
+.pot-legend i.air-legend-still {width:20px;height:10px;background:repeating-linear-gradient(130deg,#efad52 0 2px,#a94c19 2px 5px)}
+.air-look::after {content:"";position:absolute;right:13px;top:18px;width:7px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.air-look select {padding-right:26px}

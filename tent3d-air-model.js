@@ -297,7 +297,7 @@ const AirModel = (() => {
   function picture(S) {
     const {nx, ny, nz, n, u, v, w} = S, flow = new Float32Array(3 * n), value = new Float32Array(3 * n); let c = 0;
     for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, c++) { const e = i + (nx + 1) * (j + ny * k), g = i + nx * (j + (ny + 1) * k), q = i + nx * (j + ny * k); flow[3 * c] = .5 * (u[e] + u[e + 1]); flow[3 * c + 1] = .5 * (v[g] + v[g + nx]); flow[3 * c + 2] = .5 * (w[q] + w[q + nx * ny]); value[3 * c] = S.meanT[c]; value[3 * c + 1] = humid(S.meanT[c], S.meanM[c]); value[3 * c + 2] = S.meanS[c]; }
-    return {nx, ny, nz, flow, value, t: S.t, ways: paths(S), leaf: S.leaf};
+    return {nx, ny, nz, flow, value, t: S.t, ways: paths(S), leaf: S.leaf, solid: S.solid};
   }
   return {create, setup, step, run, around, outlet, balance, wallArea, judge, picture, inside, risk, each, vapor, humid, full, vpd, clamp, STILL, WALL, HEAT, VAPOR};
 })();

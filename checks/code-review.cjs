@@ -5889,6 +5889,38 @@ test('Room simulation: the plan is one private entry, tents keep their own value
   assert.equal(await page.evaluate(() => JSON.stringify([...mem.items.values()])), before, 'Ausprobieren speichert nichts');
   await page.locator('.chip', {hasText: 'Klimazelt'}).click(); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
 }));
+test('Air visual layers follow the cut and preserve the room and tent data', () => isolated(async page => {
+  page.setDefaultTimeout(30000);
+  await roomTent(page); await page.setViewportSize({width: 320, height: 760});
+  await page.evaluate(() => go({v:'simulation', id:'air', sim:'air'}));
+  const controls = kind => ({
+    look: page.locator(`[data-${kind}-look]`),
+    horizontal: page.locator(`[data-${kind}-axis=horizontal]`),
+    vertical: page.locator(`[data-${kind}-axis=vertical]`),
+    cut: page.locator(`[data-${kind}-cut]`),
+    legend: page.locator(`[data-${kind}-legend]`),
+    slice: page.locator(`[data-${kind}-slice]`),
+    pause: page.locator(`[data-${kind}-pause]`),
+  });
+  const a = controls('air'), r = controls('room');
+  const records = () => page.evaluate(() => JSON.stringify([...mem.items.values()]));
+  const before = await records();
+  assert.equal(await a.vertical.getAttribute('aria-pressed'), 'true');
+  await a.look.selectOption('arrows'); assert.match(await a.legend.innerText(), /Pfeillänge/);
+  await a.horizontal.click();
+  await a.cut.fill('1'); assert.equal(await a.cut.getAttribute('aria-valuetext'), '175 cm über dem Boden');
+  await a.look.selectOption('still'); assert.match(await a.legend.innerText(), /unter 0,10 m\/s/);
+  assert.ok(await a.slice.isDisabled());
+  await page.locator('[data-air-mode="0"]').click(); assert.equal(await a.look.inputValue(), 'bands');
+  await a.pause.click(); assert.equal(await a.pause.getAttribute('aria-pressed'), 'true');
+  await page.evaluate(() => openSimPart('air', ROOM_VIEW));
+  assert.equal(await r.horizontal.getAttribute('aria-pressed'), 'true');
+  await r.look.selectOption('still'); assert.match(await r.legend.innerText(), /0,10 m\/s/);
+  await r.vertical.click();
+  await r.cut.fill('-1'); assert.equal(await r.cut.getAttribute('aria-valuetext'), '294 cm vom Eingang');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await records(), before);
+}));
 test('Room simulation: the room is entered and moved in a plan from above', () => isolated(async page => {
   await roomTent(page); await page.setViewportSize({width: 390, height: 844});
   await page.evaluate(() => { const old = get('room-plan'); mem.items.delete('room-plan'); window.oldPlan = old; go({v: 'simulation', id: 'room', sim: 'air'}); }); assert.match(await page.locator('.pot-empty').innerText(), /Dein Growraum in 3D/);

@@ -27,7 +27,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 10, 4000), sky = new T.HemisphereLight(0xffffff, 0x8a7a68, 1), lamp = new T.DirectionalLight(0xfff0d8, 2), front = new T.DirectionalLight(0xffffff, .6);
     lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -.002; lamp.shadow.normalBias = .6; scene.add(sky, lamp, lamp.target, front);
     const view = View3D.create(canvas, () => { if (canvas.parentElement) resize(canvas.parentElement); });
-    G = {canvas, renderer, view, scene, camera, sky, lamp, front, uniforms: {field: {value: null}, room: {value: new T.Vector3(1, 1, 1)}, mode: {value: 0}, time: {value: 0}, wind: {value: 1}, day: {value: 1}, dim: {value: 1}, veil: {value: 1}}, scale: {value: 500}, look: 'bands', cut: 0, last: 0, light: true, pins: []};
+    G = {canvas, renderer, view, scene, camera, sky, lamp, front, uniforms: {field: {value: null}, room: {value: new T.Vector3(1, 1, 1)}, mode: {value: 0}, detailMode: {value: 0}, time: {value: 0}, wind: {value: 1}, day: {value: 1}, dim: {value: 1}, veil: {value: 1}}, scale: {value: 500}, look: 'bands', cut: 0, axis: 'vertical', last: 0, light: true, pins: []};
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); G = null; });
   }
   const solid = (color, more = {}) => new T.MeshStandardMaterial({color, roughness: .85, side: T.DoubleSide, ...more});
@@ -41,20 +41,34 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
         float tip=${leaf ? 'length(position.xz)' : '0.'};vec3 root=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;${leaf ? 'transformed.y+=sin(time*1.7+root.x*.21+root.z*.17+tip*2.)*.035*wind*tip;' : ''}`)
         .replace('#include <project_vertex>', `vec4 mvPosition=instanceMatrix*vec4(transformed,1.);float high=max(0.,mvPosition.y-30.);mvPosition.x+=sin(time*1.1+root.x*.05+root.z*.07)*high*.012*wind;at=mvPosition.xyz;
         mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
-      shader.fragmentShader = FIELD + 'uniform float dim;varying vec3 at;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 shade=diffuseColor.rgb;diffuseColor.rgb=mix(shade,pow(tone(value(at),mode),vec3(2.2))*(.4+1.6*dot(shade,vec3(.33))),.8)*dim;`);
+      shader.fragmentShader = FIELD + 'uniform float dim,detailMode;varying vec3 at;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 shade=diffuseColor.rgb;diffuseColor.rgb=mix(shade,pow(tone(value(at),mode),vec3(2.2))*(.4+1.6*dot(shade,vec3(.33))),.8*(1.-detailMode))*dim;`);
     };
     return material;
   }
-  function clear() { if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root); } }
+  function clear() { if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root); G.mask?.dispose(); G.mask = null; } }
   const tube = (parent, points, r, material) => mesh(parent, new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), false, 'catmullrom', .2), 40, r, 12), material, [0, 0, 0], false);
   /* Slice, streaks and the box they live in. */
   function air(W, D, H, flat) {
     G.box = {W, D, H}; G.uniforms.room.value.set(W, H, D);
-    const shape = new T.PlaneGeometry(1, 1, 1, 1); if (flat) shape.rotateX(-Math.PI / 2);
-    G.slice = new T.Mesh(shape, new T.ShaderMaterial({uniforms: G.uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec3 at;void main(){vec4 p=modelMatrix*vec4(position,1.);at=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `precision highp float;uniform float veil;${FIELD}varying vec3 at;void main(){vec4 v=value(at);float x=mode<.5?v.r:mode<1.5?v.g:mode<2.5?v.b*1.5:v.a;float line=abs(fract(x*10.)-.5)/max(fwidth(x*10.),.0001);gl_FragColor=vec4(tone(v,mode)*(1.-.22*(1.-smoothstep(.6,1.6,line))),${flat ? '.72' : '.5'}*veil);}`}));
-    G.slice.scale.set(W - 2, flat ? 1 : H - 2, flat ? D - 2 : 1); G.flat = flat; G.slice.renderOrder = 2; G.root.add(G.slice);
+    const shape = new T.PlaneGeometry(1, 1);
+    const uniforms = {...G.uniforms, mask: {value: null}, stillLayer: {value: 0}, stillAt: {value: AirModel.STILL / (flat ? .4 : .9)}};
+    G.slice = new T.Mesh(shape, new T.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec3 at;void main(){vec4 p=modelMatrix*vec4(position,1.);at=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: `precision highp float;uniform float veil,stillLayer,stillAt;uniform highp sampler3D mask;${FIELD}varying vec3 at;
+      void main(){
+        vec4 v=value(at);
+        if(stillLayer>.5){
+          vec3 pos=vec3(at.x/room.x+.5,at.y/room.y,at.z/room.z+.5);
+          if(texture(mask,pos).r>.5 || v.b>=stillAt)discard;
+          vec2 uv=vec2(at.x,abs(dFdx(at.z))+abs(dFdy(at.z))>.001?at.z:at.y);
+          float stripe=smoothstep(.71,.95,fract((uv.x+uv.y)/9.));
+          gl_FragColor=vec4(mix(vec3(.84,.34,.08),vec3(1.,.79,.38),stripe),.42+.4*(1.-v.b/stillAt));return;
+        }
+        float x=mode<.5?v.r:mode<1.5?v.g:mode<2.5?v.b*1.5:v.a;float line=abs(fract(x*10.)-.5)/max(fwidth(x*10.),.0001);
+        gl_FragColor=vec4(tone(v,mode)*(1.-.22*(1.-smoothstep(.6,1.6,line))),${flat ? '.72' : '.5'}*veil);
+      }`}));
+    G.flat = flat; G.slice.renderOrder = 2; G.root.add(G.slice);
+    makeArrows();
     const quad = new T.InstancedBufferGeometry(); quad.setAttribute('position', new T.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], 3)); quad.setIndex([0, 1, 2, 2, 1, 3]);
     G.head = new T.InstancedBufferAttribute(new Float32Array(STREAKS * 4), 4); G.tail = new T.InstancedBufferAttribute(new Float32Array(STREAKS * 3), 3); quad.setAttribute('head', G.head); quad.setAttribute('tail', G.tail); quad.instanceCount = STREAKS;
     const streak = new T.Mesh(quad, new T.ShaderMaterial({uniforms: {...G.uniforms, thick: {value: flat ? 2.6 : 1.25}}, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `precision highp float;${FIELD}
@@ -109,7 +123,65 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     for (let i = 0; i < DUST; i++) { puff(i); G.dust.age[i] = Math.random() * G.dust.life[i]; } looks();
   }
   function puff(i) { const {at, age, life} = G.dust, bit = fresh({}); at.array.set(bit.p, 3 * i); age[i] = 0; life[i] = 5 + Math.random() * 9; }
-  function looks() { if (!G.dust) return; G.dust.item.visible = G.look === 'dust'; G.band.item.visible = G.streak.visible = G.look !== 'dust'; if (G.mist) G.mist.item.visible = G.look !== 'dust'; const flow = G.uniforms.mode.value === 2; G.uniforms.dim.value = G.look === 'dust' ? .42 : 1; G.uniforms.veil.value = G.flat ? (flow || G.look === 'dust' ? .45 : 1) : G.look === 'dust' ? .22 : flow ? .5 : 1; }
+  function looks() {
+    if (!G.dust) return;
+    G.dust.item.visible = G.look === 'dust';
+    G.band.item.visible = G.streak.visible = G.look === 'bands';
+    if (G.mist) G.mist.item.visible = G.look === 'bands';
+    const flow = G.uniforms.mode.value === 2;
+    G.slice.material.uniforms.stillLayer.value = Number(G.look === 'still');
+    G.uniforms.detailMode.value = airIsLayer(G.look) ? .92 : 0;
+    G.uniforms.dim.value = G.look === 'dust' ? .42 : 1;
+    G.uniforms.veil.value = G.look === 'arrows' ? .09 : G.flat ? (flow || G.look === 'dust' ? .45 : 1) : G.look === 'dust' ? .22 : flow ? .5 : 1;
+  }
+
+  /* Sample the same plane as the color layer. Arrows retain their full 3D direction. */
+  function makeArrows() {
+    const shaft = new T.CylinderGeometry(.076, .076, .64, 8).translate(0, .32, 0);
+    const head = new T.ConeGeometry(.19, .36, 8).translate(0, .82, 0);
+    const make = shape => {
+      const item = new T.InstancedMesh(shape, new T.MeshBasicMaterial({color: 0xffffff, toneMapped: false}), 108);
+      item.count = 0; item.frustumCulled = false; item.renderOrder = 3;
+      item.instanceMatrix.setUsage(T.DynamicDrawUsage); G.root.add(item);
+      return item;
+    };
+    G.arrows = {shaft: make(shaft), head: make(head), pose: new T.Object3D(), up: new T.Vector3(0, 1, 0), direction: new T.Vector3(), tint: new T.Color(), frame: null};
+  }
+  function drawArrows(horizontal, at) {
+    const {arrows, air: p, box: {W, D, H}} = G, {shaft, head, pose, up, direction, tint} = arrows;
+    shaft.visible = head.visible = G.look === 'arrows' && !!p;
+    if (!shaft.visible || arrows.frame === p && arrows.horizontal === horizontal && arrows.at === at) return;
+    Object.assign(arrows, {frame: p, horizontal, at});
+    const {nx, ny, nz, solid, flow} = p;
+    const cols = Math.min(12, nx), rows = Math.min(9, horizontal ? nz : ny);
+    const spaced = Math.min(W / cols, (horizontal ? D : H) / rows);
+    const yIndex = clamp(Math.floor(at / H * ny), 0, ny - 1), zIndex = clamp(Math.floor((at / D + .5) * nz), 0, nz - 1);
+    let count = 0;
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+      const x = (col + .5) / cols, along = (row + .5) / rows;
+      const j = horizontal ? yIndex : Math.floor(along * ny), k = horizontal ? Math.floor(along * nz) : zIndex;
+      const cell = Math.floor(x * nx) + nx * (j + ny * k), i = 3 * cell;
+      if (solid?.[cell]) continue;
+      direction.set(flow[i], flow[i + 1], flow[i + 2]);
+      const speed = direction.length();
+      if (!(speed >= (G.flat ? .004 : .013))) continue;
+      const part = Math.sqrt(clamp(speed / (G.flat ? .27 : .6)));
+      const length = spaced * (.48 + .53 * part);
+      direction.multiplyScalar(1 / speed);
+      pose.position.set((x - .5) * W, horizontal ? at : along * H, horizontal ? (along - .5) * D : at);
+      pose.position.addScaledVector(direction, -.42 * length);
+      pose.quaternion.setFromUnitVectors(up, direction);
+      pose.scale.set(length, length, length); pose.updateMatrix();
+      tint.setRGB(.08 + .36 * part, .69 + .26 * part, .96);
+      for (const item of [shaft, head]) { item.setMatrixAt(count, pose.matrix); item.setColorAt(count, tint); }
+      count++;
+    }
+    for (const item of [shaft, head]) {
+      item.count = count; item.instanceMatrix.needsUpdate = true;
+      if (item.instanceColor) item.instanceColor.needsUpdate = true;
+    }
+  }
+
   function float(dt) {
     const p = G.air; if (!p) return; const {W, D, H} = G.box, {nx, ny, nz, flow} = p, {at, glow, age, life} = G.dust, P = at.array, speed = 100 * dt * (G.flat ? 1.7 : 1), sy = 3 * nx, sz = sy * ny, wobble = (G.flat ? 14 : 5) * Math.sqrt(dt);
     for (let i = 0, o = 0; i < DUST; i++, o += 3) {
@@ -259,6 +331,11 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   function show(p, range, flowers, inside, risk) {
     const n = p.nx * p.ny * p.nz; if (!G) return;
     if (!G.field || G.field.image.width !== p.nx || G.field.image.height !== p.ny || G.field.image.depth !== p.nz) { G.field?.dispose(); G.field = new T.Data3DTexture(new Uint8Array(4 * n), p.nx, p.ny, p.nz); G.field.minFilter = G.field.magFilter = T.LinearFilter; G.field.unpackAlignment = 1; G.uniforms.field.value = G.field; }
+    if (!G.slice.material.uniforms.mask.value) {
+      const mask = new T.Data3DTexture(Uint8Array.from(p.solid || new Uint8Array(n), value => value ? 255 : 0), p.nx, p.ny, p.nz);
+      mask.format = T.RedFormat; mask.unpackAlignment = 1; mask.needsUpdate = true;
+      G.mask = G.slice.material.uniforms.mask.value = mask;
+    }
     if (G.mold?.length !== n) G.mold = new Float32Array(n);
     const {data} = G.field.image, part = (x, [a, b]) => 255 * clamp((x - a) / (b - a));
     for (let c = 0; c < n; c++) { const t = p.value[3 * c], rh = p.value[3 * c + 1], s = p.value[3 * c + 2]; data[4 * c] = part(t, range.T); data[4 * c + 1] = part(rh, range.rh); data[4 * c + 2] = part(s, [0, G.flat ? .4 : .9]); const bud = inside(rh, s, flowers); G.mold[c] = bud; data[4 * c + 3] = 255 * risk(bud); }
@@ -280,9 +357,23 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
   function draw(now) {
     if (!G?.root) return; const gone = Math.max(0, now - G.last) / 1000, dt = Math.min(.05, gone) || .016, {W, D, H} = G.box; G.last = now;
-    if (!calm() || !G.moved) { (G.look === 'dust' ? float : drift)(calm() ? .4 : dt); G.uniforms.time.value = calm() ? 0 : now / 1000; for (const blades of G.blades) blades.rotation.z += calm() ? 0 : dt * 22; G.moved = true; }
+    const frozen = calm() || G.paused;
+    if (G.air && (!frozen || !G.moved)) {
+      if (G.look === 'dust') float(frozen ? .4 : dt);
+      if (G.look === 'bands') drift(frozen ? .4 : dt);
+      if (!frozen) {
+        G.uniforms.time.value += dt;
+        for (const blades of G.blades) blades.rotation.z += dt * 22;
+      }
+      G.moved = true;
+    }
     const day = G.day = follow(G.day ?? 1, G.light ? 1 : 0, dt, 2.5); const calmer = G.look === 'dust' ? .45 : 1; G.lamp.intensity = day * 1.9 * calmer; G.sky.intensity = (G.flat ? 1.5 : .75 + .7 * day) * calmer; G.front.intensity = (G.flat ? .8 : .45 + .25 * day) * calmer; for (const glow of G.glow) glow.emissiveIntensity = .02 + 3 * day;
-    G.slice.position.set(0, G.flat ? 25 + (G.cut + 1) / 2 * 190 : H / 2, G.flat ? 0 : G.cut * (D / 2 - 6)); G.slice.visible = !!G.field && !G.hideSlice && !G.view.inside;
+    const horizontal = G.axis === 'horizontal', at = airCutAt(G.box, G.axis, G.cut), still = G.look === 'still';
+    G.slice.rotation.x = horizontal ? -Math.PI / 2 : 0;
+    G.slice.scale.set(W - 2, (horizontal ? D : H) - 2, 1);
+    G.slice.position.set(0, horizontal ? at : H / 2, horizontal ? 0 : at);
+    G.slice.visible = !!G.air && (still || !G.hideSlice && !G.view.inside);
+    drawArrows(horizontal, at);
     const aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), wide = G.flat ? W * 1.17 : W * 1.09 + D * .15, room = G.canvas.clientHeight, tall = (G.flat ? 330 : H * 1.16) * room / Math.max(200, room - 105), distance = (Math.max(tall / 2, wide / 2 / aspect) / tan + (G.flat ? 60 : D * .5)), y = G.flat ? 60 : H * .49;
     G.view.frame(G.camera, Math.min(.1, gone) || .016, {at: [0, y, 0], far: distance, shift: G.flat ? 20 : 42, box: G.box, walk: G.walk});
     G.renderer.render(G.scene, G.camera);
@@ -294,7 +385,17 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     mount(box, key, pose) { try { if (!G) init(); } catch (error) { console.warn('3D', error); G = null; return false; } box.prepend(G.canvas); if (G.view.mount(box, key)) { clear(); G.root = null; G.view.go(pose, true); } resize(box); return true; },
     build(kind, ...values) { clear(); G.renderer.shadowMap.needsUpdate = true; G.root = new T.Group(); G.scene.add(G.root); G.air = null; G.moved = false; ({tent, room})[kind](...values); G.canvas.setAttribute('aria-label', kind === 'tent' ? `Luft im Zelt ${values[0].name}` : 'Luft im Growraum'); },
     show, draw, resize, project, get view() { return G?.view; },
-    set(values) { if (!G) return; if ('look' in values) { G.look = values.look; if (G.root) looks(); G.moved = false; } if ('mode' in values) { G.uniforms.mode.value = values.mode; if (G.root) { settle(); looks(); } } if ('light' in values) G.light = values.light; if ('cut' in values) G.cut = values.cut; if ('slice' in values) G.hideSlice = !values.slice; },
+    set({look, mode, light, cut, axis, slice, paused}) {
+      if (!G) return;
+      if (look != null && G.look !== look) { G.look = look; G.moved = false; }
+      if (mode != null && G.uniforms.mode.value !== mode) { G.uniforms.mode.value = mode; if (G.root) settle(); }
+      if (light != null) G.light = light;
+      if (cut != null) G.cut = cut;
+      if (axis != null) G.axis = axis;
+      if (slice != null) G.hideSlice = !slice;
+      if (paused != null) G.paused = paused;
+      if (G.root) looks();
+    },
     get ready() { return !!G?.root; }, get pins() { return G?.pins || []; },
   };
 })();

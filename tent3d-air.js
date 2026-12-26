@@ -3,6 +3,73 @@
    Finished fits stay on this device. Background: docs/klima-3d.md */
 
 const AIR_MODES = [['Wärme', '#1a5cdb,#29bdb8,#fac73d,#eb331f'], ['Feuchte', '#f5d18c,#85ccc7,#1f80db,#292499'], ['Luftstrom', '#db294d,#fab842 33%,#5cd199 67%,#b8f5ff'], ['Schimmel', '#339e5c,#b8cc47,#fa9e29,#db1a29']];
+const AIR_LOOKS = [
+  ['bands', 'Bahnen'], ['dust', 'Partikel'], ['arrows', 'Richtungspfeile'], ['still', 'Ruhige Zonen'],
+];
+const AIR_LOOK_HINTS = {
+  bands: 'Die Bahnen zeigen, welchen Weg die Luft nimmt.',
+  dust: 'Die Partikel folgen der Strömung und machen Wirbel sichtbar.',
+  arrows: 'Die Pfeile zeigen die Richtung im Schnitt. Längere Pfeile bedeuten mehr Luftbewegung.',
+  still: 'Bernstein markiert Luft unter 0,10 m/s im Schnitt. Das ist ein Modellwert.',
+};
+const airLookIn = kind => `<div class="pot-near air-look"><select aria-label="Luft darstellen als" data-${kind}-look>${AIR_LOOKS.map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></div>`;
+const airSliceIn = (kind, page) => `<div class="card air-view-controls">
+    <div class="air-view-top">
+      <div class="air-axis" role="group" aria-label="Schnittebene"><button type="button" class="btn" data-${kind}-axis="vertical">Vertikal</button><button type="button" class="btn" data-${kind}-axis="horizontal">Horizontal</button></div>
+      <button type="button" class="btn" data-${kind}-slice>Fläche</button>
+      <button type="button" class="btn" data-${kind}-pause>Animation pausieren</button>
+    </div>
+    <label class="air-cut"><span data-${kind}-cut-label></span><input type="range" min="-1" max="1" step=".02" value="${page.cut ?? -.1}" data-${kind}-cut><output data-${kind}-cut-out></output></label>
+    <p class="small muted" data-${kind}-look-hint></p>
+  </div>`;
+const airCutAt = ({H, D}, axis, cut) => {
+  const rim = axis === 'horizontal' ? Math.min(25, H * .14) : Math.min(6, D * .1);
+  return axis === 'horizontal' ? rim + (cut + 1) / 2 * (H - 2 * rim) : cut * (D / 2 - rim);
+};
+const airIsLayer = look => look === 'arrows' || look === 'still';
+const airViewState = ({mode, look, axis, cut, slice, paused}) => ({mode, look, axis, cut: cut ?? -.1, slice, paused: !!paused});
+
+function airBindView(kind, page, box, dimensions) {
+  function sync() {
+    const {mode, look, axis, slice, paused, cut} = airViewState(page);
+    const horizontal = axis === 'horizontal', depth = airCutAt(dimensions, axis, cut);
+    const label = horizontal ? 'Höhe' : 'Tiefe', value = `${fmtN(Math.round(horizontal ? depth : dimensions.D / 2 - depth), 0)} cm`;
+    $$('[data-' + kind + '-mode]').forEach(button => button.setAttribute('aria-pressed', Number(button.dataset[kind + 'Mode']) === mode));
+    $$('[data-' + kind + '-axis]').forEach(button => button.setAttribute('aria-pressed', button.dataset[kind + 'Axis'] === axis));
+    box('look').value = look;
+    box('slice').setAttribute('aria-pressed', look === 'still' || slice);
+    box('slice').disabled = look === 'still';
+    box('pause').hidden = airIsLayer(look);
+    box('pause').setAttribute('aria-pressed', paused);
+    box('pause').textContent = paused ? 'Animation fortsetzen' : 'Animation pausieren';
+    box('cut-label').textContent = label;
+    box('cut-out').textContent = value;
+    box('cut').setAttribute('aria-valuetext', horizontal ? `${value} über dem Boden` : `${value} vom Eingang`);
+    box('look-hint').textContent = AIR_LOOK_HINTS[look];
+    airLegendIn(box('legend'), page);
+  }
+  const apply = () => { AirScene.set(airViewState(page)); sync(); };
+  $$('[data-' + kind + '-mode]').forEach(button => button.onclick = () => {
+    page.mode = Number(button.dataset[kind + 'Mode']);
+    if (page.mode !== 2 && airIsLayer(page.look)) page.look = 'bands';
+    apply();
+  });
+  box('look').onchange = () => {
+    page.look = box('look').value;
+    if (airIsLayer(page.look)) page.mode = 2;
+    apply();
+  };
+  $$('[data-' + kind + '-axis]').forEach(button => button.onclick = () => {
+    const axis = button.dataset[kind + 'Axis'];
+    if (page.axis === axis) return;
+    page.axis = axis; apply();
+    AirScene.view?.tiltTo(axis === 'horizontal' ? .74 : .15);
+  });
+  box('cut').oninput = () => { page.cut = Number(box('cut').value); apply(); };
+  box('slice').onclick = () => { page.slice = !page.slice; apply(); };
+  box('pause').onclick = () => { page.paused = !page.paused; apply(); };
+  sync();
+}
 /* Raise the number when the model changes, then every tent is fitted again. */
 const AIR_CACHE = 'gwj.airFit', AIR_FORMAT = 2;
 /* Readings older than this say little about the tent now. The room counts when it was measured close to the reading in the tent. Both in days. */
@@ -17,7 +84,7 @@ const AIR_CHOICES = {
 const AIR_OPPOSITE = {left: 'right', right: 'left', frontLeft: 'backRight', backRight: 'frontLeft', frontRight: 'backLeft', backLeft: 'frontRight'};
 /* m/s right at a fan. More than this is a typing error. */
 const AIR_FASTEST = 12;
-let airPage = {mode: 2, look: 'bands'}, airFrameId = 0;
+let airPage = {mode: 2, look: 'bands', slice: true, axis: 'vertical'}, airFrameId = 0;
 
 /* ---------- What the app knows ---------- */
 
@@ -82,11 +149,11 @@ function airPageHTML(env) {
   R.after = () => mountAir(data);
   return `<div class="pot-stage air-stage" data-air-stage>
     <div class="pot-time" data-air-state role="status"></div>
-    <div class="pot-near" role="group" aria-label="Luft zeigen als"><button data-air-look="bands">Bahnen</button><button data-air-look="dust">Partikel</button></div>
+    ${airLookIn('air')}
     <div class="air-pins" data-air-pins aria-hidden="true"></div>
     <div class="pot-legend" data-air-legend></div>
     <div class="pot-views" role="group" aria-label="Was zeigen die Farben?">${AIR_MODES.map(([name], index) => `<button data-air-mode="${index}">${name}</button>`).join('')}</div></div>
-  <label class="air-cut"><span>Schnitt</span><input type="range" min="-1" max="1" step=".02" value="${airPage.cut ?? -.1}" data-air-cut></label>
+  ${airSliceIn('air', airPage)}
   <div class="card air-controls" data-air-controls></div>
   <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-air-tiles></div>
@@ -107,15 +174,13 @@ function mountAir(data) {
     Object.assign(page, {data, fit, ways: known?.waysKey === data.waysKey ? known.ways : null, list: [], setup: airCopy(data.setup), light: true, exhaust: 1, wind: 1, lamp: 'all', way: '', values: null, picture: null, range: null, fitting: !fit, busy: true, failed: ''});
     page.front = airWorker(airHear); airRun(); airHelp();
   } else Object.assign(page, {data});
-  $$('[data-air-mode]').forEach(button => button.onclick = () => { page.mode = Number(button.dataset.airMode); AirScene.set({mode: page.mode}); airControls(); airLegend(); });
-  $$('[data-air-look]').forEach(button => button.onclick = () => { page.look = button.dataset.airLook; AirScene.set({look: page.look}); airControls(); });
-  airBox('cut').oninput = event => { page.cut = Number(event.target.value); AirScene.set({cut: page.cut}); };
+  airBindView('air', page, airBox, page.data.tent);
   airBox('plan').onclick = () => editAirPlan(data.env);
   airBox('tent').onclick = () => editTentPlan(data.env);
   airAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!AirScene.mount(stage, data.env, {turn: data.setup.in.includes('sideRight') ? -.3 : .3, tilt: .1})) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    if (!AirScene.mount(stage, data.env, {turn: data.setup.in.includes('sideRight') ? -.3 : .3, tilt: page.axis === 'horizontal' ? .74 : .1})) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
     airBuild();
     new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
   }).catch(() => { if (stage.isConnected) airFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
@@ -174,7 +239,7 @@ function airHelp() {
 function airBuild() {
   const {data, setup} = airPage, tent = {...airLit(), name: data.name, tone: data.tone, door: data.door}, shape = AirTent.shape(tent), place = AirTent.place(tent, shape, setup);
   airPage.shape = shape; AirScene.build('tent', tent, shape, place, AirTent.openings(tent, setup).map((opening, index) => ({...opening, y: place.inlets[index].y + 4})));
-  AirScene.set({mode: airPage.mode, look: airPage.look, light: airPage.light, cut: Number(airBox('cut').value)}); if (airPage.picture) airShow();
+  AirScene.set({...airViewState(airPage), light: airPage.light}); if (airPage.picture) airShow();
 }
 const airShow = () => AirScene.show(airPage.picture, airPage.range, airFlower(), AirModel.inside, AirModel.risk);
 /* Color range: wide enough that small differences do not look dramatic, steady while something is tried out. */
@@ -191,9 +256,11 @@ function airScale(picture) {
   page.range = airSpread(picture, page.range, {T: 5, rh: 14}); airLegend();
 }
 const airLegend = () => airLegendIn(airBox('legend'), airPage);
-function airLegendIn(box, {mode, range}) {
+function airLegendIn(box, {mode, range, look}) {
   const ends = [range ? range.T.map(value => `${fmtN(value, 0)}°`) : ['kühl', 'warm'], range ? range.rh.map(value => `${fmtN(value, 0)} %`) : ['trocken', 'feucht'], ['steht', 'weht'], ['niedrig', 'hoch']][mode];
-  const html = `<span>${ends[0]}</span><i style="background:linear-gradient(90deg,${AIR_MODES[mode][1]})"></i><span>${ends[1]}</span>`; if (box.dataset.now !== html) { box.dataset.now = html; box.innerHTML = html; }
+  const html = look === 'still' ? '<i class="air-legend-still"></i><span>unter 0,10 m/s</span>'
+    : look === 'arrows' ? '<span aria-hidden="true">➜</span><span>Pfeillänge = Tempo</span>'
+    : `<span>${ends[0]}</span><i style="background:linear-gradient(90deg,${AIR_MODES[mode][1]})"></i><span>${ends[1]}</span>`; if (box.dataset.now !== html) { box.dataset.now = html; box.innerHTML = html; }
 }
 function airPins() {
   const judge = airPage.values?.judge, list = [...AirScene.pins];
@@ -212,8 +279,7 @@ function airPinsIn(box, list) {
 /* kind: the page the buttons belong to, the tent (air) or the room. */
 const airRow = kind => (label, name, options, value) => `<div class="air-row"><span data-user-text>${esc(label)}</span><div role="group" aria-label="${esc(label)}">${options.map(([key, text]) => `<button data-${kind}-set="${name}" data-value="${key}" aria-pressed="${String(key) === String(value)}" data-user-text>${esc(text)}</button>`).join('')}</div></div>`;
 function airControls() {
-  const {data, mode, look, light, exhaust, wind, lamp, setup} = airPage;
-  $$('[data-air-mode]').forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.airMode) === mode)); $$('[data-air-look]').forEach(button => button.setAttribute('aria-pressed', button.dataset.airLook === look));
+  const {data, light, exhaust, wind, lamp, setup} = airPage;
   const row = airRow('air');
   const box = airBox('controls'), focus = document.activeElement?.closest('[data-air-set]')?.dataset;
   box.innerHTML = '<b>Ausprobieren</b>' + row('Licht', 'light', [[true, 'an'], [false, 'aus']], light) + (data.current.length > 1 ? row('Lampen', 'lamp', [['all', 'alle'], ...data.current.map((item, index) => [index, `nur ${item.name}`])], lamp) : '')

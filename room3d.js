@@ -7,7 +7,7 @@
 
 const ROOM_PLAN = 'room-plan', ROOM_VIEW = 'room';
 const ROOM_TURNS = [[0, 'nach vorne'], [90, 'nach rechts'], [180, 'nach hinten'], [270, 'nach links']];
-let roomPage = {mode: 2, look: 'bands', slice: true}, roomFrameId = 0, roomToken = 0;
+let roomPage = {mode: 2, look: 'bands', slice: true, axis: 'horizontal'}, roomFrameId = 0, roomToken = 0;
 
 /* Empty without a usable size. */
 function roomPlan() {
@@ -51,11 +51,11 @@ function vRoom() {
   R.after = () => mountRoom(data);
   return `${choose}<div class="pot-stage air-stage" data-room-stage>
     <div class="pot-time" data-room-state role="status"></div>
-    <div class="pot-near" role="group" aria-label="Luft zeigen als"><button data-room-look="bands">Bahnen</button><button data-room-look="dust">Partikel</button></div>
+    ${airLookIn('room')}
     <div class="air-pins" data-room-pins aria-hidden="true"></div>
     <div class="pot-legend" data-room-legend></div>
     <div class="pot-views" role="group" aria-label="Was zeigen die Farben?">${AIR_MODES.slice(0, 3).map(([name], index) => `<button data-room-mode="${index}">${name}</button>`).join('')}</div></div>
-  <div class="air-cut"><span>Höhe</span><input aria-label="Höhe der Fläche" type="range" min="-1" max="1" step=".02" value="${roomPage.cut ?? -.1}" data-room-cut><button class="btn" data-room-slice>Fläche</button></div>
+  ${airSliceIn('room', roomPage)}
   <div class="card air-controls" data-room-controls></div>
   <div class="card pot-ahead" data-room-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-room-tiles></div>
@@ -72,15 +72,12 @@ function mountRoom(data) {
     const missing = data.running.filter(tent => !known[tent.key]);
     if (missing.length) page.back.postMessage({do: 'fits', tents: missing.map(tent => ({key: tent.key, tent: tent.data.tent, setup: tent.data.setup}))}); else roomReady();
   } else Object.assign(page, {data});
-  $$('[data-room-mode]').forEach(button => button.onclick = () => { page.mode = Number(button.dataset.roomMode); AirScene.set({mode: page.mode}); roomControls(); airLegendIn(roomBox('legend'), page); });
-  $$('[data-room-look]').forEach(button => button.onclick = () => { page.look = button.dataset.roomLook; AirScene.set({look: page.look}); roomControls(); });
-  roomBox('cut').oninput = event => { page.cut = Number(event.target.value); AirScene.set({cut: page.cut}); };
-  roomBox('slice').onclick = () => { page.slice = !page.slice; AirScene.set({slice: page.slice}); roomControls(); };
+  airBindView('room', page, roomBox, data.box);
   roomBox('edit').onclick = editRoomPlan;
   roomAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!AirScene.mount(stage, ROOM_VIEW, {turn: -.12, tilt: .82})) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    if (!AirScene.mount(stage, ROOM_VIEW, {turn: -.12, tilt: page.axis === 'vertical' ? .15 : .82})) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
     roomBuild();
     new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
   }).catch(() => { if (stage.isConnected) roomFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
@@ -145,7 +142,7 @@ function roomBuild() {
     else links.push({open: true, points: [[at.x, H - 4, at.z], [at.x, H + 12, at.z], [out.x, H + 12, out.z], [out.x, H - 4, out.z]]});
   }
   AirScene.build('room', {...box, shafts: plan.shafts}, looks, links, [-.3, 0, .3].map(part => ({x: box.door.x + part * box.door.w, y: box.door.gap ? 13 : 80, z: box.D / 2 - 12})));
-  AirScene.set({mode: page.mode, look: page.look, light: true, cut: Number(roomBox('cut').value), slice: page.slice}); if (page.picture) roomShow();
+  AirScene.set({...airViewState(page), light: true}); if (page.picture) roomShow();
 }
 const roomShow = () => AirScene.show(roomPage.picture, roomPage.range, false, AirModel.inside, AirModel.risk);
 
@@ -154,8 +151,7 @@ const roomShow = () => AirScene.show(roomPage.picture, roomPage.range, false, Ai
 function roomAll() { roomControls(); roomTell(); roomText(); roomBasis(); airLegendIn(roomBox('legend'), roomPage); }
 const roomNames = list => list.map(tent => tent.name).join(list.length === 2 ? ' und ' : ', ');
 function roomControls() {
-  const page = roomPage, {data, mode, look, later, idle, slice} = page, box = roomBox('controls'), row = airRow('room'), focus = document.activeElement?.closest('[data-room-set]')?.dataset;
-  $$('[data-room-mode]').forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.roomMode) === mode)); $$('[data-room-look]').forEach(button => button.setAttribute('aria-pressed', button.dataset.roomLook === look)); roomBox('slice').setAttribute('aria-pressed', slice);
+  const page = roomPage, {data, later, idle} = page, box = roomBox('controls'), row = airRow('room'), focus = document.activeElement?.closest('[data-room-set]')?.dataset;
   box.hidden = !data.planned && !data.idle.length;
   box.innerHTML = '<b>Ausprobieren</b>' + (data.planned ? row('Abluft', 'later', [[false, 'wie jetzt'], [true, 'nach dem Umbau']], later) : '') + (data.idle.length ? row(roomNames(data.idle), 'idle', [[false, 'leer'], [true, 'läuft mit']], idle) : '');
   $$('[data-room-set]', box).forEach(button => button.onclick = () => { page[button.dataset.roomSet] = button.dataset.value === 'true'; roomRun(); if (AirScene.ready) roomBuild(); roomAll(); });

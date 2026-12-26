@@ -118,6 +118,12 @@ const View3D = (() => {
 
     /* Back to the front. Without a pose the last one. */
     function go(to, jump) { Object.assign(front, to); spin = [0, 0]; if (walking) enter(false); goal = {...front, zoom: 1, pan: [0, 0, 0]}; V.turn = Math.atan2(Math.sin(V.turn - front.turn), Math.cos(V.turn - front.turn)) + front.turn; if (jump || calm()) { Object.assign(V, goal); goal = null; } }
+    function tiltTo(tilt) {
+      if (walking) return;
+      spin = [0, 0];
+      goal = {...V, tilt: clamp(tilt, ...TILT)};
+      if (calm()) { Object.assign(V, goal); goal = null; }
+    }
     function enter(on) {
       if (on === walking || on && !pose?.walk) return; walking = on; spin = [0, 0]; pace.fill(0);
       if (on) { const {x, z, y = EYE, yaw = 0, pitch = -.12} = pose.walk.from; Object.assign(me, {x, y, z, yaw, pitch}); if (!full) full = fullByWalk = true; }
@@ -192,7 +198,7 @@ const View3D = (() => {
     /* The page was left. */
     function leave() { key = ''; walking = full = fullByWalk = false; mix = 0; fingers.clear(); stage?.classList.remove('v3-full'); stage = null; }
     const view = {
-      mount, leave, frame, due, go, enter, get busy() { return busy(); }, get walking() { return walking; }, get turn() { return V.turn; }, get tilt() { return V.tilt; }, get inside() { return mix > .5; },
+      mount, leave, frame, due, go, tiltTo, enter, get busy() { return busy(); }, get walking() { return walking; }, get turn() { return V.turn; }, get tilt() { return V.tilt; }, get inside() { return mix > .5; },
       /* The page must not be built again now. */
       get taken() { return !!stage?.isConnected && (full || fingers.size > 0); }, escape() { if (walking) enter(false); else if (full) { full = false; dress(); } }, get state() { return {...V, me: {...me}, mix, full, key}; },
     };
