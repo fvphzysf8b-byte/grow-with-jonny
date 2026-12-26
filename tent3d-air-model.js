@@ -35,7 +35,7 @@ const AirModel = (() => {
       meanT: f().fill(start.T), meanM: f().fill(start.m), meanS: f(), meanV: new Float32Array(3 * n), fans: [], inlets: [], air: {...start}};
     S.u2 = S.u.slice(); S.v2 = S.v.slice(); S.w2 = S.w.slice(); S.T2 = f(); S.m2 = f(); S.rhs = f();
     each(S, (c, x, y, z) => {
-      if (solids.some(o => Math.abs(x - o.x) < o.w / 2 && Math.abs(z - o.z) < o.d / 2 && y < o.h)) S.solid[c] = 1;
+      if (solids.some(o => Math.abs(x - o.x) < o.w / 2 && Math.abs(z - o.z) < o.d / 2 && y >= (o.y || 0) && y < (o.y || 0) + o.h)) S.solid[c] = 1;
       /* Leaves: round bushes, open at the stem, dense at the top. */
       let a = 0;
       for (const o of plants) { const r = Math.hypot(x - o.x, z - o.z) / o.r, q = (y - o.bottom) / (o.top - o.bottom); if (q > 0 && q < 1 && r < 1.05) a += LEAVES * (.35 + .65 * q) * (1 - .45 * r * r); }

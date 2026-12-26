@@ -55,3 +55,21 @@ fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[d
 .duct-loss span:last-child {text-align:right}
 .duct-loss i {height:12px;border-radius:6px;background:var(--card2);overflow:hidden}
 .duct-loss b {display:block;height:100%;border-radius:6px;background:var(--accent)}
+
+.room-arrange {margin:10px 0}
+.room-arrange-top,.room-arrange-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}
+.room-arrange-actions,.room-arrange-stage-actions {display:flex;gap:6px;flex-wrap:wrap}
+.room-arrange-actions {justify-content:flex-end}
+.room-arrange-toggle,.room-arrange-stage-actions {position:absolute;z-index:3;left:12px;top:72px}
+.v3-full .room-arrange-toggle,.v3-full .room-arrange-stage-actions {top:calc(72px + var(--sat,0px))}
+.room-arrange-stage-actions {display:none}
+.v3-full .room-arrange-stage-actions {display:flex}
+.room-arrange-pins {inset:0;pointer-events:none}
+.room-arrange .field select,.room-arrange .field input {min-height:44px}
+.room-arrange-pin {position:absolute;left:0;top:0;pointer-events:auto;touch-action:none;cursor:grab;min-width:44px;min-height:44px;max-width:122px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 9px;border-radius:20px;border:1px solid #b5dccd;background:#112a25ed;color:#fff;font-size:12px;font-weight:650}
+.room-arrange-pin[hidden] {display:none}
+.room-arrange-pin[aria-pressed=true] {background:#d6fae8;color:#142a23;z-index:1}
+.room-arrange-pin:active {cursor:grabbing}
+.room-arranging [data-room-pins] {display:none}
+.pot-page [data-room-basis]:empty {display:none}
+.room-arrange-reading {margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--card2);font-variant-numeric:tabular-nums}

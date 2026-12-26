@@ -31,7 +31,7 @@ function roomData(plan) {
   /* The values of the running tent that is most alike, in its own size. */
   const alike = tent => [...running].sort((a, b) => Math.abs(a.W * a.D - tent.W * tent.D) - Math.abs(b.W * b.D - tent.W * tent.D))[0];
   const {fresh} = plan, missing = [!running.length && 'tents', !reading && 'reading', (fresh?.temp == null || fresh?.rh == null) && 'fresh'].filter(Boolean);
-  const box = {W: plan.size.w, D: plan.size.d, H: plan.size.h, door: plan.door, tents: list.map(({key, x, z, turn, W, D, H}) => ({key, x, z, turn, W, D, H}))};
+  const box = {equipment: roomPlacedEquipment(plan), W: plan.size.w, D: plan.size.d, H: plan.size.h, door: plan.door, tents: list.map(({key, x, z, turn, W, D, H}) => ({key, x, z, turn, W, D, H}))};
   const like = running.length ? idle.map(tent => ({...tent, like: alike(tent), setup: airSetup(tent.env)})) : [];
   return {plan, box, list, running, idle: like, off, reading, missing, planned: list.some(tent => tent.next && tent.next !== tent.shaft), key: airHash([box, fresh, reading, plan.tents, like.map(tent => [tent.key, tent.like.key, tent.setup]), running.map(tent => tent.data.key)])};
 }
@@ -44,17 +44,20 @@ const ROOM_MISSING = {
   fresh: () => ['Es fehlt, wie warm und feucht die Luft ist, die von nebenan hereinkommt.', '<button class="btn block" onclick="editRoomPlan()">Raum einrichten</button>'],
 };
 function vRoom() {
-  const plan = roomPlan(), choose = airChoose(airTents(), ROOM_VIEW);
+  const plan = R.roomPlacement?.plan || roomPlan(), choose = airChoose(airTents(), ROOM_VIEW);
   if (!plan) return `${choose}<div class="card pot-empty"><b>Dein Growraum in 3D</b><p>Trag einmal ein, wie groß der Raum ist und wo Zelte, Tür und Abluftschächte sind. Dann siehst du, wie die Luft zwischen den Zelten zieht.</p><button class="btn primary block" onclick="editRoomPlan()">Raum einrichten</button></div>`;
   const data = roomData(plan);
-  if (data.missing.length) return `${choose}<div class="card pot-empty"><b>Für den Raum fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = ROOM_MISSING[key](); return `<p>${text}</p>${action}`; }).join('')}</div>`;
   R.after = () => mountRoom(data);
-  return `${choose}<div class="pot-stage air-stage" data-room-stage>
+  return `${choose}<div class="pot-stage air-stage ${R.roomPlacement ? 'room-arranging' : ''}" data-room-stage>
     <div class="pot-time" data-room-state role="status"></div>
     ${airLookIn('room')}
     <div class="air-pins" data-room-pins aria-hidden="true"></div>
+    ${R.roomPlacement ? '<div class="room-arrange-pins" data-room-arrange-pins aria-label="Objekte im 3D-Raum"></div>' : '<button type="button" class="btn room-arrange-toggle" data-room-arrange>Anordnen</button>'}
+    ${R.roomPlacement ? '<div class="room-arrange-stage-actions"><button type="button" class="btn" data-room-stage-cancel>Verwerfen</button><button type="button" class="btn primary" data-room-stage-save>Sichern</button></div>' : ''}
     <div class="pot-legend" data-room-legend></div>
     <div class="pot-views" role="group" aria-label="Was zeigen die Farben?">${AIR_MODES.slice(0, 3).map(([name], index) => `<button data-room-mode="${index}">${name}</button>`).join('')}</div></div>
+  ${R.roomPlacement ? roomPlacementHTML(plan) : ''}
+  ${data.missing.length ? `<div class="card pot-empty"><b>Für die Klimaberechnung fehlen noch Angaben</b>${data.missing.map(key => { const [text, action] = ROOM_MISSING[key](); return `<p>${text}</p>${action}`; }).join('')}</div>` : ''}
   ${airSliceIn('room', roomPage)}
   <div class="card air-controls" data-room-controls></div>
   <div class="card pot-ahead" data-room-finding aria-live="polite"></div>
@@ -67,14 +70,21 @@ function mountRoom(data) {
   if (page.data?.key !== data.key || !page.front) {
     roomStop();
     const store = airStore.all(), known = Object.fromEntries(data.running.map(tent => [tent.key, store[tent.key]?.key === tent.data.key ? store[tent.key].fit : null]).filter(([, fit]) => fit));
-    Object.assign(page, {data, fits: known, compared: store[ROOM_VIEW]?.key === data.key ? store[ROOM_VIEW].compared : null, base: null, later: false, idle: true, picture: null, range: null, busy: true, failed: ''});
-    page.front = roomWorker('front', roomHear); page.back = roomWorker('back', roomHearBack);
-    const missing = data.running.filter(tent => !known[tent.key]);
-    if (missing.length) page.back.postMessage({do: 'fits', tents: missing.map(tent => ({key: tent.key, tent: tent.data.tent, setup: tent.data.setup}))}); else roomReady();
+    Object.assign(page, {data, fits: known, compared: !R.roomPlacement && store[ROOM_VIEW]?.key === data.key ? store[ROOM_VIEW].compared : null, base: null, later: false, idle: true, picture: null, range: null, busy: true, failed: ''});
+    if (!data.missing.length) {
+      page.front = roomWorker('front', roomHear); page.back = roomWorker('back', roomHearBack);
+      const missing = data.running.filter(tent => !known[tent.key]);
+      if (missing.length) page.back.postMessage({do: 'fits', tents: missing.map(tent => ({key: tent.key, tent: tent.data.tent, setup: tent.data.setup}))}); else roomReady();
+    }
   } else Object.assign(page, {data});
+  roomPlacementBind(data.plan);
   airBindView('room', page, roomBox, data.box);
   roomBox('edit').onclick = editRoomPlan;
-  roomAll();
+  if (data.missing.length) {
+    roomBox('state').innerHTML = '<b>Growraum</b>Raumplan';
+    for (const key of ['controls','finding','tiles','basis']) roomBox(key).hidden = true;
+    roomText();
+  } else roomAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
     if (!AirScene.mount(stage, ROOM_VIEW, {turn: -.12, tilt: page.axis === 'vertical' ? .15 : .82})) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
@@ -90,7 +100,8 @@ function roomLoop(now) {
   if (!roomBox('stage')) { AirScene.set({slice: true}); if (!airBox('stage')) AirScene.view?.leave(); return roomStop(); }
   roomFrameId = requestAnimationFrame(roomLoop);
   if (!AirScene.ready || !AirScene.view.due(now)) return;
-  AirScene.draw(now); airPinsIn(roomBox('pins'), AirScene.pins);
+  AirScene.draw(now);
+  if (R.roomPlacement) roomPlacementPins(); else airPinsIn(roomBox('pins'), AirScene.pins);
 }
 
 /* ---------- Talking to the workers ---------- */
@@ -109,7 +120,7 @@ function roomLoads(later, idle) {
 /* All tents are fitted. The room was measured while the empty tents were empty. */
 function roomReady() {
   const page = roomPage, {data: {box, reading, plan: {fresh}, planned, idle}} = page, air = (T, rh) => ({T, m: AirModel.vapor(T, rh)}), seen = air(reading.temp, reading.rh);
-  page.base = AirRoom.fit(box, roomLoads(false, false), AirRoom.start(box, seen), seen, air(fresh.temp, fresh.rh)); roomRun();
+  page.base = R.roomPlacement?.base || AirRoom.fit(box, roomLoads(false, false), AirRoom.start(box, seen), seen, air(fresh.temp, fresh.rh)); roomRun();
   if (page.compared) return;
   const cases = {}; for (const later of planned ? [false, true] : [false]) for (const full of idle.length ? [false, true] : [false]) cases[roomCase(later, full)] = roomLoads(later, full);
   page.back.postMessage({do: 'compare', plan: box, cases, base: page.base});
@@ -118,14 +129,14 @@ const roomCase = (later, idle) => `${later ? 'later' : 'now'}${idle && roomPage.
 function roomRun() { const {data: {box}, base, later, idle, front} = roomPage; roomPage.busy = true; if (base && front) front.postMessage({do: 'room', token: ++roomToken, plan: box, loads: roomLoads(later, idle), base}); }
 function roomHear(message) {
   const page = roomPage;
-  if (message.kind === 'picture') { page.picture = message; page.range = airSpread(message, page.range, {T: 3, rh: 9}); airLegendIn(roomBox('legend'), page); if (AirScene.ready) roomShow(); }
+  if (message.kind === 'picture') { page.picture = message; page.range = airSpread(message, page.range, {T: 3, rh: 9}); airLegendIn(roomBox('legend'), page); if (AirScene.ready) roomShow(); roomPlacementReading(); }
   if (message.kind === 'settled') { page.busy = false; roomTell(); }
 }
 function roomHearBack(message) {
   const page = roomPage, {data} = page;
   if (message.kind === 'fit') { page.fits[message.key] = message.fit; airStore.save(message.key, {key: data.running.find(tent => tent.key === message.key).data.key, fit: message.fit}); }
   if (message.kind === 'fits') { roomReady(); roomAll(); }
-  if (message.kind === 'compared') { page.compared = message.result; airStore.save(ROOM_VIEW, {key: data.key, compared: message.result}); page.back.terminate(); roomAll(); }
+  if (message.kind === 'compared') { page.compared = message.result; if (!R.roomPlacement) airStore.save(ROOM_VIEW, {key: data.key, compared: message.result}); page.back.terminate(); roomAll(); }
 }
 
 /* ---------- Picture ---------- */
@@ -161,7 +172,7 @@ const roomTens = value => fmtN(Math.round(value / 10) * 10, 0);
 /* Heat that a tent without a shaft leaves in the room: its warm exhaust and its walls. */
 const roomHeat = tent => { const fit = roomPage.fits[tent.like?.key || tent.key]; return fit.lost + fit.flow / 3600 * AirModel.HEAT * (fit.out.T - roomPage.data.reading.temp); };
 function roomTell() {
-  const page = roomPage, {data, compared, later, idle, busy, failed, base} = page, box = roomBox('finding'); if (!box) return;
+  const page = roomPage, {data, compared, later, idle, busy, failed, base} = page, box = roomBox('finding'); if (!box || data.missing.length) return;
   roomBox('state').innerHTML = `<b>Growraum</b>${failed || (!base ? 'Zelte werden abgeglichen …' : busy ? 'Luft stellt sich ein …' : 'Blaue Ringe: Zuluft')}`;
   const chosen = compared?.[roomCase(later, idle)]; box.dataset.state = '';
   if (!chosen) { box.innerHTML = `<h2>${data.planned ? 'Ich vergleiche vorher und nachher' : 'Ich rechne den Raum durch'}</h2><p class="muted">Das dauert beim ersten Mal ein bis zwei Minuten. Du kannst oben schon zuschauen.</p>`; roomBox('tiles').innerHTML = ''; return; }

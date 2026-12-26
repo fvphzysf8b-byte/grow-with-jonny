@@ -274,9 +274,9 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), sideWall, [side * W / 2, H / 2, 0], false).rotation.y = -side * Math.PI / 2;
     const [l, r] = [plan.door.x - plan.door.w / 2, plan.door.x + plan.door.w / 2]; for (const [a, b] of [[-W / 2, l], [r, W / 2]]) mesh(root, new T.BoxGeometry(b - a, 14, 6), solid(0xc9cfcc), [(a + b) / 2, 6, D / 2 + 3], false);
     for (const [a, b, low] of [[-W / 2, l, 0], [r, W / 2, 0], [l, r, Math.min(205, H - 5)]]) if (b - a > 1) mesh(root, new T.PlaneGeometry(b - a, H - low), wall(b - a, H - low), [(a + b) / 2, (H + low) / 2, D / 2], false).rotation.y = Math.PI;
-    G.pins = [];
+    G.pins = []; G.roomObjects = new Map();
     for (const tent of plan.tents) {
-      const look = looks[tent.key], color = TONES[look.tone] || TONES.steel, group = new T.Group(); group.position.set(tent.x, 0, tent.z); group.rotation.y = tent.turn * Math.PI / 180; root.add(group);
+      const look = looks[tent.key], color = TONES[look.tone] || TONES.steel, group = new T.Group(); group.position.set(tent.x, 0, tent.z); group.rotation.y = tent.turn * Math.PI / 180; root.add(group); G.roomObjects.set('tent:' + tent.key, group);
       const shape = new T.BoxGeometry(tent.W - 2, tent.H, tent.D - 2), body = mesh(group, shape, SceneMaterials.surface(T, 'oxford', color, tent.W, tent.H, {transparent: true, opacity: look.ghost ? .1 : .34, depthWrite: false}), [0, tent.H / 2, 0], false); body.renderOrder = 4;
       group.add(new T.LineSegments(new T.EdgesGeometry(shape), edge(look.ghost ? 0x9aa39f : color)).translateY(tent.H / 2));
       if (look.watt) for (const lamp of look.lamps) {
@@ -290,7 +290,27 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
       G.pins.push({key: tent.key, text: look.name, at: look.ghost ? [tent.x, 40, tent.z + tent.D / 2] : [tent.x, tent.H + 14, tent.z]});
     }
     for (const link of links) SceneDetails.hose(T, root, link.points, 7, link.open ? solid(0xe08a4a, {metalness: .3}) : metal);
-    for (const shaft of plan.shafts) mesh(root, new T.CylinderGeometry(12, 12, 10, 28).rotateX(Math.PI / 2), solid(0x22272a), [shaft.x, shaft.y, D / 2 + 2], false);
+    for (const shaft of plan.shafts) {
+      const item = mesh(root, new T.CylinderGeometry(12, 12, 10, 28).rotateX(Math.PI / 2), solid(0x22272a), [shaft.x, shaft.y, D / 2 + 2], false);
+      G.roomObjects.set('shaft:' + shaft.key, item);
+    }
+    for (const device of plan.equipment || []) {
+      const group = new T.Group(); root.add(group); group.position.set(device.x, device.y || 0, device.z);
+      group.rotation.y = (device.turn || 0) * Math.PI / 180;
+      G.roomObjects.set('device:' + device.device, group);
+      const fan = device.kind === 'circ', dark = solid(0x263e43), trim = solid(0x9eb7b4, {roughness: .52});
+      mesh(group, new T.BoxGeometry(device.w, device.h, device.d), dark, [0, device.h / 2, 0]);
+      if (fan) {
+        const grille = new T.Group(); group.add(grille);
+        grille.position.set(0, .68 * device.h, device.d / 2 + 1);
+        grille.scale.setScalar(Math.min(device.w, device.h * .6) / 25);
+        mesh(grille, new T.TorusGeometry(11.9, .8, 8, 32), trim, [0, 0, 0], false);
+        SceneDetails.grille(T, grille, trim);
+      } else {
+        mesh(group, new T.BoxGeometry(device.w * .72, 1.8, device.d * .64), trim, [0, device.h, 0], false);
+      }
+      G.pins.push({key: 'device:' + device.device, at:[device.x, device.h + 9, device.z], text:device.name});
+    }
     /* The curtain in the door hangs in folds, the blue strip below it is where the air is drawn in. */
     if (plan.door.gap) {
       const {x, w, gap} = plan.door, high = 205 - gap;
@@ -378,13 +398,28 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     G.view.frame(G.camera, Math.min(.1, gone) || .016, {at: [0, y, 0], far: distance, shift: G.flat ? 20 : 42, box: G.box, walk: G.walk});
     G.renderer.render(G.scene, G.camera);
   }
+  function planePoint(clientX, clientY, wall, value) {
+    if (!G?.root) return null;
+    const rect = G.canvas.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera(new T.Vector2((clientX - rect.left) / rect.width * 2 - 1, 1 - (clientY - rect.top) / rect.height * 2), G.camera);
+    const plane = new T.Plane(new T.Vector3(0, wall ? 0 : 1, wall ? 1 : 0), -value);
+    return ray.ray.intersectPlane(plane, new T.Vector3());
+  }
+  function previewPlacement(key, item) {
+    const group = G?.roomObjects?.get(key); if (!group) return;
+    group.position.x = item.x;
+    if (item.z != null) group.position.z = item.z;
+    if (item.y != null) group.position.y = item.y;
+    G.renderer.shadowMap.needsUpdate = true;
+  }
   const project = at => View3D.project(G.camera, G.canvas, at);
   function resize(box) { if (!G) return; const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; G.renderer.setPixelRatio(View3D.sharpness()); G.renderer.setSize(w, h, false); G.scale.value = h * G.renderer.getPixelRatio() / 2; G.camera.aspect = w / h; draw(performance.now()); }
   return {
     /* False when the device has no WebGL 2. */
     mount(box, key, pose) { try { if (!G) init(); } catch (error) { console.warn('3D', error); G = null; return false; } box.prepend(G.canvas); if (G.view.mount(box, key)) { clear(); G.root = null; G.view.go(pose, true); } resize(box); return true; },
     build(kind, ...values) { clear(); G.renderer.shadowMap.needsUpdate = true; G.root = new T.Group(); G.scene.add(G.root); G.air = null; G.moved = false; ({tent, room})[kind](...values); G.canvas.setAttribute('aria-label', kind === 'tent' ? `Luft im Zelt ${values[0].name}` : 'Luft im Growraum'); },
-    show, draw, resize, project, get view() { return G?.view; },
+    show, draw, resize, project, planePoint, previewPlacement, get view() { return G?.view; },
     set({look, mode, light, cut, axis, slice, paused}) {
       if (!G) return;
       if (look != null && G.look !== look) { G.look = look; G.moved = false; }

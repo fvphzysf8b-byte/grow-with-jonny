@@ -5953,6 +5953,46 @@ test('Air visual layers follow the cut and preserve the room and tent data', () 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await records(), before);
 }));
+test('Room placement in 3D uses a draft, recomputes the layout and saves equipment with the plan', () => isolated(async page => {
+  page.setDefaultTimeout(30000);
+  await roomTent(page);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(async () => {
+    await put({id:'room-fan', type:'roomEquipment', name:'Raumventilator', category:'circ'});
+    go({v:'simulation', id:ROOM_VIEW, sim:'air'});
+  });
+  const button = page.locator('[data-room-arrange]'), object = page.locator('[data-room-object]'), x = page.locator('[data-room-position=x]');
+  const saved = () => page.evaluate(() => get(ROOM_PLAN));
+  const move = async (input, value) => { await input.fill(String(value)); await input.press('Tab'); };
+  const initial = await saved();
+  await button.click();
+  await object.selectOption('tent:air');
+  await move(x, 240);
+  assert.equal(await page.evaluate(() => roomPage.data.box.tents.find(item => item.key === 'air').x), -10);
+  assert.equal((await saved()).tents[0].x, initial.tents[0].x);
+  await page.locator('[data-room-add-device]').selectOption('room-fan');
+  assert.equal(await object.inputValue(), 'device:room-fan');
+  await move(page.locator('[data-room-position=y]'), 45);
+  await move(page.locator('[data-room-position=flow]'), 450);
+  await page.locator('[data-room-position=turn]').selectOption('90');
+  const fan = await page.evaluate(() => {
+    const plan = roomPage.data.box, seen = {T:20,m:8};
+    const before = AirRoom.start({...plan,equipment:[]}, seen), after = AirRoom.start(plan, seen);
+    const base = {air:seen, around:20, mix:30};
+    return {extraSolids:after.solid.reduce((sum,n,i)=>sum+n-before.solid[i],0), ...AirRoom.config(plan,{},base).fans[0]};
+  });
+  assert.ok(fan.extraSolids > 0 && fan.speed > 0); assert.equal(fan.dx, 1); assert.ok(fan.y > 45);
+  await page.locator('[data-room-save-position]').click();
+  await page.waitForFunction(() => get(ROOM_PLAN).equipment?.length === 1);
+  assert.equal((await saved()).equipment[0].flow, 450);
+  assert.equal((await saved()).tents[0].x, -10);
+  await button.click();
+  await object.selectOption('tent:air');
+  await move(x, 100);
+  await page.locator('[data-room-cancel-position]').click();
+  assert.equal((await saved()).tents[0].x, -10);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}));
 test('Room simulation: the room is entered and moved in a plan from above', () => isolated(async page => {
   await roomTent(page); await page.setViewportSize({width: 390, height: 844});
   await page.evaluate(() => { const old = get('room-plan'); mem.items.delete('room-plan'); window.oldPlan = old; go({v: 'simulation', id: 'room', sim: 'air'}); }); assert.match(await page.locator('.pot-empty').innerText(), /Dein Growraum in 3D/);
