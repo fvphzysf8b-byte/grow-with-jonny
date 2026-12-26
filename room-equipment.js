@@ -1,7 +1,9 @@
 const ROOM_EQUIPMENT_TYPES = new Map([
   ['airPurifier', 'Raumluftfilter'],
   ['electricPump', 'Elektrische Wasserpumpe'],
-  ['meter', 'Messgeräte']
+  ['meter', 'Messgeräte'],
+  ['phEcMeter', 'pH-/EC-Messgerät'],
+  ['waterTank', 'Wassertank']
 ]);
 
 function roomEquipment(archived = false) {
