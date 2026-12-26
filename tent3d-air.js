@@ -26,7 +26,7 @@ const airLampWatt = lamp => lamp.measuredWatt ?? (lamp.dimmable && lamp.percent 
 /* The lamps that hang at a time, with their places and their power. */
 function airLamps(env, {width, depth}, date) {
   const every = effectiveLamps(env, date), on = every.filter(lamp => lamp.enabled), places = tentHang(env, on, every, width, depth);
-  return on.map((lamp, index) => ({...places[index], watt: airLampWatt(lamp), name: lamp.name || `Lampe ${index + 1}`, assumed: lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null})).filter(lamp => lamp.watt > 0);
+  return on.map((lamp, index) => { const {x, z, w, d} = places[index]; return {x, z, w, d, watt: airLampWatt(lamp), name: lamp.name || `Lampe ${index + 1}`, assumed: lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null}; }).filter(lamp => lamp.watt > 0);
 }
 const airWatt = lamps => lamps.reduce((sum, lamp) => sum + lamp.watt, 0);
 /* Without an entry: fresh air low on one side, exhaust high on the other, fans as in the equipment. */
