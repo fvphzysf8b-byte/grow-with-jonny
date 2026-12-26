@@ -90,23 +90,34 @@ function cocoRhythm(env) {
   const fed = [...new Set(recentLogs(env).filter(isFeed).map(log => log.date.slice(0, 10)))];
   const gap = fed.length > 2 ? Math.round(dayDiff(fed.at(-1), fed[0]) / (fed.length - 1)) : null;
   if (!area || !size) return {env, gap, rows: []};
-  const limit = COCO_DUE[1] * size;
+  const limit = COCO_DUE[1] * size, mixFor = days => COCO_USE.map(use => use * area * days / (1 - COCO_RUNOFF));
   const rows = [1, 2, 3].map(days => {
     const lost = COCO_USE.map(use => use * area * days / pots);
-    return {days, lost, mix: lost.map(value => value * pots / (1 - COCO_RUNOFF)), fit: lost[1] <= limit ? 'ja' : lost[0] <= limit ? 'vielleicht' : 'eher nicht'};
+    return {days, lost, mix: mixFor(days), fit: lost[1] <= limit ? 'ja' : lost[0] <= limit ? 'vielleicht' : 'eher nicht'};
   });
-  return {env, gap, rows, size, limit, pots, mixed, best: rows.filter(row => row.fit !== 'eher nicht').at(-1)?.days ?? 0};
+  const each = pourStats(recentLogs(env).filter(log => isFeed(log) && !isFlush(log) && log.water?.amount > 0)).each;
+  const given = each && {each, total: each * pots, expected: gap ? mixFor(gap) : null};
+  return {env, gap, rows, size, limit, pots, mixed, given, best: rows.filter(row => row.fit !== 'eher nicht').at(-1)?.days ?? 0};
 }
 
 const cocoTents = () => envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env) && (!env.medium || env.medium === 'Coco') && tentConditions(env).flowerWeek >= COCO_GROWN).map(cocoRhythm);
 
-function cocoTentCard({env, gap, rows, size, limit, pots, mixed, best}) {
+/* The entered amounts next to the estimate. What runs off at the bottom decides, not the estimate. */
+function cocoGivenText({given, gap}) {
+  if (!given) return '';
+  const {each, total, expected} = given;
+  const verdict = !expected ? '' : ` Gerechnet wären es für ${gap === 1 ? 'einen Tag' : `${gap} Tage`} ${rng(expected, ' L', 0)}. ${total < expected[0] * .95 ? 'Du gibst weniger. Läuft unten trotzdem etwas ab, passt deine Menge.' : total > expected[1] * 1.05 ? 'Du gibst mehr. Läuft unten viel ab, reicht weniger.' : 'Das passt zusammen.'}`;
+  return `<p data-coco-given><b>Deine Gießmenge:</b> zuletzt im Schnitt ${fmtN(each)} L je Topf, zusammen etwa ${fmtN(total, 0)} L.${verdict}</p>`;
+}
+
+function cocoTentCard({env, gap, rows, size, limit, pots, mixed, best, given}) {
   const frame = html => `<div class="card" data-coco-tent="${esc(env.id)}"><b data-user-text>${esc(env.name)}</b>${html}</div>`;
   if (!rows.length) return frame('<p>Trag die Zeltgröße und bei den Pflanzen die Topfgröße ein. Dann rechnet die App hier mit deinen Töpfen.</p>');
   const hours = wateringHours(env), long = gap > best;
   return frame(`<p>${pots === 1 ? 'Ein Topf' : `${pots} Töpfe`} mit ${mixed ? 'im Schnitt ' : ''}${fmtN(size)} L${gap ? `, zuletzt etwa ${everyDays(gap)} gedüngt` : ''}.</p>
     ${needsFlush(env) ? '<p><b>Zuerst spülen.</b> Der Drain-EC ist zu hoch. Danach zählt der Abstand:</p>' : ''}
     ${knowledgeTable(['Abstand', 'Topf verliert', 'Du mischst', 'Passt?'], rows.map(row => [row.days === 1 ? '1 Tag' : `${row.days} Tage`, rng(row.lost, ' kg'), rng(row.mix, ' L', 0), row.fit]), best - 1)}
+    ${cocoGivenText({given, gap})}
     <p>${long ? 'Dein Abstand ist für diese Töpfe eher zu lang. ' : ''}Wieg einen Topf nach dem Gießen und wieder vor der nächsten Gabe. Fehlen dann mehr als ${fmtN(limit)} kg, gieß ${!best ? 'zweimal am Tag' : long ? everyDays(best) : 'früher'}.</p>
     ${hours ? `<p>Gute Zeit zum Gießen: <span class="nowrap">${hours}</span></p>` : ''}`);
 }

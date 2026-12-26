@@ -10,6 +10,7 @@ Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzu
 | Topfgröße, Anzahl | Pflanzen | Durchschnitt des Zelts, sonst fragt die Seite danach |
 | Zeltfläche | Größe des Zelts | die Seite fragt danach |
 | EC der Gabe, Leitungswasser | Dünge-Einträge | EC der Gabe davor |
+| Gießmenge je Topf (seit 2.10) | „Gießmenge“ im Dünge-Eintrag, auch beim Spülen | bis der Topf voll ist und der übliche Ablauf dazukommt |
 | Runoff EC | Dünge-Einträge | Start angenommen, Hinweis auf der Seite |
 | Rhythmus | letzte sechs Düngetage | alle 2 Tage |
 | Lampe | Lichtstand am Tag (`envWattOn`) | volle Leistung |
@@ -34,7 +35,7 @@ Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` un
 ## Eigene Annahmen
 Nicht an echten Töpfen geprüft: Salzaufnahme, Aufnahme von Leitungswassersalz, Verdunstung über die Oberfläche, Salztoleranz, Blattfläche je Woche, Wirkung des Ventilators. 
 
-Vom Nutzer angegeben (26.12.2026): Plastiktöpfe mit 11 L, etwa 3 L je Topf und Gabe, etwa 15 % laufen ab. Durch die Wand verdunstet deshalb nichts. Der Verbrauch in der Blüte wird so angepasst, dass er zu dieser Menge und dem Düngerhythmus passt (`thirst`, Faktor 0,4 bis 1,3). Andere Topfgrößen bekommen die Menge im Verhältnis.
+Vom Nutzer angegeben (26.12.2026): Plastiktöpfe mit 11 L, etwa 3 L je Topf und Gabe, etwa 15 % laufen ab. Durch die Wand verdunstet deshalb nichts. Der Verbrauch in der Blüte wird so angepasst, dass er zu dieser Menge und dem Düngerhythmus passt (`thirst`, Faktor 0,4 bis 1,3). Andere Topfgrößen bekommen die Menge im Verhältnis. Sind Gießmengen eingetragen, gilt statt der 3 L das Mittel der letzten sechs. Kommende Gaben bleiben gerechnet.
 
 Gegen einen veröffentlichten Topfversuch mit einer anderen Pflanze und anderem Substrat lag eine frühere Fassung ohne Abgleich 10 bis 37 % zu hoch (https://www.frontiersin.org/journals/horticulture/articles/10.3389/fhort.2026.1728576/full). Deshalb zählen die eigenen Messungen immer mehr als die Rechnung.
 
