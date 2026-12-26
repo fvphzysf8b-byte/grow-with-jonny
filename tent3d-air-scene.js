@@ -46,7 +46,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     };
     return material;
   }
-  function clear() { if (!G.root) return; G.scene.remove(G.root); G.root.traverse(item => { item.geometry?.dispose(); if (item.material) [].concat(item.material).forEach(material => { material.map?.dispose(); material.dispose(); }); }); }
+  function clear() { if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root); } }
   const tube = (parent, points, r, material) => mesh(parent, new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), false, 'catmullrom', .2), 40, r, 12), material, [0, 0, 0], false);
   /* Slice, streaks and the box they live in. */
   function air(W, D, H, flat) {
@@ -134,20 +134,21 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   const random = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
   function tent(data, o, place, openings) {
     const {W, D, H} = data, next = random(11), tone = TONES[data.tone] || TONES.steel, root = G.root, dark = solid(0x2b2e33, {roughness: .5}), metal = solid(0xa9afb4, {metalness: .7, roughness: .35});
-    const crumple = new Uint8Array(64 * 64 * 4).map((_, i) => i % 4 === 3 ? 255 : 205 + Math.floor(50 * Math.abs(Math.sin((i >> 2) % 64 * .8 + Math.sin((i >> 8) * .9) * 2)))), foil = new T.DataTexture(crumple, 64, 64); foil.wrapS = foil.wrapT = T.RepeatWrapping; foil.repeat.set(5, 4); foil.minFilter = foil.magFilter = T.LinearFilter; foil.needsUpdate = true;
-    /* One-sided: a wall between the viewer and the plants is not drawn. */
-    const lining = solid(0xb9c0c4, {map: foil, roughness: .5, metalness: .25, side: T.FrontSide}), pole = solid(0x23262a, {roughness: .4, metalness: .5});
-    mesh(root, new T.PlaneGeometry(W, H), lining, [0, H / 2, -D / 2]);
-    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), lining, [side * W / 2, H / 2, 0]).rotation.y = -side * Math.PI / 2;
-    mesh(root, new T.BoxGeometry(W + 6, 5, D + 6), solid(tone, {roughness: .6}), [0, -5.5, 0]); mesh(root, new T.PlaneGeometry(W, D), solid(0x34373b, {roughness: .55}), [0, -2.6, 0]).rotation.x = -Math.PI / 2;
+    const wall = width => SceneMaterials.surface(T, 'foil', 0xc3cbd1, width, H, {side: T.FrontSide});
+    const pole = solid(0x252c31, {roughness: .32, metalness: .46});
+    const sideWall = wall(D);
+    mesh(root, new T.PlaneGeometry(W, H), wall(W), [0, H / 2, -D / 2]);
+    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), sideWall, [side * W / 2, H / 2, 0]).rotation.y = -side * Math.PI / 2;
+    mesh(root, new T.BoxGeometry(W + 6, 5, D + 6), SceneMaterials.surface(T, 'oxford', tone, W, 26), [0, -5.5, 0]);
+    mesh(root, new T.PlaneGeometry(W, D).rotateX(-Math.PI / 2), SceneMaterials.surface(T, 'vinyl', 0x454947, W, D), [0, -2.6, 0]);
     for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, H, 10), pole, [x * W / 2, H / 2, z * D / 2]);
     for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, W, 10), pole, [0, H, z * D / 2]).rotation.z = Math.PI / 2;
     for (const x of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
-    const pot = solid(0x2a2b2f, {roughness: .42}), dirt = solid(0x5a3a24, {roughness: 1});
+    const pot = SceneMaterials.surface(T, 'plastic', 0x393e40, 64, 24), dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25);
     for (const {x, z, R, H: h} of o.pots) { mesh(root, new T.CylinderGeometry(R * 1.05, R * 1.02, h * 1.08, 28, 1, true), pot, [x, h * .53, z]); mesh(root, new T.CircleGeometry(R * 1.03, 28).rotateX(-Math.PI / 2), dirt, [x, h, z]); }
 
     const {leafShape, budShape, growPlant} = PotScene.shapes(), kinds = [3, 17, 29].map(seed => { const kind = growPlant(seed, o.size, data.phase === 'flower' ? data.flowerDay : 0, o.reach), lift = ([x, y, z]) => [x, y * o.tall / kind.height, z]; return {leaves: kind.leaves.map(([at, ...rest]) => [lift(at), ...rest]), buds: kind.buds.map(([at, ...rest]) => [lift(at), ...rest]), stems: kind.stems.map(([from, to, thick]) => [lift(from), lift(to), thick])}; }), all = o.pots.map((at, i) => ({at, kind: kinds[i % 3], turn: i * 1.9})), total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0);
-    const leaf = new T.InstancedMesh(leafShape(), alive(solid(0xffffff, {roughness: .55, vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 6), alive(solid(0x6f9a4a), false), total('stems')), bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null;
+    const leaf = new T.InstancedMesh(leafShape(), alive(SceneMaterials.surface(T, 'leaf', 0xffffff, 1, 1, {vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 6), alive(solid(0x6f9a4a), false), total('stems')), bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null;
     const counts = {leaves: 0, stems: 0, buds: 0}, color = new T.Color(), dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
     for (const plant of all) {
       const group = new T.Matrix4().makeRotationY(plant.turn).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
@@ -185,16 +186,19 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
   /* The room from above and in front, tents as glass boxes. links: hose of each tent, shafts: places in the wall. */
   function room(plan, looks, links, sources) {
     const {W, D, H} = plan, root = G.root, metal = solid(0xb9c0c6, {metalness: .7, roughness: .4}), edge = color => new T.LineBasicMaterial({color, transparent: true, opacity: .95});
-    mesh(root, new T.PlaneGeometry(W, D), solid(0x4b5055, {roughness: .7}), [0, -1, 0]).rotation.x = -Math.PI / 2;
+    mesh(root, new T.PlaneGeometry(W, D), SceneMaterials.surface(T, 'tile', 0x697478, W, D), [0, -1, 0]).rotation.x = -Math.PI / 2;
     /* Walls and ceiling are only drawn from inside, so they never cover the view from outside. */
-    const wall = solid(0x9aa39f, {side: T.FrontSide}); mesh(root, new T.PlaneGeometry(W, H), solid(0x8e9793, {side: T.FrontSide}), [0, H / 2, -D / 2], false); mesh(root, new T.PlaneGeometry(W, D), solid(0xb4bbb8, {side: T.FrontSide, emissive: 0x4a504e}), [0, H, 0], false).rotation.x = Math.PI / 2;
-    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), wall, [side * W / 2, H / 2, 0], false).rotation.y = -side * Math.PI / 2;
+    const wall = (width, height) => SceneMaterials.surface(T, 'plaster', 0xbfc6bf, width, height, {side: T.FrontSide});
+    mesh(root, new T.PlaneGeometry(W, H), wall(W, H), [0, H / 2, -D / 2], false);
+    mesh(root, new T.PlaneGeometry(W, D), wall(W, D), [0, H, 0], false).rotation.x = Math.PI / 2;
+    const sideWall = wall(D, H);
+    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), sideWall, [side * W / 2, H / 2, 0], false).rotation.y = -side * Math.PI / 2;
     const [l, r] = [plan.door.x - plan.door.w / 2, plan.door.x + plan.door.w / 2]; for (const [a, b] of [[-W / 2, l], [r, W / 2]]) mesh(root, new T.BoxGeometry(b - a, 14, 6), solid(0xc9cfcc), [(a + b) / 2, 6, D / 2 + 3], false);
-    for (const [a, b, low] of [[-W / 2, l, 0], [r, W / 2, 0], [l, r, Math.min(205, H - 5)]]) if (b - a > 1) mesh(root, new T.PlaneGeometry(b - a, H - low), wall, [(a + b) / 2, (H + low) / 2, D / 2], false).rotation.y = Math.PI;
+    for (const [a, b, low] of [[-W / 2, l, 0], [r, W / 2, 0], [l, r, Math.min(205, H - 5)]]) if (b - a > 1) mesh(root, new T.PlaneGeometry(b - a, H - low), wall(b - a, H - low), [(a + b) / 2, (H + low) / 2, D / 2], false).rotation.y = Math.PI;
     G.pins = [];
     for (const tent of plan.tents) {
       const look = looks[tent.key], color = TONES[look.tone] || TONES.steel, group = new T.Group(); group.position.set(tent.x, 0, tent.z); group.rotation.y = tent.turn * Math.PI / 180; root.add(group);
-      const shape = new T.BoxGeometry(tent.W - 2, tent.H, tent.D - 2), body = mesh(group, shape, solid(color, {transparent: true, opacity: look.ghost ? .1 : .34, depthWrite: false}), [0, tent.H / 2, 0], false); body.renderOrder = 4;
+      const shape = new T.BoxGeometry(tent.W - 2, tent.H, tent.D - 2), body = mesh(group, shape, SceneMaterials.surface(T, 'oxford', color, tent.W, tent.H, {transparent: true, opacity: look.ghost ? .1 : .34, depthWrite: false}), [0, tent.H / 2, 0], false); body.renderOrder = 4;
       group.add(new T.LineSegments(new T.EdgesGeometry(shape), edge(look.ghost ? 0x9aa39f : color)).translateY(tent.H / 2));
       if (look.watt) for (const lamp of look.lamps) mesh(group, new T.BoxGeometry(lamp.w, 5, lamp.d), new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 2.4}), [lamp.x, 165, lamp.z], false);
       if (look.door) entrance(group, look.door, tent.H, tent.D, 2);
@@ -207,7 +211,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     /* The curtain in the door hangs in folds, the blue strip below it is where the air is drawn in. */
     if (plan.door.gap) {
       const {x, w, gap} = plan.door, high = 205 - gap, cloth = new T.PlaneGeometry(w, high, 60, 1), at = cloth.attributes.position; for (let i = 0; i < at.count; i++) at.setZ(i, 3.5 * Math.sin(at.getX(i) / w * Math.PI * 14)); cloth.computeVertexNormals();
-      mesh(root, cloth, solid(0xd9cdb8, {transparent: true, opacity: .62, side: T.DoubleSide, depthWrite: false, roughness: .9}), [x, gap + high / 2, D / 2 + 3], false).renderOrder = 5;
+      mesh(root, cloth, SceneMaterials.surface(T, 'linen', 0xe9d8b8, w, high, {transparent: true, opacity: .62, depthWrite: false}), [x, gap + high / 2, D / 2 + 3], false).renderOrder = 5;
       mesh(root, new T.BoxGeometry(w + 10, 4, 4), metal, [x, 206, D / 2 + 3], false);
       mesh(root, new T.BoxGeometry(w - 4, 5, 3), new T.MeshStandardMaterial({color: 0x9adfff, emissive: 0x2f9fe0, emissiveIntensity: 1.1}), [x, 4, D / 2 + 3], false);
     }

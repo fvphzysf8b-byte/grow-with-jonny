@@ -56,20 +56,18 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     return material;
   }
 
-  function dispose(root) { root.traverse(item => { item.geometry?.dispose(); for (const material of [].concat(item.material || [])) if (material !== G.mapSkin && material !== G.cutSkin) { material.map?.dispose(); material.dispose(); } }); }
-
   /* Tent, pots, plants and lamps. Rebuilt only when one of them changes. */
   function build(tent) {
-    if (G.root) { G.scene.remove(G.root); dispose(G.root); }
+    if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root, [G.mapSkin, G.cutSkin]); }
     G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
     const {W, D, H} = tent, dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), next = random(11);
     G.tent = tent; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.pots[0].H;
 
-    const crumple = new Uint8Array(64 * 64 * 4).map((_, i) => i % 4 === 3 ? 255 : 205 + Math.floor(50 * Math.abs(Math.sin((i >> 2) % 64 * .8 + Math.sin((i >> 8) * .9) * 2))));
-    const foil = new T.DataTexture(crumple, 64, 64); foil.wrapS = foil.wrapT = T.RepeatWrapping; foil.repeat.set(5, 4); foil.minFilter = foil.magFilter = T.LinearFilter; foil.needsUpdate = true;
-    /* One-sided: a wall between the viewer and the plants is not drawn. */
-    const lining = solid(0xcfd0dc, {map: foil, roughness: .5, metalness: .25, side: T.FrontSide}), pole = solid(0x23202a, {roughness: .4, metalness: .5}), tone = solid(TONES[tent.tone] || TONES.steel, {roughness: .6});
+    const wall = width => SceneMaterials.surface(T, 'foil', 0xd7d8e1, width, H, {side: T.FrontSide});
+    const lining = wall(W), sideWall = wall(D);
+    const pole = solid(0x272330, {roughness: .32, metalness: .46});
+    const tone = SceneMaterials.surface(T, 'oxford', TONES[tent.tone] || TONES.steel, W, 26);
     /* The lining is brightest a little below the lamp. */
     lining.onBeforeCompile = shader => {
       shader.uniforms.lampY = G.lampAt; shader.uniforms.power = G.lampPower;
@@ -77,24 +75,27 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
       shader.fragmentShader = 'uniform float lampY,power;varying vec3 place;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         float down=lampY-place.y,lit=smoothstep(-4.,22.,down)*exp(-max(0.,down-22.)/65.);diffuseColor.rgb*=.34+vec3(1.5,1.36,1.05)*lit*power;`);
     };
+    sideWall.onBeforeCompile = lining.onBeforeCompile;
     mesh(root, new T.PlaneGeometry(W, H), lining, [0, H / 2, -D / 2]);
-    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), lining, [side * W / 2, H / 2, 0]).rotation.y = -side * Math.PI / 2;
+    for (const side of [-1, 1]) mesh(root, new T.PlaneGeometry(D, H), sideWall, [side * W / 2, H / 2, 0]).rotation.y = -side * Math.PI / 2;
     mesh(root, new T.BoxGeometry(W + 6, 5, D + 6), tone, [0, -3.5, 0]);
-    mesh(root, new T.PlaneGeometry(W, D), solid(0x34303b, {roughness: .55}), [0, -.6, 0]).rotation.x = -Math.PI / 2;
+    mesh(root, new T.PlaneGeometry(W, D), SceneMaterials.surface(T, 'vinyl', 0x494553, W, D), [0, -.6, 0]).rotation.x = -Math.PI / 2;
     if (tent.door) mesh(root, new T.BoxGeometry(tent.door.w, 6, 3), solid(0xe5383b, {roughness: .5}), [tent.door.x, -2.5, D / 2 + 3.5], false);
     for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(root, new T.CylinderGeometry(1.4, 1.4, H, 10), pole, [x * W / 2, H / 2, z * D / 2]);
     G.roof = new T.Group(); root.add(G.roof);
     for (const z of [-1, 1]) mesh(G.roof, new T.CylinderGeometry(1.4, 1.4, W, 10), pole, [0, H, z * D / 2]).rotation.z = Math.PI / 2;
     for (const x of [-1, 1]) mesh(G.roof, new T.CylinderGeometry(1.4, 1.4, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
 
-    const shell = solid(0x2a272f, {roughness: .42, clippingPlanes: [G.clip]}), dirt = solid(0x5a3a24, {roughness: 1, clippingPlanes: [G.clip]});
+    const clippingPlanes = [G.clip];
+    const shell = SceneMaterials.surface(T, 'plastic', 0x393640, 64, 24, {clippingPlanes});
+    const dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25, {clippingPlanes});
     for (const {x, z, R, H: h} of tent.pots) {
       mesh(root, new T.CylinderGeometry(R * 1.05, R * .95, h * 1.06, 28, 1, true), shell, [x, h * .53, z]); mesh(root, new T.CircleGeometry(R * 1.02, 28).rotateX(-Math.PI / 2), dirt, [x, h, z]);
     }
 
     const {leafShape, budShape, growPlant} = PotScene.shapes(), pot = tent.pots[0], kinds = [3, 17, 29].map(seed => growPlant(seed, tent.look.size, tent.look.flower, pot.plantR * 1.25)), all = tent.pots.map((at, i) => ({at, kind: kinds[i % 3], turn: i * 1.9}));
     const total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0), counts = {leaves: 0, stems: 0, buds: 0}, color = new T.Color();
-    const leaf = new T.InstancedMesh(leafShape(), alive(solid(0xffffff, {roughness: .5, vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 7), alive(solid(0x6f9a4a), false), total('stems'));
+    const leaf = new T.InstancedMesh(leafShape(), alive(SceneMaterials.surface(T, 'leaf', 0xffffff, 1, 1, {vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 7), alive(solid(0x6f9a4a), false), total('stems'));
     const bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null;
     for (const plant of all) {
       const grown = plant.at.plantH / plant.kind.height, group = new T.Matrix4().makeRotationY(plant.turn).scale(new T.Vector3(1, grown, 1)).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };

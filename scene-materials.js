@@ -1,0 +1,87 @@
+/* Seamless material maps for the 3D views. UV scale is set in centimeters at the mesh.
+   These surfaces belong to the scene and do not enter any simulation calculation. */
+const SceneMaterials = (() => {
+  const size = 256, turn = 2 * Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const wave = x => Math.sin(x * turn);
+  const fraction = x => x - Math.floor(x);
+  const hash = (x, y) => fraction(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = t => t * t * (3 - 2 * t);
+
+  function noise(x, y, period) {
+    const i = Math.floor(x), j = Math.floor(y), u = smooth(fraction(x)), v = smooth(fraction(y));
+    const at = (a, b) => hash((a + period) % period, (b + period) % period);
+    return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), v) - .5;
+  }
+
+  const weave = (u, v) => {
+    const warp = wave(u * 16), weft = wave(v * 16);
+    return warp * weft * .62 + (Math.abs(warp) + Math.abs(weft) - 1) * .38;
+  };
+  const relief = (u, v) => {
+    const ripple = .09 * wave(v * 3) + .05 * wave(u * 2 + v * 3);
+    const a = Math.abs(wave((u + v) * 4 + ripple)), b = Math.abs(wave((u - v) * 4 - ripple));
+    return Math.pow(a * b, .32);
+  };
+  const materials = {
+    foil: {cm: 44, roughness: .42, metalness: .24, bump: .19, sample(u, v, grain, cloud) {
+      // Raised diamonds with broad folds and narrow creases.
+      const rise = relief(u, v), edge = rise - relief(u + .007, v - .007);
+      return 203 + 28 * rise + 125 * edge + 38 * cloud + 9 * grain;
+    }},
+    oxford: {cm: 26, roughness: .92, bump: .12, sample: (u, v, grain, cloud) => 184 + 34 * weave(u, v) + 32 * cloud + 12 * grain},
+    plastic: {cm: 24, roughness: .48, bump: .06, sample: (u, v, grain, cloud) => 218 + 15 * wave(u * 18) + 17 * cloud + 16 * grain},
+    coco: {cm: 20, roughness: .96, bump: .22, sample(u, v, grain, cloud) {
+      const grit = noise(u * 48, v * 48, 48), fiber = Math.pow(Math.max(0, wave(u * 19 + v * 17 + cloud)), 16) * Math.max(0, grain + .25);
+      return 161 + 95 * grit + 57 * cloud + 47 * fiber + 32 * grain;
+    }},
+    leaf: {cm: 1, roughness: .53, bump: 0, sample(u, v, grain, cloud) {
+      const across = Math.abs(u - .5), spine = 1 - smooth(clamp(across / .045, 0, 1));
+      const angle = fraction((v - across * .22) * 11), branches = Math.pow(1 - angle, 15);
+      return 203 + 39 * spine + 20 * branches + 23 * cloud + 9 * grain;
+    }},
+    vinyl: {cm: 60, roughness: .74, bump: .08, sample: (u, v, grain, cloud) => 201 + 27 * cloud + 26 * grain + 10 * wave(u * 2 + .12 * wave(v))},
+    tile: {cm: 60, roughness: .8, bump: .13, sample(u, v, grain, cloud) {
+      const edge = Math.min(u, 1 - u, v, 1 - v), stone = 217 + 40 * cloud + 19 * grain;
+      return mix(117 + 16 * grain, stone, smooth(clamp((edge - .009) / .018, 0, 1)));
+    }},
+    plaster: {cm: 84, roughness: .96, bump: .12, sample: (_, __, grain, cloud) => 225 + 31 * cloud + 23 * grain},
+    linen: {cm: 24, roughness: .96, bump: .1, sample: (u, v, grain, cloud) => 222 + 23 * weave(u, v) + 19 * cloud + 10 * grain},
+  };
+  const pixels = new Map();
+
+  function surface(T, name, color, width, height, options = {}) {
+    const {cm, roughness, metalness = 0, bump, sample} = materials[name];
+    if (!pixels.has(name)) {
+      const data = new Uint8Array(size * size * 4);
+      for (let y = 0, offset = 0; y < size; y++) for (let x = 0; x < size; x++, offset += 4) {
+        const u = x / size, v = y / size, grain = hash(x, y) - .5;
+        const cloud = noise(u * 5, v * 5, 5) * .7 + noise(u * 13, v * 13, 13) * .3;
+        const value = clamp(Math.round(sample(u, v, grain, cloud)), 24, 255);
+        data.set([value, value, value, 255], offset);
+      }
+      pixels.set(name, data);
+    }
+    const map = new T.DataTexture(pixels.get(name), size, size);
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(Math.max(.5, width / cm), Math.max(.5, height / cm));
+    map.generateMipmaps = true;
+    map.minFilter = T.LinearMipmapLinearFilter; map.magFilter = T.LinearFilter;
+    map.anisotropy = 4;
+    map.needsUpdate = true;
+    // A linear grayscale map can supply both tint variation and bump without a second upload.
+    return new T.MeshStandardMaterial({color, map, bumpMap: bump ? map : null, bumpScale: bump, roughness, metalness, side: T.DoubleSide, ...options});
+  }
+
+  function disposeTree(root, keep = []) {
+    const shapes = new Set(), skins = new Set();
+    root.traverse(item => {
+      if (item.geometry) shapes.add(item.geometry);
+      for (const skin of [].concat(item.material || [])) if (!keep.includes(skin)) skins.add(skin);
+    });
+    for (const shape of shapes) shape.dispose();
+    for (const skin of skins) { skin.map?.dispose(); skin.dispose(); }
+  }
+
+  return {surface, disposeTree};
+})();
