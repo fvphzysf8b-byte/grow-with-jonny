@@ -1,5 +1,5 @@
 /* The own pots in 3D, part 2: the page „Simulation“ and the warning at the tent.
-   Runs along with the real time or as a time lapse. Saves nothing: a flush is only planned with the reminder form. Background: docs/topf-3d.md */
+   Runs along with the real time or as a time lapse. The calculation saves nothing: a flush is only planned with the reminder form, places of the lamps with pot3d-tent.js. Background: docs/topf-3d.md */
 
 const POT_VIEWS = [['Salz', 'niedrig', 'hoch'], ['Wasser', 'trocken', 'nass'], ['Wurzeln', 'trinken wenig', 'trinken viel']];
 /* Hours per second in the time lapse, slower while a pot is being watered. */
@@ -23,8 +23,8 @@ function potSpan(data, way) {
   if (from === to) return '';
   return ` Ganz sicher ist der Tag nicht: ${from < 1 ? 'Es kann heute schon so weit sein' : `Frühestens ist es in ${from} ${from === 1 ? 'Tag' : 'Tagen'} so weit`}, ${to == null ? 'vielleicht bleibt es auch darunter' : `spätestens in ${to}`}.`;
 }
-/* Changes when an entry, the tent or a plant changes, not with the time. */
-const potKey = data => { const {now, end, ...rest} = data; let hash = 7; for (const char of JSON.stringify(rest)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${data.env}|${data.plant}|${hash}`; };
+/* Changes when an entry, the tent or a plant changes, not with the time or the places of the lamps. */
+const potKey = data => { const {now, end, lamps, door, placed, ...rest} = data; let hash = 7; for (const char of JSON.stringify(rest)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${data.env}|${data.plant}|${hash}`; };
 
 /* Works through a calculation in small slices, so the page stays usable. Stops when wanted() says no. */
 function potWork(job, wanted, slice, pause) {
@@ -74,7 +74,8 @@ const potPageHTML = () => `<div class="pot-stage" data-pot-stage>
     <div class="pot-views" role="group" aria-label="Was zeigt der Schnitt?">${POT_VIEWS.map(([name], index) => `<button data-pot-view="${index}">${name}</button>`).join('')}</div>
     <p class="pot-wait" data-pot-wait role="status">Dein Topf wird berechnet …</p></div>
   <div class="card pot-player"><div class="pot-buttons"><button class="btn" data-pot-play></button><button class="btn" data-pot-live>Echtzeit</button></div>
-    <div class="pot-track"><input type="range" min="0" max="1000" step="any" data-pot-slider aria-label="Zeitpunkt"><div class="pot-marks" data-pot-marks></div></div></div>
+    <div class="pot-track"><input type="range" min="0" max="1000" step="any" data-pot-slider aria-label="Zeitpunkt"><div class="pot-marks" data-pot-marks></div></div>
+    <button class="btn block" data-pot-tent>Lampen und Eingang platzieren</button></div>
   <div class="tiles pot-tiles" data-pot-tiles></div>
   <div class="card pot-lock" data-pot-lock></div>
   <div data-pot-ahead></div>
@@ -86,7 +87,7 @@ const potBox = name => $(`[data-pot-${name}]`);
 function mountPot(data) {
   const key = potKey(data), known = potRunsDone.get(key), page = potPage;
   page.plant = data.plant;
-  if (known && Date.now() - known.at < 30 * 6e4) page.run = known;
+  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, placed} = data; Object.assign(known.data, {lamps, door, placed}); }
   else {
     page.run = {key, at: Date.now(), data, past: null, ways: [], complete: false};
     potRunsDone.set(key, page.run); if (potRunsDone.size > 8) potRunsDone.delete(potRunsDone.keys().next().value);
@@ -98,6 +99,7 @@ function mountPot(data) {
   $$('[data-pot-near]').forEach(button => button.onclick = () => { page.near = Number(button.dataset.potNear); PotScene.near(page.near); potControls(); });
   const select = potBox('plant'); if (select) select.onchange = () => { page.plant = select.value; page.pick = ''; render(); };
   potBox('play').onclick = () => { page.playing = !page.playing; if (page.playing) { page.live = false; if (page.cursor >= potEnd(run) - .5) page.cursor = run.data.start; } potControls(); };
+  potBox('tent').onclick = () => editTentPlan(run.data.env);
   potBox('live').onclick = () => { page.live = true; page.playing = false; page.cursor = potNow(run.data); potControls(); potValues(true); };
   potBox('slider').oninput = event => { page.live = page.playing = false; page.cursor = run.data.start + event.target.value / 1000 * (potEnd(run) - run.data.start); potControls(); potValues(true); };
   potControls(); potAll();
@@ -304,6 +306,7 @@ function potBasis(run) {
     ['Letzte Gabe', `${fmtShort(potDay(data, last.t))}, EC ${potEc(last.ec)}, Leitungswasser ${potEc(last.tap)}`],
     ['Rhythmus', data.gap === 1 ? 'jeden Tag' : `alle ${data.gap} Tage`],
     ['Lampe', `${fmtN(day.watts, 0)} W, ${fmtN(data.hours)} Stunden`],
+    ['Lampenplätze', data.placed ? 'von dir eingetragen, nur für das Bild' : 'üblich angenommen, unter dem Bild änderbar'],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
     ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(POT_POUR * data.liters)} je Topf und Gabe`],
