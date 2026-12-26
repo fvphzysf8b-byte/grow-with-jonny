@@ -17,3 +17,17 @@
 [data-air-tiles] .climate-humidity {display:none}
 .air-exact summary {padding:11px 0;font-weight:600;cursor:pointer}
 fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[data-air-off] {display:none}
+/* The whole room, plan from above */
+.air-cut .btn {min-height:44px}
+.air-cut .btn[aria-pressed=true] {background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.air-controls[hidden] {display:none}
+.room-plan [data-room-item] {cursor:grab;touch-action:none}
+.room-plan .room-tent {fill:var(--tent-ink,var(--tc));fill-opacity:.85}
+.room-plan svg .edge {fill:#fff;stroke:#0f1614;stroke-width:1}
+.room-plan [data-room-item=door] .edge {fill:#1f7fc0;stroke:none}
+.room-plan circle {fill:#22272a;stroke:#fff;stroke-width:2}
+.room-plan .grip {fill:transparent;stroke:none}
+.room-plan :is([data-room-item=door],[data-room-item^=shaft]) text {fill:var(--text)}
+.room-plan .field[hidden] {display:none}
+.room-plan svg text {paint-order:stroke;stroke:#0f1614;stroke-width:3px}
+.room-plan :is([data-room-item=door],[data-room-item^=shaft]) text {stroke:none}

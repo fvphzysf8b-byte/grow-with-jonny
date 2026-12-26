@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js','room3d-model.js','room3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -5695,6 +5695,52 @@ test('Climate simulation: figures of exhaust, fans and openings can be entered a
   await page.locator('[data-air-set=wind][data-value="2"]').click(); assert.deepEqual(await page.evaluate(() => [airBlow(airPage).fans[0][2].boost, airAsNow()]), [2, false]); assert.deepEqual(await page.evaluate(() => get('air').tentPlan.air), air, 'Ausprobieren speichert nichts');
   await page.evaluate(() => editAirPlan('air')); assert.equal(await page.locator('.overlay .air-exact').getAttribute('open'), ''); assert.deepEqual([await page.locator('.overlay [name=x1]').inputValue(), await page.locator('.overlay [name=z1]').inputValue()], ['20', '30']);
   await page.locator('.overlay [name=fan1]').selectOption(''); await saveSheet(page); assert.deepEqual(await page.evaluate(() => get('air').tentPlan.air.fans), []);
+}));
+/* Neutral example: one tent that blows into the room, an empty one, a drying tent. */
+const roomExample = {id: 'room-plan', type: 'roomPlan', size: {w: 500, d: 300, h: 240}, door: {x: 180, w: 90, gap: 15}, fresh: {temp: 19, rh: 50}, shafts: [{key: 'one', name: 'Schacht 1', x: -100, y: 215}], tents: [{env: 'air', x: -140, z: -90, turn: 0, shaft: '', next: 'one', air: {in: ['sideLeft'], out: 'right', fans: []}}, {env: 'spare', x: 100, z: -90, turn: 0, shaft: 'one', next: ''}, {env: 'dryer', x: -200, z: 90, turn: 90, shaft: '', next: ''}]};
+const roomTent = async page => {
+  await airTent(page);
+  await page.evaluate(async plan => { await put({id: 'spare', type: 'env', kind: 'grow', name: 'Reservezelt', size: '200x100x200', order: 0}); await put({id: 'dryer', type: 'env', kind: 'dry', name: 'Trockenzelt', size: '80x80x200', order: 1}); if (plan) await put(plan); }, roomExample);
+};
+test('Room simulation: heat and air add up, a curtain only lets air in', () => {
+  const read = name => fs.readFileSync(path.join(root, name), 'utf8'), {model, room} = vm.runInNewContext(`${read('tent3d-air-model.js')}${read('tent3d-air-tent.js').replace(/^if \(typeof module.*$/m, '')}${read('room3d-model.js')};({model: AirModel, room: AirRoom})`, {performance});
+  const plan = {W: 500, D: 300, H: 240, door: {x: 180, w: 90, gap: 15}, tents: [{key: 'a', x: -140, z: -90, turn: 0, W: 200, D: 100, H: 200}, {key: 'b', x: 195, z: 45, turn: 270, W: 200, D: 100, H: 200}]}, setup = {in: ['sideRight'], out: 'left', fans: []};
+  const load = vent => ({setup, flow: 120, lost: 150, outT: 25, outM: 12, vent}), loads = {a: load('room'), b: load('shaft')}, air = {T: 19, m: model.vapor(19, 50)}, seen = {T: 21, m: model.vapor(21, 55)};
+  const S = room.start(plan, seen), base = room.fit(plan, loads, S, seen, air), open = room.fit({...plan, door: {x: 180, w: 90}}, loads, S, seen, air), mixed = room.mixed(plan, loads, S, base), config = room.config(plan, loads, base);
+  assert.equal(base.mix, 0, 'Hinter dem Vorhang strömt nichts zurück'); assert.ok(open.mix >= 0); assert.ok(Math.abs(mixed.T - 21) < 1e-6, 'Die gemessene Temperatur kommt heraus');
+  assert.equal(config.fresh, 120); assert.ok(Math.abs(config.inlets[0].share * config.flow - 120) < 1e-6); assert.ok(config.inlets[0].y + config.inlets[0].h / 2 <= 15, 'Die Luft kommt unter dem Vorhang herein');
+  assert.ok(room.mixed(plan, {...loads, a: load('shaft')}, S, base).T < mixed.T, 'Mit Schacht wird der Raum kühler');
+  const {x, z} = room.world({x: 0, z: 0, turn: 90}, [0, 0, 50]); assert.ok(Math.abs(x - 50) < 1e-9 && Math.abs(z) < 1e-9, '90 Grad: der Eingang zeigt nach rechts');
+  const [intake] = room.ports(plan, plan.tents[1], setup).intakes; assert.ok(Math.abs(intake.x) < 250 && Math.abs(intake.z) < 150, 'Angesaugt wird im Raum');
+  assert.equal(room.config(plan, {}, {...base, mix: 20}).fresh, 0);
+});
+test('Room simulation: the plan is one private entry, tents keep their own values, trying out saves nothing', () => isolated(async page => {
+  await roomTent(page); await page.setViewportSize({width: 390, height: 844});
+  assert.deepEqual(await page.evaluate(() => [airSetup(get('air')).out, airData(get('air')).planned]), ['right', true], 'Lüftung aus dem Raumplan'); assert.equal(await page.evaluate(() => get('air').tentPlan), undefined);
+  await page.evaluate(async () => { await put({...get('air'), tentPlan: {air: {in: ['frontLeft'], out: 'left', fans: []}}}); }); assert.equal(await page.evaluate(() => airSetup(get('air')).out), 'left', 'Eigene Angaben am Zelt gehen vor');
+  await page.evaluate(() => { const {tent, key} = airData(get('air')), vapor = item => ({T: item.T, m: AirModel.vapor(item.T, item.rh)}); airStore.save('air', {key, fit: {air: vapor(tent.room), vpd: 1.2, flow: 90, gram: 180, lost: 150, miss: {T: 0, rh: 0}, out: {T: 25.5, m: 12.5}}}); });
+  await page.evaluate(() => openSimulation('air')); await page.locator('[data-sim=air]').click(); const before = await page.evaluate(() => JSON.stringify([...mem.items.values()])); await page.locator('.chip', {hasText: 'Ganzer Raum'}).click();
+  await page.waitForFunction(() => roomPage.compared, null, {timeout: 120000});
+  assert.match(await page.locator('[data-room-finding]').innerText(), /Klimazelt heizt den Raum[^]*Reservezelt ist mitgerechnet[^]*Sog am Vorhang/); assert.equal(await page.locator('[data-room-tiles] .tile').count(), 4);
+  assert.match(await page.locator('[data-room-text]').innerText(), /5 × 3 m.*15 cm Spalt.*in den Raum, geplant Schacht 1/); assert.doesNotMatch(await page.locator('.pot-page').innerText(), /undefined|NaN/);
+  await page.locator('[data-room-set=later][data-value=true]').click(); await page.locator('[data-room-set=idle][data-value=false]').click(); assert.match(await page.locator('[data-room-finding]').innerText(), /^Der Umbau /); assert.doesNotMatch(await page.locator('[data-room-finding]').innerText(), /Reservezelt/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button, .air-controls button, .air-cut button').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
+  assert.equal(await page.evaluate(() => JSON.stringify([...mem.items.values()])), before, 'Ausprobieren speichert nichts');
+  await page.locator('.chip', {hasText: 'Klimazelt'}).click(); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
+}));
+test('Room simulation: the room is entered and moved in a plan from above', () => isolated(async page => {
+  await roomTent(page); await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(() => { const old = get('room-plan'); mem.items.delete('room-plan'); window.oldPlan = old; go({v: 'simulation', id: 'room', sim: 'air'}); }); assert.match(await page.locator('.pot-empty').innerText(), /Dein Growraum in 3D/);
+  await page.evaluate(() => { mem.items.set('room-plan', window.oldPlan); editRoomPlan(); }); const field = name => page.locator(`.overlay [data-room-field=${name}]`);
+  const box = await page.locator('[data-room-item=tent1]').boundingBox(), index = await page.evaluate(() => envs().filter(env => !isDomeEnv(env) && tentSpace(env)).findIndex(env => env.id === 'spare')); assert.equal(index, 1);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 20, box.y + box.height / 2 + 12, {steps: 3}); await page.mouse.up();
+  await field('gap').fill('20'); await field('doorX').fill('9999'); await field('temp').fill('18,5'.replace(',', '.')); await field('shaft1').selectOption(''); await page.locator('[data-room-more]').click(); await field('next1').selectOption({label: 'Schacht 2'}); await field('in2').selectOption('');
+  assert.ok(await page.locator('.overlay :is(input,select)').evaluateAll(list => list.every(item => item.getAttribute('aria-label'))));
+  await page.locator('.overlay [data-s]').click(); await page.locator('.overlay').waitFor({state: 'detached'});
+  const plan = await page.evaluate(() => get('room-plan')), spare = plan.tents.find(tent => tent.env === 'spare');
+  assert.ok(spare.x < 100 && spare.z > -90, 'Ziehen verschiebt das Zelt'); assert.equal(spare.next, plan.shafts[1].key); assert.equal(spare.shaft, ''); assert.deepEqual(plan.door, {x: 205, w: 90, gap: 20}, 'Die Tür bleibt in der Wand'); assert.equal(plan.fresh.temp, 18.5);
+  assert.deepEqual(plan.tents.map(tent => tent.env), ['air', 'spare']); assert.deepEqual(plan.tents[0].air, {in: ['sideLeft'], out: 'right', fans: []}, 'Die Lüftung aus dem Plan bleibt'); assert.equal(await page.evaluate(() => outbox.has('i:room-plan')), true, 'Geht mit in den Abgleich');
+  await page.evaluate(() => editRoomPlan()); await page.evaluate(() => put({...get('room-plan')})); await page.locator('.overlay [data-s]').click(); await page.getByText('Der Raumplan wurde inzwischen geändert').waitFor();
 }));
 test('Climate simulation: an opening smaller than a cell lets the air in', () => {
   const model = vm.runInNewContext(fs.readFileSync(path.join(root, 'tent3d-air-model.js'), 'utf8') + ';AirModel', {performance}), air = {T: 20, m: 10}, S = model.create({W: 120, D: 100, H: 180, start: air});
