@@ -1,0 +1,16 @@
+/* Suggestions in "Was hast du gemacht?" and "Was ist zu tun?". */
+.act-hints {display:grid;gap:6px;margin:0 0 12px}
+.act-hints[hidden] {display:none}
+.hint-title {margin:0 2px;font-size:13px;font-weight:650;color:var(--text)}
+.hint-row {display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:7px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);text-align:left}
+.hint-icon {flex:none;display:flex;align-items:center;justify-content:center;width:30px}
+.hint-icon .ui-symbol {flex:none;width:28px;height:28px}
+.hint-icon:has(.climate-humidity) .ui-symbol {width:16px;height:26px;margin:0}
+.hint-text {flex:1;min-width:0;overflow-wrap:anywhere}
+.hint-text b,.hint-text span {display:block}
+.hint-text b {font-size:15px;line-height:1.3}
+.hint-text span {margin-top:1px;font-size:13px;line-height:1.35;color:var(--muted)}
+.hint-mark {flex:none;display:grid;place-items:center;width:24px;height:24px;border:1.5px solid var(--muted);border-radius:50%;font-size:15px;line-height:1;color:var(--muted)}
+.hint-row[aria-pressed=true] {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.hint-row[aria-pressed=true] .hint-mark {border-color:var(--accent);background:var(--accent);color:var(--bg);font-weight:800}
+@media (min-width:700px) {.act-hints {grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.hint-title {grid-column:1/-1}}
