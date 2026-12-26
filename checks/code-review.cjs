@@ -4617,6 +4617,8 @@ test('AI evaluations 1.0.84: reminders and tips stay with their tent and evaluat
  assert.deepEqual(await page.locator('[data-ai-group]').evaluateAll(cards=>cards.map(card=>[card.dataset.aiGroup,card.open,card.querySelector('.ai-count').textContent])),[['a',false,'3 offen, davon 1 überfällig · 1 Tipp'],['b',false,'1 offen'],['',false,'1 offen']]);
  await page.locator('[data-ai-group=a] > summary').click();
  assert.deepEqual(await page.locator('[data-ai-group=a] [data-ai-day]').evaluateAll(days=>days.map(section=>[section.dataset.aiDay,!!section.closest('[data-ai-past]')])),[[await day(-4),false],[await day(-40),true],[await day(-200),true]],'Neueste zuerst, Abgeschlossenes eingeklappt');
+ assert.equal(await step('s-bbb2').locator('[data-symbol=claudeReminder]').count(),1);
+ assert.deepEqual(await page.evaluate(()=>[get('s-bbb2'),get('eigen2'),{...get('s-bbb2'),act:'feed'}].map(t=>new DOMParser().parseFromString(taskTitleHTML(t),'text/html').querySelector('img')?.dataset.symbol)),['claudeReminder','reminder','claudeReminder']);
  assert.equal(await page.locator('[data-ai-step] .ai-text b').count(),0,'Text bleibt Text');assert.match(await step('s-bbb2').innerText(),/Überfällig/);
  await page.locator('[data-ai-past] > summary').click();
  for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.ai-page button')].filter(b=>b.offsetParent).every(b=>b.offsetHeight>=44)),width+' px')}

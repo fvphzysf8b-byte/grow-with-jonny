@@ -2326,9 +2326,10 @@ function pestSymbolKey(product){
 }
 function pestIcon(product){const key=pestSymbolKey(product);return picsartIcon(Object.hasOwn(PICSART_ICONS,key)?key:'defense','🐞')}
 function pestPreview(product){return `<span class="pest-preview">${pestIcon(product)}<span>${esc(product?.name||'Abwehrmittel')}</span></span>`}
-/* Jede Erinnerung zeigt genau ein Symbol: das ihrer Aktion, sonst das im Titel gewählte, sonst die Glocke. */
+/* Claude-Erinnerungen erhalten ein Herkunftssymbol. Eigene Erinnerungen zeigen weiter ihre Aktion oder die Glocke. */
 const TASK_ICONS={domeMoisten:DOME_ACTIONS.domeMoisten.icon,domeAir:DOME_ACTIONS.domeAir.icon,inspect:'inspect',prune:'prune',env:'climate',transplant:'transplant',feed:'feed',light:'growLight',clean:'clean',leaf:'leafCheck'};
 function taskTitleHTML(t){
+ if(t.ai)return picsartIcon('claudeReminder','🔔')+' '+esc(t.title.replace(TITLE_SYMBOL,''));
  const product=t.act==='pest'&&pestProduct(t.pestId),icon=t.curingReminder?picsartIcon('curing','🫙'):t.act==='pest'?pestIcon(product||null):TASK_ICONS[t.act]?picsartIcon(TASK_ICONS[t.act]):'';
  if(icon)return icon+' '+esc(t.title.replace(TITLE_SYMBOL,''));
  return TITLE_SYMBOL.test(t.title)?esc(t.title):picsartIcon('reminder','🔔')+' '+esc(t.title)}
@@ -3506,7 +3507,7 @@ Object.assign(PICSART_ICONS,Object.fromEntries(ROOM_EQUIPMENT_TYPES),{rootedCutt
 Object.assign(PICSART_ICONS,{microscope:'Mikroskopie',imageCompare:'Bildvergleich',roomClimate:'Growraum-Klima'});
 Object.assign(PICSART_ICONS,{yellowTrap:'Gelbtafeln',blueTrap:'Blautafeln',cocoBag:'Coco-Sack',distilledWater:'Destilliertes Wasser',phDown:'pH Down'});
 Object.assign(PICSART_ICONS,{shopping:'Bestellliste',roomTodo:'Growraum-To-dos',stockIn:'Wareneingang',stock:'Lagerbestand',stockPlace:'Lagerplatz',clean:'Reinigung',substrate:'Substrat',reorder:'Nachkaufen',stockTransfer:'Umbuchen',tidy:'Ordnung'});
-Object.assign(PICSART_ICONS,{simulation:'Simulation',beneficial:'Nützlinge',pestSpruzit:'Spruzit',ai:'KI-Auswertung',leafCheck:'Blätter prüfen',compat:'Kombinationen prüfen',mildew:'Mehltau',knowledge:'Wissen',tutorials:'Tutorials',dome:'Dome',fertilizerPowder:'Pulverdünger',mineralSalt:'Mineralsalz',rootBooster:'Wurzelzusatz',plug:'Anzuchtwürfel',syringe:'Spritze',tray:'Wanne'});
+Object.assign(PICSART_ICONS,{simulation:'Simulation',beneficial:'Nützlinge',pestSpruzit:'Spruzit',ai:'KI-Auswertung',claudeReminder:'Erinnerung von Claude',leafCheck:'Blätter prüfen',compat:'Kombinationen prüfen',mildew:'Mehltau',knowledge:'Wissen',tutorials:'Tutorials',dome:'Dome',fertilizerPowder:'Pulverdünger',mineralSalt:'Mineralsalz',rootBooster:'Wurzelzusatz',plug:'Anzuchtwürfel',syringe:'Spritze',tray:'Wanne'});
 Object.assign(PICSART_ICONS,{prices:'Preise',stockOut:'Verbrauch',today:'Heute',device:'Wie iPhone/Mac'});
 function picsartIcon(key,fallback=''){
  if(!Object.hasOwn(PICSART_ICONS,key))return esc(fallback);

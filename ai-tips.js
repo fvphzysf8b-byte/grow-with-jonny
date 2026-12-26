@@ -308,12 +308,12 @@ function noteAiStep(id) {
     render();
     toast('Gemerkt für die nächste Auswertung');
   });
-  $('form', form).insertAdjacentHTML('afterbegin', `<p class="ai-origin" data-user-text><b>${esc(step.title)}</b><span class="muted small">${step.skipped ? 'Verworfen' : 'Erledigt'} am ${fmtDay(aiDoneDay(step))} · ${esc(aiTentName(step))} · Auswertung vom ${fmtDay(step.ai)}</span></p>`);
+  $('form', form).insertAdjacentHTML('afterbegin', `<p class="ai-origin" data-user-text><b>${taskTitleHTML(step)}</b><span class="muted small">${step.skipped ? 'Verworfen' : 'Erledigt'} am ${fmtDay(aiDoneDay(step))} · ${esc(aiTentName(step))} · Auswertung vom ${fmtDay(step.ai)}</span></p>`);
   aiDeleteButton(form, id, 'Diese Erinnerung löschen?');
 }
 
 /* Shown in the form of an open reminder */
-const aiOriginHTML = task => task?.ai ? `<p class="ai-origin"><span class="muted small">Aus der KI-Auswertung vom ${fmtDay(task.ai)} · Was daraus wird, erfährt Claude in der nächsten Auswertung.</span></p><button type="button" class="btn block" data-ai-drop>Passt nicht, verwerfen</button>` : '';
+const aiOriginHTML = task => task?.ai ? `<p class="ai-origin">${picsartIcon('claudeReminder','🔔')} <b>Von Claude</b><span class="muted small">Aus der KI-Auswertung vom ${fmtDay(task.ai)} · Was daraus wird, erfährt Claude in der nächsten Auswertung.</span></p><button type="button" class="btn block" data-ai-drop>Passt nicht, verwerfen</button>` : '';
 
 function editAiNote(id = '') {
   const note = get(id), tip = note?.kind === 'tip', updated = note?.updated;
