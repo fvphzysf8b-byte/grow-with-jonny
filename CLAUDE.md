@@ -556,3 +556,10 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Vorhandene Motive für Produkte: Kalibrierlösungen und Wassertests `meter`, Befeuchter `hum`, Lampen und Zubehör `growLight`, Töpfe `transplant`. Der Artikel „Blätter mikroskopieren“ zeigt das Mikroskop.
 - 15 neue 3D-Symbole, mit Blender aus `design-review/icons-3d-20261225/icons3d.py` gerendert und vom Nutzer gewünscht: Nützlinge, Spruzit, KI-Auswertung („Von Claude“), Blätter prüfen, Kombinationen, Mehltau, Wissen, Tutorials, Dome, Pulverdünger, Mineralsalz, Wurzelzusatz, Anzuchtwürfel, Spritze, Wanne. Das löst die früheren Übergangssymbole ab (Notiz für Wissen, Abwehrmittel für Nützlinge).
 - `feed` steht bei Produkten für Flüssigdünger, `fertilizerPowder` für Peters, Athena Pro und Hakaphos. Beide Domes zeigen `dome`, die Phase Keimung behält ihr Symbol. Die Lupe `inspect` steht nur noch für Schädlingskontrolle.
+
+## Vorschläge für Einträge und Erinnerungen (26.12.2026)
+- Nutzerwunsch: „intelligente Vorschläge für Aktion und Erinnerungen“ bei „Was hast du gemacht?“ und „Was ist zu tun?“. Unter „Passt gerade“ stehen höchstens drei Vorschläge mit Grund, im Zelt und im Growraum. Alles in `action-hints.js`, Regeln und Annahmen in `docs/vorschlaege.md`, dort und im Code gemeinsam ändern.
+- Berechnet beim Öffnen, nie gespeichert. Antippen füllt nur das Formular. Nur bei neuen Einträgen und Erinnerungen.
+- Ein Vorschlag aus einer offenen Erinnerung (im Growraum: aus einer offenen Aufgabe) hakt sie beim Sichern mit ab, in einem Schritt mit dem Eintrag. Die Zeile sagt, dass es eine Erinnerung ist, eine Meldung kündigt das Abhaken an.
+- Düngen nie als neue Erinnerung vorschlagen, Abwehrmittel nie nach Rhythmus.
+- Schritte wie Netz spannen oder Entlauben kommen vom selben Phasentag des letzten Runs, nie aus erfundenen Richtwerten.

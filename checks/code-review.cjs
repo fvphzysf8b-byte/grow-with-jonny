@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','action-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -621,7 +621,7 @@ test('Zeltfarben warten nach dem Anmelden auf den ersten Abruf', () => isolated(
 
 test('Messwerte, Nährstoffe und Beleuchtung behalten unterscheidbare Symbole', () => isolated(async page => {
   await page.evaluate(async () => {
-    await put({ ...get('a'), schedule: '12/12', lightOn: '17:00', lightOff: '05:00', equipment: [{ id: 'led', type: 'light', name: 'Zusatzlicht' }, { id: 'humidifier', type: 'hum', name: 'Befeuchter' }] });
+    await put({ ...get('a'), schedule: '12/12', lightOn: clockPlus(nowTime(), 23), lightOff: clockPlus(nowTime(), 11), equipment: [{ id: 'led', type: 'light', name: 'Zusatzlicht' }, { id: 'humidifier', type: 'hum', name: 'Befeuchter' }] });
     await put({ id: 'symbol-log', type: 'log', envId: 'a', plantIds: ['plant'], date: nowLocal(), acts: ['water', 'feed'], water: { ph: 5.8, ec: 1400 }, nutrients: [{ name: 'Testmix', dose: 2, unit: 'ml/L' }], note: 'Symbolprüfung', photos: [] });
     setTheme('light'); go({ v: 'today' });
   });
@@ -5526,6 +5526,91 @@ test('New symbols 1.9.2: products and pests pick their own picture, chosen ones 
  assert.equal(await page.evaluate(()=>productSymbolKey({name:'Abtropfwanne',iconKey:'tools'})),'tools');
  assert.deepEqual(await page.evaluate(()=>['Spruzit Konzentrat','Phytoseiulus persimilis','Unbekannt'].map(pestSymbolKey)),['pestSpruzit','beneficial','defense']);
  assert.ok(await page.evaluate(()=>Object.keys(PRODUCT_SYMBOLS).every(key=>PICSART_ICONS[key])));
+}));
+
+/* Zelt A mit vier Pflanzen in der Blüte (Tag 27) und einem früheren Run, dessen Pflanzen im Glas liegen */
+const hintSetup=page=>page.evaluate(async()=>{const T=n=>addDays(ymd(),n);
+ await put({...get('a'),schedule:'12/12',medium:'Coco'});del('plant');del('log');
+ for(let i=1;i<=4;i++)await put({id:'f'+i,type:'plant',name:'Blüte '+i,envId:'a',phases:{flower:T(-26)},created:nowLocal()});
+ for(let i=1;i<=2;i++)await put({id:'o'+i,type:'plant',name:'Alt '+i,envId:null,phases:{flower:T(-70),drying:T(-10),curing:T(-4)},created:nowLocal()});
+ window.hintLog=(id,ago,o,plantIds=['f1','f2','f3','f4'])=>put({id,type:'log',envId:'a',plantIds,date:T(-ago)+'T12:00',photos:[],acts:[],...o});
+ window.hintTask=(id,due,o)=>put({id,type:'task',envId:'a',due:T(due),repeat:0,done:false,...o});
+});
+const hintRows=page=>page.locator('.overlay .hint-row').evaluateAll(rows=>rows.map(r=>[$('b',r).textContent,$('.hint-text span',r).textContent]));
+const hintRow=(page,name)=>page.locator('.overlay .hint-row').filter({hasText:name});
+
+test('Suggestions 2.1: own rhythm and the previous run fill a new entry',()=>isolated(async page=>{
+ await hintSetup(page);
+ await page.evaluate(async()=>{for(const a of [12,9,6,3])await hintLog('fe'+a,a,{acts:['water','feed'],nutrients:[{name:'Peters',dose:1,unit:'g/L'}]});
+  for(const a of [15,8,1])await hintLog('pe'+a,a,{acts:['pest'],pest:{name:'Neemöl'}});
+  await hintLog('old1',43,{acts:['net']},['o1','o2']);await hintLog('old2',42,{acts:['train'],training:['Entlauben']},['o1','o2']);await hintLog('old3',42,{acts:['train'],training:['Lollipopping']},['o1','o2']);
+  editLog({envId:'a'})});
+ assert.deepEqual(await hintRows(page),[['Netz spannen','Letzter Run: Blüte T28, jetzt T27'],['Entlauben und Lollipopping','Letzter Run: Blüte T29, jetzt T27'],['Düngen','Zuletzt vor 3 Tagen, sonst alle 3 Tage']]);
+ await hintRow(page,'Entlauben').click();assert.deepEqual(await page.locator('[data-multi=training] .chip.on').allInnerTexts(),['Entlauben','Lollipopping']);assert.ok(await page.locator('[data-act=train].on').isVisible());
+ await hintRow(page,'Netz').click();await hintRow(page,'Netz').click();assert.equal(await hintRow(page,'Netz').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('[data-act=net].on').count(),0);
+ await page.locator('[data-act=net]').click();assert.equal(await hintRow(page,'Netz').getAttribute('aria-pressed'),'true','Kachel und Vorschlag zeigen denselben Stand');
+ assert.equal(await page.evaluate(()=>all('log').filter(l=>l.date.startsWith(ymd())).length),0,'Antippen speichert nichts');
+ await saveSheet(page);const log=await page.evaluate(()=>all('log').find(l=>l.date.startsWith(ymd())));assert.deepEqual([log.acts.sort(),log.training,log.plantIds.length],[['net','train'],['Entlauben','Lollipopping'],4]);
+ await page.evaluate(()=>editLog({envId:'a'}));assert.deepEqual((await hintRows(page)).map(r=>r[0]),['Düngen'],'Erledigtes erscheint nicht mehr');
+ await page.locator('.overlay [name=date]').fill(await page.evaluate(()=>addDays(ymd(),-2)+'T10:00'));assert.ok(!(await hintRows(page)).some(r=>r[0]==='Düngen'),'Am früheren Tag war es noch nicht so weit');
+ await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editLog({envId:'a',acts:['feed']}));assert.equal((await hintRows(page)).some(r=>r[0]==='Düngen'),false,'Die gewählte Aktion ist kein Vorschlag');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editLog(get('fe3')));assert.equal(await page.locator('.hint-row').count(),0,'Gespeicherte Einträge bleiben ohne Vorschläge');
+}));
+
+test('Suggestions 2.1: a reminder is completed together with the entry',()=>isolated(async page=>{
+ await hintSetup(page);
+ await page.evaluate(async()=>{await hintTask('ins',0,{title:'🔍 Schädlingskontrolle',act:'inspect',repeat:3});await hintTask('net',-2,{title:'🕸️ Netz spannen'});await hintTask('ec',0,{title:'Runoff EC bei der Gabe messen'});await hintTask('no',0,{title:'Heute nicht düngen'});await hintTask('late',4,{title:'🪴 Umtopfen',act:'transplant'});
+  await hintTask('other',0,{title:'🕸️ Netz spannen',envId:'b'});editLog({envId:'a'})});
+ assert.deepEqual((await hintRows(page)).map(r=>r[0]),['Netz spannen','Schädlingskontrolle']);
+ await hintRow(page,'Netz').click();await hintRow(page,'Schädlingskontrolle').click();assert.match(await page.locator('.toast').last().innerText(),/beim Sichern abgehakt/);
+ await page.locator('.overlay [data-s]').click();assert.match(await page.locator('.toast').last().innerText(),/ob du etwas gefunden hast/);assert.equal(await page.evaluate(()=>get('ins').done||get('net').done),false);
+ await page.locator('[data-finding-result=none],[data-sec=inspect] .chip').first().click();
+ /* Scheitert das Speichern, bleibt alles offen */
+ await page.evaluate(()=>{window.realPut=putFormItems;putFormItems=async()=>{throw new Error('voll')}});await page.locator('.overlay [data-s]').click();await page.waitForFunction(()=>!$('.overlay').dataset.saving);assert.equal(await page.locator('.overlay').count(),1);assert.equal(await page.evaluate(()=>get('net').done),false);
+ await page.evaluate(()=>{putFormItems=realPut});await saveSheet(page);
+ const state=await page.evaluate(()=>{const log=all('log').find(l=>l.date.startsWith(ymd()));return{acts:log.acts.sort(),finding:log.finding.result,net:get('net').logId===log.id&&get('net').done,ins:get('ins').logId===log.id&&get('ins').done,next:all('task').find(t=>t.act==='inspect'&&!t.done).due===addDays(ymd(),3),rest:['ec','no','late','other'].some(id=>get(id).done),logs:all('log').filter(l=>l.date.startsWith(ymd())).length}});
+ assert.deepEqual(state,{acts:['inspect','net'],finding:'none',net:true,ins:true,next:true,rest:false,logs:1});
+ await page.evaluate(async()=>{await hintTask('p',0,{title:'🐞 Abwehrmittel',act:'pest',pestId:'spray-spruzit'});await hintTask('u',1,{title:'Umtopfen'});editLog({envId:'a'})});
+ await hintRow(page,'Abwehrmittel').click();assert.equal(await page.locator('[name=p_name]').inputValue(),'Spruzit Konzentrat');await hintRow(page,'Umtopfen').click();await page.locator('[data-act=transplant]').click();await page.locator('.overlay [data-env=b]').click();
+ assert.equal(await hintRow(page,'Abwehrmittel').count(),0,'Anderes Zelt, andere Vorschläge');await page.locator('.overlay [data-x]').click();
+ assert.equal(await page.evaluate(()=>get('p').done||get('u').done),false);
+}));
+
+test('Suggestions 2.1: new reminders get a useful date and nothing planned twice',()=>isolated(async page=>{
+ await hintSetup(page);
+ await page.evaluate(async()=>{await hintLog('fe',3,{acts:['water','feed']});await hintLog('i',2,{acts:['inspect'],finding:{result:'none'}});await hintLog('old',33,{acts:['net']},['o1','o2']);await hintLog('c',1,{acts:['env'],env:{temp:24,rh:70}},[]);editTask(null,'a')});
+ const day=n=>page.evaluate(n=>fmtDay(addDays(ymd(),n)),n);
+ assert.deepEqual(await hintRows(page),[['Schädlingskontrolle',`${await day(5)} · Zuletzt vor 2 Tagen, am besten alle 7 Tage`],['Netz spannen',`${await day(11)} · Letzter Run: Blüte T38, jetzt T27`],['Klima nachmessen','Heute · Zuletzt 24 °C und 70 %: RLF zu hoch']]);
+ await hintRow(page,'Schädlingskontrolle').click();assert.deepEqual(await page.evaluate(()=>[$('.overlay [name=title]').value,$('#tact .on').dataset.a,$('.overlay [name=due]').value===addDays(ymd(),5),$('.overlay [name=env]').value]),['🔍 Schädlingskontrolle','inspect',true,'a']);
+ await page.locator('.overlay [name=title]').fill('Eigener Titel');assert.equal(await hintRow(page,'Schädlingskontrolle').getAttribute('aria-pressed'),'false');
+ await hintRow(page,'Netz').click();assert.equal(await page.evaluate(()=>all('task').length),0);await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const t=all('task')[0];return[t.title,t.act,t.due===addDays(ymd(),11),t.envId]}),['🕸️ Netz spannen',null,true,'a']);
+ await page.evaluate(()=>{go({v:'today'});editTask(null,null)});await page.locator('.overlay [name=env]').selectOption('');let rows=await hintRows(page);assert.equal(rows.some(r=>/Netz/.test(r[0])),false,'Schon geplant');assert.equal(rows[0][0],'Klima nachmessen · Zelt A');
+ await page.locator('.overlay .hint-row').first().click();assert.equal(await page.locator('.overlay [name=env]').inputValue(),'a');await page.locator('.overlay [data-x]').click();
+ const fixed=await page.evaluate(()=>{const d=addDays(ymd(),9);editTask(null,'a',d);return d});await hintRow(page,'Schädlingskontrolle').click();assert.equal(await page.locator('.overlay [name=due]').inputValue(),fixed,'Der Tag aus dem Kalender bleibt');await page.locator('.overlay [data-x]').click();
+ /* Anzucht im Wachstum und ein leeres Blühzelt */
+ await page.evaluate(async()=>{await put({id:'n',type:'env',kind:'nursery',name:'Anzucht'});await put({id:'v',type:'plant',name:'V',envId:'n',phases:{veg:addDays(ymd(),-20)},created:nowLocal()});await hintLog('nf',1,{envId:'n',acts:['inspect'],finding:{result:'sure',pests:['spiderMites'],level:'spots'}},['v']);editTask(null,'n')});
+ rows=await hintRows(page);assert.match(rows[0][1],/bei einem Befund alle 3 Tage/);assert.equal(rows[1][0],'Umzug nach Zelt B');await hintRow(page,'Umzug').click();assert.equal(await page.locator('.overlay [name=due]').inputValue(),'');await page.locator('.overlay [data-x]').click();
+ await page.evaluate(()=>editTask(all('task')[0]));assert.equal(await page.locator('.hint-row').count(),0);
+}));
+
+test('Suggestions 2.1: room forms finish open tasks and keep the reason of a suggestion',()=>isolated(async page=>{
+ await page.evaluate(async()=>{await put({id:'rt',type:'roomTodo',title:'Belüftung prüfen',category:'Belüftung',due:addDays(ymd(),2),done:false,archived:false,created:nowLocal()});await put({id:'far',type:'roomTodo',title:'Regal bauen',category:'Montage',due:addDays(ymd(),40),done:false,archived:false,created:nowLocal()});
+  await put({id:'eq',type:'roomEquipment',name:'pH-Meter',category:'meter'});go({v:'roomTodos'});editRoomLog()});
+ assert.deepEqual((await hintRows(page)).map(r=>r[0]),['Belüftung prüfen','Messgeräte kalibrieren']);
+ await hintRow(page,'Belüftung').click();assert.equal(await page.locator('.overlay [name=category]').inputValue(),'Belüftung');await page.locator('.overlay [name=note]').fill('Alles frei');await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const l=all('roomLog');return[l.length,l[0].todoId,l[0].note,get('rt').done,get('rt').roomLogId===l[0].id,get('far').done]}),[1,'rt','Alles frei',true,true,false]);
+ await page.evaluate(()=>editRoomTodo());assert.deepEqual((await hintRows(page)).map(r=>r[0]),['Messgeräte kalibrieren']);await hintRow(page,'Messgeräte').click();await saveSheet(page);
+ assert.deepEqual(await page.evaluate(()=>{const t=roomTodos().find(t=>t.title==='Messgeräte kalibrieren');return[t.hintKey,t.category,t.due===ymd()]}),['equipment:meter','Messgeräte',true]);
+ await page.evaluate(()=>editRoomLog(null,{title:'Aufräumen'}));assert.equal(await page.locator('.hint-row').count(),0);
+}));
+
+test('Suggestions 2.1: readable rows without overflow in both color modes',()=>isolated(async page=>{
+ await hintSetup(page);await page.evaluate(async()=>{await hintTask('ins',0,{title:'🔍 Schädlingskontrolle',act:'inspect'});await hintLog('old2',43,{acts:['train'],training:['Entlauben','Lollipopping']},['o1','o2'])});
+ for(const width of [320,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});for(const form of ['editLog({envId:"a"})','editTask(null,"a")']){
+  await page.evaluate(({theme,form})=>{setTheme(theme);eval(form)},{theme,form});const row=page.locator('.hint-row').first();await row.waitFor();const box=await page.locator('.hint-row').evaluateAll(rows=>rows.map(r=>({h:r.offsetHeight,over:r.scrollWidth>r.clientWidth})));
+  assert.ok(box.every(b=>b.h>=44&&!b.over),`${width} ${theme}`);assert.equal(await page.locator('.overlay .sbody').evaluate(e=>e.scrollWidth<=e.clientWidth),true);await row.focus();await page.keyboard.press('Enter');assert.equal(await row.getAttribute('aria-pressed'),'true');await page.locator('.overlay [data-x]').click()}}
 }));
 
 (async () => {
