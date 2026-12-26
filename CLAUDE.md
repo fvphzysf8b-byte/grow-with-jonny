@@ -556,3 +556,14 @@ Diese Punkte hat der Nutzer ausdrücklich so gewünscht. **Nicht ändern oder �
 - Vorhandene Motive für Produkte: Kalibrierlösungen und Wassertests `meter`, Befeuchter `hum`, Lampen und Zubehör `growLight`, Töpfe `transplant`. Der Artikel „Blätter mikroskopieren“ zeigt das Mikroskop.
 - 15 neue 3D-Symbole, mit Blender aus `design-review/icons-3d-20261225/icons3d.py` gerendert und vom Nutzer gewünscht: Nützlinge, Spruzit, KI-Auswertung („Von Claude“), Blätter prüfen, Kombinationen, Mehltau, Wissen, Tutorials, Dome, Pulverdünger, Mineralsalz, Wurzelzusatz, Anzuchtwürfel, Spritze, Wanne. Das löst die früheren Übergangssymbole ab (Notiz für Wissen, Abwehrmittel für Nützlinge).
 - `feed` steht bei Produkten für Flüssigdünger, `fertilizerPowder` für Peters, Athena Pro und Hakaphos. Beide Domes zeigen `dome`, die Phase Keimung behält ihr Symbol. Die Lupe `inspect` steht nur noch für Schädlingskontrolle.
+
+## Simulation (26.12.2026)
+- Nutzerwunsch: die eigenen Töpfe in 3D sehen, gerechnet aus den Einträgen, mit Echtzeit und Zeitraffer, Warnung vor Übersalzung und Spülplan. „Das muss halt nicht wissenschaftlich exakt sein“, Anschaulichkeit geht vor. Alles in `pot3d*.js` und `pot3d.css`, Rechenweg und Annahmen in `docs/topf-3d.md`. Werte dort und im Code gemeinsam ändern.
+- Eigene Rubrik unter Mehr. Der Nutzer will beim Öffnen eines Zelts ausdrücklich **keinen** Topf sehen: Auf Zeltkarte und im Zelt steht nur eine Zeile, und nur, wenn innerhalb von 14 Tagen Übersalzung droht. Antippen öffnet die Simulation. Ist Spülen schon nötig, steht dort wie bisher nur „Spülen nötig“.
+- Eingetragene Werte sind Fixpunkte, dazwischen wird gerechnet. Angenommenes steht unter „Womit gerechnet wird“. Die Vorhersage ist eine Spanne, nie als sicher darstellen.
+- Die Seite speichert nichts. „Spülen vormerken“ füllt nur das Erinnerungsformular. Die letzte Warnung je Zelt liegt nur auf dem Gerät (`gwj.potWarn`).
+- Grenzen für Drain-EC und Spülen immer aus `mixing.js` und dem Plan. Nie raten, Coco abtrocknen zu lassen.
+- Nährstoff-Sperren nur als Risikostufe mit Bild aus `LEAF_SIGNS` und als Hinweis gekennzeichnet, nie einen einzelnen Nährstoff vorhersagen.
+- three.js r160 liegt lokal (`assets/vendor/three.min.js`, MIT) und wird erst beim Öffnen der Seite geladen. Eine neuere Fassung gibt es nicht mehr als einzelne klassische Datei.
+- Angaben des Nutzers (26.12.2026): 11-Liter-Plastiktöpfe, etwa 3 L je Topf und Gabe, etwa 15 % Ablauf (`POT_POUR`, `POT_RUNOFF`).
+- Geplant: Einen Belüftungsplan reicht der Nutzer nach.

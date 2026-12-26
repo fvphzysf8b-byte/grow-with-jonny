@@ -1,4 +1,4 @@
-"""15 App-Symbole als kleine 3D-Szenen, gerendert mit Blender (bpy). Aufruf: python icons3d.py <ziel> [name ...]"""
+"""16 App-Symbole als kleine 3D-Szenen, gerendert mit Blender (bpy). Aufruf: python icons3d.py <ziel> [name ...]"""
 import bpy, sys, math, random, os
 from math import sin, cos, pi, radians
 from mathutils import Vector
@@ -217,7 +217,17 @@ def tray():
     e = add(bpy.data.objects.new('e', None))
     for o in set(bpy.context.scene.objects)-objs-{e}: o.parent = e
     e.rotation_euler = (radians(-46), 0, 0); 
-ALL = [beneficial, pestSpruzit, ai, leafCheck, compat, mildew, knowledge, tutorials, dome, fertilizerPowder, mineralSalt, rootBooster, plug, syringe, tray]
+def simulation():
+    """Aufgeschnittener Topf mit Wurzeln, Salz oben und Wasser unten (26.12.2026, Rubrik Simulation)"""
+    out = [(-1.12, .62), (1.12, .62), (.9, -1.25), (-.9, -1.25)]; inn = [(-.97, .5), (.97, .5), (.78, -1.1), (-.78, -1.1)]
+    cutz = lambda a, b: [(-(.78+.19*(a+1.1)/1.6), a), ((.78+.19*(a+1.1)/1.6), a), ((.78+.19*(b+1.1)/1.6), b), (-(.78+.19*(b+1.1)/1.6), b)]
+    shape(out, mat('#4a5158', .6), .7, .1, .3); shape(rrect(2.5, .3, .14), mat('#5f6870', .5), .95, .06, .3, at=(0, .62))
+    shape(inn, mat(BRN, .8, bump=.5), .12, .03, -.1); shape(cutz(.12, .5), mat('#f0a13c', .5, bump=.4), .16, .05, -.13); shape(cutz(.34, .5), mat('#e2436b', .45, bump=.3), .2, .05, -.15); shape(cutz(-1.1, -.72), mat('#3f8fc4', .25), .16, .05, -.13)
+    for x, z, h in ((-.55, .05, .5), (.1, .2, .62), (.6, 0, .45)): ball((x, -.3, z+.3), .075, mat(WHITE, .1), (1, .7, 1.25), seg=12)
+    iv = mat(IV, .5)
+    for pts, r in (([(0, -.25, .5), (.02, -.3, -.1), (-.05, -.28, -.85)], .055), ([(0, -.25, .15), (-.35, -.3, -.15), (-.6, -.26, -.6)], .042), ([(0, -.25, .1), (.35, -.3, -.2), (.56, -.26, -.7)], .042), ([(-.02, -.28, -.35), (.2, -.3, -.6), (.24, -.26, -.95)], .032), ([(-.35, -.3, -.15), (-.32, -.3, -.5), (-.4, -.26, -.9)], .03)): tube(pts, r, iv, [1.4, 1, .45])
+    sprout(0, .7, .62, 1.5, -.05, '#8fc06a', '#97c766')
+ALL = [simulation, beneficial, pestSpruzit, ai, leafCheck, compat, mildew, knowledge, tutorials, dome, fertilizerPowder, mineralSalt, rootBooster, plug, syringe, tray]
 
 def render(fn):
     global _m; _m = {}; bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; fn(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
