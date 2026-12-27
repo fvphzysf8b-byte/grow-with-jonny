@@ -80,7 +80,9 @@ function editTentPlants(envId, plantId = '') {
   const field = (key, label, min, max) => `<label class="field"><span>${label} (cm)</span><input data-plant-field="${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="any"></label>`;
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Töpfe und Pflanzen</b><button class="btn primary" data-s>Sichern</button></div>
     <div class="sbody"><div class="in tent-plan plant-plan">
-      <h3 data-user-text>${esc(env.name)}</h3><p class="small muted">Wähle eine Pflanze. Zieh ihren Topf an seinen Platz oder gib die Abstände ein.</p>
+      <h3 data-user-text>${esc(env.name)}</h3>
+      <button type="button" class="btn" data-plant-drag aria-pressed="false">Töpfe verschieben</button>
+      <p class="small muted" data-plant-gesture>Wische durch das Formular. Zum Ziehen per Touch aktiviere „Töpfe verschieben“.</p>
       <svg viewBox="${-W / 2 - 4} ${-D / 2 - 4} ${W + 8} ${D + 24}" style="--plan-text:${Math.min(W, D) * .075}px" role="img" aria-label="Topfpositionen von oben, Eingang unten">
         <rect class="tent" x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" rx="2"/>
         <g class="door"><rect class="edge" x="${doorX - doorW / 2}" y="${D / 2 - 2}" width="${doorW}" height="4" rx="1"/><text x="${doorX}" y="${D / 2 + 12}">Eingang</text></g>
@@ -105,6 +107,7 @@ function editTentPlants(envId, plantId = '') {
       </fieldset>
     </div></div>`);
   const svg = $('svg', sheet), shape = $('[data-plant-form]', sheet), choice = $('[data-plant-choice]', sheet), fields = Object.fromEntries($$('[data-plant-field]', sheet).map(input => [input.dataset.plantField, input]));
+  const dragButton = $('[data-plant-drag]', sheet), gesture = $('[data-plant-gesture]', sheet);
   const spots = $$('[data-plant-spot]', svg), active = () => layout.find(p => p.id === selected);
   const own = () => overrides.get(selected) || plants.find(p => p.id === selected).simPlant || {};
   const write = next => overrides.set(selected, next);
@@ -145,10 +148,22 @@ function editTentPlants(envId, plantId = '') {
     changed.add(selected); Object.assign(active(), fit, {fixed: true}); display(false, false, keep);
   };
   const point = event => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  dragButton.onclick = () => {
+    const on = svg.classList.toggle('placing');
+    dragButton.setAttribute('aria-pressed', String(on));
+    gesture.textContent = on
+      ? 'Zieh einen Topf an seinen Platz. Zum Scrollen über den Plan schalte „Töpfe verschieben“ wieder aus.'
+      : 'Wische durch das Formular. Zum Ziehen per Touch aktiviere „Töpfe verschieben“.';
+  };
   spots.forEach((node, i) => {
-    node.onpointerdown = event => {
-      if (event.button !== 0 || drag) return;
+    const select = () => {
+      if (selected === plants[i].id) return;
       selected = plants[i].id; display();
+    };
+    node.onclick = select;
+    node.onpointerdown = event => {
+      if (event.button !== 0 || drag || (event.pointerType === 'touch' && !svg.classList.contains('placing'))) return;
+      select();
       drag = {pointer: event.pointerId, start: point(event), pot: active()};
       node.setPointerCapture(event.pointerId);
     };

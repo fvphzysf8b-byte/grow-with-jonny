@@ -5827,12 +5827,31 @@ test('Individual tent pots persist and determine plant geometry across simulatio
   await page.mouse.up();
   assert.match(await sheet.locator('[data-plant-summary]').innerText(), /Fester Platz/);
   assert.notEqual(await field('x').inputValue(), String(before[0].x + 120));
-  const touch = await context.newCDPSession(page), pos = await sheet.locator('[data-plant-spot="0"]').boundingBox();
-  const x = pos.x + pos.width / 2, y = pos.y + pos.height / 2, previousX = await field('x').inputValue();
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x - 14, y: y + 9}]});
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  assert.notEqual(await field('x').inputValue(), previousX, 'Der Topf lässt sich per Touch bewegen');
+  const touch = await context.newCDPSession(page), body = sheet.locator('.sbody');
+  const swipe = async (x, y, dx, dy) => {
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+    for (let step = 1; step <= 5; step++) {
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x + dx * step / 5, y: y + dy * step / 5}]});
+    }
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  };
+  const potCenter = async () => {
+    const box = await sheet.locator('[data-plant-spot="0"]').boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const beforeScrollY = await field('z').inputValue(), pos = await potCenter();
+  await swipe(...pos, 0, -180);
+  await page.waitForFunction(() => document.querySelector('.overlay .sbody').scrollTop > 40);
+  assert.equal(await field('z').inputValue(), beforeScrollY, 'Wischen auf dem Topf scrollt im Standardmodus');
+  await body.evaluate(element => { element.scrollTop = 0; });
+  const dragButton = sheet.locator('[data-plant-drag]');
+  await dragButton.click();
+  assert.equal(await dragButton.getAttribute('aria-pressed'), 'true');
+  const previousX = await field('x').inputValue();
+  await swipe(...await potCenter(), -23, 16);
+  assert.notEqual(await field('x').inputValue(), previousX, 'Im Verschiebemodus bewegt Touch den Topf');
+  await dragButton.click();
+  assert.equal(await dragButton.getAttribute('aria-pressed'), 'false');
   await sheet.locator('[data-plant-form]').selectOption('rect');
   await field('w').fill('40'); await field('d').fill('26'); await field('h').fill('24'); await field('height').fill('68');
   await sheet.locator('[data-plant-state]').selectOption('pale');
