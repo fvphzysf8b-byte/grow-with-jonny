@@ -164,7 +164,7 @@ function airPageHTML(env) {
   if (!growingPlants(env.id).length) return tentOccupancy(env) + tentOverview(env);
   const data = airData(env);
   const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
-  if (data.missing) return `${plants}${tentOverview(env)}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+  if (data.missing) return `${plants}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>${tentOverview(env)}`;
   R.after = () => mountAir(data);
   return `${plants}<div class="sim-workspace"><div class="sim-results">  <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-air-tiles></div>
@@ -368,7 +368,22 @@ function airTell() {
   const baselineBox = airBox('baseline');
   const comparison = simComparison(setupText(saved, 1, 1, 'all'), matching ? '' :
     setupText(wind, airPage.exhaust, airPage.wind, airPage.lamp), 'Einstellungen');
-  if (baselineBox.innerHTML !== comparison) baselineBox.innerHTML = comparison;
+  const baselineKey = airPage.data.waysKey + (light ? ':day' : ':night');
+  if (airPage.baselineKey !== baselineKey) {
+    airPage.baselineKey = baselineKey;
+    airPage.baselineJudge = null;
+  }
+  if (matching && !busy && values?.judge) airPage.baselineJudge = values.judge;
+  const savedJudge = airPage.baselineJudge || (light && airPage.ways?.find(item => item.way.key === 'same')?.judge);
+  const describe = judge => airRange(judge.T, 1) + ' °C · ' + airRange(judge.rh, 0) + ' % rF zwischen den Pflanzen';
+  const results = weatherComparison(savedJudge, values?.judge);
+  const markup = comparison + results;
+  if (baselineBox.innerHTML !== markup) baselineBox.innerHTML = markup;
+
+  function weatherComparison(saved, variant) {
+    if (matching || !variant || busy) return '';
+    return simComparison(saved ? describe(saved) : 'Für diese Lichtphase noch kein Ergebnis berechnet.', describe(variant));
+  }
   if (checks) {
     const rows = matching && !busy ? values?.checks || [] : [];
     checks.innerHTML = rows.length ? `<section class="card sim-measure-card"><h2>Kontrollmessungen</h2><p class="small muted">Vergleich mit der eingependelten Simulation. Vergleichbar bei gleicher Lüftung und Türstellung. Abweichung ist berechnet minus gemessen.</p><dl>${rows.map(({name, date, T, rh, modeled}) => `<dt>${esc(name)} · ${esc(fmtShort(date))} · ${esc(date.slice(11,16))}</dt><dd>Gemessen ${fmtN(T,1)} °C · ${fmtN(rh,1)} % rF${Number.isFinite(modeled.T) ? `<br>Berechnet ${fmtN(modeled.T,1)} °C · ${fmtN(modeled.rh,1)} % rF<br>Abweichung ${fmtN(modeled.T-T,1)} °C · ${fmtN(modeled.rh-rh,1)} Prozentpunkte` : '<br>Am Messpunkt konnte keine freie Luftzelle ausgewertet werden.'}</dd>`).join('')}</dl></section>` : '';

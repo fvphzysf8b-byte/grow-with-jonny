@@ -210,7 +210,7 @@ function vPot() {
     R.after = null;
     const overview = tentOverview(env), mount = R.after;
     R.after = () => { bind(); mount?.(); };
-    return `${choose}${overview}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+    return `${choose}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>${overview}`;
   }
   return choose + potPageHTML(data);
 }
