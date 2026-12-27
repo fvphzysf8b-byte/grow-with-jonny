@@ -1058,7 +1058,7 @@ test('Today places due and upcoming tasks in its header without duplicates',()=>
  const header=page.locator('.page-header');
  assert.equal(await header.locator('.task').count(),5);assert.equal(await page.locator('.wrap .task').count(),0);
  const titles=(await header.locator('.task .tt').allTextContents()).map(t=>t.trim());assert.deepEqual(titles.slice(0,2),['Überfällige Kontrolle','Heute prüfen']);
- assert.equal(await header.locator('.header-task-soon').innerText(),'Demnächst');assert.equal(await header.locator('.header-fact strong').first().innerText(),'2');
+ assert.deepEqual(await header.locator('.header-task-period h3').allTextContents(),['Jetzt fällig','Demnächst']);assert.equal(await header.locator('.header-fact strong').first().innerText(),'2');
  assert.equal(await header.getByRole('heading',{name:'Heute',exact:true}).count(),1);
  assert.equal(await header.locator('.header-title').evaluate(n=>n.getBoundingClientRect().height),1);
 }));

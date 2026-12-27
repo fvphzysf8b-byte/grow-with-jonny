@@ -818,7 +818,7 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .header-task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
 .header-task-heading h2{margin:0;font-size:14px;font-weight:750}
 .header-task-heading>button{min-height:32px;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
-.header-task-list{max-height:156px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px}
+.header-task-list{max-height:142px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px}
 .header-task-list:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
 .page-header .header-task-panel .task{padding:0;gap:4px;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;background:transparent;box-shadow:none}
 .header-task-panel .task:last-child{border-bottom:0}
@@ -827,15 +827,17 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
 .header-task-panel .task>.grow1{min-height:32px;padding:3px 0;display:flex;align-items:baseline;align-content:center;flex-wrap:wrap;gap:0 8px}
 .header-task-panel .tt{font-size:13px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .header-task-panel .due{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
-.header-task-soon{font-size:13px;font-weight:650;color:var(--muted);margin:10px 3px 6px}
+.header-task-period h3{margin:5px 0;font-size:13px;font-weight:750}
+.header-task-group h4{margin:6px 0 2px;font-size:12px;font-weight:650;color:var(--muted)}
+.header-task-group+.header-task-group{margin-top:5px}
 .header-tasks-clear{font-size:14px;color:var(--muted);margin:0;line-height:1.5}
 /* Keep the botanical artwork visible; separate sections with spacing and lines. */
 .page-header[data-task-header] .header-subtitle{margin-bottom:8px;line-height:1.5}
 .page-header[data-task-header] .header-task-panel{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .header-task-panel .header-task-heading{border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:4px}
-.header-task-panel .header-task-soon{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.header-task-period+.header-task-period{border-top:1px solid var(--line);padding-top:6px;margin-top:8px}
 .page-header[data-task-header] .header-task-panel .room-todo{margin:6px 0 2px;padding:5px 7px;border:0;border-left:2px solid var(--line);border-radius:0;background:transparent}
-.header-task-list:has(.room-todo){max-height:210px}
+
 #app[data-view=today]>.wrap>.h2:first-child{margin-top:5px}
 @media(max-width:599px){
  .page-header[data-task-header] .header-body{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -1114,75 +1116,75 @@ button.header-fact:focus-visible{outline:3px solid var(--accent);outline-offset:
  .setup-layout .today-sync{grid-template-columns:1fr;align-content:center;align-self:stretch;padding:24px}
 }
 </style>
-<link rel="stylesheet" href="inventory.css?v=227">
-<link rel="stylesheet" href="microscopy.css?v=227">
-<link rel="stylesheet" href="trichomes.css?v=227">
-<link rel="stylesheet" href="dome.css?v=227">
-<link rel="stylesheet" href="beneficials.css?v=227">
-<link rel="stylesheet" href="compat.css?v=227">
-<link rel="stylesheet" href="knowledge.css?v=227">
-<link rel="stylesheet" href="mixing.css?v=227">
-<link rel="stylesheet" href="leaves.css?v=227">
-<link rel="stylesheet" href="ai-share.css?v=227">
-<link rel="stylesheet" href="action-hints.css?v=227">
-<link rel="stylesheet" href="pot3d.css?v=227">
-<link rel="stylesheet" href="view3d.css?v=227">
-<link rel="stylesheet" href="tent3d-air.css?v=227">
-<link rel="stylesheet" href="light3d.css?v=227">
+<link rel="stylesheet" href="inventory.css?v=228">
+<link rel="stylesheet" href="microscopy.css?v=228">
+<link rel="stylesheet" href="trichomes.css?v=228">
+<link rel="stylesheet" href="dome.css?v=228">
+<link rel="stylesheet" href="beneficials.css?v=228">
+<link rel="stylesheet" href="compat.css?v=228">
+<link rel="stylesheet" href="knowledge.css?v=228">
+<link rel="stylesheet" href="mixing.css?v=228">
+<link rel="stylesheet" href="leaves.css?v=228">
+<link rel="stylesheet" href="ai-share.css?v=228">
+<link rel="stylesheet" href="action-hints.css?v=228">
+<link rel="stylesheet" href="pot3d.css?v=228">
+<link rel="stylesheet" href="view3d.css?v=228">
+<link rel="stylesheet" href="tent3d-air.css?v=228">
+<link rel="stylesheet" href="light3d.css?v=228">
 </head>
 <body>
 <div id="app"></div>
-<script src="inventory.js?v=227"></script>
-<script src="stock-editor.js?v=227"></script>
-<script src="microscopy.js?v=227"></script>
-<script src="trichomes.js?v=227"></script>
-<script src="product-icons.js?v=227"></script>
-<script src="prices.js?v=227"></script>
-<script src="maintenance.js?v=227"></script>
-<script src="harvest-runs.js?v=227"></script>
-<script src="room-todos.js?v=227"></script>
-<script src="room-log.js?v=227"></script>
-<script src="room-hints.js?v=227"></script>
-<script src="action-hints.js?v=227"></script>
-<script src="room-equipment.js?v=227"></script>
-<script src="room-climate.js?v=227"></script>
-<script src="dome.js?v=227"></script>
-<script src="pest-data.js?v=227"></script>
-<script src="sprays.js?v=227"></script>
-<script src="compat.js?v=227"></script>
-<script src="beneficials.js?v=227"></script>
-<script src="mixing.js?v=227"></script>
-<script src="coco.js?v=227"></script>
-<script src="guides.js?v=227"></script>
-<script src="leaves.js?v=227"></script>
-<script src="knowledge.js?v=227"></script>
-<script src="tutorials.js?v=227"></script>
-<script src="ai-share.js?v=227"></script>
-<script src="ai-tips.js?v=227"></script>
-<script src="view3d.js?v=227"></script>
-<script src="scene-materials.js?v=227"></script>
-<script src="scene-details.js?v=227"></script>
-<script src="pot3d-model.js?v=227"></script>
-<script src="pot3d-data.js?v=227"></script>
-<script src="pot3d-tent.js?v=227"></script>
-<script src="pot3d-scene.js?v=227"></script>
-<script src="light3d-model.js?v=227"></script>
-<script src="light3d-scene.js?v=227"></script>
-<script src="light3d.js?v=227"></script>
-<script src="tent3d-air-model.js?v=227"></script>
-<script src="tent3d-air-tent.js?v=227"></script>
-<script src="room3d-model.js?v=227"></script>
-<script src="tent3d-air-scene.js?v=227"></script>
-<script src="tent3d-duct.js?v=227"></script>
-<script src="tent3d-air.js?v=227"></script>
-<script src="room3d-place.js?v=227"></script>
-<script src="room3d.js?v=227"></script>
-<script src="simulation-measurements.js?v=227"></script>
-<script src="pot3d.js?v=227"></script>
+<script src="inventory.js?v=228"></script>
+<script src="stock-editor.js?v=228"></script>
+<script src="microscopy.js?v=228"></script>
+<script src="trichomes.js?v=228"></script>
+<script src="product-icons.js?v=228"></script>
+<script src="prices.js?v=228"></script>
+<script src="maintenance.js?v=228"></script>
+<script src="harvest-runs.js?v=228"></script>
+<script src="room-todos.js?v=228"></script>
+<script src="room-log.js?v=228"></script>
+<script src="room-hints.js?v=228"></script>
+<script src="action-hints.js?v=228"></script>
+<script src="room-equipment.js?v=228"></script>
+<script src="room-climate.js?v=228"></script>
+<script src="dome.js?v=228"></script>
+<script src="pest-data.js?v=228"></script>
+<script src="sprays.js?v=228"></script>
+<script src="compat.js?v=228"></script>
+<script src="beneficials.js?v=228"></script>
+<script src="mixing.js?v=228"></script>
+<script src="coco.js?v=228"></script>
+<script src="guides.js?v=228"></script>
+<script src="leaves.js?v=228"></script>
+<script src="knowledge.js?v=228"></script>
+<script src="tutorials.js?v=228"></script>
+<script src="ai-share.js?v=228"></script>
+<script src="ai-tips.js?v=228"></script>
+<script src="view3d.js?v=228"></script>
+<script src="scene-materials.js?v=228"></script>
+<script src="scene-details.js?v=228"></script>
+<script src="pot3d-model.js?v=228"></script>
+<script src="pot3d-data.js?v=228"></script>
+<script src="pot3d-tent.js?v=228"></script>
+<script src="pot3d-scene.js?v=228"></script>
+<script src="light3d-model.js?v=228"></script>
+<script src="light3d-scene.js?v=228"></script>
+<script src="light3d.js?v=228"></script>
+<script src="tent3d-air-model.js?v=228"></script>
+<script src="tent3d-air-tent.js?v=228"></script>
+<script src="room3d-model.js?v=228"></script>
+<script src="tent3d-air-scene.js?v=228"></script>
+<script src="tent3d-duct.js?v=228"></script>
+<script src="tent3d-air.js?v=228"></script>
+<script src="room3d-place.js?v=228"></script>
+<script src="room3d.js?v=228"></script>
+<script src="simulation-measurements.js?v=228"></script>
+<script src="pot3d.js?v=228"></script>
 <script>
 "use strict";
-const APP_VERSION='2.14.1';
-const APP_BUILD=227;
+const APP_VERSION='2.14.2';
+const APP_BUILD=228;
 /* ================= Konstanten ================= */
 const PHASES=[
  {k:'germination',l:'Keimung',c:'#c9a46a',i:'🫘'},
@@ -3678,11 +3680,20 @@ function showFlowerGoals(eid){const ps=eid?plantsIn(eid):activePlants(),groups=h
 function renderHeaderFact(f){const tag=f.action?'button':'div';return `<${tag} class="header-fact ${f.textual?'textual':''} ${f.attention?'attention':''}" ${f.action?`type="button" onclick="${esc(f.action)}" aria-label="${esc([f.value,f.label,f.detail].filter(Boolean).join(' · '))}"`:''}><strong>${esc(f.value)}</strong><span>${f.icon?picsartIcon(f.icon):''}${esc(f.label)}</span>${f.detail?`<small class="header-fact-detail">${esc(f.detail)}</small>`:''}</${tag}>`}
 
 function todayHeaderTasks(){
- const today=ymd(),open=all('task').filter(t=>!t.done);
+ const today=ymd(), horizon=addDays(today,3), open=all('task').filter(t=>!t.done);
  const due=open.filter(t=>!t.due||t.due<=today).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
- const soon=open.filter(t=>t.due&&t.due>today&&t.due<=addDays(today,3)).sort((a,b)=>a.due.localeCompare(b.due));
- const addons=addonDueRows(envs()),filters=filterReminderRows(),stock=stockReminderRows(),roomDue=roomReminderRows(),roomSoon=roomReminderRows(true)+filterSoonRows()+backupReminderRow(),hasDue=due.length||addons||filters||stock||roomDue;
- return `<section class="header-task-panel" aria-labelledby="header-tasks-title"><div class="header-task-heading"><h2 id="header-tasks-title">${hasDue?'Aufgaben':soon.length||roomSoon?'Demnächst':'Aufgaben'}</h2><button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>${hasDue||soon.length||roomSoon?`<div class="header-task-list" tabindex="0" role="region" aria-label="Aufgaben und nächste Erinnerungen">${due.map(taskRow).join('')}${addons}${filters}${stock}${roomDue}${hasDue&&(soon.length||roomSoon)?'<h3 class="header-task-soon">Demnächst</h3>':''}${soon.map(taskRow).join('')}${roomSoon}</div>`:'<p class="header-tasks-clear" role="status">✓ Heute ist nichts fällig.</p>'}</section>`;
+ const soon=open.filter(t=>t.due&&t.due>today&&t.due<=horizon).sort((a,b)=>a.due.localeCompare(b.due));
+ const reminders=list=>[['Erinnerungen',list.filter(t=>!t.ai).map(taskRow).join('')],['Von Claude',list.filter(t=>t.ai).map(taskRow).join('')]];
+ const sections=[
+  ['Jetzt fällig',[...reminders(due),['Growraum',roomReminderRows()],['Zeltpflege',addonDueRows(envs())+filterReminderRows()],['Lager',stockReminderRows()]]],
+  ['Demnächst',[...reminders(soon),['Growraum',roomReminderRows(true)],['Zeltpflege',filterSoonRows()],['Datensicherung',backupReminderRow()]]],
+ ];
+ const upcomingOnly=!sections[0][1].some(([,rows])=>rows)&&sections[1][1].some(([,rows])=>rows);
+ const content=sections.map(([title,groups])=>{
+  const visible=groups.filter(([,rows])=>rows);
+  return visible.length?`<section class="header-task-period">${upcomingOnly?'':`<h3>${title}</h3>`}${visible.map(([label,rows])=>`<section class="header-task-group">${label==='Erinnerungen'&&visible.length===1?'':`<h4>${label}</h4>`}${rows}</section>`).join('')}</section>`:'';
+ }).join('');
+ return `<section class="header-task-panel" aria-labelledby="header-tasks-title"><div class="header-task-heading"><h2 id="header-tasks-title">${upcomingOnly?'Demnächst':'Aufgaben'}</h2><button data-color="reminder" onclick="editTask()">+ Erinnerung</button></div>${content?`<div class="header-task-list" tabindex="0" role="region" aria-label="Aufgaben und nächste Erinnerungen">${content}</div>`:'<p class="header-tasks-clear" role="status">✓ Heute ist nichts fällig.</p>'}</section>`;
 }
 
 function makeHeader(title,sub='',right='',menu='',withBack=false){
