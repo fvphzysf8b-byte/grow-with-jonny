@@ -125,6 +125,7 @@ function editTentPlants(envId, plantId = '') {
   const group = new Set();
   let groupMode = false;
   const field = (key, label, min, max) => `<label class="field"><span>${label} (cm)</span><input data-plant-field="${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="any"></label>`;
+  const groupField = (...args) => field(...args).replace('data-plant-field', 'data-group-field');
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Töpfe und Pflanzen</b><button class="btn primary" data-s>Sichern</button></div>
     <div class="sbody"><div class="in tent-plan plant-plan">
       <h3 data-user-text>${esc(env.name)}</h3>
@@ -140,6 +141,19 @@ function editTentPlants(envId, plantId = '') {
         ${plants.map((p, index) => `<label class="plant-group-choice"><input type="checkbox" data-plant-member="${index}">${index + 1} · ${esc(p.name)}</label>`).join('')}
       </details>
       <p class="small" data-plant-group-status role="status" hidden></p>
+      <div data-plant-group-editor hidden>
+        <fieldset class="tent-plan-group"><legend>Ausgewählte Pflanzen</legend>
+          <label class="field"><span>Sichtbarer Zustand</span><select data-group-state><option value="">Unverändert</option><option value="diary">Aus dem Tagebuch</option>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
+          ${groupField('height', 'Höhe ab Substrat', 1, H)}${groupField('crown', 'Kronendurchmesser', 1, Math.max(W,D))}
+        </fieldset>
+        <details><summary>Rechteckige Topfmaße gemeinsam ändern</summary>
+          <fieldset class="tent-plan-group"><legend>Topfmaße</legend>
+            ${groupField('w', 'Breite', 5, W)}${groupField('d', 'Tiefe', 5, D)}${groupField('h', 'Topfhöhe', 5, H - 31)}
+          </fieldset>
+        </details>
+        <p class="small muted">Leere Felder lassen die jeweiligen Werte unverändert.</p>
+        <button type="button" class="btn" data-group-apply>Auf Auswahl anwenden</button>
+      </div>
       <label class="field" data-plant-single><span>Pflanze</span><select data-plant-choice>${plants.map((p, index) => `<option value="${esc(p.id)}">${index + 1} · ${esc(p.name)}</option>`).join('')}</select></label>
       <p class="small muted" data-plant-single data-plant-summary aria-live="polite"></p>
       <fieldset class="tent-plan-group" data-plant-single><legend>Topfposition</legend>
@@ -212,8 +226,49 @@ function editTentPlants(envId, plantId = '') {
       : 'Wähle einen Topf und tippe auf „Position wählen“. Tippe dann auf den Zielplatz im Plan.';
   };
   const groupButton = $('[data-plant-multi]', sheet), groupStatus = $('[data-plant-group-status]', sheet);
-  const groupList = $('[data-plant-group-list]', sheet), checks = $('[data-plant-member]', groupList);
+  const groupList = $('[data-plant-group-list]', sheet), checks = $$('[data-plant-member]', groupList);
+  const groupEditor = $('[data-plant-group-editor]', sheet), groupState = $('[data-group-state]', groupEditor);
+  const groupInputs = Object.fromEntries($$('[data-group-field]', groupEditor).map(input => [input.dataset.groupField,input]));
+  const applyGroupEdits = () => {
+    const filled = Object.entries(groupInputs).filter(([,input]) => input.value !== '');
+    if (!group.size || !filled.length && !groupState.value) return true;
+    const invalid = filled.find(([,input]) => !input.checkValidity() || !Number.isFinite(input.valueAsNumber));
+    if (invalid) {
+      invalid[1].closest('details')?.setAttribute('open','');
+      invalid[1].focus(); toast('Bitte prüfe die eingegebenen Maße.'); return false;
+    }
+    const {w,d,h,...size} = Object.fromEntries(filled.map(([key,input]) => [key,input.valueAsNumber]));
+    const hasPot = w != null || d != null || h != null;
+    if (hasPot && [w,d,h].some(value => value == null)) {
+      toast('Für gemeinsame Topfmaße bitte Breite, Tiefe und Höhe eintragen.'); return false;
+    }
+    if (hasPot) {
+      const proposed = layout.map(pot => group.has(pot.id) ? {...pot, w,d,rect:true} : pot);
+      if (proposed.some(pot => group.has(pot.id) &&
+        (Math.abs(pot.x) + w/2 > W/2 || Math.abs(pot.z) + d/2 > D/2 ||
+          proposed.some(other => other.id !== pot.id && overlap(pot,other))))) {
+        toast('Die neuen Topfmaße passen an den aktuellen Positionen nicht. Verschiebe zuerst die betroffenen Töpfe.');
+        return false;
+      }
+    }
+    for (const id of group) {
+      const next = {...(overrides.get(id) || plants.find(p => p.id === id).simPlant), ...size};
+      if (groupState.value === 'diary') delete next.state;
+      else if (groupState.value) next.state = groupState.value;
+      if (hasPot) next.pot = {w,d,h};
+      overrides.set(id,next);
+    }
+    for (const input of Object.values(groupInputs)) input.value = '';
+    groupState.value = '';
+    display(false, true);
+    toast('Änderungen für die ausgewählten Pflanzen übernommen.');
+    return true;
+  };
+  $('[data-group-apply]', groupEditor).onclick = applyGroupEdits;
+
   const showGroup = () => {
+    groupEditor.hidden = !groupMode || !group.size;
+
     placeButton.disabled = groupMode && !group.size;
     placeButton.textContent = groupMode ? 'Gruppe verschieben' : 'Position wählen';
     groupStatus.textContent = group.size ? group.size + ' ausgewählt. Der doppelt umrandete Topf markiert den Bezugspunkt.' : '';
@@ -227,10 +282,12 @@ function editTentPlants(envId, plantId = '') {
   groupButton.onclick = () => {
     groupMode = !groupMode;
     group.clear();
+    for (const input of Object.values(groupInputs)) input.value = '';
+    groupState.value = '';
     groupButton.setAttribute('aria-pressed', String(groupMode));
     groupButton.textContent = groupMode ? 'Einzelmodus' : 'Mehrere auswählen';
     groupStatus.hidden = groupList.hidden = !groupMode;
-    for (const item of $('[data-plant-single]', sheet)) item.hidden = groupMode;
+    for (const item of $$('[data-plant-single]', sheet)) item.hidden = groupMode;
     setPlacing(false);
     showGroup();
   };
@@ -325,6 +382,7 @@ function editTentPlants(envId, plantId = '') {
     write(next); display();
   };
   $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
+    if (groupMode && !applyGroupEdits()) return false;
     const now = get(envId), current = new Map(growingPlants(envId).map(p => [p.id, p]));
     const records = [], ids = new Set([...changed, ...overrides.keys()]);
     const outdated = [...ids].some(id => {

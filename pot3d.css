@@ -184,3 +184,6 @@
 .plant-plan .plant-group-choice{display:flex;align-items:center;gap:8px;min-height:44px}
 .plant-plan .plant-group-choice input{appearance:auto;width:20px;height:20px;padding:0;flex:none}
 .plant-plan [data-plant-spot].group-anchor{filter:drop-shadow(0 0 1.5px #663e08) drop-shadow(0 0 1.5px #663e08)}
+
+.plant-plan [data-plant-group-editor][hidden]{display:none}
+.plant-plan [data-plant-group-editor]{display:grid;gap:8px;margin:12px 0}
