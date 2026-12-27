@@ -42,6 +42,22 @@ function tentPlantFoot(plant, volume, W, D) {
   return {rect: false, R, H: size.H, w: R * 2, d: R * 2};
 }
 
+function translateTentGroup(layout, selected, x, z, width, depth, overlap) {
+  const members = layout.filter(pot => selected.has(pot.id));
+  const anchor = members.find(pot => pot.id === selected.values().next().value);
+  if (!anchor) return {error:'Wähle mindestens einen Topf aus.'};
+  const dx = x - anchor.x, dz = z - anchor.z;
+  const moved = members.map(pot => ({...pot, x: +(pot.x + dx).toFixed(2), z: +(pot.z + dz).toFixed(2)}));
+  if (moved.some(pot => Math.abs(pot.x) + pot.w / 2 > width / 2 + .001 || Math.abs(pot.z) + pot.d / 2 > depth / 2 + .001)) {
+    return {error:'Die Gruppe stößt an die Zeltwand. Wähle einen anderen Zielplatz.'};
+  }
+  const others = layout.filter(pot => !selected.has(pot.id));
+  if (moved.some(pot => others.some(other => overlap(pot, other)))) {
+    return {error:'Am Zielplatz steht ein anderer Topf. Wähle einen anderen Zielplatz.'};
+  }
+  return {moved};
+}
+
 const fitTentPlant = ({x, z}, {w, d}, W, D) => ({
   x: PotModel.clamp(x, (w - W) / 2, (W - w) / 2),
   z: PotModel.clamp(z, (d - D) / 2, (D - d) / 2),
@@ -106,10 +122,13 @@ function editTentPlants(envId, plantId = '') {
   const oldPositions = env.tentPlan?.plantPositions || {}, positions = {...oldPositions}, overrides = new Map(), changed = new Set();
   const previewEnv = {...env, tentPlan: {...env.tentPlan, plantPositions: positions}};
   let selected = plants.some(p => p.id === plantId) ? plantId : plants[0].id, layout, drag, placing = false;
+  const group = new Set();
+  let groupMode = false;
   const field = (key, label, min, max) => `<label class="field"><span>${label} (cm)</span><input data-plant-field="${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="any"></label>`;
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Töpfe und Pflanzen</b><button class="btn primary" data-s>Sichern</button></div>
     <div class="sbody"><div class="in tent-plan plant-plan">
       <h3 data-user-text>${esc(env.name)}</h3>
+      <button type="button" class="btn" data-plant-multi aria-pressed="false">Mehrere auswählen</button>
       <button type="button" class="btn" data-plant-place aria-pressed="false">Position wählen</button>
       <p class="small muted" data-plant-gesture>Wähle einen Topf und tippe auf „Position wählen“. Tippe dann auf den Zielplatz im Plan.</p>
       <svg viewBox="${-W / 2 - 4} ${-D / 2 - 4} ${W + 8} ${D + 24}" style="--plan-text:${Math.min(W, D) * .075}px" role="img" aria-label="Topfpositionen von oben, Eingang unten">
@@ -117,19 +136,23 @@ function editTentPlants(envId, plantId = '') {
         <g class="door"><rect class="edge" x="${doorX - doorW / 2}" y="${D / 2 - 2}" width="${doorW}" height="4" rx="1"/><text x="${doorX}" y="${D / 2 + 12}">Eingang</text></g>
         <g data-plant-spots>${plants.map((p, index) => `<g data-plant-spot="${index}"><rect/><ellipse/><text dy=".35em">${index + 1}</text></g>`).join('')}</g>
       </svg>
-      <label class="field"><span>Pflanze</span><select data-plant-choice>${plants.map((p, index) => `<option value="${esc(p.id)}">${index + 1} · ${esc(p.name)}</option>`).join('')}</select></label>
-      <p class="small muted" data-plant-summary aria-live="polite"></p>
-      <fieldset class="tent-plan-group"><legend>Topfposition</legend>
+      <details data-plant-group-list hidden><summary>Pflanzen für die Auswahl anzeigen</summary>
+        ${plants.map((p, index) => `<label class="plant-group-choice"><input type="checkbox" data-plant-member="${index}">${index + 1} · ${esc(p.name)}</label>`).join('')}
+      </details>
+      <p class="small" data-plant-group-status role="status" hidden></p>
+      <label class="field" data-plant-single><span>Pflanze</span><select data-plant-choice>${plants.map((p, index) => `<option value="${esc(p.id)}">${index + 1} · ${esc(p.name)}</option>`).join('')}</select></label>
+      <p class="small muted" data-plant-single data-plant-summary aria-live="polite"></p>
+      <fieldset class="tent-plan-group" data-plant-single><legend>Topfposition</legend>
         ${field('x', 'Mitte ab linker Wand', 0, W)}${field('z', 'Mitte ab Eingang', 0, D)}
         <p class="small plant-plan-alert" data-plant-overlap role="status" hidden></p>
         <button type="button" class="btn" data-plant-auto>Platz automatisch wählen</button>
       </fieldset>
-      <fieldset class="tent-plan-group"><legend>Topf</legend>
+      <fieldset class="tent-plan-group" data-plant-single><legend>Topf</legend>
         <label class="field"><span>Form</span><select data-plant-form><option value="round">Rund</option><option value="rect">Rechteckig</option></select></label>
         <button type="button" class="btn" data-plant-rotate>Um 90° drehen</button>
         ${field('w', 'Breite', 5, W)}${field('d', 'Tiefe', 5, D)}${field('h', 'Topfhöhe', 5, H - 31)}
       </fieldset>
-      <fieldset class="tent-plan-group"><legend>Pflanze in 3D</legend>
+      <fieldset class="tent-plan-group" data-plant-single><legend>Pflanze in 3D</legend>
         ${field('height', 'Höhe ab Substrat', 1, H)}${field('crown', 'Kronendurchmesser', 1, Math.max(W,D))}
         <label class="field"><span>Sichtbarer Zustand</span><select data-plant-state><option value="">Aus dem Tagebuch</option>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
         <p class="small muted">Ohne eigene Angabe nutzt die Ansicht die letzte Einzelmessung, die gemeinsame Pflanzenhöhe aus dem Zeltplan oder eine Schätzung aus der Phase. Der Zustand ist eine visuelle Beobachtung.</p>
@@ -154,7 +177,8 @@ function editTentPlants(envId, plantId = '') {
     warning.hidden = !count; warning.textContent = count ? 'Der Topf überlappt mit einem anderen Topf.' : '';
     layout.forEach((p, i) => {
       const node = spots[i], box = $('rect', node), circle = $('ellipse', node);
-      node.classList.toggle('on', p.id === selected);
+      node.classList.toggle('on', groupMode ? group.has(p.id) : p.id === selected);
+      node.classList.toggle('group-anchor', groupMode && p.id === group.values().next().value);
       node.classList.toggle('fixed', p.fixed);
       node.setAttribute('transform', `translate(${p.x} ${p.z})`);
       box.style.display = p.rect ? '' : 'none'; circle.style.display = p.rect ? 'none' : '';
@@ -182,25 +206,60 @@ function editTentPlants(envId, plantId = '') {
     placing = on;
     svg.classList.toggle('placing', on);
     placeButton.setAttribute('aria-pressed', String(on));
-    gesture.textContent = on
-      ? 'Tippe auf den Zielplatz. Du kannst weiterhin über den Plan scrollen.'
+    gesture.textContent = groupMode
+      ? on ? 'Tippe dorthin, wo der doppelt umrandete Topf stehen soll.' : 'Tippe auf die Töpfe, die du zusammen verschieben möchtest.'
+      : on ? 'Tippe auf den Zielplatz. Du kannst weiterhin über den Plan scrollen.'
       : 'Wähle einen Topf und tippe auf „Position wählen“. Tippe dann auf den Zielplatz im Plan.';
   };
+  const groupButton = $('[data-plant-multi]', sheet), groupStatus = $('[data-plant-group-status]', sheet);
+  const groupList = $('[data-plant-group-list]', sheet), checks = $('[data-plant-member]', groupList);
+  const showGroup = () => {
+    placeButton.disabled = groupMode && !group.size;
+    placeButton.textContent = groupMode ? 'Gruppe verschieben' : 'Position wählen';
+    groupStatus.textContent = group.size ? group.size + ' ausgewählt. Der doppelt umrandete Topf markiert den Bezugspunkt.' : '';
+    checks.forEach((check, i) => { check.checked = group.has(plants[i].id); });
+    display(false, false);
+  };
+  const pickGroup = id => {
+    if (group.has(id)) group.delete(id); else group.add(id);
+    showGroup();
+  };
+  groupButton.onclick = () => {
+    groupMode = !groupMode;
+    group.clear();
+    groupButton.setAttribute('aria-pressed', String(groupMode));
+    groupButton.textContent = groupMode ? 'Einzelmodus' : 'Mehrere auswählen';
+    groupStatus.hidden = groupList.hidden = !groupMode;
+    for (const item of $('[data-plant-single]', sheet)) item.hidden = groupMode;
+    setPlacing(false);
+    showGroup();
+  };
+  checks.forEach((check, i) => check.onchange = () => { setPlacing(false); pickGroup(plants[i].id); });
   placeButton.onclick = () => setPlacing(!placing);
   svg.onclick = event => {
     const spot = event.target.closest('[data-plant-spot]');
     if (placing && (spot || event.target.classList.contains('tent'))) {
       const at = point(event);
-      move(at.x, at.y);
+      if (groupMode) {
+        const {moved, error} = translateTentGroup(layout, group, at.x, at.y, W, D, overlap);
+        if (error) { groupStatus.textContent = error; return; }
+        for (const {id, x, z} of moved) {
+          positions[id] = {x, z};
+          changed.add(id);
+          Object.assign(layout.find(pot => pot.id === id), {x, z, fixed:true});
+        }
+        showGroup();
+      } else move(at.x, at.y);
       setPlacing(false);
     } else if (spot) {
+      if (groupMode) { pickGroup(plants[Number(spot.dataset.plantSpot)].id); return; }
       selected = plants[Number(spot.dataset.plantSpot)].id;
       display();
     }
   };
   spots.forEach((node, i) => {
     node.onpointerdown = event => {
-      if (event.button !== 0 || drag || placing || event.pointerType !== 'mouse') return;
+      if (event.button !== 0 || drag || groupMode || placing || event.pointerType !== 'mouse') return;
       selected = plants[i].id; display();
       drag = {pointer: event.pointerId, start: point(event), pot: active()};
       node.setPointerCapture(event.pointerId);

@@ -179,3 +179,8 @@
 }
 
 .sim-visual:not(.on){overflow:clip}
+
+.plant-plan [data-plant-single][hidden],.plant-plan [data-plant-group-list][hidden]{display:none}
+.plant-plan .plant-group-choice{display:flex;align-items:center;gap:8px;min-height:44px}
+.plant-plan .plant-group-choice input{appearance:auto;width:20px;height:20px;padding:0;flex:none}
+.plant-plan [data-plant-spot].group-anchor{filter:drop-shadow(0 0 1.5px #663e08) drop-shadow(0 0 1.5px #663e08)}
