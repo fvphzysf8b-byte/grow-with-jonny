@@ -1801,6 +1801,40 @@ test('Anzuchtdome: controls, multiple destinations and changed selection',()=>is
  assert.equal(await page.evaluate(()=>all('log').filter(l=>l.move).length),0);
 }));
 
+test('Domes: mother plants label batches and legacy cuttings across moves',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt'},
+   {id:'seed',type:'env',kind:'dome',name:'Samendome'},
+   {id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},
+   {id:'mom',type:'plant',name:'Mutti A',strain:'Sorte A',envId:'nur',phases:{veg:addDays(ymd(),-20)}},
+   {id:'old-cut',type:'plant',name:'Älterer Steckling',ptype:'Steckling / Klon',envId:'cut',phases:{seedling:ymd()}}]);
+  go({v:'env',id:'nur',tab:'plants'});
+ });
+ await page.getByRole('button',{name:'Mutterpflanze auswählen'}).click();
+ await page.locator('.overlay [name=plantId]').selectOption('mom');
+ await saveSheet(page);
+ assert.match(await page.locator('[data-mother-section]').innerText(),/Mutti A.*0 aktive Stecklinge/s);
+ await page.evaluate(()=>go({v:'env',id:'cut',tab:'plants'}));
+ await page.getByRole('button',{name:'Stecklinge einsetzen',exact:true}).click();
+ await page.locator('.overlay [name=motherId]').selectOption('mom');
+ assert.equal(await page.locator('.overlay [name=strain]').inputValue(),'Sorte A');
+ await page.locator('.overlay [name=count]').fill('2');
+ await saveSheet(page);
+ assert.equal(await page.locator('.dome-list').getByText('Mutti: Mutti A').count(),2);
+ const child=await page.evaluate(()=>plantsIn('cut').find(p=>p.motherId==='mom').id);
+ await page.evaluate(id=>editDomeSelection('cut','moveDome',id),child);
+ await page.locator('.overlay [name=to]').selectOption('seed');
+ await saveSheet(page);
+ await page.reload();await page.locator('.tabbar').waitFor();
+ assert.deepEqual(await page.evaluate(id=>[get(id).envId,get(id).motherId,get(id).strain,lastLog(get(id),'domeCutting').note],child),
+  ['seed','mom','Sorte A','Mutti: Mutti A']);
+ await page.evaluate(()=>{go({v:'plant',id:'old-cut'});editCuttingMother('old-cut')});
+ await page.locator('.overlay [name=motherId]').selectOption('mom');
+ await saveSheet(page);
+ await page.evaluate(()=>go({v:'plant',id:'mom'}));
+ assert.match(await page.locator('[data-plant-lineage]').innerText(),/Stecklinge \(3\).*Älterer Steckling/is);
+}));
+
 test('Domes: seedlings move into and out of the cutting dome without changing phase',()=>isolated(async page=>{
  await page.evaluate(async()=>{
   await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt'},

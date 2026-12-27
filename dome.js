@@ -153,7 +153,7 @@ function parentLight(e) {
 }
 
 function domePlantRow(p, selecting=false, selected=false) {
-  const inner = `${picsartIcon(curPhase(p).k,'🌱')}<span class="grow1" data-user-text>${esc(p.name)}</span><span class="pill">${domeStatus(p)}</span>`;
+  const inner = `${picsartIcon(curPhase(p).k,'🌱')}<span class="grow1" data-user-text>${esc(p.name)}${p.motherId?'<small class="muted" style="display:block">'+esc(domeLineageLabel(p))+'</small>':''}</span><span class="pill">${domeStatus(p)}</span>`;
   return selecting
     ? `<label class="dome-row"><input type="checkbox" name="plant" value="${esc(p.id)}" ${selected?'checked':''}>${inner}</label>`
     : `<button class="dome-row" onclick="${invCall('go',{v:'plant',id:p.id,tab:'log'})}">${inner}</button>`;
@@ -186,36 +186,120 @@ function editDome(e, nurseryId) {
   });
 }
 
+const nurseryMothers = id => isNurseryEnv(get(id)) ? growingPlants(id).filter(p=>p.isMother) : [];
+const motherPlant = id => { const p = get(id); return p?.type === 'plant' ? p : null; };
+const motherNameOf = p => motherPlant(p.motherId)?.name || p.motherName || 'Unbekannt';
+const domeLineageLabel = p => [p.isMother && 'Mutterpflanze', p.motherId && 'Mutti: '+motherNameOf(p)].filter(Boolean).join(' · ');
+const plantLink = id => invCall('go',{v:'plant',id,tab:'log'});
+
+function nurseryMotherSection(env) {
+  const mothers = nurseryMothers(env.id);
+  return `<section class="card" data-mother-section><h2 class="h2">Mutterpflanzen</h2>
+    ${mothers.map(p=>`<button class="dome-attachment" onclick="${plantLink(p.id)}"><b class="grow1" data-user-text>${esc(p.name)}</b><span>${activePlants().filter(child=>child.motherId===p.id).length} aktive Stecklinge</span></button>`).join('')}
+    <button class="btn" type="button" onclick="${invCall('editMotherPlant',env.id)}">Mutterpflanze auswählen</button></section>`;
+}
+
+function editMotherPlant(envId) {
+  const choices = isNurseryEnv(get(envId)) ? growingPlants(envId).filter(p=>!p.isMother) : [];
+  if (!choices.length) {toast('Keine weitere Pflanze im Anzuchtzelt verfügbar');return}
+  formSheet('Mutterpflanze auswählen', [{n:'plantId',l:'Pflanze im Anzuchtzelt',t:'select',o:choices.map(p=>[p.id,p.name])}],null,async ({plantId})=>{
+    const p = motherPlant(plantId);
+    if (!isNurseryEnv(get(envId)) || !p || p.envId!==envId || !growingPlants(envId).some(item=>item.id===p.id)) {
+      toast('Bitte eine verfügbare Pflanze auswählen');return false;
+    }
+    await putFormItems([{...p,isMother:true}]);render();
+  });
+}
+
+function motherLinkAllowed(plantId, motherId) {
+  const visited = new Set([plantId]);
+  for (let id = motherId; id; id = motherPlant(id)?.motherId) {
+    if (visited.has(id)) return false;
+    visited.add(id);
+  }
+  return true;
+}
+
+function editCuttingMother(id) {
+  const p = motherPlant(id);
+  if (!p || !domeClone(p)) return;
+  const mothers = activePlants().filter(m=>m.isMother && isNurseryEnv(get(m.envId)) && motherLinkAllowed(id,m.id));
+  const options = mothers.map(m=>[m.id,m.name+' · '+get(m.envId).name]);
+  if (p.motherId && !mothers.some(m=>m.id===p.motherId)) options.push([p.motherId,motherNameOf(p)]);
+  formSheet('Mutterpflanze zuordnen',[{n:'motherId',l:'Herkunft des Stecklings',t:'select',noEmpty:true,o:[['','Ohne Zuordnung'],...options]}],p,async ({motherId})=>{
+    const current = motherPlant(id), mother = motherPlant(motherId);
+    if (!current || current.updated!==p.updated || !domeClone(current) ||
+        (motherId && motherId!==current.motherId && (!mother?.isMother || mother.archived || !isNurseryEnv(get(mother.envId)) || !motherLinkAllowed(id,motherId)))) {
+      toast('Pflanze oder Zuordnung hat sich geändert. Bitte neu öffnen');return false;
+    }
+    await putFormItems([{...current,motherId:motherId||null,motherName:motherId?(mother?.name||motherNameOf(current)):null}]);render();
+  });
+}
+
+async function stopMotherPlant(id) {
+  const p = motherPlant(id);
+  if (!p?.isMother || !await confirmDlg('Mutterpflanzen-Status beenden? Die Herkunft ihrer Stecklinge bleibt gespeichert.','Status beenden')) return;
+  const current = motherPlant(id);
+  if (!current?.isMother || current.updated!==p.updated) {toast('Pflanze wurde geändert. Bitte neu öffnen');return}
+  try {await putFormItems([{...current,isMother:false}]);render()} catch (error) {saveErr(error)}
+}
+
+function plantLineageSection(p) {
+  const children = all('plant').filter(child=>child.motherId===p.id).sort(byName);
+  const marker = domeLineageLabel(p), canAssign = domeClone(p);
+  if (!marker && !children.length && !canAssign) return '';
+  const mother = motherPlant(p.motherId);
+  return `<section class="card" data-plant-lineage>
+    <h2 class="h2">${p.isMother?'Mutterpflanze':'Herkunft'}</h2>
+    ${p.motherId?(mother?`<button class="dome-attachment" onclick="${plantLink(mother.id)}">Mutti: ${esc(mother.name)} ›</button>`:`<p>Mutti: ${esc(motherNameOf(p))}</p>`):''}
+    ${canAssign?`<button class="btn" type="button" onclick="${invCall('editCuttingMother',p.id)}">Mutterpflanze zuordnen</button>`:''}
+    ${children.length?`<h3 class="h2">Stecklinge (${children.length})</h3>${children.map(child=>`<button class="dome-attachment" onclick="${plantLink(child.id)}"><b class="grow1" data-user-text>${esc(child.name)}</b><span>${esc(child.archived?'Archiv':get(child.envId)?.name||'Ohne Zelt')}</span></button>`).join('')}`:''}
+    ${p.isMother?`<button class="btn" type="button" onclick="${invCall('stopMotherPlant',p.id)}">Mutterpflanzen-Status beenden</button>`:''}
+    </section>`;
+}
+
 function sowDome(id) {
-  if (!isDomeEnv(get(id))) return;
-  const cutting = isCuttingDome(get(id)), label = cutting?'Stecklinge':'Samen';
+  const opened = get(id);
+  if (!isDomeEnv(opened)) return;
+  const cutting = isCuttingDome(opened), label = cutting?'Stecklinge':'Samen', mothers = nurseryMothers(domeParent(opened)?.id);
   const sheet = formSheet(label+' einsetzen',[
+    ...(cutting && mothers.length ? [{n:'motherId',l:'Mutterpflanze',t:'select',noEmpty:true,o:[['','Ohne Zuordnung'],...mothers.map(p=>[p.id,p.name])]}] : []),
     {n:'strain',l:'Sorte',list:'dome-strains'},
     [{n:'count',l:'Anzahl',t:'number',d:1},{n:'date',l:'Datum',t:'date',d:ymd()}],
     {n:'note',l:'Notiz · optional',t:'textarea'}
   ],null,async v=>{
     const env = get(id), count = Number(v.count);
     if (!isDomeEnv(env)||cutting!==isCuttingDome(env)||cutting&&!domeParent(env)) {toast('Der Dome ist nicht mehr verfügbar oder keinem Anzuchtzelt zugeordnet');return false}
-    if (!v.strain || !Number.isInteger(count) || count<1 || count>50 || !validHarvestDate(v.date) || v.date>ymd()) {
+    const mother = v.motherId && nurseryMothers(domeParent(env)?.id).find(p=>p.id===v.motherId);
+    if (v.motherId && !mother) {toast('Die Mutterpflanze ist in diesem Anzuchtzelt nicht verfügbar');return false}
+    if (mother && v.date < plantStart(mother)) {toast('Das Datum liegt vor dem Start der Mutterpflanze');return false}
+    const enteredStrain = mother?.strain || v.strain;
+    if (!enteredStrain || !Number.isInteger(count) || count<1 || count>50 || !validHarvestDate(v.date) || v.date>ymd()) {
       toast('Bitte Sorte, 1 bis 50 '+label+' und ein gültiges Datum bis heute eingeben');return false;
     }
     const names = new Set(all('plant').map(p=>p.name.toLocaleLowerCase('de')));
-    const created = new Date().toISOString(), cultivar = strainByName(v.strain);
-    const strain = cultivar?.name || v.strain;
+    const created = new Date().toISOString(), cultivar = strainByName(enteredStrain);
+    const strain = cultivar?.name || enteredStrain;
     let number = 1;
     const plants = Array.from({length:count},()=>{
       let name;
       do {name=strain+' · '+number++} while(names.has(name.toLocaleLowerCase('de')));
       names.add(name.toLocaleLowerCase('de'));
-      return {id:uid(),type:'plant',envId:id,domeOrigin:cutting?'cutting':'seed',name,strain,breeder:cultivar?.breeder||'',ptype:cutting?'Steckling / Klon':cultivar?.ptype||'',
-        archived:false,created,phases:{[cutting?'seedling':'germination']:v.date}};
+      return {id:uid(),type:'plant',envId:id,domeOrigin:cutting?'cutting':'seed',name,strain,breeder:mother?.breeder||cultivar?.breeder||'',ptype:cutting?'Steckling / Klon':cultivar?.ptype||'',
+        ...(mother?{motherId:mother.id,motherName:mother.name}:{}),archived:false,created,phases:{[cutting?'seedling':'germination']:v.date}};
     });
     const log = {id:uid(),type:'log',envId:id,envName:env.name,plantIds:plants.map(p=>p.id),acts:[cutting?'domeCutting':'domeSow'],
-      date:domeEntryTime(v.date),note:v.note,photos:[]};
+      date:domeEntryTime(v.date),note:[mother?'Mutti: '+mother.name:'',v.note].filter(Boolean).join('\n'),photos:[]};
     const newStrain = cultivar?[]:[{id:uid(),type:'strain',name:strain,created}];
     await putFormItems([...newStrain,...plants,log]);
     render();
   });
+  const motherField = $('[name=motherId]',sheet), strainField = $('[name=strain]',sheet);
+  if (motherField) motherField.onchange = () => {
+    const strain = motherPlant(motherField.value)?.strain;
+    strainField.readOnly = !!strain;
+    if (strain) strainField.value = strain;
+  };
   $('form',sheet).insertAdjacentHTML('beforeend',`<datalist id="dome-strains">${strains().map(s=>`<option value="${esc(s.name)}"></option>`).join('')}</datalist>`);
 }
 
