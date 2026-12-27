@@ -137,9 +137,9 @@
 .sim-measure-card :is(.btn,select) {min-height:44px}
 
 .plant-plan svg {max-height:300px;touch-action:pan-y pinch-zoom}
-.plant-plan svg.placing {touch-action:none}
-.plant-plan [data-plant-drag] {min-height:44px;margin-top:8px}
-.plant-plan [data-plant-drag][aria-pressed="true"] {background:var(--accent);color:var(--accentInk)}
+.plant-plan svg.placing,.plant-plan svg.placing [data-plant-spot] {cursor:crosshair}
+.plant-plan [data-plant-place] {min-height:44px;margin-top:8px}
+.plant-plan [data-plant-place][aria-pressed="true"] {background:var(--accent);color:var(--accentInk)}
 .plant-plan [data-plant-gesture] {margin:6px 0 0}
 .plant-plan [data-plant-spot] {cursor:grab}
 .plant-plan [data-plant-spot] :is(rect,ellipse) {fill:#386a60;stroke:#bce5d2;stroke-width:1;vector-effect:non-scaling-stroke}

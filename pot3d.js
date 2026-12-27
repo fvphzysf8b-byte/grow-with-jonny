@@ -204,7 +204,7 @@ function potLoop(now) {
   const page = potPage, run = page.run;
   if (!run || !potBox('stage')) { PotScene.view?.leave(); page.run = page.run?.complete ? page.run : null; return; }
   potFrameId = requestAnimationFrame(potLoop);
-  if (document.hidden || !page.playing && !(PotScene.view ? PotScene.view.due(now) : now - page.last >= 30)) return;
+  if (document.hidden || document.body.classList.contains('modal') || !page.playing && !(PotScene.view ? PotScene.view.due(now) : now - page.last >= 30)) return;
   const dt = Math.min(.1, (now - page.last) / 1000); page.last = now;
   if (page.live) page.cursor = Math.min(potNow(run.data), potEnd(run));
   const moment = potMoment(run, page.cursor);

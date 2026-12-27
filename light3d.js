@@ -85,7 +85,7 @@ function tentOverview(env) {
       resize.observe(stage);
       const draw = now => {
         if (!stage.isConnected) return;
-        if (LightScene.view.due(now)) LightScene.draw(now);
+        if (!document.body.classList.contains('modal') && LightScene.view.due(now)) LightScene.draw(now);
         requestAnimationFrame(draw);
       };
       requestAnimationFrame(draw);
@@ -156,7 +156,7 @@ function lightLoop(now) {
   if (!lightBox('stage')) { LightScene.view?.leave(); return; }
   if (!lightPage.ready) return;
   lightFrameId = requestAnimationFrame(lightLoop);
-  if (!LightScene.ready || !LightScene.view.due(now)) return;
+  if (document.body.classList.contains('modal') || !LightScene.ready || !LightScene.view.due(now)) return;
   LightScene.draw(now); lightFollow();
 }
 

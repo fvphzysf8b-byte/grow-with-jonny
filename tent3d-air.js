@@ -202,7 +202,7 @@ function airStop() { const {front, back} = airPage; front?.terminate(); back?.te
 function airLoop(now) {
   if (!airBox('stage')) { if (!roomBox('stage')) AirScene.view?.leave(); return airStop(); }
   airFrameId = requestAnimationFrame(airLoop);
-  if (!AirScene.ready || !AirScene.view.due(now)) return;
+  if (document.body.classList.contains('modal') || !AirScene.ready || !AirScene.view.due(now)) return;
   AirScene.draw(now); airPins();
 }
 
