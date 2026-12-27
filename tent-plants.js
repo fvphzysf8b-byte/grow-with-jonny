@@ -1,4 +1,33 @@
 /* Dimensions and observations follow the plant. Coordinates belong to its current tent. */
+const ELEVEN_LITER_POT = {w: 23.5, d: 23.5, h: 27};
+
+function elevenLiterPotUpdates(plants) {
+  return plants.filter(plant => {
+    if (potLiters(plant.pot) !== 11) return false;
+    const pot = plant.simPlant?.pot;
+    return Object.entries(ELEVEN_LITER_POT).some(([key, value]) => pot?.[key] !== value);
+  }).map(plant => ({
+    ...plant,
+    simPlant: {...plant.simPlant, pot: {...plant.simPlant?.pot, ...ELEVEN_LITER_POT}},
+  }));
+}
+
+async function applyElevenLiterPots(button) {
+  if (button.disabled) return;
+  const records = elevenLiterPotUpdates(all('plant'));
+  if (!records.length) {
+    toast('Keine 11-Liter-Töpfe mit abweichenden Maßen gefunden.');
+    return;
+  }
+  button.disabled = true;
+  try {
+    await putFormItems(records);
+    toast(records.length === 1 ? 'Ein 11-Liter-Topf wurde angepasst.' : records.length + ' 11-Liter-Töpfe wurden angepasst.');
+  } catch {
+    toast('Die Topfmaße konnten nicht gespeichert werden.');
+  } finally { button.disabled = false; }
+}
+
 const TENT_PLANT_STATES = {normal: 'Unauffällig', droop: 'Hängende Blätter', pale: 'Aufgehellte Blätter', yellow: 'Gelbe Blätter'};
 const tentPotLiters = (plant, fallback) => {
   const {w, d, h} = plant.simPlant?.pot || {};
