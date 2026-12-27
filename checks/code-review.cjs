@@ -1801,6 +1801,38 @@ test('Anzuchtdome: controls, multiple destinations and changed selection',()=>is
  assert.equal(await page.evaluate(()=>all('log').filter(l=>l.move).length),0);
 }));
 
+test('Domes: seedlings move into and out of the cutting dome without changing phase',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt'},
+   {id:'seed',type:'env',kind:'dome',name:'Samendome'},
+   {id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},
+   {id:'sprout',type:'plant',name:'Keimling',envId:'seed',phases:{germination:addDays(ymd(),-5),seedling:ymd()}},
+   {id:'clone',type:'plant',name:'Klon',envId:'cut',ptype:'Steckling / Klon',phases:{seedling:ymd()}}]);
+  go({v:'env',id:'seed',tab:'plants'});
+ });
+ const phases=await page.evaluate(()=>get('sprout').phases);
+ const transfer=async to=>{
+  await page.getByRole('button',{name:'In anderen Dome umziehen',exact:true}).click();
+  await page.locator('.overlay [name=to]').selectOption(to);
+  await page.locator('.overlay [name=plant][value=sprout]').check();
+  await saveSheet(page);
+ };
+ await transfer('cut');
+ await page.evaluate(()=>go({v:'env',id:'cut',tab:'plants'}));
+ assert.match(await page.locator('.dome-list').innerText(),/Keimling/);
+ await transfer('seed');
+ await page.evaluate(()=>go({v:'env',id:'seed',tab:'plants'}));
+ await transfer('cut');
+ await page.evaluate(()=>go({v:'env',id:'cut',tab:'plants'}));
+ await page.getByRole('button',{name:'Ins Anzuchtzelt umziehen',exact:true}).click();
+ assert.equal(await page.locator('.overlay [name=plant][value=clone]').count(),0);
+ await page.locator('.overlay [name=plant][value=sprout]').check();
+ await saveSheet(page);
+ const result=await page.evaluate(()=>({where:get('sprout').envId, phases:get('sprout').phases,
+  clone:get('clone').envId, moves:logsOfPlant('sprout').filter(l=>l.move).length, rooted:!!lastLog(get('sprout'),'domeRooted')}));
+ assert.deepEqual(result,{where:'nur',phases,clone:'cut',moves:4,rooted:false});
+}));
+
 test('Domes: Klimaziele und Licht folgen Bewurzelungstag und Keimung, ohne VPD',()=>isolated(async page=>{
  await page.setViewportSize({width:390,height:844});
  const targets=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n),out={};

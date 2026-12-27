@@ -29,10 +29,14 @@ const DOME_CARE = {
 };
 
 /* Der empfindlichste Stand zählt: bei Stecklingen die jüngsten, bei Samen der erste Keimling. */
+const domeClone = (p, env = get(p.envId)) =>
+  p.domeOrigin ? p.domeOrigin === 'cutting' : /steckling|klon/i.test(p.ptype || '') || isCuttingDome(env) && !p.phases?.germination;
+
 function domeCare(e, date=ymd()) {
   const ps = plantsIn(e.id).filter(p=>plantStart(p)<=date);
-  if (!isCuttingDome(e)) return ps.some(p=>hasSprouted(p,date))?DOME_CARE.sprouted:DOME_CARE.seeds;
-  const day = ps.length?Math.min(...ps.map(p=>ageAt(p,date).age)):1;
+  const clones = ps.filter(p => domeClone(p, e));
+  if (!clones.length && (!isCuttingDome(e) || ps.length)) return ps.some(p=>hasSprouted(p,date))?DOME_CARE.sprouted:DOME_CARE.seeds;
+  const day = clones.length ? Math.min(...clones.map(p=>ageAt(p,date).age)) : 1;
   return day<=4?DOME_CARE.fresh:day<=8?DOME_CARE.rooting:DOME_CARE.weaning;
 }
 
@@ -42,20 +46,25 @@ function environmentCount(es = envs()) {
 }
 
 function domeStatus(p) {
-  if (isCuttingDome(get(p.envId))) return 'Im Dome';
+  if (domeClone(p)) return 'Steckling';
   return ({germination:'Samen gesetzt',seedling:'Gekeimt'})[curPhase(p).k] || curPhase(p).l;
 }
 
 function domeCounts(e, ps = plantsIn(e.id)) {
-  if (isCuttingDome(e)) return ps.length+' Steckling'+(ps.length===1?'':'e');
+  const clones = ps.filter(p=>domeClone(p,e)).length;
+  if (isCuttingDome(e) || clones) {
+    const seeds = ps.length-clones;
+    return [(!seeds||clones) && clones+' Steckling'+(clones===1?'':'e'), seeds && seeds+' Samen / Keimling'+(seeds===1?'':'e')].filter(Boolean).join(' · ');
+  }
   return ps.length+' Samen gesetzt'+' · '+ps.filter(p=>hasSprouted(p)).length+' gekeimt';
 }
 
 function domeFacts(e, ps) {
   const ages = ps.map(p=>ageAt(p).age), from = Math.min(...ages), to = Math.max(...ages);
   const day = [ps.length?'T'+from+(to>from?'–'+to:''):'—','Tag im Dome',true];
-  return isCuttingDome(e)
-    ? [[ps.length,ps.length===1?'Steckling':'Stecklinge'],day]
+  const clones = ps.filter(p=>domeClone(p,e)).length;
+  return isCuttingDome(e) || clones
+    ? [[clones,clones===1?'Steckling':'Stecklinge'],...(ps.length>clones?[[ps.length-clones,'Samen / Keimlinge']]:[]),day]
     : [[ps.length,'Samen gesetzt'],[ps.filter(p=>hasSprouted(p)).length,'gekeimt'],day];
 }
 
@@ -92,8 +101,15 @@ function nurseryDomeLinks(e, add=false) {
 }
 
 function domeMoveAction(e, plantId) {
-  return domeAction(isCuttingDome(e)?'Bewurzelt · aus dem Dome':'Ins Anzuchtzelt umziehen',isCuttingDome(e)?'rootedCutting':'tent','phase',
-    invCall('editDomeSelection',e.id,'move',plantId),'primary dome-wide');
+  const plants = plantId ? [get(plantId)].filter(Boolean) : plantsIn(e.id), cutting = isCuttingDome(e);
+  const actions = [];
+  if (cutting && plants.some(p=>domeClone(p,e))) actions.push(domeAction('Bewurzelt · aus dem Dome','rootedCutting','phase',
+    invCall('editDomeSelection',e.id,'move',plantId),'primary dome-wide'));
+  if (!cutting || plants.some(p=>!domeClone(p,e))) actions.push(domeAction('Ins Anzuchtzelt umziehen','tent','phase',
+    invCall('editDomeSelection',e.id,cutting?'moveSeed':'move',plantId),'primary dome-wide'));
+  if (domeTransferTargets(e).length) actions.push(domeAction('In anderen Dome umziehen','dome','phase',
+    invCall('editDomeSelection',e.id,'moveDome',plantId),'dome-wide'));
+  return actions.join('');
 }
 
 function domeAction(label, icon, color, call, extra='') {
@@ -114,13 +130,13 @@ function vDome(e) {
     ${aiTentTips(e)}
     <div class="dome-actions">
      ${ps.length?domeMoveAction(e):''}
-     ${!cutting&&ps.some(p=>!hasSprouted(p))?domeAction('Keimung erfassen','seedling','phase',invCall('editDomeSelection',e.id,'germinate')):''}
+     ${ps.some(p=>!domeClone(p,e)&&!hasSprouted(p))?domeAction('Keimung erfassen','seedling','phase',invCall('editDomeSelection',e.id,'germinate')):''}
      ${domeAction(cutting?'Stecklinge einsetzen':'Samen einsetzen',cutting?'seedling':'germination','action',invCall('sowDome',e.id))}
      ${domeAction('Weitere Aktionen','note','note','plusMenu()')}
     </div>
     ${dayActionsEnv(e)}
-    <h2 class="h2">${cutting?'Stecklinge im Dome':'Pflanzen im Dome'}</h2>
-    ${ps.length?`<div class="card dome-list">${ps.map(p=>domePlantRow(p)).join('')}</div>`:`<div class="empty">${cutting?'Noch keine Stecklinge im Dome.':'Noch keine Samen eingesetzt.'}</div>`}
+    <h2 class="h2">Pflanzen im Dome</h2>
+    ${ps.length?`<div class="card dome-list">${ps.map(p=>domePlantRow(p)).join('')}</div>`:`<div class="empty">${cutting?'Noch keine Pflanzen im Dome.':'Noch keine Samen eingesetzt.'}</div>`}
     <div class="know-more">${knowledgeRows(['dome'])}</div>
   </div>`;
 }
@@ -205,28 +221,32 @@ function domeMoveTargets() {
   return envs().filter(isNurseryEnv);
 }
 
+function domeTransferTargets(source) {
+  return envs().filter(e=>e.id!==source.id && isDomeEnv(e) && (!isCuttingDome(e) || domeParent(e)));
+}
+
 function editDomeSelection(id, action, plantId) {
   const e = get(id);
   if (!isDomeEnv(e)) return;
-  const move = action==='move', cutting = isCuttingDome(e);
-  if (cutting&&!move) return;
-  const candidates = plantsIn(id).filter(p=>move||!hasSprouted(p));
+  const transfer = action==='moveDome', move = transfer || action==='move' || action==='moveSeed', cutting = isCuttingDome(e), rooted = cutting && action==='move';
+  const allowed = p => transfer || (move ? !cutting || domeClone(p,e)===rooted : !domeClone(p,e) && !hasSprouted(p));
+  const candidates = plantsIn(id).filter(allowed);
   if (!candidates.length) {toast(move?'Keine Pflanzen für den Umzug vorhanden':'Alle Samen sind bereits als gekeimt erfasst');return}
   const parent = domeParent(e);
-  const targets = !move?[]:parent?[parent]:domeMoveTargets();
-  if (move&&!targets.length) {toast('Bitte zuerst ein Anzuchtzelt anlegen');return}
-  const title = cutting?'Bewurzelte Stecklinge':move?'Ins Anzuchtzelt umziehen':'Keimung erfassen';
-  const destination = targets.length===1
+  const targets = transfer?domeTransferTargets(e):!move?[]:parent?[parent]:domeMoveTargets();
+  if (move&&!targets.length) {toast(transfer?'Kein anderer Dome verfügbar':'Bitte zuerst ein Anzuchtzelt anlegen');return}
+  const title = transfer?'In anderen Dome umziehen':rooted?'Bewurzelte Stecklinge':move?'Ins Anzuchtzelt umziehen':'Keimung erfassen';
+  const destination = !transfer && targets.length===1
     ? `<div class="card row dome-destination">${picsartIcon('tent','⛺')}<div><div class="muted small">Ziel</div><b data-user-text>${esc(targets[0].name)}</b></div></div>`
-    : `<label class="field"><span>Anzuchtzelt</span><select name="to"><option value="">Ziel wählen …</option>${targets.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>`;
-  const overlay = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${title}</b><button class="btn primary" data-s>${cutting?'Bestätigen':move?'Umziehen':'Sichern'}</button></div>
+    : `<label class="field"><span>${transfer?'Ziel-Dome':'Anzuchtzelt'}</span><select name="to"><option value="">Ziel wählen …</option>${targets.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>`;
+  const overlay = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>${title}</b><button class="btn primary" data-s>${rooted?'Bestätigen':move?'Umziehen':'Sichern'}</button></div>
     <div class="sbody"><div class="in dome-selection">
     ${move?destination:''}
-    <label class="field"><span>${cutting?'Bewurzelt am':move?'Umgezogen am':'Keimdatum'}</span><input type="date" name="date" value="${ymd()}" max="${ymd()}"></label>
-    <div class="lbl">${cutting?'Bewurzelte Stecklinge auswählen':'Pflanzen auswählen'}</div>
+    <label class="field"><span>${rooted?'Bewurzelt am':move?'Umgezogen am':'Keimdatum'}</span><input type="date" name="date" value="${ymd()}" max="${ymd()}"></label>
+    <div class="lbl">${rooted?'Bewurzelte Stecklinge auswählen':'Pflanzen auswählen'}</div>
     <div class="card dome-list">${candidates.map(p=>domePlantRow(p,true,p.id===plantId)).join('')}</div>
     <div class="muted small" data-dome-count aria-live="polite"></div>
-    ${cutting?'<p class="muted small">Beim Bestätigen werden die ausgewählten Stecklinge als bewurzelt erfasst und aus dem Dome genommen.</p>':move?'<p class="muted small">Fotos, Tagebuch und Phase bleiben bei der Pflanze.</p>':''}</div></div>`);
+    ${rooted?'<p class="muted small">Beim Bestätigen werden die ausgewählten Stecklinge als bewurzelt erfasst und aus dem Dome genommen.</p>':move?'<p class="muted small">Fotos, Tagebuch und Phase bleiben bei der Pflanze.</p>':''}</div></div>`);
   const chosen = () => $$('[name=plant]:checked',overlay).map(input=>input.value);
   const count = () => {
     const n = chosen().length;
@@ -238,7 +258,7 @@ function editDomeSelection(id, action, plantId) {
     const source = get(id), selected = chosen().map(get);
     if (!selected.length) {toast('Bitte mindestens eine Pflanze auswählen');return}
     if (!isDomeEnv(source) || cutting!==isCuttingDome(source) || selected.some(p=>!p||p.archived||p.envId!==id||
-        !move&&(hasSprouted(p)||p.phases?.seedling))) {
+        !allowed(p)||!move&&p.phases?.seedling)) {
       toast('Die Pflanzenauswahl hat sich geändert. Bitte neu öffnen');return;
     }
     const plantIds = selected.map(p=>p.id), date = $('[name=date]',overlay).value;
@@ -247,11 +267,12 @@ function editDomeSelection(id, action, plantId) {
     }
     let records, log;
     if (move) {
-      const to = targets.length===1?targets[0].id:$('[name=to]',overlay).value;
-      if (!isNurseryEnv(get(to))||parent&&domeParent(source)?.id!==to) {toast('Das Anzuchtzelt hat sich geändert. Bitte neu öffnen');return}
+      const to = !transfer && targets.length===1?targets[0].id:$('[name=to]',overlay).value;
+      const valid = transfer ? domeTransferTargets(source).some(t=>t.id===to) : isNurseryEnv(get(to)) && (!parent || domeParent(source)?.id===to);
+      if (!valid) {toast('Bitte ein verfügbares Ziel wählen');return}
       log = {...plantMoveLog(selected[0],to,domeEntryTime(date)),plantIds};
-      if (cutting) log.acts.push('domeRooted');
-      records = selected.map(p=>({...p,envId:to}));
+      if (rooted) log.acts.push('domeRooted');
+      records = selected.map(p=>({...p,envId:to,...(transfer?{domeOrigin:domeClone(p,source)?'cutting':'seed'}:{})}));
     } else {
       log = {id:uid(),type:'log',envId:id,envName:source.name,plantIds,acts:['phase'],phase:'seedling',date:domeEntryTime(date),photos:[]};
       records = selected.map(p=>({...p,phases:{...p.phases,seedling:date}}));
@@ -259,6 +280,6 @@ function editDomeSelection(id, action, plantId) {
     await putFormItems([...records,log]);
     closeOverlay(overlay);
     render();
-    toast(cutting?'Bewurzelt und aus dem Dome genommen':move?'Ins Anzuchtzelt umgezogen':'Keimung erfasst');
+    toast(transfer?'In den anderen Dome umgezogen':rooted?'Bewurzelt und aus dem Dome genommen':move?'Ins Anzuchtzelt umgezogen':'Keimung erfasst');
   });
 }
