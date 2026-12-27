@@ -87,7 +87,7 @@ void main(){
   function leafShape() {
     const at = [], color = [], uv = [], index = [];
     [[0, 1], [.55, .88], [-.55, .88], [1.1, .66], [-1.1, .66], [1.75, .38], [-1.75, .38]].forEach(([angle, length]) => {
-      const from = at.length / 3, parts = 7;
+      const from = at.length / 3, parts = 12;
       for (let i = 0; i <= parts; i++) {
         const t = i / parts, width = Math.pow(Math.sin(Math.PI * Math.pow(t, .82)), .9) * .105 * length * (i % 2 ? 1.12 : .92), r = t * length, y = .1 * Math.sin(t * 2.4) - .24 * t * t;
         for (const side of [-1, 0, 1]) {
