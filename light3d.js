@@ -67,14 +67,29 @@ function lightTent(data, form = lightForm(data), gap = lightGap(data)) {
 /* ---------- Page ---------- */
 
 /* A geometry-only view is available even before there are measurements or plants. */
-function tentOverview(env) {
+// The overview and the small desktop previews use the same scene inputs.
+function tentPreviewModel(env, miniature = false) {
   const space = tentSpace(env);
-  if (!space) return `<div class="card pot-empty"><p>Für die 3D-Ansicht fehlen die Zeltmaße.</p><button class="btn" onclick="editEnv(get('${esc(env.id)}'))">Zelt bearbeiten</button></div>`;
+  if (!space) return null;
   const {width: W, depth: D, height: H} = space, pots = tentPlantLayout(env, space), area = tentPots(env, W, D);
   const top = pots.length ? Math.max(...pots.map(p => p.H + p.plantH)) : 0;
-  const list = effectiveLamps(env), positions = tentHang(env, list, list, W, D), y = pots.length ? Math.min(H - 14, top + (env.tentPlan?.gap || 45)) : H - 16;
-  const tent = {preview: true, W, D, H, area, pots, tone: envTone(env), door: tentDoor(env, W), canopy: {top, bottom: 0},
-    lamps: positions.map((lamp, i) => ({...lamp, y, on: false, max: list[i].maxWatt || 0, watt: 0}))};
+  const stamp = nowLocal(), list = effectiveLamps(env, stamp), positions = tentHang(env, list, list, W, D);
+  const y = pots.length ? Math.min(H - 14, top + (env.tentPlan?.gap || 45)) : H - 16;
+  const light = miniature ? lightAt(env, stamp) : null;
+  const lamps = positions.map((lamp, i) => {
+    const source = list[i], max = source.maxWatt || source.measuredWatt || 0;
+    const watt = source.measuredWatt ?? max * (source.dimmable ? source.percent ?? 100 : 100) / 100;
+    return {...lamp, y, max, watt, on: light === 'on' && !!source.enabled && watt > 0};
+  });
+  return {preview: true, miniature, light, W, D, H, area, pots, tone: envTone(env),
+    door: tentDoor(env, W), canopy: {top, bottom: 0}, lamps,
+    drying: miniature && env.kind === 'dry' ? plantsIn(env.id).filter(plant => curPhase(plant).k === 'drying').length : 0};
+}
+
+function tentOverview(env) {
+  const tent = tentPreviewModel(env);
+  if (!tent) return `<div class="card pot-empty"><p>Für die 3D-Ansicht fehlen die Zeltmaße.</p><button class="btn" onclick="editEnv(get('${esc(env.id)}'))">Zelt bearbeiten</button></div>`;
+  const {pots} = tent;
   R.after = () => {
     const stage = $('[data-tent-overview]'), status = $('[role=status]', stage);
     PotScene.load().then(() => {
