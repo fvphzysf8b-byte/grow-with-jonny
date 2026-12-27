@@ -5779,6 +5779,30 @@ test('Simulation: Warnungen und fehlende Messwerte bleiben dem richtigen Topf zu
   assert.match(await page.locator('[data-pot-snapshot]').innerText(), /1.900/);
   assert.ok(await page.locator('.pot-page').evaluate(element => element.scrollWidth <= element.clientWidth));
 }));
+test('Tent simulation follows actual occupancy and diary observations', () => isolated(async page => {
+  await page.evaluate(async () => {
+    LightScene.mount = () => false;
+    const lamps = [{id:'lamp', name:'LED', maxWatt:200, enabled:true}];
+    await put({...get('b'), name:'Blühzelt 2', size:'120x120x200', medium:'Coco', lamps, lightingBase:lamps});
+    openSimPart('light', 'b');
+  });
+  assert.match(await page.locator('[data-sim-occupancy]').innerText(), /0 Pflanzen/);
+  assert.equal(await page.locator('[data-tent-overview]').count(), 1);
+  const updated = await page.evaluate(async () => {
+    await put({...get('plant'), envId:'b'});
+    await put({type:'log', id:'symptom', date:nowLocal(), envId:'b', plantIds:['plant'], acts:['problem'], leaf:{signs:['even']}});
+    const env = get('b'), tent = lightTent(lightData(env));
+    openSimPart('air', 'b');
+    return tent.pots.map(p => [p.id, p.phase, p.state]);
+  });
+  assert.deepEqual(updated, [['plant', 'veg', 'yellow']]);
+  assert.match(await page.locator('[data-sim-occupancy]').innerText(), /1 Pflanze.*Wachstum/);
+  await page.evaluate(async () => {
+    await put({type:'log', id:'healthy', date:nowLocal(), envId:'b', plantIds:['plant'], acts:['problem'], leaf:{check:'gone'}});
+  });
+  assert.equal(await page.evaluate(() => lightData(get('b')).layout[0].state), 'normal');
+}));
+
 test('Individual tent pots persist and determine plant geometry across simulations', () => isolated(async (page, context) => {
   await page.setViewportSize({width: 390, height: 844});
   await potTent(page, [1900]);

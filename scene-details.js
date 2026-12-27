@@ -107,7 +107,6 @@ const SceneDetails = (() => {
 
   /* A single tray follows the planting area and covers every pot footprint. */
   function drainTray(T, parent, pots, area, W, D, options = {}) {
-    if (!pots.length) return null;
     const axis = (key, size, limit) => {
       const room = limit / 2, middle = area[key], half = area[size] * .38;
       const edges = pots.map(pot => [pot[key] - (pot[size] ?? 2 * pot.R) / 2, pot[key] + (pot[size] ?? 2 * pot.R) / 2]);
@@ -120,8 +119,8 @@ const SceneDetails = (() => {
     const w = right - left, d = front - back, floor = -.26, rim = Math.min(1.1, w * .1, d * .1);
     const group = place(parent, new T.Group(), (left + right) / 2, 0, (back + front) / 2);
     group.name = 'Abtropfwanne';
-    const base = SceneMaterials.surface(T, 'plastic', 0x343e42, w, d, options);
-    const edge = SceneMaterials.surface(T, 'plastic', 0x515e61, w, 4, options);
+    const base = SceneMaterials.surface(T, 'tray', 0x3f5154, w, d, options);
+    const edge = SceneMaterials.surface(T, 'tray', 0x596a70, w, 4, options);
     const floorMesh = box(T, group, base, w, .4, d, 0, floor - .2, 0);
     floorMesh.receiveShadow = true;
     for (const sign of [-1, 1]) {
@@ -147,9 +146,11 @@ const SceneDetails = (() => {
   }
 
   const leafTilt = (tilt, state) => tilt + (state === 'droop' ? .62 : 0);
-  const leafTint = (color, state, random) => state === 'pale'
-    ? color.setHSL(.16 + random() * .045, .48 + random() * .17, .45 + random() * .14)
-    : color.setHSL(.29 + random() * .035, .5 + random() * .12, .26 + random() * .1);
+  function leafTint(color, state, random) {
+    if (state === 'yellow') return color.setHSL(.12 + random() * .065, .57 + random() * .13, .43 + random() * .12);
+    if (state === 'pale') return color.setHSL(.16 + random() * .045, .48 + random() * .17, .45 + random() * .14);
+    return color.setHSL(.29 + random() * .035, .5 + random() * .12, .26 + random() * .1);
+  }
 
   return {lamp, liningSeams, zip, zipCurve, hose, grille, drainTray, closedPot, leafTilt, leafTint};
 })();

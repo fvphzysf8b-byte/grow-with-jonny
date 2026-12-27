@@ -94,7 +94,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     for (const pot of tent.pots) SceneDetails.closedPot(T, root, pot, shell, dirt);
 
     const {leafShape, budShape, growPlant} = PotScene.shapes();
-    const all = tent.pots.map((at, i) => ({at, kind: growPlant(3 + 14 * (i % 3), at.size ?? tent.look.size, at.flower ?? tent.look.flower, at.plantR * 1.25), turn: i * 1.9}));
+    const all = tent.pots.map((at, i) => ({at, kind: growPlant(3 + 14 * (i % 3), at.size, at.flower, at.plantR * 1.25), turn: i * 1.9}));
     const total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0), counts = {leaves: 0, stems: 0, buds: 0}, color = new T.Color();
     const leaf = new T.InstancedMesh(leafShape(), alive(SceneMaterials.surface(T, 'leaf', 0xffffff, 1, 1, {vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 7), alive(solid(0x6f9a4a), false), total('stems'));
     const bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null;
@@ -102,7 +102,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
       const grown = plant.at.plantH / plant.kind.height, group = new T.Matrix4().makeRotationY(plant.turn).scale(new T.Vector3(1, grown, 1)).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
       for (const [place, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...place); dummy.rotation.set(SceneDetails.leafTilt(tilt, plant.at.state), turn, 0, 'YXZ'); dummy.scale.setScalar(scale); put(leaf, counts.leaves++, SceneDetails.leafTint(color, plant.at.state, next)); }
       for (const [a, b, thick] of plant.kind.stems) { v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = v.length(); dummy.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); dummy.quaternion.setFromUnitVectors(up, v.normalize()); dummy.scale.set(thick, l, thick); put(stem, counts.stems++); }
-      for (const [place, turn, scale] of plant.kind.buds) { dummy.position.set(...place); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.25 - .05 * clamp((plant.at.flower ?? tent.look.flower) / 60), .4, .52 + next() * .1)); }
+      for (const [place, turn, scale] of plant.kind.buds) { dummy.position.set(...place); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.25 - .05 * clamp(plant.at.flower / 60), .4, .52 + next() * .1)); }
     }
     for (const item of [leaf, stem, bud]) if (item) { item.castShadow = item.receiveShadow = true; item.frustumCulled = false; root.add(item); }
 
@@ -127,15 +127,15 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
   /* New light: map over the canopy, cut, lamp height and power. */
   function show(tent, view) {
     if (G.look !== view) { G.look = view; G.view.go(POSE[view]); }
-    const y = tent.lamps[0].y;
-    fill(G.map, LightModel.map(tent, tent.canopy.top, MX, MZ));
+    const y = tent.lamps[0]?.y ?? tent.H - 16;
+    if (!tent.preview) fill(G.map, LightModel.map(tent, tent.canopy.top, MX, MZ));
     if (view === 'cut') fill(G.cut, LightModel.slice(tent, G.row, y, MX, SY));
     G.cutPlane.scale.y = y; G.cutPlane.position.y = y / 2;
     G.lamps.forEach((item, i) => {
       const lamp = tent.lamps[i], long = tent.H - y - 4; item.group.position.y = y; item.power = lamp.on ? lamp.watt / (lamp.max || lamp.watt) : 0;
       for (const rope of item.ropes) { rope.scale.y = long; rope.position.y = y + 4 + long / 2; }
     });
-    G.power = Math.max(...G.lamps.map(item => item.power)); G.lampAt.value = y; G.lampPower.value = G.power;
+    G.power = Math.max(0, ...G.lamps.map(item => item.power)); G.lampAt.value = y; G.lampPower.value = G.power;
   }
 
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
@@ -144,10 +144,10 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     const dt = jump ? 9 : Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, {W, D, H, canopy} = G.tent; G.last = now; G.time.value = calm() ? 0 : now / 1000;
     for (const key in G.mix) G.mix[key] = follow(G.mix[key], G.look === key ? 1 : 0, dt, 5);
     const {top, cut} = G.mix, tentView = G.mix.tent;
-    G.mapSkin.uniforms.alpha.value = .5 * tentView + .84 * top; G.mapPlane.visible = tentView + top > .02;
+    G.mapSkin.uniforms.alpha.value = .5 * tentView + .84 * top; G.mapPlane.visible = !G.tent.preview && tentView + top > .02;
     G.cutSkin.uniforms.alpha.value = .96 * cut; G.cutPlane.visible = cut > .02; G.clip.constant = G.look === 'cut' ? G.row + 24 : 9999;
     G.roof.visible = top < .5;
-    G.sun.intensity = .4 + 2.6 * G.power; G.sky.intensity = .5 + 1.15 * G.power;
+    G.sun.intensity = .4 + 2.6 * G.power; G.sky.intensity = (G.tent.preview ? 1.25 : .5) + 1.15 * G.power;
     for (const item of G.lamps) {
       item.group.visible = top < .4; for (const rope of item.ropes) rope.visible = top < .4; item.glow.emissiveIntensity = .2 + 3.4 * item.power;
     }

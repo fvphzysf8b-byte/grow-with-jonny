@@ -1,5 +1,5 @@
 /* Dimensions and observations follow the plant. Coordinates belong to its current tent. */
-const TENT_PLANT_STATES = {normal: 'Unauffällig', droop: 'Hängende Blätter', pale: 'Aufgehellte Blätter'};
+const TENT_PLANT_STATES = {normal: 'Unauffällig', droop: 'Hängende Blätter', pale: 'Aufgehellte Blätter', yellow: 'Gelbe Blätter'};
 const tentPotLiters = (plant, fallback) => {
   const {w, d, h} = plant.simPlant?.pot || {};
   return potLiters(plant.pot) || (w > 0 && d > 0 && h > 0 ? w * d * h / 1000 : fallback);
@@ -22,12 +22,18 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
   if (!plants.length) return [];
   const {width: W, depth: D, height: H} = space, area = tentPots(env, W, D), volume = potVolume(env).size;
   const places = tentPotPlaces(plants.length, area), stamp = nowLocal();
-  const dates = new Map(), ids = new Set(plants.filter(p => !p.simPlant?.height).map(p => p.id));
+  const dates = new Map(), findings = new Map(), ids = new Set(plants.map(p => p.id)), recent = addDays(ymd(), -LEAF_DAYS);
+  const latest = (map, id, log) => {
+    const old = map.get(id);
+    if (!old || old.date < log.date || (old.date === log.date && (old.updated || 0) < (log.updated || 0))) map.set(id, log);
+  };
   for (const log of all('log')) {
-    if (!(Number(log.height) > 0) || log.date > stamp) continue;
+    if (log.date > stamp) continue;
     const [id] = log.plantIds || [];
-    if (!ids.has(id) || log.plantIds.some(other => other !== id)) continue;
-    if (!dates.has(id) || dates.get(id).date < log.date) dates.set(id, log);
+    if (Number(log.height) > 0 && ids.has(id) && log.plantIds.every(other => other === id)) latest(dates, id, log);
+    if (log.date >= recent && (log.leaf?.signs?.length || log.leaf?.check)) {
+      for (const id of log.plantIds || []) if (ids.has(id)) latest(findings, id, log);
+    }
   }
   const reach = Math.min(42, Math.max(12, Math.sqrt(area.w * area.d / Math.max(1, plants.length)) / 2));
   return plants.map((plant, index) => {
@@ -35,15 +41,28 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
     const pos = env.tentPlan?.plantPositions?.[id], fixed = Number.isFinite(pos?.x) && Number.isFinite(pos?.z);
     const phase = curPhase(plant), days = Math.max(1, dayDiff(plant.phases?.[phase.k] || ymd(), ymd()) + 1);
     const flower = phase.k === 'flower' ? days : 0, size = flower ? 1 : PotModel.clamp(potCanopy(phase.k, Math.ceil(days / 7)) * 1.9, .12, .8);
-    const measured = dates.get(id);
+    const measured = dates.get(id), finding = findings.get(id)?.leaf;
+    const signs = finding?.check === 'gone' ? [] : finding?.signs || [];
+    const observed = signs.includes('droop') ? 'droop' : signs.includes('pale') ? 'pale' : signs.some(sign => ['even', 'young', 'between'].includes(sign)) ? 'yellow' : 'normal';
     const height = own.height || Number(measured?.height) || env.tentPlan?.tall || Math.round(16 + 74 * size + Math.min(18, flower * .6));
     return {
-      id, name: plant.name, phase: phase.k, fixed, ...fitTentPlant(fixed ? pos : places[index], foot, W, D), ...foot,
+      id, name: plant.name, phase: phase.k, day: days, fixed, ...fitTentPlant(fixed ? pos : places[index], foot, W, D), ...foot,
       height, source: own.height ? 'eingetragen' : measured ? 'gemessen' : env.tentPlan?.tall ? 'Zeltwert' : 'geschätzt',
       plantH: Math.min(height, Math.max(1, H - foot.H - 30)), plantR: reach * (.52 + .48 * size),
-      size, flower, state: Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : 'normal',
+      size, flower, state: Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : observed,
     };
   });
+}
+
+function tentOccupancy(env) {
+  const plants = growingPlants(env.id);
+  if (!plants.length) return '<p class="small muted" data-sim-occupancy>0 Pflanzen · Zelt leer</p>';
+  const groups = new Map();
+  for (const plant of plants) {
+    const phase = curPhase(plant).l;
+    groups.set(phase, (groups.get(phase) || 0) + 1);
+  }
+  return `<p class="small muted" data-sim-occupancy>${plants.length} ${plants.length === 1 ? 'Pflanze' : 'Pflanzen'} · ${[...groups].map(([phase, n]) => `${n} × ${esc(phase)}`).join(' · ')}</p>`;
 }
 
 function tentPlantsButton(env, plant = '') {
@@ -81,7 +100,7 @@ function editTentPlants(envId, plantId = '') {
       </fieldset>
       <fieldset class="tent-plan-group"><legend>Pflanze in 3D</legend>
         ${field('height', 'Höhe ab Substrat', 1, H)}
-        <label class="field"><span>Sichtbarer Zustand</span><select data-plant-state>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
+        <label class="field"><span>Sichtbarer Zustand</span><select data-plant-state><option value="">Aus dem Tagebuch</option>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
         <p class="small muted">Ohne eigene Angabe nutzt die Ansicht die letzte Einzelmessung, die gemeinsame Pflanzenhöhe aus dem Zeltplan oder eine Schätzung aus der Phase. Der Zustand ist eine visuelle Beobachtung.</p>
       </fieldset>
     </div></div>`);
@@ -112,13 +131,13 @@ function editTentPlants(envId, plantId = '') {
     });
     if (keep !== 'x') fields.x.value = +(a.x + W / 2).toFixed(1);
     if (keep !== 'z') fields.z.value = +(D / 2 - a.z).toFixed(1);
-    $('[data-plant-summary]', sheet).textContent = `${fmtN(a.height)} cm ${a.source}${a.plantH < a.height ? ' · für die Zeltansicht auf ' + fmtN(a.plantH) + ' cm begrenzt' : ''} · ${a.fixed ? 'Fester Platz' : 'Automatischer Platz'}`;
+    $('[data-plant-summary]', sheet).textContent = `${fmtN(a.height)} cm ${a.source}${a.plantH < a.height ? ' · für die Zeltansicht auf ' + fmtN(a.plantH) + ' cm begrenzt' : ''} · ${a.fixed ? 'Fester Platz' : 'Automatischer Platz'} · ${PH[a.phase]?.l || ''} T${a.day} · ${TENT_PLANT_STATES[a.state]}`;
     if (!sync) return;
     choice.value = selected; shape.value = a.rect ? 'rect' : 'round';
     for (const key of ['w', 'd', 'h']) { fields[key].closest('label').hidden = !a.rect; fields[key].value = a.rect ? own().pot[key] : ''; }
     $('[data-plant-rotate]', sheet).hidden = !a.rect;
     fields.height.value = own().height || ''; fields.height.placeholder = Math.round(a.height);
-    $('[data-plant-state]', sheet).value = a.state;
+    $('[data-plant-state]', sheet).value = own().state || '';
   };
   const move = (x, z, from = active(), keep = '') => {
     const fit = fitTentPlant({x, z}, from, W, D);
@@ -179,7 +198,7 @@ function editTentPlants(envId, plantId = '') {
   fields.height.onchange = () => display();
   $('[data-plant-state]', sheet).onchange = event => {
     const next = {...own()};
-    if (event.target.value === 'normal') delete next.state; else next.state = event.target.value;
+    if (!event.target.value) delete next.state; else next.state = event.target.value;
     write(next); display();
   };
   $('[data-s]', sheet).onclick = saveAction(sheet, async () => {

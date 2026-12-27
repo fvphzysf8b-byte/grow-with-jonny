@@ -71,12 +71,14 @@ const POT_MISSING = {
 };
 
 function vPot() {
-  const tents = potTents().filter(env => growingPlants(env.id).length), env = tents.find(item => item.id === R.id) || tents.find(item => drainState(item)) || tents[0];
+  const tents = envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env)), env = tents.find(item => item.id === R.id) || tents.find(item => drainState(item)) || tents.find(item => growingPlants(item.id).length) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Topf zum Simulieren</b><p>Sobald in einem Zelt mit Coco Pflanzen wachsen, siehst du sie hier in 3D.</p></div>';
+  if (!isPotTent(env)) return `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env)}</div>${tentOccupancy(env)}${tentOverview(env)}`;
   const data = potData(env, potPage.env === env.id ? potPage.plant : '');
   if (potPage.env !== env.id) Object.assign(potPage, {env: env.id, plant: data.plant || '', pick: '', own: null});
   const choose = `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env, data.plant)}
-    ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)}${plant.pot ? ` · ${fmtN(plant.pot)} L` : ''}</option>`).join('')}</select></label>` : ''}</div>`;
+    ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)}${plant.pot ? ` · ${fmtN(plant.pot)} L` : ''}</option>`).join('')}</select></label>` : ''}</div>${tentOccupancy(env)}`;
+  if (!data.plant) return choose + tentOverview(env);
   R.after = () => {
     const select = potBox('plant');
     if (select) select.onchange = () => {
@@ -85,7 +87,13 @@ function vPot() {
     };
     if (!data.missing) mountPot(data);
   };
-  if (data.missing) return `${choose}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+  if (data.missing) {
+    const bind = R.after;
+    R.after = null;
+    const overview = tentOverview(env), mount = R.after;
+    R.after = () => { bind(); mount?.(); };
+    return `${choose}${overview}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+  }
   return choose + potPageHTML(data);
 }
 

@@ -14,7 +14,7 @@ Die Seite zeigt, wie viel Licht bei welchem Lampenabstand an jeder Pflanze ankom
 | Abstand Lampe zu Pflanzen | `tentPlan.gap` | 45 cm als Beispiel |
 | Pflanzenhöhe | „Töpfe und Pflanzen“, letzte Einzelmessung oder `tentPlan.tall` | geschätzt aus Phase und Woche |
 | Individueller Topfplatz und Höhe | „Töpfe und Pflanzen“ | regelmäßig verteilt, Topfhöhe aus dem Volumen |
-| Phase | Pflanzen, die Blüte zählt zuerst | leere Zelte mit Beispielpflanzen |
+| Phase | Pflanzen, die Blüte zählt zuerst | leere Zelte erscheinen als leere 3D-Ansicht |
 
 Sind alle Lampen aus, zeigt die Seite sie trotzdem an und sagt das.
 

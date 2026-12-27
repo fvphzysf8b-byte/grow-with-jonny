@@ -19,6 +19,8 @@ Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzu
 
 **Zelt einrichten:** Lampen, Pflanzenbereich und Eingang trägt der Nutzer in einem Plan von oben ein (`env.tentPlan`, cm ab Mitte Zeltboden, Eingang immer vorn). Ohne Eintrag hängt eine Lampe in der Mitte und mehrere nebeneinander, die Töpfe stehen im ganzen Zelt. Ist von mehreren nur eine an, hängt sie in der Mitte. Lampen, die aus sind, werden nicht gezeigt. Über „Töpfe und Pflanzen“ lassen sich einzelne Töpfe in der Draufsicht verschieben und als Rechteck mit Breite, Tiefe und Höhe darstellen. Feste Plätze liegen im Zeltplan, Maße und Beobachtungen an der Pflanze. Die ausgewählte Pflanze bleibt an ihrem Platz. Die Darstellung nutzt die eingetragene Höhe, dann die letzte Einzelmessung, den Zeltwert oder eine Schätzung aus der Phase. Das radiale Wasser- und Salzmodell wird bei Rechtecktöpfen auf die eingegebene Form abgebildet. Für die Rechnung zählt das erfasste Nennvolumen, ersatzweise eine Schätzung aus den Außenmaßen.
 
+Die 3D-Ansicht folgt der aktuellen Zeltbelegung. Sichtbare Symptome können aus der letzten aktuellen Blattbeobachtung je Pflanze übernommen oder unter „Töpfe und Pflanzen“ eingestellt werden. Eine gesunde Nachkontrolle beendet die Darstellung des beobachteten Symptoms.
+
 In der 3D-Ansicht steht eine gemeinsame Abtropfwanne unter den Töpfen. Ihre Größe wird aus Pflanzenbereich und Topfpositionen geschätzt. Die Vorschau zeigt den Ablauf des ausgewählten Topfes in diese Wanne.
 
 Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` und dem Düngeplan.

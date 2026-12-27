@@ -28,7 +28,7 @@ const SceneMaterials = (() => {
       // Raised diamonds with broad folds and narrow creases.
       const rise = relief(u, v), edge = rise - relief(u + .007, v - .007);
       const folds = .6 * wave(u * 2 + v * 3 + cloud) + .4 * wave(v * 6 - u + cloud);
-      return 199 + 29 * rise + 108 * edge + 25 * folds + 35 * cloud + 14 * grain;
+      return 190 + 39 * rise + 123 * edge + 23 * folds + 33 * cloud + 24 * grain;
     }},
     oxford: {cm: 26, roughness: .92, bump: .12, sample: (u, v, grain, cloud) => 184 + 34 * weave(u, v) + 32 * cloud + 12 * grain},
     seam: {cm: 14, roughness: .67, bump: .05, sample(u, v, grain, cloud) {
@@ -40,6 +40,10 @@ const SceneMaterials = (() => {
       const hole = Math.hypot(fraction(u * 13 + Math.floor(v * 15) * .5) - .5, fraction(v * 15) - .5);
       return 198 - 105 * (1 - smooth(clamp((hole - .16) / .16, 0, 1))) + 15 * grain;
     }},
+    tray: {cm: 32, roughness: .37, metalness: .06, bump: .075, sample(u, v, grain, cloud) {
+      const streaks = noise(u * 36, v * 36, 36) * 13 + wave(u * 12 + cloud * .2) * 6;
+      return 220 + streaks + 26 * cloud + 21 * grain;
+    }},
     plastic: {cm: 24, roughness: .48, bump: .06, sample: (u, v, grain, cloud) => 218 + 15 * wave(u * 18) + 17 * cloud + 16 * grain},
     coco: {cm: 20, roughness: .96, bump: .22, sample(u, v, grain, cloud) {
       const grit = noise(u * 48, v * 48, 48), fiber = Math.pow(Math.max(0, wave(u * 19 + v * 17 + cloud)), 16) * Math.max(0, grain + .25);
@@ -48,7 +52,7 @@ const SceneMaterials = (() => {
     leaf: {cm: 1, roughness: .53, bump: 0, sample(u, v, grain, cloud) {
       const across = Math.abs(u - .5), spine = 1 - smooth(clamp(across / .045, 0, 1));
       const angle = fraction((v - across * .22) * 11), branches = Math.pow(1 - angle, 15);
-      return 203 + 39 * spine + 20 * branches + 23 * cloud + 9 * grain;
+      return 196 + 42 * spine + 27 * branches + 32 * cloud + 13 * grain;
     }},
     vinyl: {cm: 60, roughness: .74, bump: .08, sample: (u, v, grain, cloud) => 201 + 27 * cloud + 26 * grain + 10 * wave(u * 2 + .12 * wave(v))},
     tile: {cm: 60, roughness: .8, bump: .13, sample(u, v, grain, cloud) {

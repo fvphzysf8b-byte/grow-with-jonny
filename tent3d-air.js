@@ -88,7 +88,7 @@ let airPage = {mode: 2, look: 'bands', slice: true, axis: 'vertical'}, airFrameI
 
 /* ---------- What the app knows ---------- */
 
-const airTents = () => envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env) && growingPlants(env.id).length);
+const airTents = () => envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env));
 const airLampWatt = lamp => lamp.measuredWatt ?? (lamp.dimmable && lamp.percent != null ? lamp.maxWatt * lamp.percent / 100 : lamp.maxWatt) ?? 0;
 /* The lamps that hang at a time, with their places and their power. */
 function airLamps(env, {width, depth}, date) {
@@ -107,6 +107,7 @@ function airSetup(env) {
 
 function airData(env) {
   const plants = growingPlants(env.id), size = tentSpace(env), missing = [], stamp = nowLocal(), oldest = addDays(ymd(), -AIR_READING_DAYS);
+  if (!plants.length) return {missing: ['plants']};
   const readings = logsOfEnv(env.id).filter(log => log.envId === env.id && log.env?.temp != null && log.env.rh != null && log.date <= stamp && log.date.slice(0, 10) >= oldest).sort((a, b) => b.date.localeCompare(a.date));
   const reading = light => { const log = readings.find(item => (climateLightState(item) || 'on') === light); return log && {T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date}; }, day = reading('on');
   const then = size && airLamps(env, size, day?.date), now = size && airLamps(env, size);
@@ -141,14 +142,15 @@ const AIR_MISSING = {
 const airChoose = (tents, id) => `<div class="pot-choose"><div class="chips" role="group" aria-label="Zelt oder Raum">${[...tents, {id: ROOM_VIEW, name: 'Ganzer Raum'}].map(item => `<button class="chip ${item.id === id ? 'on' : ''}" aria-pressed="${item.id === id}" data-user-text onclick="openSimPart('air','${item.id}')">${esc(item.name)}</button>`).join('')}</div></div>`;
 function vAir() {
   if (R.id === ROOM_VIEW) return vRoom();
-  const tents = airTents(), env = tents.find(item => item.id === R.id) || tents[0];
+  const tents = airTents(), env = tents.find(item => item.id === R.id) || tents.find(item => growingPlants(item.id).length) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Sobald in einem Zelt Pflanzen wachsen, siehst du hier die Luft in 3D.</p></div>';
   return `${airChoose(tents, env.id)}${airPageHTML(env)}`;
 }
 function airPageHTML(env) {
+  if (!growingPlants(env.id).length) return tentOccupancy(env) + tentOverview(env);
   const data = airData(env);
-  const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>`;
-  if (data.missing) return `${plants}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+  const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
+  if (data.missing) return `${plants}${tentOverview(env)}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
   R.after = () => mountAir(data);
   return `${plants}<div class="pot-stage air-stage" data-air-stage>
     <div class="pot-time" data-air-state role="status"></div>
