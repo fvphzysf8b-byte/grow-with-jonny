@@ -225,14 +225,20 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     for (const x of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
     SceneDetails.liningSeams(T, root, W, D, H);
     const pot = SceneMaterials.surface(T, 'plastic', 0x393e40, 64, 24), dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25);
-    for (const {x, z, R, H: h} of o.pots) { mesh(root, new T.CylinderGeometry(R * 1.05, R * 1.02, h * 1.08, 28, 1, true), pot, [x, h * .53, z]); mesh(root, new T.CircleGeometry(R * 1.03, 28).rotateX(-Math.PI / 2), dirt, [x, h, z]); }
+    for (const item of o.pots) SceneDetails.closedPot(T, root, item, pot, dirt);
 
-    const {leafShape, budShape, growPlant} = PotScene.shapes(), kinds = [3, 17, 29].map(seed => { const kind = growPlant(seed, o.size, data.phase === 'flower' ? data.flowerDay : 0, o.reach), lift = ([x, y, z]) => [x, y * o.tall / kind.height, z]; return {leaves: kind.leaves.map(([at, ...rest]) => [lift(at), ...rest]), buds: kind.buds.map(([at, ...rest]) => [lift(at), ...rest]), stems: kind.stems.map(([from, to, thick]) => [lift(from), lift(to), thick])}; }), all = o.pots.map((at, i) => ({at, kind: kinds[i % 3], turn: i * 1.9})), total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0);
+    const {leafShape, budShape, growPlant} = PotScene.shapes();
+    const all = o.pots.map((at, i) => ({
+      at, kind: growPlant(3 + 14 * (i % 3), at.size ?? o.size, at.flower ?? (data.phase === 'flower' ? data.flowerDay : 0), at.plantR ?? o.reach),
+      turn: i * 1.9,
+    }));
+    const total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0);
     const leaf = new T.InstancedMesh(leafShape(), alive(SceneMaterials.surface(T, 'leaf', 0xffffff, 1, 1, {vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 6), alive(solid(0x6f9a4a), false), total('stems')), bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null;
     const counts = {leaves: 0, stems: 0, buds: 0}, color = new T.Color(), dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
     for (const plant of all) {
-      const group = new T.Matrix4().makeRotationY(plant.turn).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
-      for (const [at, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...at); dummy.rotation.set(tilt, turn, 0, 'YXZ'); dummy.scale.setScalar(scale); put(leaf, counts.leaves++, color.setHSL(.29 + next() * .035, .5 + next() * .12, .27 + next() * .12)); }
+      const grown = (plant.at.plantH ?? o.tall) / plant.kind.height;
+      const group = new T.Matrix4().makeRotationY(plant.turn).scale(new T.Vector3(1, grown, 1)).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
+      for (const [at, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...at); dummy.rotation.set(SceneDetails.leafTilt(tilt, plant.at.state), turn, 0, 'YXZ'); dummy.scale.setScalar(scale); put(leaf, counts.leaves++, SceneDetails.leafTint(color, plant.at.state, next)); }
       for (const [a, b, thick] of plant.kind.stems) { v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = v.length(); dummy.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); dummy.quaternion.setFromUnitVectors(up, v.normalize()); dummy.scale.set(thick, l, thick); put(stem, counts.stems++); }
       for (const [at, turn, scale] of plant.kind.buds) { dummy.position.set(...at); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.22, .35, .6 + next() * .1)); }
     }

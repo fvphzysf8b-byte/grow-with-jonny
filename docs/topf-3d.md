@@ -7,7 +7,7 @@ Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzu
 ## Was aus den Einträgen kommt
 | Angabe | Quelle | Wenn sie fehlt |
 |---|---|---|
-| Topfgröße, Anzahl | Pflanzen | Durchschnitt des Zelts, sonst fragt die Seite danach |
+| Topfvolumen, Anzahl | Pflanzen, ggf. aus den Rechteckmaßen | Durchschnitt des Zelts, sonst fragt die Seite danach |
 | Zeltfläche | Größe des Zelts | die Seite fragt danach |
 | EC der Gabe, Leitungswasser | Dünge-Einträge | EC der Gabe davor |
 | Gießmenge je Topf (seit 2.10) | „Gießmenge“ im Dünge-Eintrag, auch beim Spülen | bis der Topf voll ist und der übliche Ablauf dazukommt |
@@ -17,7 +17,7 @@ Die Simulation soll zeigen, was im Topf passiert, und rechtzeitig vor Übersalzu
 | Klima bei Licht und im Dunkeln | Messungen bis 3,5 Tage davor und danach | Zielbereich der Phase |
 | Umluft | Ausrüstung | ohne Ventilator |
 
-**Zelt einrichten:** Lampen, Pflanzenbereich und Eingang trägt der Nutzer in einem Plan von oben ein (`env.tentPlan`, cm ab Mitte Zeltboden, Eingang immer vorn). Ohne Eintrag hängt eine Lampe in der Mitte und mehrere nebeneinander, die Töpfe stehen im ganzen Zelt. Ist von mehreren nur eine an, hängt sie in der Mitte. Lampen, die aus sind, werden nicht gezeigt. Die Plätze ändern hier nur das Bild: Licht ist im Zelt ungleich verteilt, aber welche Pflanze wo steht, weiß die App nicht.
+**Zelt einrichten:** Lampen, Pflanzenbereich und Eingang trägt der Nutzer in einem Plan von oben ein (`env.tentPlan`, cm ab Mitte Zeltboden, Eingang immer vorn). Ohne Eintrag hängt eine Lampe in der Mitte und mehrere nebeneinander, die Töpfe stehen im ganzen Zelt. Ist von mehreren nur eine an, hängt sie in der Mitte. Lampen, die aus sind, werden nicht gezeigt. Über „Töpfe und Pflanzen“ lassen sich einzelne Töpfe in der Draufsicht verschieben und als Rechteck mit Breite, Tiefe und Höhe darstellen. Feste Plätze liegen im Zeltplan, Maße und Beobachtungen an der Pflanze. Die ausgewählte Pflanze bleibt an ihrem Platz. Die Darstellung nutzt die eingetragene Höhe, dann die letzte Einzelmessung, den Zeltwert oder eine Schätzung aus der Phase. Das radiale Wasser- und Salzmodell wird bei Rechtecktöpfen auf die eingegebene Form abgebildet. Für die Rechnung zählt das erfasste Nennvolumen, ersatzweise eine Schätzung aus den Außenmaßen.
 
 Umtopfen beginnt neu. Spülgrenze und „etwas hoch“ kommen aus `mixing.js` und dem Düngeplan.
 

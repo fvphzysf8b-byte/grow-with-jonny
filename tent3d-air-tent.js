@@ -15,16 +15,18 @@ const AirTent = (() => {
   const NIGHT = .15;
   const potSize = liters => { const R = Math.cbrt(liters * 1000 / (2 * Math.PI)); return {R, H: 2 * R}; };
 
-  /* tent: {W, D, H, stand, places, liters, phase, flowerDay, canopy, watt, lamps, day, night, room, tall, gap} from airData. Places and sizes like in pot3d-scene.js.
+  /* tent.individual contains the measured or estimated dimensions from the plant plan. The common geometry also supports example tents.
      stand: {x, z, w, d}, the part of the floor with the pots. lamps: {x, z, w, d, watt}. */
   function shape(tent) {
-    const {H, stand} = tent, n = tent.places.length, {R, H: potH} = potSize(tent.liters);
+    const {H, stand} = tent, n = tent.individual?.length ?? tent.places.length, {R, H: potH} = potSize(tent.liters);
     const flower = tent.phase === 'flower', size = flower ? 1 : clamp(tent.canopy * 1.9, .12, .8), tall = tent.tall || 16 + 74 * size + (flower ? Math.min(18, tent.flowerDay * .6) : 0), reach = Math.min(Math.max(14, Math.sqrt(Math.min(.6, stand.w * stand.d / 1e4 / n)) * 50), 9 + 34 * size);
-    const pots = tent.places.map(({x, z}) => ({x, z, R, H: potH}));
-    const top = Math.min(potH + tall, H - 40), y = Math.min(H - 14, top + (tent.gap || 34));
-    return {pots, size, tall: top - potH, reach, potH, R, top, bottom: potH + (top - potH) * .12, lamps: tent.lamps.filter(lamp => lamp.watt > 0).map(lamp => ({...lamp, y})), sensor: {x: stand.x, y: Math.min(top, H - 20), z: stand.z}};
+    const pots = tent.individual || tent.places.map(({x, z}) => ({x, z, R, H: potH}));
+    const top = tent.individual ? Math.max(...pots.map(p => p.H + p.plantH)) : Math.min(potH + tall, H - 40);
+    const bottom = tent.individual ? Math.min(...pots.map(p => p.H + p.plantH * .12)) : potH + (top - potH) * .12;
+    const y = Math.min(H - 14, top + (tent.gap || 34));
+    return {pots, size, tall: top - potH, reach, potH, R, top, bottom, lamps: tent.lamps.filter(lamp => lamp.watt > 0).map(lamp => ({...lamp, y})), sensor: {x: stand.x, y: Math.min(top, H - 20), z: stand.z}};
   }
-  const plants = o => o.pots.map(pot => ({x: pot.x, z: pot.z, r: o.reach, bottom: o.bottom, top: o.top}));
+  const plants = o => o.pots.map(pot => ({x: pot.x, z: pot.z, r: pot.plantR ?? o.reach, bottom: pot.plantH == null ? o.bottom : pot.H + pot.plantH * .12, top: pot.plantH == null ? o.top : pot.H + pot.plantH}));
 
   const HEIGHTS = {top: o => Math.min(o.top + 14, o.sensor.y + 14), tips: o => o.top - 14, low: o => o.potH + 14};
   /* Openings for fresh air. The front is where the door is. */
@@ -54,7 +56,7 @@ const AirTent = (() => {
     return {flow: Math.max(12, fit.flow * now.exhaust), air: {T: air.T + shift.T, m: Math.max(1, air.m + shift.m)}, sinks: [p.sink], inlets: p.inlets, fans: p.fans, lamps: now.light ? shape(lit).lamps : [], watt: now.light ? lit.watt : 0, gram: fit.gram * (now.light ? NIGHT + (1 - NIGHT) * share : NIGHT), vpd: now.light ? fit.vpd : fit.nightVpd || fit.vpd};
   }
   /* Cells of 10 cm, larger ones in very large tents so the phone keeps up. */
-  const start = (tent, o, air) => M.create({W: tent.W, D: tent.D, H: tent.H, plants: plants(o), start: air, fine: Math.max(10, Math.cbrt(tent.W * tent.D * tent.H / 6000))});
+  const start = (tent, o, air) => M.create({W: tent.W, D: tent.D, H: tent.H, plants: plants(o), solids: tent.individual?.map(p => ({x: p.x, z: p.z, w: p.w, d: p.d, h: p.H, radius: p.rect ? null : p.R})), start: air, fine: Math.max(10, Math.cbrt(tent.W * tent.D * tent.H / 6000))});
 
   /* Moves the whole field, so a new state does not take minutes to build up. */
   function shift(S, T, m) { for (const list of [S.T, S.meanT]) for (let c = 0; c < S.n; c++) list[c] += T; for (const list of [S.m, S.meanM]) for (let c = 0; c < S.n; c++) list[c] = Math.max(1, list[c] + m); }

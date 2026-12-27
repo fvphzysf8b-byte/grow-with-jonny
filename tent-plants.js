@@ -1,0 +1,213 @@
+/* Dimensions and observations follow the plant. Coordinates belong to its current tent. */
+const TENT_PLANT_STATES = {normal: 'Unauffällig', droop: 'Hängende Blätter', pale: 'Aufgehellte Blätter'};
+const tentPotLiters = (plant, fallback) => {
+  const {w, d, h} = plant.simPlant?.pot || {};
+  return potLiters(plant.pot) || (w > 0 && d > 0 && h > 0 ? w * d * h / 1000 : fallback);
+};
+
+function tentPlantFoot(plant, volume, W, D) {
+  const size = PotModel.potSize(Math.max(POT_MIN, tentPotLiters(plant, volume) || 11));
+  const rect = plant.simPlant?.pot;
+  if (rect?.w > 0 && rect.d > 0 && rect.h > 0) return {rect: true, w: Math.min(W, rect.w), d: Math.min(D, rect.d), H: rect.h, R: size.R};
+  const R = Math.min(size.R, W / 2, D / 2);
+  return {rect: false, R, H: size.H, w: R * 2, d: R * 2};
+}
+
+const fitTentPlant = ({x, z}, {w, d}, W, D) => ({
+  x: PotModel.clamp(x, (w - W) / 2, (W - w) / 2),
+  z: PotModel.clamp(z, (d - D) / 2, (D - d) / 2),
+});
+
+function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
+  if (!plants.length) return [];
+  const {width: W, depth: D, height: H} = space, area = tentPots(env, W, D), volume = potVolume(env).size;
+  const places = tentPotPlaces(plants.length, area), stamp = nowLocal();
+  const dates = new Map(), ids = new Set(plants.filter(p => !p.simPlant?.height).map(p => p.id));
+  for (const log of all('log')) {
+    if (!(Number(log.height) > 0) || log.date > stamp) continue;
+    const [id] = log.plantIds || [];
+    if (!ids.has(id) || log.plantIds.some(other => other !== id)) continue;
+    if (!dates.has(id) || dates.get(id).date < log.date) dates.set(id, log);
+  }
+  const reach = Math.min(42, Math.max(12, Math.sqrt(area.w * area.d / Math.max(1, plants.length)) / 2));
+  return plants.map((plant, index) => {
+    const id = plant.id, own = plant.simPlant || {}, foot = tentPlantFoot(plant, volume, W, D);
+    const pos = env.tentPlan?.plantPositions?.[id], fixed = Number.isFinite(pos?.x) && Number.isFinite(pos?.z);
+    const phase = curPhase(plant), days = Math.max(1, dayDiff(plant.phases?.[phase.k] || ymd(), ymd()) + 1);
+    const flower = phase.k === 'flower' ? days : 0, size = flower ? 1 : PotModel.clamp(potCanopy(phase.k, Math.ceil(days / 7)) * 1.9, .12, .8);
+    const measured = dates.get(id);
+    const height = own.height || Number(measured?.height) || env.tentPlan?.tall || Math.round(16 + 74 * size + Math.min(18, flower * .6));
+    return {
+      id, name: plant.name, phase: phase.k, fixed, ...fitTentPlant(fixed ? pos : places[index], foot, W, D), ...foot,
+      height, source: own.height ? 'eingetragen' : measured ? 'gemessen' : env.tentPlan?.tall ? 'Zeltwert' : 'geschätzt',
+      plantH: Math.min(height, Math.max(1, H - foot.H - 30)), plantR: reach * (.52 + .48 * size),
+      size, flower, state: Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : 'normal',
+    };
+  });
+}
+
+function tentPlantsButton(env, plant = '') {
+  return tentSpace(env) && growingPlants(env.id).length
+    ? `<button class="btn" type="button" data-tent-plants onclick="${invCall('editTentPlants', env.id, plant)}">Töpfe und Pflanzen</button>` : '';
+}
+
+function editTentPlants(envId, plantId = '') {
+  const env = get(envId), space = env && tentSpace(env), plants = space ? growingPlants(envId) : [];
+  if (!plants.length) return;
+  const {width: W, depth: D, height: H} = space, {x: doorX, w: doorW} = tentDoor(env, W);
+  const oldPositions = env.tentPlan?.plantPositions || {}, positions = {...oldPositions}, overrides = new Map(), changed = new Set();
+  const previewEnv = {...env, tentPlan: {...env.tentPlan, plantPositions: positions}};
+  let selected = plants.some(p => p.id === plantId) ? plantId : plants[0].id, layout, drag;
+  const field = (key, label, min, max) => `<label class="field"><span>${label} (cm)</span><input data-plant-field="${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="any"></label>`;
+  const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Töpfe und Pflanzen</b><button class="btn primary" data-s>Sichern</button></div>
+    <div class="sbody"><div class="in tent-plan plant-plan">
+      <h3 data-user-text>${esc(env.name)}</h3><p class="small muted">Wähle eine Pflanze. Zieh ihren Topf an seinen Platz oder gib die Abstände ein.</p>
+      <svg viewBox="${-W / 2 - 4} ${-D / 2 - 4} ${W + 8} ${D + 24}" style="--plan-text:${Math.min(W, D) * .075}px" role="img" aria-label="Topfpositionen von oben, Eingang unten">
+        <rect class="tent" x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" rx="2"/>
+        <g class="door"><rect class="edge" x="${doorX - doorW / 2}" y="${D / 2 - 2}" width="${doorW}" height="4" rx="1"/><text x="${doorX}" y="${D / 2 + 12}">Eingang</text></g>
+        <g data-plant-spots>${plants.map((p, index) => `<g data-plant-spot="${index}"><rect/><ellipse/><text dy=".35em">${index + 1}</text></g>`).join('')}</g>
+      </svg>
+      <label class="field"><span>Pflanze</span><select data-plant-choice>${plants.map((p, index) => `<option value="${esc(p.id)}">${index + 1} · ${esc(p.name)}</option>`).join('')}</select></label>
+      <p class="small muted" data-plant-summary aria-live="polite"></p>
+      <fieldset class="tent-plan-group"><legend>Topfposition</legend>
+        ${field('x', 'Mitte ab linker Wand', 0, W)}${field('z', 'Mitte ab Eingang', 0, D)}
+        <p class="small plant-plan-alert" data-plant-overlap role="status" hidden></p>
+        <button type="button" class="btn" data-plant-auto>Platz automatisch wählen</button>
+      </fieldset>
+      <fieldset class="tent-plan-group"><legend>Topf</legend>
+        <label class="field"><span>Form</span><select data-plant-form><option value="round">Rund</option><option value="rect">Rechteckig</option></select></label>
+        <button type="button" class="btn" data-plant-rotate>Um 90° drehen</button>
+        ${field('w', 'Breite', 5, W)}${field('d', 'Tiefe', 5, D)}${field('h', 'Topfhöhe', 5, H - 31)}
+      </fieldset>
+      <fieldset class="tent-plan-group"><legend>Pflanze in 3D</legend>
+        ${field('height', 'Höhe ab Substrat', 1, H)}
+        <label class="field"><span>Sichtbarer Zustand</span><select data-plant-state>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
+        <p class="small muted">Ohne eigene Angabe nutzt die Ansicht die letzte Einzelmessung, die gemeinsame Pflanzenhöhe aus dem Zeltplan oder eine Schätzung aus der Phase. Der Zustand ist eine visuelle Beobachtung.</p>
+      </fieldset>
+    </div></div>`);
+  const svg = $('svg', sheet), shape = $('[data-plant-form]', sheet), choice = $('[data-plant-choice]', sheet), fields = Object.fromEntries($$('[data-plant-field]', sheet).map(input => [input.dataset.plantField, input]));
+  const spots = $$('[data-plant-spot]', svg), active = () => layout.find(p => p.id === selected);
+  const own = () => overrides.get(selected) || plants.find(p => p.id === selected).simPlant || {};
+  const write = next => overrides.set(selected, next);
+  const put = (node, values) => Object.entries(values).forEach(([key, value]) => node.setAttribute(key, value));
+  const overlap = (a, b) => {
+    const x = Math.abs(a.x - b.x), z = Math.abs(a.z - b.z);
+    if (!a.rect && !b.rect) return Math.hypot(x, z) < a.R + b.R - .05;
+    if (a.rect && b.rect) return x < (a.w + b.w) / 2 - .05 && z < (a.d + b.d) / 2 - .05;
+    const rect = a.rect ? a : b, round = a.rect ? b : a;
+    return Math.hypot(Math.max(0, x - rect.w / 2), Math.max(0, z - rect.d / 2)) < round.R - .05;
+  };
+  const display = (sync = true, recompute = sync, keep = '') => {
+    if (recompute) layout = tentPlantLayout(previewEnv, space, plants.map(p => overrides.has(p.id) ? {...p, simPlant: overrides.get(p.id)} : p));
+    const a = active(), count = layout.filter(p => p.id !== a.id && overlap(a, p)).length, warning = $('[data-plant-overlap]', sheet);
+    warning.hidden = !count; warning.textContent = count ? 'Der Topf überlappt mit einem anderen Topf.' : '';
+    layout.forEach((p, i) => {
+      const node = spots[i], box = $('rect', node), circle = $('ellipse', node);
+      node.classList.toggle('on', p.id === selected);
+      node.classList.toggle('fixed', p.fixed);
+      node.setAttribute('transform', `translate(${p.x} ${p.z})`);
+      box.style.display = p.rect ? '' : 'none'; circle.style.display = p.rect ? 'none' : '';
+      put(box, {x: -p.w / 2, y: -p.d / 2, width: p.w, height: p.d, rx: 1.5});
+      put(circle, {rx: p.R, ry: p.R});
+    });
+    if (keep !== 'x') fields.x.value = +(a.x + W / 2).toFixed(1);
+    if (keep !== 'z') fields.z.value = +(D / 2 - a.z).toFixed(1);
+    $('[data-plant-summary]', sheet).textContent = `${fmtN(a.height)} cm ${a.source}${a.plantH < a.height ? ' · für die Zeltansicht auf ' + fmtN(a.plantH) + ' cm begrenzt' : ''} · ${a.fixed ? 'Fester Platz' : 'Automatischer Platz'}`;
+    if (!sync) return;
+    choice.value = selected; shape.value = a.rect ? 'rect' : 'round';
+    for (const key of ['w', 'd', 'h']) { fields[key].closest('label').hidden = !a.rect; fields[key].value = a.rect ? own().pot[key] : ''; }
+    $('[data-plant-rotate]', sheet).hidden = !a.rect;
+    fields.height.value = own().height || ''; fields.height.placeholder = Math.round(a.height);
+    $('[data-plant-state]', sheet).value = a.state;
+  };
+  const move = (x, z, from = active(), keep = '') => {
+    const fit = fitTentPlant({x, z}, from, W, D);
+    positions[selected] = {x: +fit.x.toFixed(2), z: +fit.z.toFixed(2)};
+    changed.add(selected); Object.assign(active(), fit, {fixed: true}); display(false, false, keep);
+  };
+  const point = event => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  spots.forEach((node, i) => {
+    node.onpointerdown = event => {
+      if (event.button !== 0 || drag) return;
+      selected = plants[i].id; display();
+      drag = {pointer: event.pointerId, start: point(event), pot: active()};
+      node.setPointerCapture(event.pointerId);
+    };
+    node.onpointermove = event => {
+      if (drag?.pointer !== event.pointerId) return;
+      const at = point(event), dx = at.x - drag.start.x, dz = at.y - drag.start.y;
+      if (Math.hypot(dx, dz) > .5 || drag.moved) { drag.moved = true; move(drag.pot.x + dx, drag.pot.z + dz, drag.pot); }
+    };
+    node.onlostpointercapture = () => { drag = null; };
+  });
+  choice.onchange = () => { selected = choice.value; display(); };
+  for (const key of ['x', 'z']) {
+    fields[key].oninput = () => {
+      const value = fields[key].valueAsNumber, p = active();
+      if (Number.isFinite(value)) move(key === 'x' ? value - W / 2 : p.x, key === 'z' ? D / 2 - value : p.z, p, key);
+    };
+    fields[key].onchange = () => display(false);
+  }
+  $('[data-plant-auto]', sheet).onclick = () => { delete positions[selected]; changed.add(selected); display(); };
+  const changePot = (pot, sync = true) => {
+    const next = {...own()};
+    if (pot) next.pot = pot; else delete next.pot;
+    write(next); display(sync, true);
+  };
+  shape.onchange = () => {
+    const a = active();
+    changePot(shape.value === 'rect' ? {w: Math.min(W, Math.round(a.w)), d: Math.min(D, Math.round(a.d)), h: Math.min(H - 31, Math.round(a.H))} : null);
+  };
+  $('[data-plant-rotate]', sheet).onclick = () => {
+    const {w, d, h} = own().pot;
+    if (d > W || w > D) { toast('Gedreht passt der Topf nicht ins Zelt'); return; }
+    changePot({w: d, d: w, h});
+  };
+  for (const key of ['w', 'd', 'h']) {
+    fields[key].oninput = () => {
+      const value = fields[key].valueAsNumber;
+      if (Number.isFinite(value) && fields[key].checkValidity()) changePot({...own().pot, [key]: value}, false);
+    };
+    fields[key].onchange = () => display();
+  }
+  fields.height.oninput = () => {
+    if (!fields.height.checkValidity()) return;
+    const next = {...own()}, height = fields.height.valueAsNumber;
+    if (Number.isFinite(height)) next.height = height; else delete next.height;
+    write(next); display(false, true);
+  };
+  fields.height.onchange = () => display();
+  $('[data-plant-state]', sheet).onchange = event => {
+    const next = {...own()};
+    if (event.target.value === 'normal') delete next.state; else next.state = event.target.value;
+    write(next); display();
+  };
+  $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
+    const now = get(envId), current = new Map(growingPlants(envId).map(p => [p.id, p]));
+    const records = [], ids = new Set([...changed, ...overrides.keys()]);
+    const outdated = [...ids].some(id => {
+      const currentPlant = current.get(id);
+      if (!currentPlant) return true;
+      const moved = changed.has(id) && canon(oldPositions[id]) !== canon(now?.tentPlan?.plantPositions?.[id]);
+      const old = plants.find(p => p.id === id);
+      return moved || (overrides.has(id) && canon(old.simPlant) !== canon(currentPlant.simPlant));
+    });
+    if (!now || now.size !== env.size || outdated) {
+      toast('Zelt oder Pflanzen wurden geändert. Bitte öffne den Plan neu'); return;
+    }
+    for (const [id, next] of overrides) {
+      const {simPlant: previous, ...record} = current.get(id), simPlant = Object.keys(next).length ? next : null;
+      if (canon(previous) !== canon(simPlant)) records.push({...record, simPlant});
+    }
+    if (changed.size) {
+      const {plantPositions: previous, ...plan} = now.tentPlan || {}, next = {...previous};
+      for (const id of changed) { if (positions[id]) next[id] = positions[id]; else delete next[id]; }
+      if (Object.keys(next).length) plan.plantPositions = next;
+      const tentPlan = Object.keys(plan).length ? plan : null;
+      if (canon(now.tentPlan) !== canon(tentPlan)) records.push({...now, tentPlan});
+    }
+    if (records.length) await putFormItems(records);
+    closeOverlay(sheet); render(); toast('Pflanzenplan gespeichert');
+  });
+  display();
+}

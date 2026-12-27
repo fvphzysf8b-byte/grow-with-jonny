@@ -71,14 +71,14 @@ void main(){
   function alive(material, leaf) {
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, {time: G.sway.time, droop: G.sway.droop, burn: G.sway.burn, wind: G.sway.wind});
-      shader.vertexShader = 'uniform float time,droop,wind;varying float tip;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      shader.vertexShader = 'uniform float time,droop,wind;varying float tip;\n' + (leaf ? 'attribute float selectedPlant;varying float own;\n' : '') + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         tip=${leaf ? 'length(position.xz)' : '0.'};vec3 root=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
-        ${leaf ? 'transformed.y-=droop*tip*tip*1.1;transformed.y+=sin(time*1.7+root.x*.21+root.z*.17+tip*2.)*.035*wind*tip;' : ''}`)
+        ${leaf ? 'own=selectedPlant;transformed.y-=droop*own*tip*tip*1.1;transformed.y+=sin(time*1.7+root.x*.21+root.z*.17+tip*2.)*.035*wind*tip;' : ''}`)
         .replace('#include <project_vertex>', `vec4 mvPosition=vec4(transformed,1.);mvPosition=instanceMatrix*mvPosition;
         float high=max(0.,mvPosition.y-30.);mvPosition.x+=sin(time*1.1+root.x*.05+root.z*.07)*high*.012*wind;mvPosition.z+=cos(time*.9+root.x*.06)*high*.008*wind;
         mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
-      shader.fragmentShader = 'uniform float burn;varying float tip;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        ${leaf ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.22,.06),burn*smoothstep(1.-burn*.75,1.05-burn*.35,tip));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.52,.12),burn*.35);' : ''}`);
+      shader.fragmentShader = 'uniform float burn;varying float tip;\n' + (leaf ? 'varying float own;\n' : '') + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        ${leaf ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.22,.06),own*burn*smoothstep(1.-burn*.75,1.05-burn*.35,tip));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.52,.12),own*burn*.35);' : ''}`);
     };
     return material;
   }
@@ -134,14 +134,32 @@ void main(){
 
   /* Tent, pots and equipment. Rebuilt only when one of them changes. */
   function build(data, nodes) {
-    const key = JSON.stringify([data.env, data.plant, data.liters, data.plants.map(plant => plant.pot), data.tent, data.gear, data.lamps, data.door, data.stand, data.tone, data.flowerDay > 0, Math.round(data.flowerDay / 4), data.days[Math.floor(data.now / 24)]?.canopy]);
+    const key = JSON.stringify([data.env, data.plant, data.liters, data.tent, data.layout, data.lampGap, data.gear, data.lamps, data.door, data.tone]);
     if (key === G.stageKey) return;
     G.stageKey = key;
     if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root, [G.cut]); }
     G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
-    const {width: W, depth: D, height: H} = data.tent, tone = TONES[data.tone] || TONES.steel, {R, H: P} = PotModel.potSize(data.liters), next = random(11);
-    G.size = {W, D, H, R, P}; G.cut.uniforms.size.value.set(R, P);
+    const {width: W, depth: D, height: H} = data.tent, tone = TONES[data.tone] || TONES.steel;
+    const {R, H: solverH} = PotModel.potSize(data.liters), next = random(11), chosen = data.layout.find(p => p.id === data.plant);
+    const {H: P, w, d, rect} = chosen, radius = Math.max(w, d) / 2;
+    G.size = {W, D, H, R, P, solverH, radius, plantH: chosen.plantH};
+    G.cut.uniforms.size.value.set(R, P);
+    /* Display the radial substrate model in the measured container without changing its cells. */
+    const project = ([x, y, z]) => {
+      if (!rect) return [x * chosen.R / R, y, z * chosen.R / R];
+      const edge = Math.max(Math.abs(x) * 2 / w, Math.abs(z) * 2 / d);
+      const scale = edge ? Math.hypot(x, z) / (R * edge) : 1;
+      return [x * scale, y, z * scale];
+    };
+    const contour = (r, y, angle) => project(around(r, y, angle));
+    const potShape = geometry => {
+      const points = geometry.attributes.position;
+      for (let i = 0; i < points.count; i++) points.setXYZ(i, ...project([points.getX(i), points.getY(i), points.getZ(i)]));
+      geometry.computeVertexNormals();
+      return geometry;
+    };
+    G.contour = contour;
 
     /* Open sides stay one-sided so the material never hides the plants from outside. */
     const wall = width => SceneMaterials.surface(T, 'foil', 0xdfe3e6, width, H, {side: T.FrontSide});
@@ -159,48 +177,43 @@ void main(){
 
     SceneDetails.liningSeams(T, G.shell, W, D, H);
 
-    /* Places of the pots within their area. The chosen one stands in the middle of the front row. */
-    const places = tentPotPlaces(data.plants.length, data.stand).map(({x, z}) => [x, 0, z]), middle = Math.floor(places.filter(place => place[2] === places[0][2]).length / 2), chosen = Math.max(0, data.plants.findIndex(plant => plant.id === data.plant)), order = data.plants.map((_, i) => i).filter(i => i !== chosen); order.splice(middle, 0, chosen);
-    const spot = places[middle];
-    G.spot = spot;
+    const spot = G.spot = [chosen.x, 0, chosen.z];
 
     const pot = G.pot = new T.Group(); pot.position.set(...spot); root.add(pot);
     const plastic = SceneMaterials.surface(T, 'plastic', 0x393e40, 2 * Math.PI * R, P), seam = solid(0x1d1e21, {roughness: .35}), span = 2 * Math.PI - 2 * OPEN;
     const face = (at, uv, index) => { const shape = new T.BufferGeometry(); shape.setAttribute('position', new T.Float32BufferAttribute(at, 3)); shape.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); shape.setIndex(index); const item = new T.Mesh(shape, G.cut); pot.add(item); };
-    for (const a of [-OPEN, OPEN]) face([...around(0, P, a), ...around(R, P, a), ...around(R, 0, a), ...around(0, 0, a)], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
+    for (const a of [-OPEN, OPEN]) face([...contour(0, P, a), ...contour(R, P, a), ...contour(R, 0, a), ...contour(0, 0, a)], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
     const at = [], uv = [], index = [];
-    for (let i = 0; i <= 40; i++) { const a = OPEN + span * i / 40; at.push(...around(0, P, a), ...around(R, P, a)); uv.push(0, .01, 1, .01); if (i < 40) index.push(2 * i, 2 * i + 1, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 2); }
+    for (let i = 0; i <= 72; i++) { const a = OPEN + span * i / 72; at.push(...contour(0, P, a), ...contour(R, P, a)); uv.push(0, .01, 1, .01); if (i < 72) index.push(2 * i, 2 * i + 1, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 2); }
     face(at, uv, index);
-    mesh(pot, new T.CylinderGeometry(R * 1.05, R * 1.02, P * 1.08, 56, 1, true, OPEN, span), plastic, [0, P * .53, 0]);
-    mesh(pot, new T.TorusGeometry(R * 1.05, R * .035, 8, 56, span).rotateX(-Math.PI / 2).rotateY(OPEN - Math.PI / 2), seam, [0, P * 1.07, 0]);
-    mesh(pot, new T.CylinderGeometry(R * 1.02, R * 1.02, P * .025, 56), plastic, [0, -P * .013, 0]);
+    mesh(pot, potShape(new T.CylinderGeometry(R * (rect ? 1 : 1.05), R * (rect ? 1 : 1.02), P * 1.08, 96, 1, true, OPEN, span)), plastic, [0, P * .53, 0]);
+    mesh(pot, potShape(new T.TorusGeometry(R * (rect ? 1 : 1.05), R * .035, 8, 96, span).rotateX(-Math.PI / 2).rotateY(OPEN - Math.PI / 2)), seam, [0, P * 1.07, 0]);
+    mesh(pot, potShape(new T.CylinderGeometry(R * (rect ? 1 : 1.02), R * (rect ? 1 : 1.02), P * .025, 96)), plastic, [0, -P * .013, 0]);
     const edge = solid(0x47443d, {roughness: .7});
     for (const a of [-OPEN, OPEN]) {
-      const [x, , z] = around(R * 1.041, 0, a);
+      const [x, , z] = contour(R * 1.041, 0, a);
       mesh(pot, new T.BoxGeometry(R * .045, P * 1.06, R * .069), edge, [x, P * .53, z], false).rotation.y = a;
     }
-    const foot = new T.TorusGeometry(R * 1.02, R * .023, 6, 48, span).rotateX(-Math.PI / 2).rotateY(OPEN - Math.PI / 2);
+    const foot = potShape(new T.TorusGeometry(R * (rect ? 1 : 1.02), R * .023, 6, 96, span).rotateX(-Math.PI / 2).rotateY(OPEN - Math.PI / 2));
     mesh(pot, foot, seam, [0, P * .12, 0], false);
 
     /* The other pots stay closed. */
-    const others = order.map((id, place) => [data.plants[id], places[place]]).filter((_, place) => place !== middle), dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, R * 2, R * 2);
+    const dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, w, d);
     G.others = new T.Group(); root.add(G.others);
-    for (const [plant, [x, , z]] of others) {
-      const {R: r, H: h} = PotModel.potSize(plant.pot || data.liters);
-      mesh(G.others, new T.CylinderGeometry(r * 1.05, r * 1.02, h * 1.08, 28, 1, true), plastic, [x, h * .53, z]); mesh(G.others, new T.CircleGeometry(r * 1.03, 28).rotateX(-Math.PI / 2), dirt, [x, h, z]);
-      mesh(G.others, new T.TorusGeometry(r * 1.05, r * .035, 6, 28).rotateX(-Math.PI / 2), seam, [x, h * 1.07, z]);
-    }
+    for (const plant of data.layout) if (plant.id !== chosen.id) SceneDetails.closedPot(T, G.others, plant, plastic, dirt);
 
     /* Saucer with the drain water. */
-    mesh(pot, new T.CylinderGeometry(R * 1.42, R * 1.3, 2.6, 56, 1, true), solid(0x17181a, {roughness: .5}), [0, -1.3, 0]);
-    G.pool = mesh(pot, new T.CircleGeometry(R * 1.36, 56).rotateX(-Math.PI / 2), solid(0xc98a5c, {roughness: .12, metalness: .1, transparent: true, opacity: .85}), [0, -1.5, 0]);
+    mesh(pot, potShape(new T.CylinderGeometry(R * 1.22, R * 1.12, 2.6, 96, 1, true)), solid(0x17181a, {roughness: .5}), [0, -1.3, 0]);
+    G.pool = mesh(pot, potShape(new T.CircleGeometry(R * 1.17, 96).rotateX(-Math.PI / 2)), solid(0xc98a5c, {roughness: .12, metalness: .1, transparent: true, opacity: .85}), [0, -1.5, 0]);
 
     /* Roots as thin cylinders, only those in the cut. */
     const seen = nodes.filter((o, n) => n && Math.abs(Math.atan2(o.x, o.z)) < OPEN + .08), dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
     G.seen = seen; G.roots = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 6, 1), solid(0xffffff, {roughness: .55}), seen.length); G.roots.castShadow = true;
     seen.forEach((o, i) => {
-      const q = nodes[o.up]; v.set(o.x - q.x, q.y - o.y, o.z - q.z); const l = v.length(), thick = R * .0052 * Math.min(9, o.r);
-      dummy.position.set((o.x + q.x) / 2, P - (o.y + q.y) / 2, (o.z + q.z) / 2); dummy.quaternion.setFromUnitVectors(up, v.normalize()); dummy.scale.set(thick, l * 1.1, thick); dummy.updateMatrix();
+      const q = nodes[o.up], from = project([q.x, P * (1 - q.y / solverH), q.z]), to = project([o.x, P * (1 - o.y / solverH), o.z]);
+      v.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+      const l = v.length(), thick = R * .0052 * Math.min(9, o.r);
+      dummy.position.set(...from.map((part, axis) => (part + to[axis]) / 2)); dummy.quaternion.setFromUnitVectors(up, v.normalize()); dummy.scale.set(thick, l * 1.1, thick); dummy.updateMatrix();
       G.roots.setMatrixAt(i, dummy.matrix); G.roots.setColorAt(i, new T.Color(1, 1, 1));
     });
     pot.add(G.roots);
@@ -208,29 +221,32 @@ void main(){
     /* Salt crystals on the cut, the surface and the rim. They grow with the EC at their place. */
     G.crystals = Array.from({length: 420}, (_, i) => {
       const kind = i % 7 < 4 ? 'cut' : i % 7 < 6 ? 'top' : 'rim', r = kind === 'rim' ? 1 : .08 + .9 * Math.sqrt(next()), z = kind === 'cut' ? Math.pow(next(), 1.4) : 0, a = kind === 'cut' ? (i % 2 ? OPEN - .02 : .02 - OPEN) : OPEN + .05 + (span - .1) * next();
-      const place = kind === 'rim' ? around(R * 1.07, P * (.72 + .36 * next()), a) : around(R * r, P * (1 - z), a);
+      const place = kind === 'rim' ? contour(R * 1.03, P * (.72 + .36 * next()), a) : contour(R * r, P * (1 - z), a);
       return {cell: Math.min(PotModel.NZ - 1, Math.floor(z * PotModel.NZ)) * PotModel.NR + Math.min(PotModel.NR - 1, Math.floor(r * PotModel.NR)), place, turn: [next() * 6, next() * 6, next() * 6], big: .5 + next(), level: 2.6 + 4.5 * next()};
     });
     G.salt = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshPhysicalMaterial({color: 0xffffff, roughness: .15, clearcoat: 1, emissive: 0x6a4a55, emissiveIntensity: .35}), G.crystals.length); pot.add(G.salt);
 
-    /* Plants: three shapes shared by all pots. */
-    const age = data.days[Math.max(0, Math.floor(data.now / 24))], size = data.phase === 'flower' ? 1 : PotModel.clamp(age.canopy * 1.9, .12, .8), reach = Math.sqrt(data.share) * 50;
-    const kinds = [3, 17, 29].map(seed => growPlant(seed, size, data.phase === 'flower' ? data.flowerDay : 0, Math.max(14, reach)));
-    const all = order.map((id, place) => ({at: places[place], kind: kinds[place === middle ? 0 : place % 3], turn: place * 1.9, base: PotModel.potSize(place === middle ? data.liters : data.plants[id].pot || data.liters).H}));
+    /* The plant geometry follows the individual height and growth phase. */
+    const all = data.layout.map((at, i) => ({
+      at, kind: growPlant(3 + 14 * (i % 3), at.size, at.flower, at.plantR), turn: i * 1.9,
+    }));
     const total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0);
     const leaf = new T.InstancedMesh(leafShape(), alive(SceneMaterials.surface(T, 'leaf', 0xffffff, 1, 1, {vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 7), alive(solid(0x6f9a4a), false), total('stems'));
     const bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null, counts = {leaves: 0, stems: 0, buds: 0}, color = new T.Color();
+    const selected = new T.InstancedBufferAttribute(new Float32Array(leaf.count), 1);
+    leaf.geometry.setAttribute('selectedPlant', selected);
     for (const plant of all) {
-      const group = new T.Matrix4().makeRotationY(plant.turn).setPosition(plant.at[0], plant.base, plant.at[2]), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
-      for (const [place, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...place); dummy.rotation.set(tilt, turn, 0, 'YXZ'); dummy.scale.setScalar(scale); put(leaf, counts.leaves++, color.setHSL(.29 + next() * .035, .5 + next() * .12, .25 + next() * .09)); }
+      const grown = plant.at.plantH / plant.kind.height;
+      const group = new T.Matrix4().makeRotationY(plant.turn).scale(new T.Vector3(1, grown, 1)).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
+      for (const [place, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...place); dummy.rotation.set(SceneDetails.leafTilt(tilt, plant.at.state), turn, 0, 'YXZ'); dummy.scale.setScalar(scale); selected.setX(counts.leaves, +(plant.at.id === chosen.id)); put(leaf, counts.leaves++, SceneDetails.leafTint(color, plant.at.state, next)); }
       for (const [a, b, thick] of plant.kind.stems) { v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = v.length(); dummy.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); dummy.quaternion.setFromUnitVectors(up, v.normalize()); dummy.scale.set(thick, l, thick); put(stem, counts.stems++); }
-      for (const [place, turn, scale] of plant.kind.buds) { dummy.position.set(...place); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.25 - .05 * PotModel.clamp(data.flowerDay / 60), .4, .52 + next() * .1)); }
+      for (const [place, turn, scale] of plant.kind.buds) { dummy.position.set(...place); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.25 - .05 * PotModel.clamp(plant.at.flower / 60), .4, .52 + next() * .1)); }
     }
     for (const item of [leaf, stem, bud]) if (item) { item.castShadow = item.receiveShadow = true; item.frustumCulled = false; root.add(item); }
-    const tall = G.tall = Math.max(...all.map(plant => plant.base + plant.kind.height));
+    const tall = Math.max(...data.layout.map(plant => plant.H + plant.plantH));
 
     /* Lamps: frames with light bars above the canopy, each at its place, with soft light below. */
-    const high = Math.min(H - 14, tall + 34); G.lamps = [];
+    const high = Math.min(H - 14, tall + data.lampGap); G.lamps = [];
     for (const {x: left, z: front, w: lw, d: ld, level} of data.lamps) {
       const lamp = new T.Group(), bars = Math.max(2, Math.round(lw / 18)), glow = new T.MeshStandardMaterial({color: 0xfff6e2, emissive: 0xffdf9e, emissiveIntensity: 3}); lamp.position.set(left, high, front); root.add(lamp);
       SceneDetails.lamp(T, lamp, lw, ld, bars, glow);
@@ -285,8 +301,8 @@ void main(){
     let most = 1e-9; for (let k = 0; k < N; k++) most = Math.max(most, blend('up', k));
     for (let k = 0; k < N; k++) { field[4 * k] = blend('wet', k) * 255; field[4 * k + 1] = Math.min(255, Math.sqrt(blend('ec', k) / 20) * 255); field[4 * k + 2] = blend('up', k) / most * 255; field[4 * k + 3] = 255; }
     G.texture.needsUpdate = true; G.cut.uniforms.view.value = view;
-    const color = new T.Color(), good = new T.Color(0xfff0d2), bad = new T.Color(0x7d421e), {R, P} = G.size, {NR, NZ, clamp} = PotModel, dummy = new T.Object3D();
-    G.seen.forEach((o, i) => { const k = Math.min(NZ - 1, Math.floor(o.y / P * NZ)) * NR + Math.min(NR - 1, Math.floor(Math.hypot(o.x, o.z) / R * NR)); G.roots.setColorAt(i, color.lerpColors(good, bad, clamp((blend('ec', k) - 3) / 4))); });
+    const color = new T.Color(), good = new T.Color(0xfff0d2), bad = new T.Color(0x7d421e), {R, solverH} = G.size, {NR, NZ, clamp} = PotModel, dummy = new T.Object3D();
+    G.seen.forEach((o, i) => { const k = Math.min(NZ - 1, Math.floor(o.y / solverH * NZ)) * NR + Math.min(NR - 1, Math.floor(Math.hypot(o.x, o.z) / R * NR)); G.roots.setColorAt(i, color.lerpColors(good, bad, clamp((blend('ec', k) - 3) / 4))); });
     G.roots.instanceColor.needsUpdate = true;
     G.crystals.forEach((crystal, i) => { const grown = view ? 0 : clamp((blend('ec', crystal.cell) - crystal.level) / 2.5), s = R * .024 * crystal.big * grown; dummy.position.set(...crystal.place); dummy.rotation.set(...crystal.turn); dummy.scale.set(s, s * 1.5, s); dummy.updateMatrix(); G.salt.setMatrixAt(i, dummy.matrix); });
     G.salt.instanceMatrix.needsUpdate = true;
@@ -297,7 +313,7 @@ void main(){
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
   function draw(now) {
     if (!G?.root || !G.state) return;
-    const dt = Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, time = now / 1000, still = calm(), {W, D, H, R, P} = G.size, state = G.state, day = G.day = follow(G.day ?? +state.light, state.light ? 1 : 0, dt, 2.5);
+    const dt = Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, time = now / 1000, still = calm(), {W, D, H, R, P, radius, plantH} = G.size, state = G.state, day = G.day = follow(G.day ?? +state.light, state.light ? 1 : 0, dt, 2.5);
     G.last = now; G.sway.time.value = still ? 0 : time; G.sway.droop.value = follow(G.sway.droop.value, state.droop, dt, 3); G.sway.burn.value = follow(G.sway.burn.value, state.burn, dt, 3);
     G.lamp.intensity = day * (1.7 + 1.9 * state.power); G.sky.intensity = .61 + .9 * day; G.sky.color.setHSL(.6, .35 * (1 - day), .9); G.front.intensity = .57 + .38 * day;
     for (const {glow, beam, level} of G.lamps) { glow.emissiveIntensity = day * (1 + 3 * state.power) * level; beam.material.uniforms.power.value = day * (.4 + .8 * state.power) * level; } G.cut.uniforms.day.value = .35 + .65 * day;
@@ -305,16 +321,16 @@ void main(){
     G.pool.scale.setScalar(.35 + .65 * follow(G.pooled || 0, dripping > .02 ? 1 : 0, dt, 1.2)); G.pooled = follow(G.pooled || 0, dripping > .02 ? 1 : 0, dt, 1.2); G.pool.visible = G.pooled > .04;
     for (const blades of G.blades) blades.rotation.z = still ? 0 : time * 14;
     const [sx, , sz] = G.spot, move = (points, place) => { const at = points.geometry.attributes.position; for (let i = 0; i < at.count; i++) at.setXYZ(i, ...(place(i, at.count) || [0, -9999, 0])); at.needsUpdate = true; };
-    move(G.rain, (i, n) => { if (pouring < .3) return null; const q = (time * 1.7 + i * .7549) % 1, a = i * 2.4, r = R * .92 * Math.sqrt(i / n); return [sx + r * Math.sin(a), P + R * 1.5 * (1 - q * q), sz + r * Math.cos(a)]; });
-    move(G.drip, i => { if (dripping < .02) return null; const q = (time * 2 + i * .7549) % 1, a = i * 2.4; return [sx + R * 1.06 * Math.sin(a), 1.5 - 3 * q * q, sz + R * 1.06 * Math.cos(a)]; });
+    move(G.rain, (i, n) => { if (pouring < .3) return null; const q = (time * 1.7 + i * .7549) % 1, a = i * 2.4, r = R * .92 * Math.sqrt(i / n); const [x, y, z] = G.contour(r, P + radius * 1.5 * (1 - q * q), a); return [sx + x, y, sz + z]; });
+    move(G.drip, i => { if (dripping < .02) return null; const q = (time * 2 + i * .7549) % 1, a = i * 2.4; const [x, y, z] = G.contour(R, 1.5 - 3 * q * q, a); return [sx + x, y, sz + z]; });
     if (G.air.geometry.attributes.position.count && !still) move(G.air, i => { const q = (time * .22 + i * .618) % 1, lane = Math.sin(i * 12.9) * 26; return [-W * .5 + 16 + q * W * .94, G.fan.position.y - 6 - q * 16 + Math.sin(i * 7 + q * 9) * 7, D * .28 - q * D * .42 + lane * q]; });
     if (G.mist.geometry.attributes.position.count && !still) move(G.mist, i => { const q = (time * .16 + i * .618) % 1; return [G.humidifier[0] + Math.sin(i * 5 + q * 4) * 16 * q, G.humidifier[1] + q * 46, G.humidifier[2] + Math.cos(i * 3 + q * 3) * 13 * q]; });
 
     /* Two views: into the pot, or the whole tent. */
     G.near = follow(G.near, G.wantNear, dt, 4); G.door.visible = G.near < .6 || G.view.walking;
     const n = G.near * G.near * (3 - 2 * G.near), aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), fit = (wide, tall) => Math.max(tall / 2, wide / 2 / aspect) / tan;
-    const potTall = P * 1.5 + Math.min(34, G.tall - P) , close = fit(R * 3.3, potTall) * 1.04, far = fit(W * 1.12, H * 1.32) + D * .45, lerp = (x, y) => x + (y - x) * n;
-    const target = [lerp(0, sx), lerp(H * .4, P * .28 + Math.min(34, G.tall - P) * .3), lerp(0, sz)];
+    const potTall = P * 1.5 + Math.min(34, plantH) , close = fit(radius * 3.3, potTall) * 1.04, far = fit(W * 1.12, H * 1.32) + D * .45, lerp = (x, y) => x + (y - x) * n;
+    const target = [lerp(0, sx), lerp(H * .4, P * .28 + Math.min(34, plantH) * .3), lerp(0, sz)];
     G.view.frame(G.camera, dt, {at: target, far: lerp(far, close), box: {W, D, H}, walk: View3D.inTent({W, D, H})});
     G.renderer.render(G.scene, G.camera);
   }

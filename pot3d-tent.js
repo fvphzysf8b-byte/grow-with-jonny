@@ -77,6 +77,7 @@ function editTentPlan(envId) {
       <g class="door" data-plan-item="door"><rect class="grip" height="26"/><rect class="edge" height="5" rx="2"/><text>Eingang</text></g></svg>
     <h3>Lampen</h3><p class="small muted">Gilt für Topf, Licht und Klima. Änderst du Leistung, Dimmung oder Einsatz, steht das ab jetzt auch im Tagebuch.</p><div data-plan-editor></div>
     <h3>Höhen und Plätze</h3>
+    ${tentPlantsButton(env)}
     <fieldset class="tent-plan-group"><legend>Innenwände</legend><label class="field"><span>Reflexionsgrad (%)</span><input type="number" step="any" min="0" max="95" data-plan-reflectance value="${env.tentPlan?.reflectance ?? ''}" placeholder="75"></label><p class="small muted">Wert vom Materialdatenblatt oder für einen Vergleich angeben. Leer verwendet die bisherige Annahme von 75 %.</p></fieldset>
     <fieldset class="tent-plan-group"><legend>Höhen</legend><p class="small muted">Leer lassen, solange du nicht gemessen hast.</p>${[['gap', 'Lampe über den Pflanzen'], ['tall', 'Pflanzen über dem Topf']].map(([key, label]) => `<label class="field"><span>${label} (cm)</span><input type="number" inputmode="decimal" min="1" max="${H}" step="any" data-plan-high="${key}" value="${env.tentPlan?.[key] ?? ''}" aria-label="${label} in cm"></label>`).join('')}</fieldset>
     ${group('pots', 'Pflanzenbereich', 'Pflanzenbereich', ['w', 'd', 'x', 'z'])}${group('door', 'Eingang', 'Eingang', ['w', 'x'])}

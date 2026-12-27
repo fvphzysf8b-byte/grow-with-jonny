@@ -24,7 +24,7 @@ function potSpan(data, way) {
   return ` Ganz sicher ist der Tag nicht: ${from < 1 ? 'Es kann heute schon so weit sein' : `Frühestens ist es in ${from} ${from === 1 ? 'Tag' : 'Tagen'} so weit`}, ${to == null ? 'vielleicht bleibt es auch darunter' : `spätestens in ${to}`}.`;
 }
 /* Changes when an entry, the tent or a plant changes, not with the time or the places of the lamps. */
-const potKey = data => { const {now, end, lamps, door, stand, placed, ...rest} = data; let hash = 7; for (const char of JSON.stringify(rest)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${data.env}|${data.plant}|${hash}`; };
+const potKey = data => { const {now, end, lamps, door, stand, layout, lampGap, ...rest} = data; let hash = 7; for (const char of JSON.stringify(rest)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${data.env}|${data.plant}|${hash}`; };
 
 /* Works through a calculation in small slices, so the page stays usable. Stops when wanted() says no. */
 function potWork(job, wanted, slice, pause) {
@@ -75,7 +75,7 @@ function vPot() {
   if (!env) return '<div class="card pot-empty"><b>Noch kein Topf zum Simulieren</b><p>Sobald in einem Zelt mit Coco Pflanzen wachsen, siehst du sie hier in 3D.</p></div>';
   const data = potData(env, potPage.env === env.id ? potPage.plant : '');
   if (potPage.env !== env.id) Object.assign(potPage, {env: env.id, plant: data.plant || '', pick: '', own: null});
-  const choose = `<div class="pot-choose">${simTents(tents, env)}
+  const choose = `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env, data.plant)}
     ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)}${plant.pot ? ` · ${fmtN(plant.pot)} L` : ''}</option>`).join('')}</select></label>` : ''}</div>`;
   R.after = () => {
     const select = potBox('plant');
@@ -120,7 +120,7 @@ const potBox = name => $(`[data-pot-${name}]`);
 function mountPot(data) {
   const key = potKey(data), known = potRunsDone.get(key), page = potPage;
   page.plant = data.plant;
-  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, stand, placed} = data; Object.assign(known.data, {lamps, door, stand, placed}); }
+  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, stand, layout, lampGap} = data; Object.assign(known.data, {lamps, door, stand, layout, lampGap}); }
   else {
     page.run = {key, at: Date.now(), data, past: null, ways: [], complete: false};
     potRunsDone.set(key, page.run); if (potRunsDone.size > 8) potRunsDone.delete(potRunsDone.keys().next().value);
@@ -360,13 +360,13 @@ async function potOwnRun(run, start) {
 
 const POT_ASSUMED = {ec: 'Bei einzelnen Gaben fehlt der EC, dort gilt der Wert davor.', start: 'Noch kein Runoff EC eingetragen. Der Start im Topf ist angenommen.', light: 'Lichtzeiten sind nicht vollständig eingetragen.', climate: 'Klimawerte fehlen, es gilt der Zielbereich der Phase.', lamp: 'Die Dimmung der Lampe ist nicht für jeden Tag erfasst, es gilt die volle Leistung.', gap: 'Der Abstand der Gaben ist angenommen, dafür braucht es zwei Dünge-Einträge.'};
 function potBasis(run) {
-  const {data, past} = run, day = potToday(data), last = data.events.at(-1), measured = past?.drains.filter(drain => drain.rec != null).slice(1) || [];
+  const {data, past} = run, chosen = data.layout.find(p => p.id === data.plant), day = potToday(data), last = data.events.at(-1), measured = past?.drains.filter(drain => drain.rec != null).slice(1) || [];
   const rows = [
-    ['Topf', `${fmtN(data.liters)} L, Plastiktopf${data.potKnown ? '' : ', Durchschnitt des Zelts'} · ${data.plants.length} im Zelt`],
+    ['Topf', `${fmtN(data.liters)} L${data.potKnown ? '' : chosen.rect ? ' (aus den Topfmaßen geschätzt)' : ' (Zeltdurchschnitt)'} · ${chosen.rect ? 'Rechtecktopf, Substratmodell radial angenähert' : 'Rundtopf'} · ${data.plants.length} im Zelt`],
     ['Letzte Gabe', `${fmtShort(potDay(data, last.t))}, EC ${potEc(last.ec)}, Leitungswasser ${potEc(last.tap)}`],
     ['Rhythmus', data.gap === 1 ? 'jeden Tag' : `alle ${data.gap} Tage`],
     ['Lampe', `${fmtN(day.watts, 0)} W, ${fmtN(data.hours)} Stunden`],
-    ['Plätze im Zelt', data.placed ? 'von dir eingetragen, hier nur für das Bild' : 'üblich angenommen, in der 3D-Ansicht änderbar'],
+    ['Plätze im Zelt', chosen.fixed ? 'Fester Platz für diese Pflanze' : 'Automatischer Platz für diese Pflanze'],
     ['Klima', `${fmtN(day.on.temp)} °C und ${fmtN(day.on.rh, 0)} % bei Licht, ${fmtN(day.off.temp)} °C und ${fmtN(day.off.rh, 0)} % im Dunkeln`],
     ['Umluft', data.fan ? 'Ventilator eingetragen, etwas mehr Verdunstung' : 'kein Ventilator eingetragen'],
     ['Verbrauch', data.thirst === 1 ? 'aus Lampe, Klima und Pflanzengröße' : `aus Lampe und Klima, angepasst an etwa ${potLitersText(data.pour)} je Topf und Gabe`],
@@ -377,7 +377,7 @@ function potBasis(run) {
   potBox('basis').innerHTML = `<dl>${rows.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')}</dl>
     ${measured.length ? `<p><b>So genau ist es bisher:</b> Vor den Messungen lag die Rechnung im Schnitt ${potEc(past.error)} µS daneben. Danach richtet sie sich nach deinem Wert.</p><div class="pot-compare">${measured.slice(-4).reverse().map(drain => `<div><span>${fmtShort(potDay(data, drain.t))}</span><span>gemessen <b>${potEc(drain.rec)}</b></span><span>berechnet ${potEc(drain.ec)}</span></div>`).join('')}</div>` : ''}
     ${data.assumed.length ? `<p><b>Noch angenommen:</b></p><ul>${data.assumed.map(key => `<li>${POT_ASSUMED[key]}</li>`).join('')}</ul>` : ''}
-    <p class="small muted">Zwischen deinen Einträgen ist alles gerechnet, auch in Echtzeit. Am besten prüfst du es mit der Waage und dem Runoff EC. Welche Pflanze wo im Zelt steht, ist frei gewählt.</p>`;
+    <p class="small muted">Zwischen deinen Einträgen ist alles gerechnet, auch in Echtzeit. Am besten prüfst du es mit der Waage und dem Runoff EC.</p>`;
 }
 
 /* ---------- Warning at the tent ---------- */

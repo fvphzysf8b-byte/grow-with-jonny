@@ -51,7 +51,7 @@ test('JavaScript syntax', async () => {
   for (const script of appSource.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(script[1]);
   new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(root, 'inventory.js'), 'utf8'));
-  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','action-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','pot3d-scene.js','view3d.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js','room3d-model.js','room3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
+  for(const name of ['harvest-runs.js','maintenance.js','room-todos.js','product-icons.js','prices.js','room-log.js','room-hints.js','action-hints.js','room-equipment.js','room-climate.js','stock-editor.js','dome.js','pest-data.js','compat.js','beneficials.js','mixing.js','coco.js','leaves.js','guides.js','knowledge.js','tutorials.js','ai-share.js','trichomes.js','microscopy.js','pot3d-model.js','pot3d-data.js','pot3d-tent.js','tent-plants.js','pot3d-scene.js','view3d.js','light3d-model.js','light3d-scene.js','light3d.js','pot3d.js','tent3d-air-model.js','tent3d-air-tent.js','tent3d-air-worker.js','tent3d-air-scene.js','tent3d-air.js','room3d-model.js','room3d.js'])new vm.Script(fs.readFileSync(path.join(root,name),'utf8'));
 });
 test('Navigation, views and light/dark layouts', () => isolated(async page => {
   for (const width of [390, 1280]) {
@@ -5779,6 +5779,70 @@ test('Simulation: Warnungen und fehlende Messwerte bleiben dem richtigen Topf zu
   assert.match(await page.locator('[data-pot-snapshot]').innerText(), /1.900/);
   assert.ok(await page.locator('.pot-page').evaluate(element => element.scrollWidth <= element.clientWidth));
 }));
+test('Individual tent pots persist and determine plant geometry across simulations', () => isolated(async (page, context) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await potTent(page, [1900]);
+  const before = await page.evaluate(async () => {
+    const env = get('pots'), lamps = [{id: 'led', name: 'LED', maxWatt: 250, enabled: true, dimmable: false}];
+    await put({...env, lamps, lightingBase: lamps, tentPlan: {gap: 42, reflectance: 60}});
+    const date = addDays(ymd(), -1) + 'T13:00';
+    await put({type: 'log', id: 'my-climate', date, envId: env.id, env: {temp: 25, rh: 55}, acts: [], plantIds: []});
+    await put({type: 'log', id: 'plant-height', date, envId: env.id, height: 57, acts: ['measure'], plantIds: ['pot1']});
+    await put({type: 'log', id: 'group-height', date: addDays(ymd(), -1) + 'T14:00', envId: env.id, height: 99, acts: ['measure'], plantIds: ['pot1', 'pot2']});
+    openSimPart('pots', env.id);
+    return potData(get(env.id), 'pot0').layout;
+  });
+  assert.equal(before.find(p => p.id === 'pot1').height, 57);
+  await page.locator('[data-tent-plants]').click();
+  const sheet = page.locator('.overlay'), field = name => sheet.locator(`[data-plant-field=${name}]`);
+  await sheet.locator('[data-plant-choice]').selectOption('pot0');
+  const at = await sheet.locator('[data-plant-spot="0"]').boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + 23, at.y + at.height / 2 - 12, {steps: 3});
+  await page.mouse.up();
+  assert.match(await sheet.locator('[data-plant-summary]').innerText(), /Fester Platz/);
+  assert.notEqual(await field('x').inputValue(), String(before[0].x + 120));
+  const touch = await context.newCDPSession(page), pos = await sheet.locator('[data-plant-spot="0"]').boundingBox();
+  const x = pos.x + pos.width / 2, y = pos.y + pos.height / 2, previousX = await field('x').inputValue();
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x - 14, y: y + 9}]});
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  assert.notEqual(await field('x').inputValue(), previousX, 'Der Topf lässt sich per Touch bewegen');
+  await sheet.locator('[data-plant-form]').selectOption('rect');
+  await field('w').fill('40'); await field('d').fill('26'); await field('h').fill('24'); await field('height').fill('68');
+  await sheet.locator('[data-plant-state]').selectOption('pale');
+  await sheet.locator('[data-plant-rotate]').click();
+  assert.deepEqual([await field('w').inputValue(), await field('d').inputValue()], ['26', '40']);
+  await field('x').fill('92'); await field('z').fill('74');
+  await saveSheet(page);
+  await page.reload(); await page.locator('.tabbar').waitFor();
+  const result = await page.evaluate(() => {
+    const env = get('pots'), data = potData(env, 'pot0'), other = potData(env, 'pot1'), light = lightTent(lightData(env)), {tent} = airData(env);
+    const air = AirTent.shape(tent);
+    const airState = AirTent.start(tent, air, {T: 25, m: 10});
+    let obstruction = 0;
+    AirModel.each(airState, (c, x, y, z) => { if (Math.abs(x + 28) < 6 && Math.abs(z + 14) < 6 && y < 20) obstruction |= airState.solid[c]; });
+    return {shape: data.layout[0], samePlace: other.layout[0], light: light.pots[0], air: air.pots[0], obstruction, plan: env.tentPlan, log: get('plant-height').height};
+  });
+  assert.deepEqual(result.samePlace, result.shape);
+  assert.deepEqual(result.air, result.light);
+  assert.deepEqual(result.shape, result.light);
+  assert.deepEqual([result.shape.x, result.shape.z, result.shape.w, result.shape.d, result.shape.H, result.shape.plantH, result.shape.state], [-28, -14, 26, 40, 24, 68, 'pale']);
+  assert.equal(result.obstruction, 1);
+  assert.deepEqual(result.plan, {gap: 42, reflectance: 60, plantPositions: {pot0: {x: -28, z: -14}}});
+  assert.equal(result.log, 57);
+  await page.evaluate(() => { openSimPart('pots', 'pots'); editTentPlants('pots', 'pot0'); });
+  await sheet.locator('[data-plant-auto]').click();
+  await sheet.locator('[data-x]').click();
+  assert.deepEqual(await page.evaluate(() => get('pots').tentPlan.plantPositions), result.plan.plantPositions, 'Abbrechen verwirft den Entwurf');
+  await page.evaluate(() => editTentPlants('pots', 'pot0'));
+  await sheet.locator('[data-plant-auto]').click();
+  await saveSheet(page);
+  assert.equal(await page.evaluate(() => get('pots').tentPlan.plantPositions), undefined);
+  assert.equal(await page.evaluate(() => get('pot0').simPlant.height), 68, 'Ein automatischer Platz behält die Pflanzendaten');
+}, {hasTouch: true}));
+
 test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single lamp hangs in the middle', () => isolated(async page => {
   await potTent(page, Array(14).fill(1950));
   const lamp = (id, maxWatt) => ({id, name: 'LED ' + maxWatt, maxWatt, dimmable: true, percent: 50, enabled: true, started: '', measuredWatt: null});

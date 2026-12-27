@@ -9,7 +9,8 @@ Die Simulation zeigt, wo die Luft steht, wo es warm oder feucht wird und was ein
 |---|---|---|
 | Größe | Zelt | die Seite fragt danach |
 | Lampen, Plätze, Eingang, Pflanzenbereich | Lichtstand am Tag der Messung und jetzt, `env.tentPlan` | übliche Plätze, volle Leistung |
-| Pflanzenhöhe, Lampenabstand | „Zelt einrichten“ | nach Phase geschätzt, 34 cm |
+| Pflanzenhöhe | „Töpfe und Pflanzen“, letzte Einzelmessung, gemeinsame Höhe aus „Zelt einrichten“ | nach Phase geschätzt |
+| Lampenabstand | „Zelt einrichten“ | 34 cm |
 | Klima bei Licht | letzte Messung der letzten 14 Tage | die Seite fragt danach |
 | Klima im Dunkeln | wie oben | einströmende Luft 0,5 °C kühler als am Tag |
 | Luft im Raum | Raumklima, höchstens 3 Tage neben der Messung im Zelt | 20 °C (mindestens 3 °C kühler als das Zelt) und 55 %, als angenommen gekennzeichnet |
@@ -21,14 +22,15 @@ Die Simulation zeigt, wo die Luft steht, wo es warm oder feucht wird und was ein
 | Schlauch: Durchmesser, Länge, Art, Bögen | „Lüftung einrichten“ | passend zum Lüfter (100 bis 250 mm), 3 m, locker, 2 Bögen |
 | Lüfter: Druck | „Lüftung einrichten“ | 300 Pa |
 | Vor der Zuluft: Netz oder Filtermatte | „Lüftung einrichten“ | nichts |
-| Töpfe | Pflanzen | 11 L |
+| Topfposition und Geometrie | „Töpfe und Pflanzen“ | regelmäßig verteilt, runde Töpfe aus dem Nennvolumen, sonst 11 L |
 
 Der Eingang ist zu und lässt keine Luft herein. Fehlt die Lüftung am Zelt, gilt zuerst, was im Raumplan zu diesem Zelt steht (`air`).
 
 ## Rechenweg
 - **Luft:** Strömung mit Auftrieb auf einem festen Gitter aus Würfeln von etwa 10 cm, sehr große Zelte gröber. Transport zweiter Ordnung (van Leer), Druckausgleich in jedem Schritt.
 - **Wirbel:** Smagorinsky-Modell wie in FDS. Wärme und Feuchte mischen sich doppelt so stark wie der Schwung.
-- **Pflanzen:** bremsen die Luft, geben Wasser ab und nehmen dafür Wärme auf.
+- **Pflanzen:** Position und Kronengröße bestimmen, wo der Blattwiderstand wirkt. Pflanzen geben Wasser ab und nehmen dafür Wärme auf.
+- **Töpfe:** Runde und rechteckige Grundflächen blockieren die Luft bis zur jeweiligen Topfhöhe. Kleine Kanten und Abstände unterhalb der Gitterauflösung sind angenähert. Der gewählte Blattzustand verändert die Darstellung.
 - **Lampe:** halbe Leistung als warme Luft an der Lampe, der Rest als Licht auf Blättern und Boden. Zeltwand 3 W je m² und K.
 - **Abgleich:** Messung im Zelt und im Raum sind fest. Gesucht werden Luftmenge der Abluft und Verdunstung, im Dunkeln die einströmende Luft. Trifft die Rechnung die Messung nicht, sagt es die Seite.
 - **Abluft vom Gerät:** Luftmenge mal Stufe ist nur die Obergrenze, weil Filter und Schlauch etwas wegnehmen. Die tatsächliche Menge kommt weiter aus der Messung. Beim Ausprobieren ändert sie sich im Verhältnis der Stufen (angenommen).

@@ -35,8 +35,9 @@ function lightData(env) {
   /* As tall as the plants in the picture of the pots. */
   const grown = phase === 'flower' ? 1 : LightModel.clamp(potCanopy(phase, week) * 1.9, .12, .8), usual = Math.round((16 + 74 * grown + Math.min(18, flower * .6)) / 5) * 5;
   const count = empty ? Math.max(1, Math.round(W * D / 2400)) : plants.length, liters = Math.max(POT_MIN, potVolume(env).size || 11), size = PotModel.potSize(liters);
-  const tall = Math.min(plan.tall || usual, H - 14 - size.H - LIGHT_LOW - 5), most = Math.floor(H - 14 - size.H - tall);
-  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, flower, grown, empty, count, liters, size, tall, usual, most, area, door: tentDoor(env, W), plan, every: known, all: every,
+  const layout = tentPlantLayout(env, space, plants), tall = Math.min(plan.tall || usual, H - 14 - size.H - LIGHT_LOW - 5);
+  const canopyTop = layout.length ? Math.max(...layout.map(p => p.H + p.plantH)) : size.H + tall, most = Math.floor(H - 14 - canopyTop);
+  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, flower, grown, empty, count, layout, canopyTop, liters, size, tall, usual, most, area, door: tentDoor(env, W), plan, every: known, all: every,
     gap: LightModel.clamp(plan.gap || LIGHT_GAP, LIGHT_LOW, most), spread: area.w < W - 5 || area.d < D - 5};
 }
 /* The lamps in use: as in the app, or the ones that are being tried out. When all are off, all are shown. */
@@ -47,7 +48,7 @@ function lightUsed(data) {
 const lightOwn = data => lightPage.own[data.id] ||= {};
 const lightForms = data => lightUsed(data).length > 1 ? LIGHT_MORE : LIGHT_ONE;
 const lightForm = data => { const {form} = lightOwn(data); return lightForms(data)[form] ? form : 'own'; };
-const lightGap = data => lightOwn(data).gap ?? data.gap;
+const lightGap = data => LightModel.clamp(lightOwn(data).gap ?? data.gap, LIGHT_LOW, data.most);
 /* Without an entered dimming the full power counts, as in the rest of the app. */
 const lightPercent = (data, lamp) => lamp.dimmable ? lightOwn(data).dim ?? lamp.percent ?? 100 : 100;
 function lightWatt(data, lamp) {
@@ -57,13 +58,13 @@ function lightWatt(data, lamp) {
 
 /* The tent with its lamps for the calculation and the picture. */
 function lightTent(data, form = lightForm(data), gap = lightGap(data)) {
-  const {W, D, H, area, size, tall, count} = data, shape = lightForms(data)[form], top = size.H + tall, used = lightUsed(data), places = tentHang({tentPlan: data.plan}, used, data.all, W, D);
+  const {W, D, H, area, size, tall, count} = data, shape = lightForms(data)[form], top = data.canopyTop, used = lightUsed(data), places = tentHang({tentPlan: data.plan}, used, data.all, W, D);
   const plantR = Math.min(26, Math.sqrt(area.w * area.d / count) / 2 * .9) * (data.phase === 'flower' ? 1 : .85), body = {w: Math.min(shape.w, W), d: Math.min(shape.d, D), focus: shape.focus || 1};
   let lamps = used.map((lamp, i) => ({...lightWatt(data, lamp), ...places[i], ...(!shape.drawn && body)}));
   if (shape.two) lamps = [-1, 1].map(side => ({...lamps[0], max: lamps[0].max / 2, watt: lamps[0].watt / 2, x: side * W / 4, w: Math.min(shape.w, W / 2), z: 0}));
   else if (!shape.drawn) lamps = lamps.map(lamp => ({...lamp, ...tentLampFit(lamp, W, D)}));
   return {id: data.id, tone: data.tone, door: data.door, W, D, H, wall: data.plan.reflectance == null ? undefined : data.plan.reflectance / 100, phase: data.phase, area, look: {size: data.grown, flower: data.flower},
-    pots: tentPotPlaces(count, area).map(place => ({...place, ...size, plantH: tall, plantR})), canopy: {bottom: size.H, top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
+    pots: data.layout.length ? data.layout : tentPotPlaces(count, area).map(place => ({...place, ...size, plantH: tall, plantR})), canopy: {bottom: data.layout.length ? Math.min(...data.layout.map(p => p.H)) : size.H, top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
 }
 
 /* ---------- Page ---------- */
@@ -72,7 +73,7 @@ const LIGHT_MISSING = {area: 'Die Zeltgröße fehlt, zum Beispiel 120x240x200.',
 function vLight() {
   const tents = lightTents(), env = tents.find(item => item.id === R.id) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Leg im Garten ein Growzelt mit Größe und Lampe an.</p></div>';
-  const data = lightData(env), choose = `<div class="pot-choose">${simTents(tents, env)}</div>`;
+  const data = lightData(env), choose = `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env)}</div>`;
   if (data.missing) return `${choose}<div class="card pot-empty"><b>Für das Licht fehlt noch etwas</b>${data.missing.map(key => `<p>${LIGHT_MISSING[key]}</p>`).join('')}<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button></div>`;
   R.after = () => mountLight(data);
   return choose + lightHTML(data);
@@ -103,7 +104,7 @@ const lightHTML = data => `<div class="pot-stage light-stage" data-light-stage><
   <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><dl data-light-basis></dl>
     <p>100 % ist ein gutes Ziel für diese Phase. Unter 70 % gilt als knapp, unter 45 % als zu wenig, ab 130 % als viel. Diese Grenzen sind angenommen, in Studien vertrugen Blüten auch deutlich mehr.</p>
     <p>An vier vermessenen LED-Lampen lag die Rechnung 2 bis 9 % daneben. Im Zelt schätze ich die Unsicherheit auf etwa 20 %, ohne eingetragene Lampenmaße mehr. Verlässlicher ist der Vergleich zwischen den Pflanzen.</p>
-    <p class="small muted">Welche Pflanze wo steht, weiß die App nicht. Deine Einträge ändern sich hier nicht.</p></details>`;
+    <p class="small muted">Unter „Töpfe und Pflanzen“ kannst du die festen Plätze und Pflanzenhöhen eintragen.</p></details>`;
 
 function mountLight(data) {
   const page = lightPage, stage = lightBox('stage'), own = lightOwn(data);
@@ -190,8 +191,8 @@ const lightName = (data, shape) => shape.name || (lightSized(data, lightUsed(dat
 function lightBasis(data, used) {
   const own = lightOwn(data), off = !data.every.some(lamp => lamp.enabled), skipped = data.all.length - data.every.length, shape = lightForms(data)[lightForm(data)];
   const rows = [
-    ['Zelt', `${data.W} × ${data.D} × ${data.H} cm`], ['Pflanzen', data.empty ? `${data.count} als Beispiel, das Zelt ist leer` : `${data.count} in ${fmtN(data.liters)}-L-Töpfen, ${data.tall} cm hoch (${data.plan.tall ? 'eingetragen' : 'geschätzt'})`],
-    ['Ihr Platz', data.plan.pots ? `${Math.round(data.area.w)} × ${Math.round(data.area.d)} cm, eingetragen. Die Verteilung darin ist angenommen` : 'gleichmäßig im ganzen Zelt (angenommen)'],
+    ['Zelt', `${data.W} × ${data.D} × ${data.H} cm`], ['Pflanzen', data.empty ? `${data.count} als Beispiel, das Zelt ist leer` : `${data.count} · ${Math.round(Math.min(...data.layout.map(p => p.plantH)))} bis ${Math.round(Math.max(...data.layout.map(p => p.plantH)))} cm ab Substrat`],
+    ['Ihr Platz', `${data.layout.filter(p => p.fixed).length} feste Plätze, übrige Töpfe automatisch verteilt`],
     ['Lampen', used.map(lamp => `${lamp.name}: ${fmtN(lightWatt(data, lamp).watt, 0)} W`).join(', ') + (own.use != null || own.dim != null ? ' (ausprobiert)' : off ? ' (zurzeit aus)' : used.some(lamp => lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null) ? ' (Dimmung nicht erfasst, volle Leistung)' : '') + (skipped ? `. ${skipped} ohne Watt nicht mitgerechnet` : '')],
     ['Leuchtfläche', `${lightName(data, shape)}, ${lightSize(data, shape, used)}`], ['Abstrahlung', !shape.drawn ? shape.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit' : used.map(lamp => data.plan.lamps?.[lamp.id]?.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit').filter((text, i, all) => all.indexOf(text) === i).join(' und ')],
     ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.plan.gap ? 'eingetragen' : 'Beispiel'})`], ['Wände', data.plan.reflectance == null ? '75 % Reflexion (angenommen)' : `${fmtN(data.plan.reflectance)} % Reflexion (eingetragen)`]];
@@ -234,7 +235,7 @@ function lightTags() {
 }
 function lightFollow() {
   const {tent, tags, view, data} = lightPage, top = view === 'top', {spot} = LightScene;
-  for (const {pot, node} of tags || []) { const [x, y, seen] = pot ? spot(pot.x, tent.canopy.top + (top ? 0 : 6), pot.z) : spot(tent.door.x, top ? tent.canopy.top : 0, tent.D / 2 + (top ? 9 : 4)); node.hidden = !seen; node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }
+  for (const {pot, node} of tags || []) { const [x, y, seen] = pot ? spot(pot.x, pot.H + pot.plantH + (top ? 0 : 6), pot.z) : spot(tent.door.x, top ? tent.canopy.top : 0, tent.D / 2 + (top ? 9 : 4)); node.hidden = !seen; node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }
   const line = lightBox('line'), right = tent.area.x + tent.area.w / 2 - (data.spread ? 0 : tent.area.w * .5 / Math.max(1, new Set(tent.pots.map(pot => Math.round(pot.x))).size) * 2); shown = !top && !LightScene.view.walking && LightScene.view.tilt < .6; line.hidden = !shown;
   if (shown) { const [x, a] = spot(right, tent.lamps[0].y, 0), [, b] = spot(right, tent.canopy.top, 0); Object.assign(line.style, {left: `${x}px`, top: `${a}px`, height: `${Math.max(0, b - a)}px`}); line.firstElementChild.textContent = `${Math.round(lightGap(data))} cm`; }
 }

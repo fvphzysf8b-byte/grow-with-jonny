@@ -105,5 +105,22 @@ const SceneDetails = (() => {
     mesh(T, fan, new T.CylinderGeometry(2.2, 2.2, .56, 20).rotateX(Math.PI / 2), skin, 0, 0, 1.85);
   }
 
-  return {lamp, liningSeams, zip, zipCurve, hose, grille};
+  function closedPot(T, parent, p, shell, dirt) {
+    const {x, z, R, H, rect, w, d} = p;
+    const body = rect ? new T.BoxGeometry(w, H, d) : new T.CylinderGeometry(R, R * .94, H, 28, 1, true);
+    const top = rect ? new T.PlaneGeometry(w * .92, d * .92) : new T.CircleGeometry(R * .97, 28);
+    const side = mesh(T, parent, body, shell, x, H / 2, z), surface = mesh(T, parent, top.rotateX(-Math.PI / 2), dirt, x, H + .02, z);
+    side.castShadow = side.receiveShadow = surface.receiveShadow = true;
+    if (rect) for (const [wide, deep, dx, dz] of [[w, 1.2, 0, d / 2 - .6], [w, 1.2, 0, .6 - d / 2], [1.2, d - 2.4, w / 2 - .6, 0], [1.2, d - 2.4, .6 - w / 2, 0]]) {
+      const rim = box(T, parent, shell, wide, 1.4, deep, x + dx, H, z + dz);
+      rim.receiveShadow = true;
+    }
+  }
+
+  const leafTilt = (tilt, state) => tilt + (state === 'droop' ? .62 : 0);
+  const leafTint = (color, state, random) => state === 'pale'
+    ? color.setHSL(.16 + random() * .045, .48 + random() * .17, .45 + random() * .14)
+    : color.setHSL(.29 + random() * .035, .5 + random() * .12, .26 + random() * .1);
+
+  return {lamp, liningSeams, zip, zipCurve, hose, grille, closedPot, leafTilt, leafTint};
 })();

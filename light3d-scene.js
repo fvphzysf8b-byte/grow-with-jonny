@@ -62,7 +62,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
     const {W, D, H} = tent, dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), next = random(11);
-    G.tent = tent; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.pots[0].H;
+    G.tent = tent; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.canopy.bottom;
 
     const wall = width => SceneMaterials.surface(T, 'foil', 0xd7d8e1, width, H, {side: T.FrontSide});
     const lining = wall(W), sideWall = wall(D);
@@ -90,19 +90,18 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     SceneDetails.liningSeams(T, root, W, D, H);
     const shell = SceneMaterials.surface(T, 'plastic', 0x393640, 64, 24, {clippingPlanes});
     const dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25, {clippingPlanes});
-    for (const {x, z, R, H: h} of tent.pots) {
-      mesh(root, new T.CylinderGeometry(R * 1.05, R * .95, h * 1.06, 28, 1, true), shell, [x, h * .53, z]); mesh(root, new T.CircleGeometry(R * 1.02, 28).rotateX(-Math.PI / 2), dirt, [x, h, z]);
-    }
+    for (const pot of tent.pots) SceneDetails.closedPot(T, root, pot, shell, dirt);
 
-    const {leafShape, budShape, growPlant} = PotScene.shapes(), pot = tent.pots[0], kinds = [3, 17, 29].map(seed => growPlant(seed, tent.look.size, tent.look.flower, pot.plantR * 1.25)), all = tent.pots.map((at, i) => ({at, kind: kinds[i % 3], turn: i * 1.9}));
+    const {leafShape, budShape, growPlant} = PotScene.shapes();
+    const all = tent.pots.map((at, i) => ({at, kind: growPlant(3 + 14 * (i % 3), at.size ?? tent.look.size, at.flower ?? tent.look.flower, at.plantR * 1.25), turn: i * 1.9}));
     const total = name => all.reduce((sum, plant) => sum + plant.kind[name].length, 0), counts = {leaves: 0, stems: 0, buds: 0}, color = new T.Color();
     const leaf = new T.InstancedMesh(leafShape(), alive(SceneMaterials.surface(T, 'leaf', 0xffffff, 1, 1, {vertexColors: true}), true), total('leaves')), stem = new T.InstancedMesh(new T.CylinderGeometry(.6, 1, 1, 7), alive(solid(0x6f9a4a), false), total('stems'));
     const bud = total('buds') ? new T.InstancedMesh(budShape(), alive(solid(0xffffff, {roughness: .75, vertexColors: true}), false), total('buds')) : null;
     for (const plant of all) {
       const grown = plant.at.plantH / plant.kind.height, group = new T.Matrix4().makeRotationY(plant.turn).scale(new T.Vector3(1, grown, 1)).setPosition(plant.at.x, plant.at.H, plant.at.z), put = (list, item, tint) => { dummy.updateMatrix(); list.setMatrixAt(item, dummy.matrix.premultiply(group)); if (tint) list.setColorAt(item, tint); };
-      for (const [place, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...place); dummy.rotation.set(tilt, turn, 0, 'YXZ'); dummy.scale.setScalar(scale); put(leaf, counts.leaves++, color.setHSL(.29 + next() * .035, .5 + next() * .12, .25 + next() * .09)); }
+      for (const [place, turn, tilt, scale] of plant.kind.leaves) { dummy.position.set(...place); dummy.rotation.set(SceneDetails.leafTilt(tilt, plant.at.state), turn, 0, 'YXZ'); dummy.scale.setScalar(scale); put(leaf, counts.leaves++, SceneDetails.leafTint(color, plant.at.state, next)); }
       for (const [a, b, thick] of plant.kind.stems) { v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = v.length(); dummy.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); dummy.quaternion.setFromUnitVectors(up, v.normalize()); dummy.scale.set(thick, l, thick); put(stem, counts.stems++); }
-      for (const [place, turn, scale] of plant.kind.buds) { dummy.position.set(...place); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.25 - .05 * clamp(tent.look.flower / 60), .4, .52 + next() * .1)); }
+      for (const [place, turn, scale] of plant.kind.buds) { dummy.position.set(...place); dummy.rotation.set(0, turn, 0); dummy.scale.setScalar(scale); put(bud, counts.buds++, color.setHSL(.25 - .05 * clamp((plant.at.flower ?? tent.look.flower) / 60), .4, .52 + next() * .1)); }
     }
     for (const item of [leaf, stem, bud]) if (item) { item.castShadow = item.receiveShadow = true; item.frustumCulled = false; root.add(item); }
 

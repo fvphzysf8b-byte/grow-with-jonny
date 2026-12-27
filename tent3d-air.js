@@ -71,7 +71,7 @@ function airBindView(kind, page, box, dimensions) {
   sync();
 }
 /* Raise the number when the model changes, then every tent is fitted again. */
-const AIR_CACHE = 'gwj.airFit', AIR_FORMAT = 2;
+const AIR_CACHE = 'gwj.airFit', AIR_FORMAT = 3;
 /* Readings older than this say little about the tent now. The room counts when it was measured close to the reading in the tent. Both in days. */
 const AIR_READING_DAYS = 14, AIR_ROOM_DAYS = 3;
 const AIR_CHOICES = {
@@ -116,11 +116,13 @@ function airData(env) {
   const away = item => Math.abs(potMs(item.date) - potMs(day.date)) / (24 * POT_HOUR), near = roomMeasurements().filter(item => away(item) <= AIR_ROOM_DAYS).sort((a, b) => away(a) - away(b))[0];
   const main = plants.find(plant => curPhase(plant).k === 'flower') || plants[0], phase = curPhase(main).k, week = Math.max(1, Math.floor(dayDiff(main.phases?.[phase] || ymd(), ymd()) / 7) + 1), pots = potVolume(env), {width: W, depth: D, height: H} = size;
   const tent = {
-    W, D, H, stand: tentPots(env, W, D), places: tentPotPlaces(plants.length, tentPots(env, W, D)), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: env.tentPlan?.gap || null,
+    W, D, H, stand: tentPots(env, W, D), individual: tentPlantLayout(env, size, plants), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: env.tentPlan?.gap || null,
     watt: airWatt(then), lamps: then, day, night: reading('off') || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
   };
-  const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then, key = airHash([AIR_FORMAT, tent, airFitSetup(setup)]);
-  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), potsKnown: !!pots.size, key, waysKey: airHash([key, current])};
+  const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then;
+  const geometry = tent.individual.map(({x, z, rect, R, w, d, H, plantH, plantR}) => ({x, z, rect, R, w, d, H, plantH, plantR}));
+  const key = airHash([AIR_FORMAT, {...tent, individual: geometry}, airFitSetup(setup)]);
+  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key, waysKey: airHash([key, current])};
 }
 function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
 const airStore = {
@@ -145,9 +147,10 @@ function vAir() {
 }
 function airPageHTML(env) {
   const data = airData(env);
-  if (data.missing) return `<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
+  const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>`;
+  if (data.missing) return `${plants}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
   R.after = () => mountAir(data);
-  return `<div class="pot-stage air-stage" data-air-stage>
+  return `${plants}<div class="pot-stage air-stage" data-air-stage>
     <div class="pot-time" data-air-state role="status"></div>
     ${airLookIn('air')}
     <div class="air-pins" data-air-pins aria-hidden="true"></div>
@@ -430,17 +433,17 @@ function editAirPlan(envId, part) {
 
 const AIR_SOURCES = [['Feuchte in Cannabisblüten', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10294073/'], ['Grauschimmel ab 85 %', 'https://www.umass.edu/agriculture-food-environment/greenhouse-floriculture/fact-sheets/botrytis-blight-of-greenhouse-crops'], ['Luftbewegung im Gewächshaus', 'https://www.canr.msu.edu/uploads/resources/pdfs/boundary-layer.pdf'], ['Wirbelmodell nach FDS (NIST)', 'https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1018e6.pdf']];
 function airBasis() {
-  const {data: {tent, potsKnown}, fit} = airPage, box = airBox('basis'); if (!box) return;
+  const {data: {tent}, fit} = airPage, box = airBox('basis'); if (!box) return;
   const at = item => `${fmtN(item.T, 1)} °C und ${fmtN(item.rh, 0)} % (${fmtShort(item.date.slice(0, 10))}, ${item.date.slice(11, 16)})`, round = value => fmtN(Math.round(value / 10) * 10, 0), miss = fit?.miss, assumed = tent.lamps.some(lamp => lamp.assumed);
   const {setup} = airPage.data, {most, stage} = setup.exhaust || {}, full = most && fit && fit.flow > AirTent.limit(setup) * .98, own = setup.fans.map(entry => entry[2] || {});
-  const guessed = [own.some(fan => !fan.size) && 'Ventilator mit 22 cm Durchmesser', own.some(fan => !fan.flow) && 'Wind am Ventilator mit 2,8 m/s bei voller Stufe', !tent.tall && 'Höhe der Pflanzen', !tent.gap && 'Abstand der Lampe', 'Wärmeverlust der Zeltwand'].filter(Boolean);
+  const guessed = [own.some(fan => !fan.size) && 'Ventilator mit 22 cm Durchmesser', own.some(fan => !fan.flow) && 'Wind am Ventilator mit 2,8 m/s bei voller Stufe', tent.individual.some(p => p.source === 'geschätzt') && 'Höhe einzelner Pflanzen', !tent.gap && 'Abstand der Lampe', 'Wärmeverlust der Zeltwand'].filter(Boolean);
   const rows = [
-    ['Aus der App', `${tent.places.length} ${tent.places.length === 1 ? 'Pflanze' : 'Pflanzen'}, Töpfe mit ${fmtN(tent.liters, 1)} L${potsKnown ? '' : ' (angenommen)'}, Lampen mit ${fmtN(tent.watt, 0)} W${assumed ? '. Die Dimmung ist nicht erfasst, es gilt die volle Leistung' : ''}.`],
+    ['Aus der App', `${tent.individual.length} ${tent.individual.length === 1 ? 'Pflanze' : 'Pflanzen'}, individuelle Topfplätze und Pflanzengrößen, Lampen mit ${fmtN(tent.watt, 0)} W${assumed ? '. Die Dimmung ist nicht erfasst, es gilt die volle Leistung' : ''}.`],
     ['Fester Punkt', `Deine Messung bei Licht: ${at(tent.day)}. ${tent.night ? `Ohne Licht: ${at(tent.night)}.` : 'Ohne Licht gibt es keine Messung, das ist geschätzt.'}`],
     ['Luft im Raum', tent.room.date ? `${at(tent.room)}.` : `Keine Raumklima-Messung in der Nähe. Angenommen sind ${fmtN(tent.room.T, 0)} °C und ${tent.room.rh} %. Mit einer eigenen Messung wird es genauer.`],
     ['Daraus gesucht', fit ? `Die Abluft bewegt etwa ${round(fit.flow)} m³ pro Stunde, die Pflanzen geben etwa ${round(fit.gram)} g Wasser pro Stunde ab.${most ? ` Laut deiner Angabe schafft die Abluft${stage ? ` auf Stufe ${fmtN(stage, 0)} %` : ''} höchstens ${round(AirTent.limit(setup))} m³. Was davon Filter und Schlauch wegnehmen, steht oben beim Abluftweg.` : ''}` : 'Wird gerade berechnet.'],
     ...(miss && (Math.abs(miss.T) > .7 || Math.abs(miss.rh) > 4) ? [['Passt nicht zusammen', `Mit diesen Angaben trifft die Rechnung deine Messung nicht, sie liegt ${fmtN(Math.abs(miss.T), 1)} °C und ${fmtN(Math.abs(miss.rh), 0)} % daneben. Prüfe Lampe, Zeltgröße${full ? ', Luftmenge der Abluft' : ''} und Raumklima.`]] : []),
-    ['Angenommen', `${guessed.join(', ')}. Beim Schimmelrisiko ist angenommen, wie stark Wind die Feuchte in der Blüte senkt.${tent.tall && tent.gap ? '' : ' Höhen kannst du unter „Zelt einrichten“ eintragen.'}${own.some(fan => !fan.size || !fan.flow) ? ' Ventilatoren unter „Lüftung einrichten“.' : ''}`],
+    ['Angenommen', `${guessed.join(', ')}. Beim Schimmelrisiko ist angenommen, wie stark Wind die Feuchte in der Blüte senkt.${tent.gap ? '' : ' Den Lampenabstand kannst du unter „Zelt einrichten“ eintragen.'}${own.some(fan => !fan.size || !fan.flow) ? ' Ventilatoren unter „Lüftung einrichten“.' : ''}`],
     ['Genauigkeit', 'Die Luft wird in Würfeln von etwa 10 cm gerechnet. An zwei bekannten Fällen geprüft: Ein Ventilatorstrahl passt ab 2 m auf etwa 20 %, aufsteigende Warmluft auf etwa 25 %. Näher dran ist es ungenauer.'],
   ];
   box.innerHTML = `<dl>${rows.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')}</dl><p class="small">Quellen: ${AIR_SOURCES.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(', ')}</p>`;
