@@ -18,9 +18,18 @@ function vSimulationMeasurements() {
   const geometry = env ? simMeasureButton('Zelt bearbeiten', 'editEnv', env) : '';
   const lamps = env && tentSpace(env) ? simMeasureButton('Zeltplan und Lampen', 'editTentPlan', env.id) : geometry;
   const card = (title, items, actions) => simMeasureCard(title, items, actions);
+  const lastPoints = env ? logsOfEnv(env.id).filter(log => log.envId === env.id && log.env?.measurePoint).sort((a,b) => b.date.localeCompare(a.date)) : [];
+  const unique = new Map();
+  for (const log of lastPoints) if (!unique.has(log.env.measurePoint.name)) unique.set(log.env.measurePoint.name, log);
+  const pointCard = env && tentSpace(env) ? card('Messpunkte im Zelt', [
+    ['Referenz', 'Miss bei Licht an und aus am selben Punkt auf Höhe der Pflanzenspitzen. Die genaue Position mit allen drei Abständen geht in den Klimaabgleich ein.'],
+    ['Kontrolle', 'Miss möglichst direkt danach zwischen den Pflanzen und knapp über der Abtropfwanne. Halte Licht, Lüfterstufen und Türstellung gleich. Die Klimaansicht zeigt die Abweichung für Kontrollmessungen binnen 90 Minuten zur Referenz.'],
+    ...[...unique.values()].slice(0, 6).map(log => [esc(log.env.measurePoint.name), `${date(log)} · ${log.env.measurePoint.role === 'check' ? 'Kontrolle' : 'Referenz'} · ${simMeasureButton('Erneut messen', 'editSimPoint', env.id, log.id)}`]),
+  ], simMeasureButton('Messpunkt eintragen', 'editSimPoint', env.id)) : '';
   const potCard = plant ? card('Topf und Drain', [
     ['Topfgröße', potLiters(plant.pot) ? fmtN(potLiters(plant.pot)) + ' L eingetragen' : 'Am gewählten Topf in Litern erfassen.'],
     ['Bei den nächsten 2–3 normalen Gaben', 'Je Topf Gießmenge und gesammelten Ablauf in Litern, dazu EC der Nährlösung und Runoff-EC in µS/cm eintragen. pH und Runoff-pH ergänzen. Das Modell nutzt Ablaufanteile von 0 bis 40 % aus Einzelmessungen der letzten 21 Tage.'],
+    ['Zusätzliche Kontrolle', 'Wiege denselben Topf vor dem Gießen und nach dem Abtropfen. Notiere Gewicht und Uhrzeit. Die Gewichte dienen als Vergleich für die Trocknung.'],
     ['Im Modell', pot.missing ? 'Für diesen Topf fehlen noch Modell-Eingaben.' : `${pot.readings} Drain-EC-Werte · ${pot.poured} Gaben mit Menge${pot.runoffShare != null ? ' · Ablaufanteil aus Messpaaren' : ' · Ablaufanteil wird geschätzt'}`],
   ], `<label class="field"><span>Topf für die Messung</span><select data-sim-measure-plant>${plants.map(item => `<option value="${esc(item.id)}" ${item.id === plant.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></label>`
     + simMeasureButton('Topfgröße eintragen', 'editPlant', plant) + simMeasureButton('Gabe und Drain eintragen', 'editLog', {envId:env.id, plantIds:[plant.id], acts:['feed']})) : '';
@@ -29,16 +38,16 @@ function vSimulationMeasurements() {
       R.measurePlant = event.target.value; render(); $('[data-sim-measure-plant]')?.focus({preventScroll:true});
     };
   };
-  return choose + `<div class="sim-measure">` + potCard + card('Licht und Aufbau', [
-    ['Einmal und nach einem Umbau', 'Innenmaße, Pflanzenfläche, Pflanzenhöhe ab Substrat und Abstand von der Leuchte bis zu den obersten Blättern messen.'],
+  return choose + `<div class="sim-measure">` + pointCard + potCard + card('Licht und Aufbau', [
+    ['Einmal und nach einem Umbau', 'Innenmaße, Pflanzenfläche, Pflanzenhöhe ab Substrat und Abstand von der Leuchte bis zu den obersten Blättern messen. Miss auch den Kronendurchmesser für Lichtverteilung und Luftwege.'],
     ['Je Lampe', 'Leuchtfläche, Position, Dimmstufe und Leistung erfassen. Falls vorhanden, die gemessene Leistung der Leuchte in Watt eintragen. Den Reflexionsgrad der Innenwände laut Datenblatt im Zeltplan ergänzen.'],
     ['Im Modell', light && !light.missing ? `${light.every.length} Leuchte(n) mit Watt · Lampenabstand ${light.plan.gap ? fmtN(light.plan.gap) + ' cm eingetragen' : 'geschätzt'}` : 'Zeltmaße oder Lampenleistung fehlen.'],
-  ], lamps + geometry) + card('Klima im Zelt', [
+  ], lamps + geometry + (env && tentSpace(env) && growingPlants(env.id).length ? simMeasureButton('Töpfe und Pflanzen', 'editTentPlants', env.id) : '')) + card('Klima im Zelt', [
     ['Bei Licht an und bei Licht aus', 'Je eine Messung von Temperatur und Luftfeuchte am gleichen Ort auf Höhe der Pflanzen erfassen. Messzeit und Lichtzustand prüfen.'],
     ['Messung bei Licht an', air?.missing && !air.missing.includes('climate') ? 'Zeltmaße oder Lampendaten fehlen noch.' : date(air?.tent?.day)], ['Messung bei Licht aus', air?.missing ? 'Wird angezeigt, sobald das Klimamodell starten kann.' : date(air?.tent?.night)],
     ['Nach Umbauten', 'Abluftstufe, Schlauchdurchmesser und -länge, Bögen, Filter und Positionen der Ventilatoren im Lüftungsplan prüfen. Wenn möglich die tatsächliche Abluft in m³/h bei dieser Stufe messen und eintragen.'],
   ], env ? simMeasureButton('Zeltklima eintragen', 'editLog', {envId:env.id, acts:['env']}) +
-       (air && !air.missing ? simMeasureButton('Lüftung einrichten','editAirPlan',env.id) : '') : '')
+       (tentSpace(env) ? simMeasureButton('Lüftung einrichten','editAirPlan',env.id) : '') : '')
   + card('Growraum und Zuluft', [
     ['Zeitnah zum Zeltklima', 'Temperatur und Luftfeuchte außerhalb der Zelte im Growraum messen. Für die Zuluft zusätzlich direkt vor der Tür auf der anderen Seite messen.'],
     ['Raumklima', date(room)],
@@ -47,4 +56,41 @@ function vSimulationMeasurements() {
   ], simMeasureButton('Raumklima eintragen','editRoomMeasurement') + simMeasureButton('Raumplan und Zuluft','editRoomPlan') +
        simMeasureButton('Zum 3D-Raum','openSimPart','air',ROOM_VIEW))
   + '</div>';
+}
+
+/* Coordinates are stored as measured, with the origin at the left wall, floor and entrance. */
+function simPointAt(point, space) {
+  if (!space || !point || !['reference', 'check'].includes(point.role)) return null;
+  const {width, height, depth} = space, {x, y, z} = point;
+  if (![x, y, z].every(Number.isFinite) || x < 0 || x > width || y < 0 || y > height || z < 0 || z > depth) return null;
+  return {x: x - width / 2, y, z: depth / 2 - z};
+}
+
+function editSimPoint(envId, repeatId) {
+  const env = get(envId), space = env && tentSpace(env);
+  if (!space) return;
+  const prior = get(repeatId), point = prior?.envId === envId ? prior.env?.measurePoint : null;
+  const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Klima am Messpunkt</b><button class="btn primary" data-s>Sichern</button></div>
+    <div class="sbody"><div class="in"><p>${esc(env.name)}</p>
+    <label class="field"><span>Messpunkt</span><input name="name" maxlength="60" value="${esc(point?.name || '')}" placeholder="z. B. Zwischen den Pflanzen"></label>
+    <label class="field"><span>Verwendung</span><select name="role"><option value="reference">Referenz für den Abgleich</option><option value="check" ${point?.role === 'check' ? 'selected' : ''}>Kontrollpunkt zum Vergleichen</option></select></label>
+    <div class="grid2">${nf('x','Ab linker Wand (cm)',point?.x)}${nf('z','Ab Eingang (cm)',point?.z)}${nf('y','Über dem Boden (cm)',point?.y)}</div>
+    <label class="field"><span>Messzeit</span><input type="datetime-local" name="date" value="${nowLocal().slice(0,16)}"></label>
+    <label class="field"><span>Licht zum Messzeitpunkt</span><select name="light"><option value="">Bitte wählen</option><option value="on">Licht an</option><option value="off">Licht aus</option></select></label>
+    <div class="grid2">${nf('temp','Temperatur (°C)')}${nf('rh','Luftfeuchte (%)')}</div>
+    <label class="field"><span>Notiz zum Aufbau</span><input name="note" placeholder="z. B. Abluft 60 %, Tür geschlossen"></label>
+    </div></div>`);
+  const field = name => sheet.querySelector(`[name=${name}]`), value = name => field(name).value, number = name => field(name).valueAsNumber;
+  $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
+    const current = get(envId), name = value('name').trim(), date = value('date'), lightState = value('light');
+    const measurePoint = {name, role: value('role'), x: number('x'), y: number('y'), z: number('z')};
+    const temp = number('temp'), rh = number('rh');
+    if (!name || !simPointAt(measurePoint, current && tentSpace(current))) return toast('Bitte benenne den Messpunkt und gib seine Lage im Zelt an');
+    if (!date || date > nowLocal() || !lightState) return toast('Bitte gib die Messzeit und den Lichtzustand an');
+    if (![temp, rh].every(Number.isFinite)) return toast('Bitte Temperatur und Luftfeuchte eingeben');
+    if (!validClimate(temp, rh)) return;
+    await putFormItems([{id:uid(), type:'log', envId, envName:current.name, plantIds:[], date, acts:['env'], photos:[],
+      note:value('note').trim(), env:{temp, rh, lightState, lightStateSource:'manual', measurePoint}}]);
+    closeOverlay(sheet); render(); toast('Messpunkt gespeichert');
+  });
 }

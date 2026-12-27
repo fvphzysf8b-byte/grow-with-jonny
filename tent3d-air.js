@@ -109,7 +109,22 @@ function airData(env) {
   const plants = growingPlants(env.id), size = tentSpace(env), missing = [], stamp = nowLocal(), oldest = addDays(ymd(), -AIR_READING_DAYS);
   if (!plants.length) return {missing: ['plants']};
   const readings = logsOfEnv(env.id).filter(log => log.envId === env.id && log.env?.temp != null && log.env.rh != null && log.date <= stamp && log.date.slice(0, 10) >= oldest).sort((a, b) => b.date.localeCompare(a.date));
-  const reading = light => { const log = readings.find(item => (climateLightState(item) || 'on') === light); return log && {T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date}; }, day = reading('on');
+  const references = readings.filter(log => !log.env.measurePoint || log.env.measurePoint.role === 'reference' && simPointAt(log.env.measurePoint, size));
+  const read = log => ({T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date, point: simPointAt(log.env.measurePoint, size) || undefined});
+  const phaseOf = log => climateLightState(log) || 'on';
+  const reading = light => { const log = references.find(item => phaseOf(item) === light); return log && read(log); }, day = reading('on'), night = reading('off');
+  const checksFor = (reference, light) => {
+    if (!reference) return [];
+    const nearest = new Map(), gap = log => Math.abs(potMs(log.date) - potMs(reference.date));
+    for (const log of readings) {
+      const point = log.env.measurePoint;
+      if (point?.role !== 'check' || !simPointAt(point, size) || phaseOf(log) !== light || gap(log) > 90 * 60e3) continue;
+      const before = nearest.get(point.name);
+      if (!before || gap(log) < gap(before)) nearest.set(point.name, log);
+    }
+    return [...nearest.values()].slice(0, 8).map(log => ({...read(log), name: log.env.measurePoint.name}));
+  };
+
   const then = size && airLamps(env, size, day?.date), now = size && airLamps(env, size);
   if (!size) missing.push('area'); else if (!then.length) missing.push('lamp');
   if (!day) missing.push('climate');
@@ -118,12 +133,13 @@ function airData(env) {
   const main = plants.find(plant => curPhase(plant).k === 'flower') || plants[0], phase = curPhase(main).k, week = Math.max(1, Math.floor(dayDiff(main.phases?.[phase] || ymd(), ymd()) / 7) + 1), pots = potVolume(env), {width: W, depth: D, height: H} = size;
   const tent = {
     W, D, H, stand: tentPots(env, W, D), individual: tentPlantLayout(env, size, plants), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: env.tentPlan?.gap || null,
-    watt: airWatt(then), lamps: then, day, night: reading('off') || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
+    watt: airWatt(then), lamps: then, day, night: night || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
   };
+  const checks = {on: checksFor(day, 'on'), off: checksFor(night, 'off')};
   const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then;
   const geometry = tent.individual.map(({x, z, rect, R, w, d, H, plantH, plantR}) => ({x, z, rect, R, w, d, H, plantH, plantR}));
   const key = airHash([AIR_FORMAT, {...tent, individual: geometry}, airFitSetup(setup)]);
-  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key, waysKey: airHash([key, current])};
+  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), checks, target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key, waysKey: airHash([key, current, checks])};
 }
 function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
 const airStore = {
@@ -162,6 +178,7 @@ function airPageHTML(env) {
   <div class="card air-controls" data-air-controls></div>
   <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-air-tiles></div>
+  <div data-air-checks></div>
   <div data-air-ways></div>
   <div data-air-duct></div>
   <div class="card air-setup"><b>Dein Aufbau</b><p class="small" data-air-setup></p><div class="pot-buttons"><button class="btn" data-air-plan>Lüftung einrichten</button><button class="btn" data-air-tent>Zelt einrichten</button></div></div>
@@ -224,7 +241,7 @@ const airBlow = ({setup, wind}) => wind === 1 ? setup : {...setup, fans: setup.f
 function airRun() {
   const {data, front, light, exhaust, fit} = airPage; if (!front) return;
   airPage.busy = true; airPage.values = null;
-  front.postMessage({do: 'live', token: ++airToken, tent: data.tent, setup: airBlow(airPage), measured: data.setup, fit, now: {light, exhaust, tent: airLit()}});
+  front.postMessage({do: 'live', token: ++airToken, tent: data.tent, setup: airBlow(airPage), measured: data.setup, checks: data.checks[light ? 'on' : 'off'], fit, now: {light, exhaust, tent: airLit()}});
 }
 function airHear(message) {
   const page = airPage;
@@ -275,6 +292,11 @@ function airLegendIn(box, {mode, range, look}) {
 function airPins() {
   const judge = airPage.values?.judge, list = [...AirScene.pins];
   if (judge) { const [at, text] = [[judge.warm, `${fmtN(judge.warm.T, 1)} °C`], [judge.moist, `${fmtN(judge.moist.rh, 0)} %`], [judge.calm, 'steht fast'], [judge.moist, `in der Blüte ${fmtN(judge.moist.bud, 0)} %`]][airPage.mode]; if (airPage.mode !== 3 || airFlower()) list.push({text, at: [at.x, at.y, at.z], hot: true}); }
+  const phase = airPage.light ? 'on' : 'off', reference = (airPage.light ? airPage.data.tent.day : airPage.data.tent.night)?.point;
+  if (reference) list.push({text: 'Referenz', at: [reference.x, reference.y, reference.z]});
+  for (const {name, point} of airPage.data.checks[phase].slice(0, 3)) {
+    list.push({text: name, at: [point.x, point.y, point.z]});
+  }
   airPinsIn(airBox('pins'), list);
 }
 /* Labels at places in the picture, kept inside of it. */
@@ -326,7 +348,7 @@ function airFinding() {
   const {values: {judge, sensor}, data: {target: {T, rh}}, light} = airPage, warm = judge.T[1] > T[1] + .3, cool = sensor.T < T[0] - .5, moist = judge.rh[1] > rh[1] + 4;
   if (airFlower() && judge.damp > .02) return ['bad', 'Schimmelgefahr in den Blüten', `Bei ${fmtN(judge.damp * 100, 0)} % der Blätter und Blüten ist es innen feuchter als 85 %, am stärksten ${airWhere(judge.moist)}. Ab dort kann Grauschimmel keimen, wenn es stundenlang so bleibt.`];
   if (light && warm) return [judge.T[1] > T[1] + 3 ? 'bad' : 'warn', 'Es wird zu warm', `Bis ${fmtN(judge.T[1], 1)} °C zwischen den Pflanzen, am wärmsten ${airWhere(judge.warm)}. Gut wären höchstens ${T[1]} °C.`];
-  if (light && cool) return ['warn', 'Es ist zu kühl', `In der Mitte sind es ${fmtN(sensor.T, 1)} °C. Gut wären mindestens ${T[0]} °C.`];
+  if (light && cool) return ['warn', 'Es ist zu kühl', `Am Referenzpunkt sind es ${fmtN(sensor.T, 1)} °C. Gut wären mindestens ${T[0]} °C.`];
   if (moist) return ['warn', 'Zu feucht zwischen den Blättern', `Bis ${fmtN(judge.rh[1], 0)} % Luftfeuchte, am feuchtesten ${airWhere(judge.moist)}. Gut wären höchstens ${rh[1]} %.`];
   if (judge.still > .4) return ['warn', 'Zwischen den Blättern steht die Luft', `Bei ${fmtN(judge.still * 100, 0)} % der Blätter bewegt sich die Luft kaum, am wenigsten ${airWhere(judge.calm)}. Genau dort staut sich Feuchte.${light ? ' Temperatur und Feuchte passen.' : ''}`];
   return ['ok', 'Das Klima passt', `${airRange(judge.T, 1)} °C und ${airRange(judge.rh, 0)} % Luftfeuchte zwischen den Pflanzen, die Luft bewegt sich fast überall.`];
@@ -335,11 +357,16 @@ const airAsNow = () => airPage.light && airPage.exhaust === 1 && airPage.wind ==
 function airTell() {
   const {values, fit, fitting, busy, light, failed} = airPage, box = airBox('finding'); if (!box) return;
   airBox('state').innerHTML = `<b>${light ? 'Licht an' : 'Licht aus'}</b>${failed || (!fit || fitting ? 'Abgleich mit deiner Messung …' : busy ? 'Luft stellt sich ein …' : 'Luft ist eingependelt')}`;
+  const checks = airBox('checks'), matching = airPage.exhaust === 1 && airPage.wind === 1 && airPage.lamp === 'all' && JSON.stringify(airPage.setup) === JSON.stringify(airPage.data.setup);
+  if (checks) {
+    const rows = matching && !busy ? values?.checks || [] : [];
+    checks.innerHTML = rows.length ? `<section class="card sim-measure-card"><h2>Kontrollmessungen</h2><p class="small muted">Vergleich mit der eingependelten Simulation. Vergleichbar bei gleicher Lüftung und Türstellung. Abweichung ist berechnet minus gemessen.</p><dl>${rows.map(({name, date, T, rh, modeled}) => `<dt>${esc(name)} · ${esc(fmtShort(date))} · ${esc(date.slice(11,16))}</dt><dd>Gemessen ${fmtN(T,1)} °C · ${fmtN(rh,1)} % rF${Number.isFinite(modeled.T) ? `<br>Berechnet ${fmtN(modeled.T,1)} °C · ${fmtN(modeled.rh,1)} % rF<br>Abweichung ${fmtN(modeled.T-T,1)} °C · ${fmtN(modeled.rh-rh,1)} Prozentpunkte` : '<br>Am Messpunkt konnte keine freie Luftzelle ausgewertet werden.'}</dd>`).join('')}</dl></section>` : '';
+  }
   if (!values?.judge) { box.dataset.state = ''; box.innerHTML = `<h2>${fit ? 'Die Luft stellt sich um' : 'Ich gleiche mit deiner Messung ab'}</h2><p class="muted">${fit ? 'Du kannst oben schon zuschauen.' : 'Das dauert beim ersten Mal etwa eine Minute. Du kannst oben schon zuschauen.'}</p>`; airBox('tiles').innerHTML = ''; return; }
   const {judge, sensor} = values, [state, title, text] = airFinding(), best = airAsNow() && airBest();
-  box.dataset.state = state; box.innerHTML = `<h2>${title}</h2><p>${text}</p>${best ? `<p><b>Mein Rat:</b> ${best.advice}</p>` : ''}<p class="small muted">Berechnet und noch nicht nachgemessen. Gut, um zu sehen, wo die Luft steht, nicht für Kommastellen.</p>`;
+  box.dataset.state = state; box.innerHTML = `<h2>${title}</h2><p>${text}</p>${best ? `<p><b>Mein Rat:</b> ${best.advice}</p>` : ''}<p class="small muted">Die Farbflächen zeigen berechnete Werte. Kontrollmessungen geben an ihren Messorten Auskunft über die Abweichung.</p>`;
   airBox('tiles').innerHTML = [
-    potTile('climate', `${airRange(judge.T, 1)} °C`, 'zwischen den Pflanzen', `in der Mitte ${fmtN(sensor.T, 1)} °C`), potTile('hum', `${airRange(judge.rh, 0)} %`, 'Luftfeuchte dort', `in der Mitte ${fmtN(sensor.rh, 0)} %`),
+    potTile('climate', `${airRange(judge.T, 1)} °C`, 'zwischen den Pflanzen', `am Referenzpunkt ${fmtN(sensor.T, 1)} °C`), potTile('hum', `${airRange(judge.rh, 0)} %`, 'Luftfeuchte dort', `am Referenzpunkt ${fmtN(sensor.rh, 0)} %`),
     potTile('circ', `${fmtN(judge.still * 100, 0)} %`, 'der Blätter fast ohne Wind', 'Luft langsamer als 0,1 m/s'),
     airFlower() ? potTile('mildew', judge.bud >= 85 ? 'hoch' : judge.bud >= 75 ? 'mittel' : 'niedrig', 'Schimmelrisiko', `in dichten Blüten bis etwa ${fmtN(judge.bud, 0)} % feucht`) : potTile('fan', `${fmtN(judge.speed, 2)} m/s`, 'Luft an den Blättern', 'gut sind etwa 0,2 bis 0,5'),
   ].join('');

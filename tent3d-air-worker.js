@@ -15,13 +15,14 @@ const flowers = tent => tent.phase === 'flower', first = (tent, form) => AirTent
 function* watch(generator) { for (;;) { const step = generator.next(); if (step.done) return step.value; show(step.value, 'fit'); yield; } }
 
 /* The tent as chosen on the page. measured: where everything is when the readings were taken, setup: what is being tried out. */
-function* live({tent, setup, measured, now, fit: known}) {
+function* live({tent, setup, measured, now, checks = [], fit: known}) {
   const form = AirTent.shape(tent); let fit = known;
   S ||= first(tent, form);
   if (!fit) { fit = yield* watch(AirTent.fitDay(tent, form, measured, S)); send('fit', {fit}); }
   if (!now.light && !fit.nightAir) { yield* watch(AirTent.fitNight(tent, form, measured, S, fit)); send('fit', {fit}); }
   AirModel.setup(S, AirTent.config(tent, form, setup, fit, now));
-  const tell = done => send('values', {judge: AirModel.judge(S, flowers(tent)), sensor: AirModel.around(S, form.sensor), done}), end = S.t + 300; let told = 0;
+  const reference = (now.light ? tent.day : tent.night) || {};
+  const tell = done => send('values', {checks: done ? checks.map(check => ({...check, modeled: AirModel.around(S, check.point, 20)})) : [], judge: AirModel.judge(S, flowers(tent)), sensor: AirTent.referenceSample(S, reference, form.sensor), done}), end = S.t + 300; let told = 0;
   while (S.t < end) { AirModel.step(S, .12); show(S); if (performance.now() - told > 500) { told = performance.now(); tell(false); } yield; }
   last = 0; show(S); tell(true);
 }

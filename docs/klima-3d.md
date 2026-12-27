@@ -86,3 +86,9 @@ Ohne Eintrag Ventilator mit 22 cm und 2,8 m/s (`FAN`), seine Plätze am Rand, Bl
 - Rohrventilatoren: https://ventilation-system.com/product/tt-pro-125, https://ventilation-system.com/de/modelpdf/tt-pro-160, https://ventilation-system.com/modelpdf/tt-pro-200, https://ventilation-system.com/modelpdf/vkm-160
 - Luftmenge bei 100 Pa: https://www.legislation.gov.uk/eur/2014/1254/article/2
 - Aufsteigende Warmluft: https://cushman.host.dartmouth.edu/books/EFM/chap10.pdf
+
+## Messpunkte im Zelt
+
+Im Messplan werden Temperatur und Feuchte gemeinsam mit der Messzeit, dem beobachteten Lichtzustand und drei Abständen in Zentimetern gespeichert. Gemessen wird ab linker Wand, ab Eingang und über dem Zeltboden. Bei einer Referenzmessung mit Lageangabe verwendet der Tages- oder Nachtabgleich die umliegenden freien Luftzellen. Einträge ohne Lage behalten den zentralen Referenzbereich. Ist am angegebenen Ort keine freie Luftzelle vorhanden, greift der Abgleich auf diesen Bereich zurück.
+
+Kontrollmessungen gehen nicht in den Abgleich ein. Pro benanntem Kontrollpunkt wird der zeitlich nächste Eintrag derselben Lichtphase innerhalb von 90 Minuten zur Referenz verglichen. Die Anzeige nennt Messwert, berechneten Wert und Differenz für die eingependelte Simulation. Für den Vergleich müssen Lüfterstufen und Türstellung wie bei der Referenzmessung sein. Der Kronendurchmesser wird im Licht- und Luftmodell als kreisförmiger Querschnitt angenähert.

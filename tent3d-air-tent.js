@@ -65,21 +65,30 @@ const AirTent = (() => {
 
   /* The last reading in the tent and in the room are fixed. Searched: how much air the exhaust moves and how much water the plants give off. out: the air it blows out.
      In the dark only the incoming air is searched, because the exhaust was already found. A generator, so pictures can be shown meanwhile. */
+  function referenceSample(S, reading, fallback) {
+    if (reading.point) {
+      const local = M.around(S, reading.point, 20);
+      if (Number.isFinite(local.T)) return local;
+    }
+    return M.around(S, fallback);
+  }
+
   function* fitDay(tent, o, setup, S) {
+    const sample = () => referenceSample(S, tent.day, o.sensor);
     const seen = {T: tent.day.T, m: M.vapor(tent.day.T, tent.day.rh)}, air = {T: tent.room.T, m: M.vapor(tent.room.T, tent.room.rh)}, area = M.wallArea(S), most = limit(setup), measured = setup.exhaust?.measuredFlow;
     let out = {T: seen.T + .8, m: seen.m + .1}, more = 1; const fit = {air, vpd: M.vpd(tent.day.T, tent.day.rh)};
     for (let round = 0; round < 3; round++) {
       Object.assign(fit, M.balance({watt: tent.watt, area, air, seen, out})); const wanted = fit.gram; fit.gram *= more; fit.flow = measured ?? Math.min(most, fit.flow);
       M.setup(S, config(tent, o, setup, fit, {light: true, exhaust: 1}));
       for (let i = 0; i < (round ? 420 : 700); i++) { M.step(S); if (i % 6 === 0) yield S; }
-      const here = M.around(S, o.sensor), there = M.outlet(S); shift(S, seen.T - here.T, seen.m - here.m);
+      const here = sample(), there = M.outlet(S); shift(S, seen.T - here.T, seen.m - here.m);
       more = clamp(more * wanted / Math.max(1, S.given), .4, 3);
       out = {T: seen.T + there.T - here.T, m: seen.m + there.m - here.m};
     }
     /* Then without jumps, until the reading stays where it is: too warm means more air, too moist means less water. */
     for (let round = 0; round < 7; round++) {
       for (let i = 0; i < 400; i++) { M.step(S); if (i % 6 === 0) yield S; }
-      const here = M.around(S, o.sensor), part = clamp(1 + .8 * (here.T - seen.T) / Math.max(1, seen.T - air.T), .8, 1.25); fit.miss = {T: here.T - seen.T, rh: here.rh - tent.day.rh};
+      const here = sample(), part = clamp(1 + .8 * (here.T - seen.T) / Math.max(1, seen.T - air.T), .8, 1.25); fit.miss = {T: here.T - seen.T, rh: here.rh - tent.day.rh};
       if (round > 1 && Math.abs(fit.miss.T) < .2 && Math.abs(fit.miss.rh) < 1.2) break;
       const flow = measured ?? Math.min(most, fit.flow * part); fit.gram *= flow / fit.flow * clamp((seen.m - air.m) / Math.max(.2, here.m - air.m), .8, 1.25); fit.flow = flow; M.setup(S, config(tent, o, setup, fit, {light: true, exhaust: 1}));
     }
@@ -87,15 +96,16 @@ const AirTent = (() => {
   }
   function* fitNight(tent, o, setup, S, fit) {
     if (!tent.night) { fit.nightAir = {T: fit.air.T - .5, m: fit.air.m}; fit.nightVpd = fit.vpd; fit.nightGuess = true; return fit; }
+    const sample = () => referenceSample(S, tent.night, o.sensor);
     const seen = {T: tent.night.T, m: M.vapor(tent.night.T, tent.night.rh)}; fit.nightAir = {T: seen.T, m: seen.m - .3}; fit.nightVpd = M.vpd(tent.night.T, tent.night.rh);
     for (let round = 0; round < 3; round++) {
-      const now = M.around(S, o.sensor); shift(S, seen.T - now.T, seen.m - now.m);
+      const now = sample(); shift(S, seen.T - now.T, seen.m - now.m);
       M.setup(S, config(tent, o, setup, fit, {light: false, exhaust: 1}));
       for (let i = 0; i < 450; i++) { M.step(S); if (i % 6 === 0) yield S; }
-      const here = M.around(S, o.sensor); fit.nightAir = {T: fit.nightAir.T + seen.T - here.T, m: Math.max(1, fit.nightAir.m + seen.m - here.m)};
+      const here = sample(); fit.nightAir = {T: fit.nightAir.T + seen.T - here.T, m: Math.max(1, fit.nightAir.m + seen.m - here.m)};
     }
     return fit;
   }
 
-  return {shift, mixed, shape, place, config, start, fitDay, fitNight, openings, limit, fanSize, fanSpeed, FAN, EXHAUST};
+  return {shift, mixed, referenceSample, shape, place, config, start, fitDay, fitNight, openings, limit, fanSize, fanSpeed, FAN, EXHAUST};
 })();

@@ -5803,6 +5803,31 @@ test('Tent simulation follows actual occupancy and diary observations', () => is
   assert.equal(await page.evaluate(() => lightData(get('b')).layout[0].state), 'normal');
 }));
 
+test('Measurement plan saves reference coordinates and reserves control readings for validation', () => isolated(async page => {
+  await airTent(page);
+  await page.evaluate(() => openSimPart('measure', 'air'));
+  const enter = async (name, role, x) => {
+    await page.evaluate(() => editSimPoint('air'));
+    const o = page.locator('.overlay');
+    for (const [field, value] of Object.entries({name,x,y:80,z:25,temp:24,rh:56})) await o.locator(`[name=${field}]`).fill(String(value));
+    await o.locator('[name=role]').selectOption(role);
+    await o.locator('[name=light]').selectOption('on');
+    await saveSheet(page);
+  };
+  await enter('Referenz', 'reference', 60);
+  await enter('Kontrolle', 'check', 80);
+  const model = await page.evaluate(() => {
+    const {tent, checks} = airData(get('air'));
+    return [tent.day.point, checks.on.map(row => [row.name, row.point])];
+  });
+  assert.deepEqual(model, [{x:-40,y:80,z:25}, [['Kontrolle',{x:-20,y:80,z:25}]]]);
+  await airKnown(page);
+  await page.evaluate(() => openSimPart('air', 'air'));
+  const comparison = page.locator('[data-air-checks]');
+  await comparison.locator('dd').first().waitFor({timeout:90000});
+  assert.match(await comparison.innerText(), /Kontrolle[\s\S]*Gemessen 24(?:,0)? °C[\s\S]*Berechnet[\s\S]*Prozentpunkte/);
+}));
+
 test('Individual tent pots persist and determine plant geometry across simulations', () => isolated(async (page, context) => {
   await page.setViewportSize({width: 390, height: 844});
   await potTent(page, [1900]);

@@ -48,7 +48,7 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
     return {
       id, name: plant.name, phase: phase.k, day: days, fixed, ...fitTentPlant(fixed ? pos : places[index], foot, W, D), ...foot,
       height, source: own.height ? 'eingetragen' : measured ? 'gemessen' : env.tentPlan?.tall ? 'Zeltwert' : 'geschätzt',
-      plantH: Math.min(height, Math.max(1, H - foot.H - 30)), plantR: reach * (.52 + .48 * size),
+      plantH: Math.min(height, Math.max(1, H - foot.H - 30)), plantR: own.crown > 0 ? own.crown / 2 : reach * (.52 + .48 * size),
       size, flower, state: Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : observed,
     };
   });
@@ -101,7 +101,7 @@ function editTentPlants(envId, plantId = '') {
         ${field('w', 'Breite', 5, W)}${field('d', 'Tiefe', 5, D)}${field('h', 'Topfhöhe', 5, H - 31)}
       </fieldset>
       <fieldset class="tent-plan-group"><legend>Pflanze in 3D</legend>
-        ${field('height', 'Höhe ab Substrat', 1, H)}
+        ${field('height', 'Höhe ab Substrat', 1, H)}${field('crown', 'Kronendurchmesser', 1, Math.max(W,D))}
         <label class="field"><span>Sichtbarer Zustand</span><select data-plant-state><option value="">Aus dem Tagebuch</option>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
         <p class="small muted">Ohne eigene Angabe nutzt die Ansicht die letzte Einzelmessung, die gemeinsame Pflanzenhöhe aus dem Zeltplan oder eine Schätzung aus der Phase. Der Zustand ist eine visuelle Beobachtung.</p>
       </fieldset>
@@ -140,6 +140,7 @@ function editTentPlants(envId, plantId = '') {
     for (const key of ['w', 'd', 'h']) { fields[key].closest('label').hidden = !a.rect; fields[key].value = a.rect ? own().pot[key] : ''; }
     $('[data-plant-rotate]', sheet).hidden = !a.rect;
     fields.height.value = own().height || ''; fields.height.placeholder = Math.round(a.height);
+    fields.crown.value = own().crown || ''; fields.crown.placeholder = Math.round(a.plantR * 2);
     $('[data-plant-state]', sheet).value = own().state || '';
   };
   const move = (x, z, from = active(), keep = '') => {
@@ -220,13 +221,16 @@ function editTentPlants(envId, plantId = '') {
     };
     fields[key].onchange = () => display();
   }
-  fields.height.oninput = () => {
-    if (!fields.height.checkValidity()) return;
-    const next = {...own()}, height = fields.height.valueAsNumber;
-    if (Number.isFinite(height)) next.height = height; else delete next.height;
-    write(next); display(false, true);
-  };
-  fields.height.onchange = () => display();
+  for (const key of ['height', 'crown']) {
+    const input = fields[key];
+    input.oninput = () => {
+      if (!input.checkValidity()) return;
+      const next = {...own()};
+      if (Number.isFinite(input.valueAsNumber)) next[key] = input.valueAsNumber; else delete next[key];
+      write(next); display(false, true);
+    };
+    input.onchange = () => display();
+  }
   $('[data-plant-state]', sheet).onchange = event => {
     const next = {...own()};
     if (!event.target.value) delete next.state; else next.state = event.target.value;

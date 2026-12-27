@@ -78,7 +78,7 @@ function potData(env, plantId, now = Date.now()) {
   if (lightHours(env) == null || !env.lightOn) assumed.push('light');
 
   /* Climate of each day, lights on and off: the readings of three days around it, otherwise the mean of all, otherwise the target range. */
-  const readings = logsOfEnv(env.id).filter(log => log.env && log.envId === env.id && (log.env.temp != null || log.env.rh != null) && log.date.slice(0, 10) >= addDays(oldest, -7) && log.date <= stamp)
+  const readings = logsOfEnv(env.id).filter(log => log.env && log.env.measurePoint?.role !== 'check' && log.envId === env.id && (log.env.temp != null || log.env.rh != null) && log.date.slice(0, 10) >= addDays(oldest, -7) && log.date <= stamp)
     .map(log => ({t: hour(potMs(log.date)), temp: log.env.temp, rh: log.env.rh, light: climateLightState(log) || 'on'})).sort((a, b) => a.t - b.t);
   const target = TARGET[curPhase(plant).k] || TARGET.veg, value = (key, light, t) => {
     const has = readings.filter(item => item[key] != null), near = has.filter(item => Math.abs(item.t - t) <= 84);
