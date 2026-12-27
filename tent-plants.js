@@ -67,7 +67,7 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
   if (!plants.length) return [];
   const {width: W, depth: D, height: H} = space, area = tentPots(env, W, D), volume = potVolume(env).size;
   const places = tentPotPlaces(plants.length, area), stamp = nowLocal();
-  const dates = new Map(), findings = new Map(), ids = new Set(plants.map(p => p.id)), recent = addDays(ymd(), -LEAF_DAYS);
+  const dates = new Map(), findings = new Map(), ids = new Set(plants.map(p => p.id));
   const latest = (map, id, log) => {
     const old = map.get(id);
     if (!old || old.date < log.date || (old.date === log.date && (old.updated || 0) < (log.updated || 0))) map.set(id, log);
@@ -76,7 +76,7 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
     if (log.date > stamp) continue;
     const [id] = log.plantIds || [];
     if (Number(log.height) > 0 && ids.has(id) && log.plantIds.every(other => other === id)) latest(dates, id, log);
-    if (log.date >= recent && (log.leaf?.signs?.length || log.leaf?.check)) {
+    if (log.leaf?.signs?.length || log.leaf?.check) {
       for (const id of log.plantIds || []) if (ids.has(id)) latest(findings, id, log);
     }
   }
@@ -89,12 +89,13 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
     const measured = dates.get(id), finding = findings.get(id)?.leaf;
     const signs = finding?.check === 'gone' ? [] : finding?.signs || [];
     const observed = signs.includes('droop') ? 'droop' : signs.includes('pale') ? 'pale' : signs.some(sign => ['even', 'young', 'between'].includes(sign)) ? 'yellow' : 'normal';
-    const height = own.height || Number(measured?.height) || env.tentPlan?.tall || Math.round(16 + 74 * size + Math.min(18, flower * .6));
+    const height = Number(measured?.height) || own.height || env.tentPlan?.tall || Math.round(16 + 74 * size + Math.min(18, flower * .6));
     return {
       id, name: plant.name, phase: phase.k, day: days, fixed, ...fitTentPlant(fixed ? pos : places[index], foot, W, D), ...foot,
-      height, source: own.height ? 'eingetragen' : measured ? 'gemessen' : env.tentPlan?.tall ? 'Zeltwert' : 'geschätzt',
+      height, source: measured ? 'gemessen' : own.height ? 'voreingestellt' : env.tentPlan?.tall ? 'Zeltwert' : 'geschätzt',
       plantH: Math.min(height, Math.max(1, H - foot.H - 30)), plantR: own.crown > 0 ? own.crown / 2 : reach * (.52 + .48 * size),
-      size, flower, state: Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : observed,
+      size, flower, state: finding ? observed : Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : 'normal',
+      stateSource: finding ? 'Tagebuch' : Object.hasOwn(TENT_PLANT_STATES, own.state) ? 'Voreinstellung' : '',
     };
   });
 }
@@ -151,7 +152,7 @@ function editTentPlants(envId, plantId = '') {
             ${groupField('w', 'Breite', 5, W)}${groupField('d', 'Tiefe', 5, D)}${groupField('h', 'Topfhöhe', 5, H - 31)}
           </fieldset>
         </details>
-        <p class="small muted">Leere Felder lassen die jeweiligen Werte unverändert.</p>
+        <p class="small muted">Tagebuchwerte haben Vorrang. Leere Felder lassen die Voreinstellungen unverändert.</p>
         <button type="button" class="btn" data-group-apply>Auf Auswahl anwenden</button>
       </div>
       <label class="field" data-plant-single><span>Pflanze</span><select data-plant-choice>${plants.map((p, index) => `<option value="${esc(p.id)}">${index + 1} · ${esc(p.name)}</option>`).join('')}</select></label>
@@ -169,7 +170,7 @@ function editTentPlants(envId, plantId = '') {
       <fieldset class="tent-plan-group" data-plant-single><legend>Pflanze in 3D</legend>
         ${field('height', 'Höhe ab Substrat', 1, H)}${field('crown', 'Kronendurchmesser', 1, Math.max(W,D))}
         <label class="field"><span>Sichtbarer Zustand</span><select data-plant-state><option value="">Aus dem Tagebuch</option>${Object.entries(TENT_PLANT_STATES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
-        <p class="small muted">Ohne eigene Angabe nutzt die Ansicht die letzte Einzelmessung, die gemeinsame Pflanzenhöhe aus dem Zeltplan oder eine Schätzung aus der Phase. Der Zustand ist eine visuelle Beobachtung.</p>
+        <p class="small muted">Die letzte Einzelmessung und die letzte Blattbeobachtung im Tagebuch haben Vorrang. Deine Voreinstellungen gelten, wenn der jeweilige Tagebuchwert fehlt.</p>
       </fieldset>
     </div></div>`);
   const svg = $('svg', sheet), shape = $('[data-plant-form]', sheet), choice = $('[data-plant-choice]', sheet), fields = Object.fromEntries($$('[data-plant-field]', sheet).map(input => [input.dataset.plantField, input]));
@@ -201,7 +202,7 @@ function editTentPlants(envId, plantId = '') {
     });
     if (keep !== 'x') fields.x.value = +(a.x + W / 2).toFixed(1);
     if (keep !== 'z') fields.z.value = +(D / 2 - a.z).toFixed(1);
-    $('[data-plant-summary]', sheet).textContent = `${fmtN(a.height)} cm ${a.source}${a.plantH < a.height ? ' · für die Zeltansicht auf ' + fmtN(a.plantH) + ' cm begrenzt' : ''} · ${a.fixed ? 'Fester Platz' : 'Automatischer Platz'} · ${PH[a.phase]?.l || ''} T${a.day} · ${TENT_PLANT_STATES[a.state]}`;
+    $('[data-plant-summary]', sheet).textContent = `${fmtN(a.height)} cm ${a.source}${a.plantH < a.height ? ' · für die Zeltansicht auf ' + fmtN(a.plantH) + ' cm begrenzt' : ''} · ${a.fixed ? 'Fester Platz' : 'Automatischer Platz'} · ${PH[a.phase]?.l || ''} T${a.day} · ${TENT_PLANT_STATES[a.state]}${a.stateSource ? ' (' + a.stateSource + ')' : ''}`;
     if (!sync) return;
     choice.value = selected; shape.value = a.rect ? 'rect' : 'round';
     for (const key of ['w', 'd', 'h']) { fields[key].closest('label').hidden = !a.rect; fields[key].value = a.rect ? own().pot[key] : ''; }
