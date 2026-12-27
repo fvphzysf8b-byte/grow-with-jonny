@@ -53,6 +53,7 @@ function editTentPlan(envId) {
   const env = get(envId), space = env && tentSpace(env); if (!space) return;
   const {width: W, depth: D, height: H} = space, first = effectiveLamps(env), revision = lightingRevision(env), shown = lampFingerprint(first);
   /* Only what was entered. Everything else follows the usual places, also when a lamp is added. */
+  let arrangeMarkedPots = false;
   let {door = null, pots = null} = env.tentPlan || {}, lamps = first; const own = structuredClone(env.tentPlan?.lamps || {});
   const saved = () => ({tentPlan: {door, pots, lamps: own}});
   const item = id => id === 'door' ? tentDoor(saved(), W) : id === 'pots' ? tentPots(saved(), W, D) : tentPlace(saved(), {id}, tentLampPlaces(lamps.length, W, D)[lamps.findIndex(lamp => lamp.id === id)], W, D);
@@ -75,6 +76,8 @@ function editTentPlan(envId) {
     <svg style="--plan-text:${W * .04}px" viewBox="-${W / 2 + 4} -${D / 2 + 4} ${W + 8} ${D + 24}" role="img" aria-label="Zelt von oben mit Lampen, Pflanzenbereich und Eingang"><rect class="tent" x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" rx="2"/>
       <g class="pots" data-plan-item="pots"><rect rx="3"/><text>Pflanzen</text></g><g data-plan-lamps></g>
       <g class="door" data-plan-item="door"><rect class="grip" height="26"/><rect class="edge" height="5" rx="2"/><text>Eingang</text></g></svg>
+    <button type="button" class="btn block" data-plan-marked>Markierte Anordnung übernehmen</button>
+    <p class="small muted" data-plan-marked-status role="status"></p>
     <h3>Lampen</h3><p class="small muted">Gilt für Topf, Licht und Klima. Änderst du Leistung, Dimmung oder Einsatz, steht das ab jetzt auch im Tagebuch.</p><div data-plan-editor></div>
     <h3>Höhen und Plätze</h3>
     ${tentPlantsButton(env)}
@@ -117,8 +120,15 @@ function editTentPlan(envId) {
   });
   box.addEventListener('change', () => { lamps = editor.read(); draw(); });
   wire(sheet);
+  $('[data-plan-marked]', sheet).onclick = () => {
+    // Relative positions traced from the supplied plan, with the entrance at the bottom.
+    set('pots', {x: -.055 * W, z: .038 * D, w: .6 * W, d: .86 * D});
+    arrangeMarkedPots = true;
+    $('[data-plan-marked-status]', sheet).textContent = 'Pflanzenbereich übernommen. Zehn passende Töpfe werden beim Sichern vorne und hinten zu je fünf angeordnet.';
+    draw();
+  };
   /* Measured sizes stay, only the places go back. */
-  $('[data-plan-reset]', sheet).onclick = () => { door = pots = null; for (const id of Object.keys(own)) { delete own[id].x; delete own[id].z; } draw(); };
+  $('[data-plan-reset]', sheet).onclick = () => { arrangeMarkedPots = false; $('[data-plan-marked-status]', sheet).textContent = ''; door = pots = null; for (const id of Object.keys(own)) { delete own[id].x; delete own[id].z; } draw(); };
   $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
     const now = get(envId), after = editor.read(), date = nowLocal(), changed = lampFingerprint(after) !== shown; if (!now) { toast('Dieses Zelt gibt es nicht mehr'); return; }
     if (changed && (!validateLamps(after, date) || !lightingEditIsCurrent(now, revision))) return;
@@ -130,6 +140,23 @@ function editTentPlan(envId) {
     /* Lamps that are not shown any more keep their values, they may come back. */
     const entered = Object.fromEntries(Object.entries(own).filter(([, values]) => Object.keys(values).length));
     if (door) next.door = door; if (pots) next.pots = pots; if (Object.keys(entered).length) next.lamps = entered;
+    if (arrangeMarkedPots && pots) {
+      const plants = growingPlants(envId);
+      if (plants.length === 10) {
+        const cellWidth = pots.w / 5, cellDepth = pots.d / 2, volume = potVolume(now).size;
+        const fits = plants.every(plant => {
+          const foot = tentPlantFoot(plant, volume, W, D);
+          return foot.w <= cellWidth && foot.d <= cellDepth;
+        });
+        if (!fits) { toast('Die zehn Töpfe passen mit ihren Maßen nicht in zwei Reihen. Bitte Pflanzenbereich vergrößern.'); return false; }
+        next.plantPositions = {...next.plantPositions};
+        plants.forEach((plant, index) => {
+          const x = pots.x + (index % 5 - 2) * cellWidth;
+          const z = pots.z + (index < 5 ? .5 : -.5) * cellDepth;
+          next.plantPositions[plant.id] = {x: +x.toFixed(2), z: +z.toFixed(2)};
+        });
+      }
+    }
     /* Another power, dimming or use is a dated change of the light like in „Licht einstellen“. */
     const [tent, ...more] = changed ? lightingRecords(now, after, date, plantsAtLightingDate(now, date)) : [now];
     await putFormItems([{...tent, tentPlan: Object.keys(next).length ? next : null}, ...more]);
