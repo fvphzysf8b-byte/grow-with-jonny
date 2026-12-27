@@ -49,7 +49,7 @@ const SceneMaterials = (() => {
       const grit = noise(u * 48, v * 48, 48), fiber = Math.pow(Math.max(0, wave(u * 19 + v * 17 + cloud)), 16) * Math.max(0, grain + .25);
       return 161 + 95 * grit + 57 * cloud + 47 * fiber + 32 * grain;
     }},
-    leaf: {cm: 1, roughness: .53, bump: 0, sample(u, v, grain, cloud) {
+    leaf: {cm: 1, roughness: .56, bump: .018, sample(u, v, grain, cloud) {
       const across = Math.abs(u - .5), spine = 1 - smooth(clamp(across / .045, 0, 1));
       const angle = fraction((v - across * .22) * 11), branches = Math.pow(1 - angle, 15);
       return 196 + 42 * spine + 27 * branches + 32 * cloud + 13 * grain;
@@ -63,6 +63,61 @@ const SceneMaterials = (() => {
     linen: {cm: 24, roughness: .96, bump: .1, sample: (u, v, grain, cloud) => 222 + 23 * weave(u, v) + 19 * cloud + 10 * grain},
   };
   const pixels = new Map();
+  let leafDetail;
+
+  function loadLeafDetail() {
+    return leafDetail ??= new Promise(resolve => {
+      const image = new Image();
+      image.onerror = () => resolve(null);
+      image.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = size;
+          const ctx = canvas.getContext('2d', {willReadFrequently: true});
+          // Follow the central vein of the leaf image already used on „Heute“.
+          for (let row = 0; row < size; row++) {
+            const t = row / (size - 1);
+            const x = mix(.91, .21, t);
+            const center = .444 + .142 * t;
+            const width = .048 + .17 * Math.pow(Math.sin(Math.PI * t), .8);
+            ctx.save();
+            ctx.translate(size, row);
+            ctx.rotate(Math.PI / 2);
+            ctx.drawImage(image, x * image.width, (center - width / 2) * image.height,
+              1, width * image.height, 0, 0, 1, size);
+            ctx.restore();
+          }
+          const rgba = ctx.getImageData(0, 0, size, size).data;
+          const luminance = new Float32Array(size * size);
+          for (let i = 0; i < luminance.length; i++) {
+            luminance[i] = rgba[i * 4] * .21 + rgba[i * 4 + 1] * .72 + rgba[i * 4 + 2] * .07;
+          }
+          const data = new Uint8Array(rgba.length);
+          for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            const i = y * size + x;
+            // Keep the fine detail while removing the broad lighting gradient.
+            const base = (luminance[y * size + Math.max(0, x - 10)] + luminance[y * size + Math.min(size - 1, x + 10)] +
+              luminance[Math.max(0, y - 10) * size + x] + luminance[Math.min(size - 1, y + 10) * size + x]) / 4;
+            const spine = Math.pow(Math.max(0, 1 - Math.abs(x / size - .5) * 16), 2);
+            const value = clamp(Math.round(206 + (luminance[i] - base) * 1.8 + spine * 20), 125, 255);
+            data.set([value, value, value, 255], i * 4);
+          }
+          resolve(data);
+        } catch { resolve(null); }
+      };
+      image.src = 'assets/today-leaf-detail.webp';
+    });
+  }
+
+  function applyLeafDetail(map) {
+    let disposed = false;
+    map.addEventListener('dispose', () => { disposed = true; });
+    loadLeafDetail().then(data => {
+      if (!data || disposed) return;
+      map.image.data = data;
+      map.needsUpdate = true;
+    });
+  }
 
   function surface(T, name, color, width, height, options = {}) {
     const {cm, roughness, metalness = 0, bump, sample} = materials[name];
@@ -83,6 +138,7 @@ const SceneMaterials = (() => {
     map.minFilter = T.LinearMipmapLinearFilter; map.magFilter = T.LinearFilter;
     map.anisotropy = 4;
     map.needsUpdate = true;
+    if (name === 'leaf') applyLeafDetail(map);
     // A linear grayscale map can supply both tint variation and bump without a second upload.
     return new T.MeshStandardMaterial({color, map, bumpMap: bump ? map : null, bumpScale: bump, roughness, metalness, side: T.DoubleSide, ...options});
   }
