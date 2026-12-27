@@ -149,3 +149,33 @@
 .plant-plan-alert {color:var(--text);font-weight:600}
 .pot-choose [data-tent-plants] {margin-top:8px;min-height:44px}
 .plant-plan [data-plant-auto] {grid-column:1/-1}
+
+/* Shared information order for the simulations. */
+.sim-context{display:flex;flex-wrap:wrap;align-items:start;gap:12px;margin:12px 0 16px}
+.sim-context label{display:grid;gap:4px;flex:1;min-width:min(100%,210px);max-width:440px}
+.sim-context label span{font-size:13px;font-weight:650}
+.sim-setup{min-width:0;max-width:100%;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.sim-setup summary{display:list-item;cursor:pointer;padding:12px 0;min-height:44px;font-weight:650}
+.sim-setup .chips{margin:0 0 12px}
+.sim-overview,.sim-workspace,.sim-comparison{display:grid;gap:12px}
+.sim-overview{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+.sim-summary{display:flex;flex-direction:column;min-width:0}
+.sim-summary h2{margin:0;font-size:17px}
+.sim-summary p{margin:8px 0;color:var(--muted)}
+.sim-summary .chips{margin-top:auto;padding-top:4px}
+.sim-workspace{grid-template-columns:minmax(0,1fr);margin:12px 0}
+.sim-results,.sim-visual{min-width:0}
+.sim-results>div:empty{display:none}
+.sim-visual{position:relative}
+.sim-scene-toggle{margin-bottom:8px}
+.sim-visual:not(.on) .sim-scene{position:absolute;inset:0 auto auto 0;width:100%;visibility:hidden;overflow:hidden;pointer-events:none}
+.sim-comparison{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));margin:10px 0}
+.sim-comparison div{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.sim-comparison dt{font-size:12px;color:var(--muted);font-weight:650}
+.sim-comparison dd{margin:3px 0 0;font-weight:650}
+[data-air-reference]{font-size:13px;color:var(--muted);margin:8px 0}
+@media(min-width:1000px){
+  .sim-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start;gap:18px}
+}
+
+.sim-visual:not(.on){overflow:clip}

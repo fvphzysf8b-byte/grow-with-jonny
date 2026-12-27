@@ -98,18 +98,19 @@ const LIGHT_MISSING = {area: 'Die Zeltgröße fehlt, zum Beispiel 120x240x200.',
 function vLight() {
   const tents = lightTents(), env = tents.find(item => item.id === R.id) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Leg im Garten ein Growzelt mit Größe und Lampe an.</p></div>';
-  const data = lightData(env), choose = `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
+  const data = lightData(env), choose = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
   if (!growingPlants(env.id).length) return choose + tentOverview(env);
   if (data.missing) return `${choose}${tentOverview(env)}<div class="card pot-empty"><b>Für das Licht fehlt noch etwas</b>${data.missing.map(key => `<p>${LIGHT_MISSING[key]}</p>`).join('')}<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button></div>`;
   R.after = () => mountLight(data);
   return choose + lightHTML(data);
 }
 const lightLink = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
-const lightHTML = data => `<div class="pot-stage light-stage" data-light-stage><div data-light-tags></div><div class="light-gap" data-light-line hidden><b></b></div>
+const lightHTML = data => `<div class="sim-workspace"><div class="sim-results">  <div class="card light-say" data-light-say aria-live="polite"></div>
+  <div data-light-baseline></div></div>${simScene("light", `<div class="pot-stage light-stage" data-light-stage><div data-light-tags></div><div class="light-gap" data-light-line hidden><b></b></div>
     <div class="pot-views" role="group" aria-label="Ansicht">${[['tent', 'Zelt'], ['top', 'Von oben'], ['cut', 'Querschnitt']].map(([key, name]) => `<button data-light-view="${key}">${name}</button>`).join('')}</div>
     <p class="pot-wait" data-light-wait role="status">Dein Zelt wird aufgebaut …</p></div>
   <div class="light-key" aria-hidden="true"><i></i><div><span style="left:12%">zu wenig</span><span style="left:32%">knapp</span><span style="left:55%">passt</span><span style="left:86%">viel</span></div></div>
-  <div class="card light-say" data-light-say aria-live="polite"></div>
+`)}</div>
   <div class="card light-controls">
     <label><span>Lampe über den Pflanzen</span><output data-light-gap-out></output><input type="range" step="1" min="${LIGHT_LOW}" max="${data.most}" data-light-gap></label><div class="light-mark"><span data-light-mark>am günstigsten</span></div>
     ${data.plan.gap ? '' : `<p class="small muted">${data.gap} cm sind nur ein Beispiel. Miss einmal nach und trage den Abstand unten ein.</p>`}
@@ -150,7 +151,7 @@ function mountLight(data) {
     page.ready = true; page.built = ''; lightBox('wait').hidden = true; lightUpdate();
     new ResizeObserver((_, observer) => { if (stage.isConnected) { LightScene.resize(stage); soon(); } else observer.disconnect(); }).observe(stage);
     cancelAnimationFrame(lightFrameId); lightFrameId = requestAnimationFrame(lightLoop);
-  }).catch(() => { if (stage.isConnected) lightBox('wait').textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.'; });
+  }).catch(() => { if (stage.isConnected) lightBox('wait').textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Die berechneten Werte stehen in der Ergebnisübersicht.'; });
 }
 function lightLoop(now) {
   if (!lightBox('stage')) { LightScene.view?.leave(); return; }
@@ -172,6 +173,17 @@ function lightUpdate() {
   lightBox('dimmer').hidden = !dimmer; if (dimmer) { lightBox('dim').value = dim; lightBox('dim-out').textContent = lightPct(dim); lightBox('dim-name').textContent = data.every.length > 1 ? `Dimmung ${dimmer.name}` : 'Dimmung'; }
   const part = (best.gap - LIGHT_LOW) / (data.most - LIGHT_LOW), mark = lightBox('mark'); mark.style.left = `${part * 100}%`; mark.style.transform = `translateX(-${part * 100}%)`; mark.dataset.side = part > .5 ? 'right' : 'left';
   lightBox('reset').hidden = !Object.values(own).some(value => value != null);
+  const trial = Object.values(own).some(value => value != null);
+  let saved = result;
+  if (trial) {
+    // Reuse the same model with the saved settings and immediately restore the test.
+    page.own[data.id] = {};
+    try { saved = LightModel.pots(lightTent(data)); }
+    finally { page.own[data.id] = own; }
+  }
+  const format = values => lightPct(values.min) + ' bis ' + lightPct(values.max) + ' des Lichtziels';
+  const baseline = lightBox('baseline'), comparison = simComparison(format(saved), trial ? format(result) : '');
+  if (baseline.innerHTML !== comparison) baseline.innerHTML = comparison;
   lightSay(data, tent, result, best, used, dimmer); lightBasis(data, used); lightCompare(); lightChart(data, gap, result);
   if (!page.ready) return;
   const key = JSON.stringify([data.id, tent.lamps.map(({x, z, w, d}) => [x, z, w, d])]); if (key !== page.built) { page.built = key; LightScene.build(tent); }

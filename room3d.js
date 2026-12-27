@@ -44,11 +44,14 @@ const ROOM_MISSING = {
   fresh: () => ['Es fehlt, wie warm und feucht die Luft ist, die von nebenan hereinkommt.', '<button class="btn block" onclick="editRoomPlan()">Raum einrichten</button>'],
 };
 function vRoom() {
-  const plan = R.roomPlacement?.plan || roomPlan(), choose = airChoose(airTents(), ROOM_VIEW);
-  if (!plan) return `${choose}<div class="card pot-empty"><b>Dein Growraum in 3D</b><p>Trag einmal ein, wie groß der Raum ist und wo Zelte, Tür und Abluftschächte sind. Dann siehst du, wie die Luft zwischen den Zelten zieht.</p><button class="btn primary block" onclick="editRoomPlan()">Raum einrichten</button></div>`;
+  const plan = R.roomPlacement?.plan || roomPlan();
+  if (!plan) return `<div class="card pot-empty"><b>Dein Growraum in 3D</b><p>Trag einmal ein, wie groß der Raum ist und wo Zelte, Tür und Abluftschächte sind. Dann siehst du, wie die Luft zwischen den Zelten zieht.</p><button class="btn primary block" onclick="editRoomPlan()">Raum einrichten</button></div>`;
   const data = roomData(plan);
   R.after = () => mountRoom(data);
-  return `${choose}<div class="pot-stage air-stage ${R.roomPlacement ? 'room-arranging' : ''}" data-room-stage>
+  return `<div class="sim-workspace"><div class="sim-results">  ${data.missing.length ? `<div class="card pot-empty"><b>Für die Klimaberechnung fehlen noch Angaben</b>${data.missing.map(key => { const [text, action] = ROOM_MISSING[key](); return `<p>${text}</p>${action}`; }).join('')}</div>` : ''}
+  <div class="card pot-ahead" data-room-finding aria-live="polite"></div>
+  <div class="tiles pot-tiles" data-room-tiles></div>
+  <div data-room-baseline></div></div>${simScene("room", `<div class="pot-stage air-stage ${R.roomPlacement ? 'room-arranging' : ''}" data-room-stage>
     <div class="pot-time" data-room-state role="status"></div>
     ${airLookIn('room')}
     <div class="air-pins" data-room-pins aria-hidden="true"></div>
@@ -56,12 +59,10 @@ function vRoom() {
     ${R.roomPlacement ? '<div class="room-arrange-stage-actions"><button type="button" class="btn" data-room-stage-cancel>Verwerfen</button><button type="button" class="btn primary" data-room-stage-save>Sichern</button></div>' : ''}
     <div class="pot-legend" data-room-legend></div>
     <div class="pot-views" role="group" aria-label="Was zeigen die Farben?">${AIR_MODES.slice(0, 3).map(([name], index) => `<button data-room-mode="${index}">${name}</button>`).join('')}</div></div>
-  ${R.roomPlacement ? roomPlacementHTML(plan) : ''}
-  ${data.missing.length ? `<div class="card pot-empty"><b>Für die Klimaberechnung fehlen noch Angaben</b>${data.missing.map(key => { const [text, action] = ROOM_MISSING[key](); return `<p>${text}</p>${action}`; }).join('')}</div>` : ''}
   ${airSliceIn('room', roomPage)}
+`)}</div>
+  ${R.roomPlacement ? roomPlacementHTML(plan) : ''}
   <div class="card air-controls" data-room-controls></div>
-  <div class="card pot-ahead" data-room-finding aria-live="polite"></div>
-  <div class="tiles pot-tiles" data-room-tiles></div>
   <div class="card air-setup"><b>Dein Raum</b><p class="small" data-room-text></p><button class="btn block" data-room-edit>Raum einrichten</button></div>
   <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-room-basis></div></details>`;
 }
@@ -87,10 +88,10 @@ function mountRoom(data) {
   } else roomAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!AirScene.mount(stage, ROOM_VIEW, {turn: -.12, tilt: page.axis === 'vertical' ? .15 : .82})) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    if (!AirScene.mount(stage, ROOM_VIEW, {turn: -.12, tilt: page.axis === 'vertical' ? .15 : .82})) return roomFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die berechneten Werte stehen in der Ergebnisübersicht.');
     roomBuild();
     new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
-  }).catch(() => { if (stage.isConnected) roomFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
+  }).catch(() => { if (stage.isConnected) roomFail('Die 3D-Ansicht konnte nicht geladen werden. Die berechneten Werte stehen in der Ergebnisübersicht.'); });
   cancelAnimationFrame(roomFrameId); roomFrameId = requestAnimationFrame(roomLoop);
 }
 function roomFail(text) { roomPage.failed = text; roomTell(); }
@@ -180,6 +181,11 @@ function roomTell() {
   const [state, title, text] = later && then ? ['ok', Math.abs(dT) < .05 ? 'Der Umbau ändert die Wärme im Raum kaum' : `Der Umbau macht den Raum etwa ${fmtN(Math.abs(dT), 1)} °C ${dT > 0 ? 'kühler' : 'wärmer'}`, `Dafür strömen ${way} etwa ${roomTens(then.fresh)} statt ${roomTens(now.fresh)} m³ Luft pro Stunde nach. Der Weg für die Luft muss offen bleiben.`]
     : inside.length ? ['warn', `${roomNames(inside)} ${inside.length > 1 ? 'heizen' : 'heizt'} den Raum mit etwa ${roomTens(inside.reduce((sum, tent) => sum + roomHeat(tent), 0))} W`, `Die Abluft bleibt im Raum, und die Zelte saugen sie wieder an.${data.planned ? ' Tippe auf „nach dem Umbau“, um den Unterschied zu sehen.' : ''}`]
     : ['ok', 'Alle Zelte blasen nach draußen', `Dafür strömen ${way} etwa ${roomTens(chosen.fresh)} m³ Luft pro Stunde nach.`];
+  const saved = compared[roomCase(false, true)] || now;
+  const format = value => fmtN(value.T, 1) + ' °C · ' + fmtN(value.rh, 0) + ' % rF';
+  const baseline = roomBox('baseline');
+  const comparison = simComparison(format(saved), later || !idle && data.idle.length ? format(chosen) : '');
+  if (baseline.innerHTML !== comparison) baseline.innerHTML = comparison;
   const empty = compared[roomCase(later, false)], more = chosen.T - empty.T;
   const idleText = idle && data.idle.length ? `<p><b data-user-text>${esc(roomNames(data.idle))}</b> ${data.idle.length > 1 ? 'sind' : 'ist'} mitgerechnet: Der Raum ${Math.abs(more) < .05 ? 'bleibt gleich warm' : `wird damit etwa ${fmtN(Math.abs(more), 1)} °C ${more > 0 ? 'wärmer' : 'kühler'}`}, ${way} strömen etwa ${roomTens(chosen.fresh)} statt ${roomTens(empty.fresh)} m³ pro Stunde nach.</p>` : '';
   const draft = door.gap && chosen.fresh > 0 ? `<p><b>Sog am Vorhang:</b> Durch den Spalt am Boden zieht die Luft mit etwa ${fmtN(chosen.fresh / 3600 / (door.w * door.gap / 1e4), 1)} m/s herein.</p>` : '';

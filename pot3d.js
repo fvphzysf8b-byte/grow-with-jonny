@@ -46,18 +46,136 @@ const potNodes = data => { const factor = Math.cbrt(data.liters / 11); return po
 
 /* ---------- Page ---------- */
 
-/* The simulations of the page. R.sim says which one is open, '' is the pot. A new one only needs a line here and its function. */
-const SIM_PARTS = [['', 'Topf', () => vPot()], ['light', 'Licht', () => vLight()], ['air', 'Klima', () => vAir()], ['measure', 'Messplan', () => vSimulationMeasurements()]];
-const simTabs = () => `<div class="tabs sim-tabs" role="group" aria-label="Simulation">${SIM_PARTS.map(([key, name]) => { const on = key === (R.sim || ''); return `<button class="tab ${on ? 'on' : ''}" data-color="action" aria-pressed="${on}" data-sim="${key}" onclick="openSimPart('${key}')">${name}</button>`; }).join('')}</div>`;
-/* Changing the part or the tent stays one step in the history. */
-function openSimPart(key, envId = R.id) { R = {v: 'simulation', id: envId, sim: key}; render(); }
-const simTents = (tents, env) => tents.length > 1 ? `<div class="chips" role="group" aria-label="Zelt">${tents.map(item => `<button class="chip ${item.id === env.id ? 'on' : ''}" aria-pressed="${item.id === env.id}" data-user-text onclick="openSimPart(R.sim||'','${item.id}')">${esc(item.name)}</button>`).join('')}</div>` : `<b data-user-text>${esc(env.name)}</b>`;
-function vSimulation() { return `${head('Simulation')}<div class="wrap pot-page">${simTabs()}${(SIM_PARTS.find(([key]) => key === R.sim) || SIM_PARTS[0])[2]()}</div>`; }
+let simLastTent = '';
+const SIM_PARTS = [
+  ['overview', 'Übersicht', () => simOverview()],
+  ['', 'Topf', () => vPot()],
+  ['light', 'Licht', () => vLight()],
+  ['air', 'Zeltklima', () => vAir()],
+  ['room', 'Growraum', () => vRoom()],
+  ['measure', 'Messplan', () => vSimulationMeasurements()],
+];
+const simPart = () => R.sim === 'air' && R.id === ROOM_VIEW ? 'room' : R.sim ?? 'overview';
+const simCurrentTent = () => {
+  const tents = airTents();
+  return tents.find(item => item.id === R.id) || tents.find(item => item.id === simLastTent)
+    || tents.find(item => growingPlants(item.id).length) || tents[0];
+};
+
+function selectSimulationTent(id) {
+  openSimPart(simPart(), id);
+  $('.sim-context select')?.focus({preventScroll: true});
+}
+
+function openSimPart(key, envId = R.id) {
+  const tent = airTents().find(item => item.id === envId) || simCurrentTent();
+  if (tent) simLastTent = tent.id;
+  const room = key === 'room' || key === 'air' && envId === ROOM_VIEW;
+  R = {...R, v: 'simulation', id: room ? ROOM_VIEW : tent?.id, sim: room ? 'air' : key};
+  delete R.roomPlacement;
+  render();
+}
+
+const simTabs = () => '<div class="tabs sim-tabs" role="group" aria-label="Simulation">' +
+  SIM_PARTS.map(([key, name]) => {
+    const on = key === simPart();
+    return '<button class="tab ' + (on ? 'on' : '') + '" data-color="action" aria-pressed="' + on +
+      '" data-sim="' + key + '" onclick="' + invCall('openSimPart', key, key === 'room' ? ROOM_VIEW : simCurrentTent()?.id || '') +
+      '">' + name + '</button>';
+  }).join('') + '</div>';
+
+function simSetup(env, room) {
+  const hasSpace = env && tentSpace(env);
+  const items = room ? [['Raum einrichten', 'editRoomPlan']] : [
+    ['Zeltmaße bearbeiten', 'editEnv', env],
+    ...(hasSpace ? [['Zeltplan und Lampen', 'editTentPlan', env.id], ['Lüftung einrichten', 'editAirPlan', env.id]] : []),
+    ...(hasSpace && growingPlants(env.id).length ? [['Töpfe und Pflanzen', 'editTentPlants', env.id]] : []),
+  ];
+  return '<details class="sim-setup"><summary>Aufbau bearbeiten</summary><div class="chips">' +
+    items.map(([name, editor, ...args]) => simMeasureButton(name, editor, ...args)).join('') + '</div></details>';
+}
+
+function vSimulation() {
+  const part = simPart(), room = part === 'room', env = simCurrentTent(), tents = airTents();
+  if (!room && env) { R.id = env.id; simLastTent = env.id; }
+  const selected = SIM_PARTS.find(([key]) => key === part) || SIM_PARTS[0];
+  const context = room ? '<strong>Ganzer Growraum</strong>' : env ?
+    '<label><span>Zelt</span><select aria-label="Zelt für die Simulation" onchange="selectSimulationTent(this.value)">' +
+    tents.map(tent => '<option value="' + esc(tent.id) + '"' + (tent.id === env.id ? ' selected' : '') +
+      '>' + esc(tent.name) + '</option>').join('') + '</select></label>' : '';
+  const setup = env || room ? simSetup(env, room) : '';
+  const html = selected[2]();
+  const after = R.after;
+  R.after = () => {
+    initSimulationScenes();
+    after?.();
+  };
+  return head('Simulation') + '<div class="wrap pot-page">' + simTabs() +
+    (context ? '<div class="sim-context">' + context + setup + '</div>' : '') + html + '</div>';
+}
+
+function simOverview() {
+  const env = simCurrentTent();
+  if (!env) return '<div class="card pot-empty"><h2>Noch kein Growzelt</h2><p>Lege ein Growzelt an, um Topf, Licht und Zeltklima zu simulieren.</p>' +
+    simMeasureButton('Growzelt anlegen', 'editEnv') + '</div>';
+  const plants = growingPlants(env.id), light = lightData(env), air = airData(env);
+  const potPlant = isPotTent(env) && (plants.find(item => item.id === potPage.plant) || plants[0]);
+  const pot = potPlant && potData(env, potPlant.id);
+  const lastDrain = pot && pot.events?.filter(event => event.rec != null).at(-1);
+  const lightHint = !plants.length ? 'Für dieses Zelt sind keine wachsenden Pflanzen eingetragen.' : light.missing ?
+    'Zeltmaße oder Lampenleistung ergänzen.' : light.plan.gap ?
+      'Abstand eingetragen: ' + fmtN(light.plan.gap) + ' cm.' : 'Lampenabstand wird angenommen.';
+  const climateHint = !plants.length ? 'Für dieses Zelt sind keine wachsenden Pflanzen eingetragen.' :
+    air.missing?.includes('climate') ? 'Referenzmessung bei Licht an fehlt.' : air.missing ?
+      'Zeltmaße oder Lampendaten ergänzen.' : air.tent.night ?
+        'Referenzmessungen bei Licht an und aus vorhanden.' : 'Referenzmessung bei Licht aus fehlt.';
+  const potHint = !pot ? 'Die Vorhersage nutzt eine wachsende Pflanze im Coco-Topf.' : pot.missing ?
+    'Prüfe Topfgröße, Zeltmaße und Dünge-Einträge.' : lastDrain ?
+      'Zuletzt gemessen: ' + potEc(lastDrain.rec) + ' µS/cm Drain-EC.' : 'Drain-EC wird geschätzt. Eine Kontrollmessung hilft beim Abgleich.';
+  const canMeasure = plants.length && tentSpace(env) && (air.missing?.includes('climate') || !air.missing && !air.tent.night);
+  const card = (name, hint, key, action, extra = '') =>
+    '<section class="card sim-summary"><h2>' + name + '</h2><p>' + hint + '</p><div class="chips">' +
+    simMeasureButton(action, 'openSimPart', key, env.id) + extra + '</div></section>';
+  return '<div class="sim-overview">' +
+    card('Topf', potHint, '', 'Topfübersicht öffnen') +
+    card('Licht', lightHint, 'light', 'Lichtverteilung ansehen') +
+    card('Zeltklima', climateHint, 'air', 'Klima ansehen', canMeasure ? simMeasureButton('Referenzmessung eintragen', 'editSimPoint', env.id) : '') +
+    card('Messplan', 'Fehlende Angaben und Messpunkte für den ausgewählten Aufbau prüfen.', 'measure', 'Messplan öffnen') +
+    card('Ganzer Growraum', roomPlan() ? 'Raumklima und Abluft zwischen den Zelten ansehen.' : 'Für die Raumsimulation zuerst einen Raumplan anlegen.', 'room', 'Growraum öffnen') + '</div>';
+}
+
+function simScene(kind, markup) {
+  return '<div class="sim-visual"><button class="btn sim-scene-toggle" type="button" aria-expanded="false" aria-controls="sim-scene-' +
+    kind + '">3D-Ansicht öffnen</button><div id="sim-scene-' + kind + '" class="sim-scene" data-sim-scene>' + markup + '</div></div>';
+}
+
+function initSimulationScenes() {
+  const desktop = matchMedia('(min-width: 1000px)').matches;
+  for (const scene of $$('[data-sim-scene]')) {
+    const button = scene.previousElementSibling;
+    const show = expanded => {
+      button.setAttribute('aria-expanded', expanded);
+      button.textContent = expanded ? '3D-Ansicht schließen' : '3D-Ansicht öffnen';
+      // Keep measurements and engine resize observers usable while the preview is closed.
+      scene.inert = !expanded;
+      scene.parentElement.classList.toggle('on', expanded);
+    };
+    const potPreference = scene.id === 'sim-scene-pot' ? R.simPanel : undefined;
+    show(potPreference ? potPreference === 'scene' : desktop || !!R.roomPlacement);
+    button.onclick = () => show(scene.inert);
+  }
+}
+
+function simComparison(saved, variant, label = 'Berechnet') {
+  return '<dl class="sim-comparison"><div><dt>Gespeicherter Aufbau · ' + label + '</dt><dd>' +
+    saved + '</dd></div>' + (variant ? '<div><dt>Testvariante · ' + label + '</dt><dd>' +
+    variant + '</dd></div>' : '') + '</dl>';
+}
 
 function openSimulation(envId, plantId) {
   potPage.live = true; potPage.playing = false;
   if (plantId) Object.assign(potPage, {env: envId, plant: plantId, pick: '', own: null});
-  go({v: 'simulation', id: envId});
+  go({v: 'simulation', id: envId, sim: envId ? '' : 'overview'});
 }
 
 const potDrainAction = (envId, plantId, label = 'Drain-Messung eintragen') =>
@@ -73,10 +191,10 @@ const POT_MISSING = {
 function vPot() {
   const tents = envs().filter(env => env.kind !== 'dry' && !isDomeEnv(env)), env = tents.find(item => item.id === R.id) || tents.find(item => drainState(item)) || tents.find(item => growingPlants(item.id).length) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Topf zum Simulieren</b><p>Sobald in einem Zelt mit Coco Pflanzen wachsen, siehst du sie hier in 3D.</p></div>';
-  if (!isPotTent(env)) return `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env)}</div>${tentOccupancy(env)}${tentOverview(env)}`;
+  if (!isPotTent(env)) return `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}${tentOverview(env)}`;
   const data = potData(env, potPage.env === env.id ? potPage.plant : '');
   if (potPage.env !== env.id) Object.assign(potPage, {env: env.id, plant: data.plant || '', pick: '', own: null});
-  const choose = `<div class="pot-choose">${simTents(tents, env)}${tentPlantsButton(env, data.plant)}
+  const choose = `<div class="pot-choose">${tentPlantsButton(env, data.plant)}
     ${data.plants?.length > 1 ? `<label class="pot-plant"><span>Topf</span><select data-pot-plant aria-label="Topf auswählen">${data.plants.map(plant => `<option value="${plant.id}" ${plant.id === data.plant ? 'selected' : ''}>${esc(plant.name)}${plant.pot ? ` · ${fmtN(plant.pot)} L` : ''}</option>`).join('')}</select></label>` : ''}</div>${tentOccupancy(env)}`;
   if (!data.plant) return choose + tentOverview(env);
   R.after = () => {
@@ -98,12 +216,15 @@ function vPot() {
 }
 
 const potPageHTML = data => `
-  <div class="chips pot-tabs" role="group" aria-label="Ansicht">
-    <button class="chip on" data-pot-tab="overview" aria-pressed="true">Übersicht</button>
-    <button class="chip" data-pot-tab="scene" aria-pressed="false">3D-Ansicht</button>
-  </div>
-  <div data-pot-panel="scene" hidden>
-  <div class="pot-stage" data-pot-stage>
+<div class="sim-workspace"><div class="sim-results"><div data-pot-panel="overview">
+  <div class="pot-snapshot" data-pot-snapshot aria-live="polite"></div>
+  ${potDrainAction(data.env, data.plant)}
+  <div class="card pot-lock" data-pot-lock></div>
+  <div data-pot-ahead></div>
+  <div class="card pot-chart"><b>Drain-EC in µS/cm</b><div data-pot-chart></div></div>
+  <details class="card pot-own"><summary><span class="grow1">Selbst durchspielen</span></summary><p class="small muted">Startet mit deinen echten Werten. Es ändert nichts an deinen Einträgen.</p><div data-pot-own></div></details>
+  <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-pot-basis></div></details></div></div>
+${simScene("pot", `<div data-pot-panel="scene">  <div class="pot-stage" data-pot-stage>
     <div class="pot-time" data-pot-time></div>
     <div class="pot-near" role="group" aria-label="Ausschnitt"><button data-pot-near="1">Topf</button><button data-pot-near="0">Zelt</button></div>
     <div class="pot-legend" data-pot-legend></div>
@@ -114,15 +235,7 @@ const potPageHTML = data => `
     </div>
   <button class="btn block" data-pot-tent hidden>Zelt einrichten</button>
   <div class="tiles pot-tiles" data-pot-tiles></div>
-  </div>
-  <div data-pot-panel="overview">
-  <div class="pot-snapshot" data-pot-snapshot aria-live="polite"></div>
-  ${potDrainAction(data.env, data.plant)}
-  <div class="card pot-lock" data-pot-lock></div>
-  <div data-pot-ahead></div>
-  <div class="card pot-chart"><b>Drain-EC in µS/cm</b><div data-pot-chart></div></div>
-  <details class="card pot-own"><summary><span class="grow1">Selbst durchspielen</span></summary><p class="small muted">Startet mit deinen echten Werten. Es ändert nichts an deinen Einträgen.</p><div data-pot-own></div></details>
-  <details class="card pot-basis"><summary><span class="grow1">Womit gerechnet wird</span></summary><div data-pot-basis></div></details></div>`;
+</div>`)}</div>`;
 
 const potBox = name => $(`[data-pot-${name}]`);
 function mountPot(data) {
@@ -149,14 +262,10 @@ function mountPot(data) {
     if (chart.isConnected) potChart(); else observer.disconnect();
   }).observe(chart);
   let requested = false;
-  $$('[data-pot-tab]').forEach(button => button.onclick = () => {
-    const scene = button.dataset.potTab === 'scene';
-    R.simPanel = button.dataset.potTab;
-    $$('[data-pot-panel]').forEach(panel => { panel.hidden = panel.dataset.potPanel !== button.dataset.potTab; });
-    $$('[data-pot-tab]').forEach(tab => {
-      tab.classList.toggle('on', tab === button);
-      tab.setAttribute('aria-pressed', tab === button);
-    });
+  const scenePanel = stage.closest('[data-sim-scene]');
+  const toggle = scenePanel.previousElementSibling;
+  const togglePot = () => {
+    const scene = !scenePanel.inert;
     cancelAnimationFrame(potFrameId);
     if (!scene) { page.playing = false; potControls(); return; }
     page.last = performance.now(); potFrameId = requestAnimationFrame(potLoop);
@@ -171,8 +280,12 @@ function mountPot(data) {
         else if (!stage.isConnected) observer.disconnect();
       }).observe(stage);
     }).catch(() => { if (stage.isConnected) potNo3d(); });
+  };
+  toggle.addEventListener('click', () => {
+    R.simPanel = scenePanel.inert ? 'overview' : 'scene';
+    togglePot();
   });
-  if (R.simPanel === 'scene') $('[data-pot-tab=scene]').click();
+  if (!scenePanel.inert) togglePot();
 }
 function potNo3d() { const wait = potBox('wait'); wait.hidden = false; wait.dataset.failed = ''; wait.textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Werte und Vorhersage findest du in der Übersicht.'; }
 
@@ -300,6 +413,7 @@ function potAll() {
     potBox('ahead').innerHTML = `<div class="card pot-ahead" data-state="${state}"><h2>${title}</h2><p>${text}</p>${run.complete ? `<p>${potAdvice(run)}</p>` : '<p class="muted">Ich vergleiche noch, was hilft …</p>'}
       <p class="small muted">Grobe Schätzung, noch nicht an echten Töpfen bestätigt. Entscheidend ist der gemessene Runoff EC.</p>
       ${flush ? `<button class="btn block" data-color="reminder" data-pot-remind>Spülen am ${fmtShort(potDay(data, flush.t))} vormerken</button>` : ''}
+      ${simComparison(potWayResult(data, run.ways.find(item => item.key === "same") || way), chosen === "same" ? "" : potWayResult(data, way))}
       <div class="pot-ways" role="radiogroup" aria-label="So könnte es weitergehen">${run.ways.map(item => `<button role="radio" aria-checked="${item.key === chosen}" data-pot-way="${item.key}"><span class="pot-dot"></span><span class="grow1"><b>${esc(item.title)}</b><small class="${item.limitAt != null ? 'bad' : ''}">${potWayResult(data, item)}</small></span>${item === run.best ? '<em>Mein Rat</em>' : ''}</button>`).join('')}</div>
       <div class="pot-plan"><b>Die nächsten Gaben</b>${events.map(event => `<div><span>${fmtShort(potDay(data, event.t))}</span><span>${event.flush ? 'Spülen' : 'Düngen'}, EC ${potEc(event.ec)}</span><b>${event.flush ? potFlushText(data) : `ca. ${potLitersText(event.amount || 0)}`} je Topf</b></div>`).join('')}</div></div>`;
     $$('[data-pot-way]').forEach(button => button.onclick = () => { potPage.pick = button.dataset.potWay; potAll(); $(`[data-pot-way="${potPage.pick}"]`)?.focus({preventScroll: true}); });

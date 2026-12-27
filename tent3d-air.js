@@ -154,13 +154,11 @@ const AIR_MISSING = {
   lamp: env => ['Es ist keine Lampe mit Leistung eingetragen, die an ist.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
   climate: env => [`Es fehlt eine Klimamessung bei Licht aus den letzten ${AIR_READING_DAYS} Tagen, mit Temperatur und Luftfeuchte.`, `<button class="btn block" data-color="climate" onclick="${invCall('quickClimate', env.id)}">Klima eintragen</button>`],
 };
-/* The tents and the whole room, the last chip. */
-const airChoose = (tents, id) => `<div class="pot-choose"><div class="chips" role="group" aria-label="Zelt oder Raum">${[...tents, {id: ROOM_VIEW, name: 'Ganzer Raum'}].map(item => `<button class="chip ${item.id === id ? 'on' : ''}" aria-pressed="${item.id === id}" data-user-text onclick="openSimPart('air','${item.id}')">${esc(item.name)}</button>`).join('')}</div></div>`;
 function vAir() {
   if (R.id === ROOM_VIEW) return vRoom();
   const tents = airTents(), env = tents.find(item => item.id === R.id) || tents.find(item => growingPlants(item.id).length) || tents[0];
   if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Sobald in einem Zelt Pflanzen wachsen, siehst du hier die Luft in 3D.</p></div>';
-  return `${airChoose(tents, env.id)}${airPageHTML(env)}`;
+  return airPageHTML(env);
 }
 function airPageHTML(env) {
   if (!growingPlants(env.id).length) return tentOccupancy(env) + tentOverview(env);
@@ -168,16 +166,17 @@ function airPageHTML(env) {
   const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
   if (data.missing) return `${plants}${tentOverview(env)}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>`;
   R.after = () => mountAir(data);
-  return `${plants}<div class="pot-stage air-stage" data-air-stage>
+  return `${plants}<div class="sim-workspace"><div class="sim-results">  <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
+  <div class="tiles pot-tiles" data-air-tiles></div>
+<div data-air-reference></div><div data-air-baseline></div></div>${simScene("air", `<div class="pot-stage air-stage" data-air-stage>
     <div class="pot-time" data-air-state role="status"></div>
     ${airLookIn('air')}
     <div class="air-pins" data-air-pins aria-hidden="true"></div>
     <div class="pot-legend" data-air-legend></div>
     <div class="pot-views" role="group" aria-label="Was zeigen die Farben?">${AIR_MODES.map(([name], index) => `<button data-air-mode="${index}">${name}</button>`).join('')}</div></div>
   ${airSliceIn('air', airPage)}
+`)}</div>
   <div class="card air-controls" data-air-controls></div>
-  <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
-  <div class="tiles pot-tiles" data-air-tiles></div>
   <div data-air-checks></div>
   <div data-air-ways></div>
   <div data-air-duct></div>
@@ -207,10 +206,10 @@ function mountAir(data) {
   airAll();
   PotScene.load().then(() => {
     if (!stage.isConnected) return;
-    if (!AirScene.mount(stage, data.env, {turn: data.setup.in.includes('sideRight') ? -.3 : .3, tilt: page.axis === 'horizontal' ? .74 : .1})) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die Werte stehen trotzdem unten.');
+    if (!AirScene.mount(stage, data.env, {turn: data.setup.in.includes('sideRight') ? -.3 : .3, tilt: page.axis === 'horizontal' ? .74 : .1})) return airFail('Die 3D-Ansicht geht auf diesem Gerät nicht. Die berechneten Werte stehen in der Ergebnisübersicht.');
     airBuild();
     new ResizeObserver((_, observer) => stage.isConnected ? AirScene.resize(stage) : observer.disconnect()).observe(stage);
-  }).catch(() => { if (stage.isConnected) airFail('Die 3D-Ansicht konnte nicht geladen werden. Die Werte stehen trotzdem unten.'); });
+  }).catch(() => { if (stage.isConnected) airFail('Die 3D-Ansicht konnte nicht geladen werden. Die berechneten Werte stehen in der Ergebnisübersicht.'); });
   cancelAnimationFrame(airFrameId); airFrameId = requestAnimationFrame(airLoop);
 }
 function airFail(text) { airPage.failed = text; airTell(); }
@@ -358,6 +357,18 @@ function airTell() {
   const {values, fit, fitting, busy, light, failed} = airPage, box = airBox('finding'); if (!box) return;
   airBox('state').innerHTML = `<b>${light ? 'Licht an' : 'Licht aus'}</b>${failed || (!fit || fitting ? 'Abgleich mit deiner Messung …' : busy ? 'Luft stellt sich ein …' : 'Luft ist eingependelt')}`;
   const checks = airBox('checks'), matching = airPage.exhaust === 1 && airPage.wind === 1 && airPage.lamp === 'all' && JSON.stringify(airPage.setup) === JSON.stringify(airPage.data.setup);
+  const ref = light ? airPage.data.tent.day : airPage.data.tent.night;
+  const reference = ref ? 'Gemessen am Referenzpunkt: ' + fmtN(ref.T, 1) + ' °C · ' + fmtN(ref.rh, 0) + ' % rF' : 'Referenzmessung bei Licht aus fehlt.';
+  const referenceBox = airBox('reference');
+  if (referenceBox.textContent !== reference) referenceBox.textContent = reference;
+  const wind = airPage.setup.fans.length, saved = airPage.data.setup.fans.length;
+  const setupText = (fans, setting, multiplier, lamps) => fans + ' Ventilator(en) · Abluft ' + fmtN(setting * 100, 0) +
+    ' % der Ausgangsstufe' + (fans ? ' · Wind ' + fmtN(multiplier * 100, 0) + ' % der Ausgangsstärke' : '') +
+    (lamps === 'all' ? '' : ' · nur Lampe ' + (Number(lamps) + 1));
+  const baselineBox = airBox('baseline');
+  const comparison = simComparison(setupText(saved, 1, 1, 'all'), matching ? '' :
+    setupText(wind, airPage.exhaust, airPage.wind, airPage.lamp), 'Einstellungen');
+  if (baselineBox.innerHTML !== comparison) baselineBox.innerHTML = comparison;
   if (checks) {
     const rows = matching && !busy ? values?.checks || [] : [];
     checks.innerHTML = rows.length ? `<section class="card sim-measure-card"><h2>Kontrollmessungen</h2><p class="small muted">Vergleich mit der eingependelten Simulation. Vergleichbar bei gleicher Lüftung und Türstellung. Abweichung ist berechnet minus gemessen.</p><dl>${rows.map(({name, date, T, rh, modeled}) => `<dt>${esc(name)} · ${esc(fmtShort(date))} · ${esc(date.slice(11,16))}</dt><dd>Gemessen ${fmtN(T,1)} °C · ${fmtN(rh,1)} % rF${Number.isFinite(modeled.T) ? `<br>Berechnet ${fmtN(modeled.T,1)} °C · ${fmtN(modeled.rh,1)} % rF<br>Abweichung ${fmtN(modeled.T-T,1)} °C · ${fmtN(modeled.rh-rh,1)} Prozentpunkte` : '<br>Am Messpunkt konnte keine freie Luftzelle ausgewertet werden.'}</dd>`).join('')}</dl></section>` : '';

@@ -6,7 +6,6 @@ const simMeasureCard = (title, items, actions = '') =>
 
 function vSimulationMeasurements() {
   const tents = lightTents(), env = tents.find(item => item.id === R.id) || tents[0];
-  const choose = env ? `<div class="pot-choose">${simTents(tents, env)}</div>` : '';
   const light = env && lightData(env), air = env && growingPlants(env.id).length ? airData(env) : null;
   const plants = env && isPotTent(env) ? growingPlants(env.id) : [];
   const plant = plants.find(item => item.id === R.measurePlant) || plants[0];
@@ -38,7 +37,7 @@ function vSimulationMeasurements() {
       R.measurePlant = event.target.value; render(); $('[data-sim-measure-plant]')?.focus({preventScroll:true});
     };
   };
-  return choose + `<div class="sim-measure">` + pointCard + potCard + card('Licht und Aufbau', [
+  return `<div class="sim-measure">` + pointCard + potCard + card('Licht und Aufbau', [
     ['Einmal und nach einem Umbau', 'Innenmaße, Pflanzenfläche, Pflanzenhöhe ab Substrat und Abstand von der Leuchte bis zu den obersten Blättern messen. Miss auch den Kronendurchmesser für Lichtverteilung und Luftwege.'],
     ['Je Lampe', 'Leuchtfläche, Position, Dimmstufe und Leistung erfassen. Falls vorhanden, die gemessene Leistung der Leuchte in Watt eintragen. Den Reflexionsgrad der Innenwände laut Datenblatt im Zeltplan ergänzen.'],
     ['Im Modell', light && !light.missing ? `${light.every.length} Leuchte(n) mit Watt · Lampenabstand ${light.plan.gap ? fmtN(light.plan.gap) + ' cm eingetragen' : 'geschätzt'}` : 'Zeltmaße oder Lampenleistung fehlen.'],
