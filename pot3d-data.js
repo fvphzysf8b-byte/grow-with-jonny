@@ -112,7 +112,7 @@ function potData(env, plantId, now = Date.now()) {
     midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share,
     events, runoffShare, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
     gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: drainState(env, logs.filter(log => log.date.slice(0, 10) >= addDays(today, -DRAIN_DAYS)).reverse())?.state === 'flush',
-    tent, layout: tentPlantLayout(env, tent, plants), lampGap: env.tentPlan?.gap || 34, door: tentDoor(env, tent.width), stand: tentPots(env, tent.width, tent.depth), tone: envTone(env),
+    tent, layout: tentPlantLayout(env, tent, plants), lampGap: tentLampDistance(env).value || 34, door: tentDoor(env, tent.width), stand: tentPots(env, tent.width, tent.depth), tone: envTone(env),
     gear: (env.equipment || []).map(item => item.type), lamps: tentLamps(env, tent.width, tent.depth), phase: curPhase(plant).k, flowerDay: goal?.day || 0, flowerStart: goal?.start || '', drainPh: logs.filter(log => log.water?.rph != null && log.date >= oldest && log.date >= repotted).at(-1)?.water.rph ?? null, readings: events.filter(event => event.rec != null).length, climateCount: readings.length, assumed,
   };
 }

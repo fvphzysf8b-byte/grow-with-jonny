@@ -31,6 +31,18 @@ const tentLampFit = ({x, z, w, d}, W, D, least = TENT_LEAST.lamp) => {
 };
 const tentDoorFit = ({x, w}, W) => { const wide = PotModel.clamp(w, TENT_LEAST.door, W); return {x: PotModel.clamp(x, (wide - W) / 2, (W - wide) / 2), w: wide}; };
 const tentDoor = (env, W) => tentDoorFit(env.tentPlan?.door || {x: 0, w: W * .6}, W);
+/* A lamp distance belongs to the tent, even when the log also has selected plants. */
+function tentLampDistance(env, at = nowLocal()) {
+  if (!env || env.kind === 'dry' || isDomeEnv(env)) return {value: null, reading: null};
+  let reading = null;
+  for (const log of logsOfEnv(env.id)) {
+    if (log.envId !== env.id || !log.date || log.date > at || !Number.isFinite(log.lampGap) || log.lampGap <= 0) continue;
+    if (!reading || log.date > reading.date || log.date === reading.date && (+log.updated || 0) > (+reading.updated || 0)) reading = log;
+  }
+  const plan = Number(env.tentPlan?.gap);
+  return {value: reading?.lampGap ?? (Number.isFinite(plan) && plan > 0 ? plan : null), reading};
+}
+
 /* Without an entry the pots fill the whole tent. */
 const tentPots = (env, W, D) => tentLampFit(env.tentPlan?.pots || {x: 0, z: 0, w: W, d: D}, W, D, TENT_LEAST.pots);
 const tentPlace = (env, lamp, usual, W, D) => { const {focus, yield: light, ...place} = env.tentPlan?.lamps?.[lamp.id] || {}; return {...tentLampFit({...usual, ...place}, W, D), ...(focus && {focus}), ...(light && {yield: light})}; };

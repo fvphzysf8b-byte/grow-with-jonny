@@ -132,7 +132,7 @@ function airData(env) {
   const away = item => Math.abs(potMs(item.date) - potMs(day.date)) / (24 * POT_HOUR), near = roomMeasurements().filter(item => away(item) <= AIR_ROOM_DAYS).sort((a, b) => away(a) - away(b))[0];
   const main = plants.find(plant => curPhase(plant).k === 'flower') || plants[0], phase = curPhase(main).k, week = Math.max(1, Math.floor(dayDiff(main.phases?.[phase] || ymd(), ymd()) / 7) + 1), pots = potVolume(env), {width: W, depth: D, height: H} = size;
   const tent = {
-    W, D, H, stand: tentPots(env, W, D), individual: tentPlantLayout(env, size, plants), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: env.tentPlan?.gap || null,
+    W, D, H, stand: tentPots(env, W, D), individual: tentPlantLayout(env, size, plants), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: tentLampDistance(env).value,
     watt: airWatt(then), lamps: then, day, night: night || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
   };
   const checks = {on: checksFor(day, 'on'), off: checksFor(night, 'off')};
@@ -498,7 +498,7 @@ function airBasis() {
     ['Luft im Raum', tent.room.date ? `${at(tent.room)}.` : `Keine Raumklima-Messung in der Nähe. Angenommen sind ${fmtN(tent.room.T, 0)} °C und ${tent.room.rh} %. Mit einer eigenen Messung wird es genauer.`],
     ['Daraus gesucht', fit ? `Die Abluft bewegt etwa ${round(fit.flow)} m³ pro Stunde, die Pflanzen geben etwa ${round(fit.gram)} g Wasser pro Stunde ab.${most ? ` Laut deiner Angabe schafft die Abluft${stage ? ` auf Stufe ${fmtN(stage, 0)} %` : ''} höchstens ${round(AirTent.limit(setup))} m³. Was davon Filter und Schlauch wegnehmen, steht oben beim Abluftweg.` : ''}` : 'Wird gerade berechnet.'],
     ...(miss && (Math.abs(miss.T) > .7 || Math.abs(miss.rh) > 4) ? [['Passt nicht zusammen', `Mit diesen Angaben trifft die Rechnung deine Messung nicht, sie liegt ${fmtN(Math.abs(miss.T), 1)} °C und ${fmtN(Math.abs(miss.rh), 0)} % daneben. Prüfe Lampe, Zeltgröße${full ? ', Luftmenge der Abluft' : ''} und Raumklima.`]] : []),
-    ['Angenommen', `${guessed.join(', ')}. Beim Schimmelrisiko ist angenommen, wie stark Wind die Feuchte in der Blüte senkt.${tent.gap ? '' : ' Den Lampenabstand kannst du unter „Zelt einrichten“ eintragen.'}${own.some(fan => !fan.size || !fan.flow) ? ' Ventilatoren unter „Lüftung einrichten“.' : ''}`],
+    ['Angenommen', `${guessed.join(', ')}. Beim Schimmelrisiko ist angenommen, wie stark Wind die Feuchte in der Blüte senkt.${tent.gap ? '' : ' Den Lampenabstand kannst du über die Aktion „Lampenabstand“ messen.'}${own.some(fan => !fan.size || !fan.flow) ? ' Ventilatoren unter „Lüftung einrichten“.' : ''}`],
     ['Genauigkeit', 'Die Luft wird in Würfeln von etwa 10 cm gerechnet. An zwei bekannten Fällen geprüft: Ein Ventilatorstrahl passt ab 2 m auf etwa 20 %, aufsteigende Warmluft auf etwa 25 %. Näher dran ist es ungenauer.'],
   ];
   box.innerHTML = `<dl>${rows.map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join('')}</dl><p class="small">Quellen: ${AIR_SOURCES.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(', ')}</p>`;

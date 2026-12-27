@@ -1244,7 +1244,7 @@ test('UI audit: compact action menus and editor columns fit narrow and wide layo
   await page.setViewportSize({width,height:610});await page.evaluate(t=>{setTheme(t);go({v:'env',id:'a'});plusMenu()},theme);
   await page.locator('.pgrid').waitFor();await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
   assert.ok(await page.locator('.dlg').evaluate(n=>n.scrollWidth<=n.clientWidth));
-  assert.equal(await page.locator('.pgrid button[data-color]').count(),13);
+  assert.equal(await page.locator('.pgrid button[data-color]').count(),14);
   await page.locator('.pgrid [data-k=feed]').click();await page.locator('.overlay').waitFor();
   assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
   assert.ok(await page.locator('.acts .act').evaluateAll(ns=>ns.every(n=>Math.round(n.getBoundingClientRect().height*100)/100>=44)));
