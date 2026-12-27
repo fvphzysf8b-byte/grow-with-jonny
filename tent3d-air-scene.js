@@ -225,6 +225,7 @@ vec4 value(vec3 p){return texture(field,vec3(p.x/room.x+.5,p.y/room.y,p.z/room.z
     for (const x of [-1, 1]) mesh(root, new T.CylinderGeometry(1.3, 1.3, D, 10), pole, [x * W / 2, H, 0]).rotation.x = Math.PI / 2;
     SceneDetails.liningSeams(T, root, W, D, H);
     const pot = SceneMaterials.surface(T, 'plastic', 0x393e40, 64, 24), dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25);
+    SceneDetails.drainTray(T, root, o.pots, data.stand, W, D);
     for (const item of o.pots) SceneDetails.closedPot(T, root, item, pot, dirt);
 
     const {leafShape, budShape, growPlant} = PotScene.shapes();

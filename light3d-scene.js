@@ -90,6 +90,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     SceneDetails.liningSeams(T, root, W, D, H);
     const shell = SceneMaterials.surface(T, 'plastic', 0x393640, 64, 24, {clippingPlanes});
     const dirt = SceneMaterials.surface(T, 'coco', 0x6a462d, 25, 25, {clippingPlanes});
+    SceneDetails.drainTray(T, root, tent.pots, tent.area, W, D, {clippingPlanes});
     for (const pot of tent.pots) SceneDetails.closedPot(T, root, pot, shell, dirt);
 
     const {leafShape, budShape, growPlant} = PotScene.shapes();

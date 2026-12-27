@@ -105,6 +105,35 @@ const SceneDetails = (() => {
     mesh(T, fan, new T.CylinderGeometry(2.2, 2.2, .56, 20).rotateX(Math.PI / 2), skin, 0, 0, 1.85);
   }
 
+  /* A single tray follows the planting area and covers every pot footprint. */
+  function drainTray(T, parent, pots, area, W, D, options = {}) {
+    if (!pots.length) return null;
+    const axis = (key, size, limit) => {
+      const room = limit / 2, middle = area[key], half = area[size] * .38;
+      const edges = pots.map(pot => [pot[key] - (pot[size] ?? 2 * pot.R) / 2, pot[key] + (pot[size] ?? 2 * pot.R) / 2]);
+      return [
+        Math.max(-room, Math.min(middle - half, ...edges.map(([low]) => low - 4))),
+        Math.min(room, Math.max(middle + half, ...edges.map(([, high]) => high + 4))),
+      ];
+    };
+    const [left, right] = axis('x', 'w', W), [back, front] = axis('z', 'd', D);
+    const w = right - left, d = front - back, floor = -.26, rim = Math.min(1.1, w * .1, d * .1);
+    const group = place(parent, new T.Group(), (left + right) / 2, 0, (back + front) / 2);
+    group.name = 'Abtropfwanne';
+    const base = SceneMaterials.surface(T, 'plastic', 0x343e42, w, d, options);
+    const edge = SceneMaterials.surface(T, 'plastic', 0x515e61, w, 4, options);
+    const floorMesh = box(T, group, base, w, .4, d, 0, floor - .2, 0);
+    floorMesh.receiveShadow = true;
+    for (const sign of [-1, 1]) {
+      box(T, group, edge, w, 3.2, rim, 0, floor + 1.6, sign * (d - rim) / 2).receiveShadow = true;
+      box(T, group, edge, rim, 3.2, d - 2 * rim, sign * (w - rim) / 2, floor + 1.6, 0).receiveShadow = true;
+    }
+    const ribs = Math.max(1, Math.round((w - 2 * rim) / 12));
+    batch(T, group, new T.BoxGeometry(rim * .62, .31, d - 2 * rim), edge,
+      Array.from({length: ribs}, (_, i) => [((i + .5) / ribs - .5) * (w - 2 * rim), floor + .155, 0])).receiveShadow = true;
+    return {left: left + rim, right: right - rim, back: back + rim, front: front - rim, floor};
+  }
+
   function closedPot(T, parent, p, shell, dirt) {
     const {x, z, R, H, rect, w, d} = p;
     const body = rect ? new T.BoxGeometry(w, H, d) : new T.CylinderGeometry(R, R * .94, H, 28, 1, true);
@@ -122,5 +151,5 @@ const SceneDetails = (() => {
     ? color.setHSL(.16 + random() * .045, .48 + random() * .17, .45 + random() * .14)
     : color.setHSL(.29 + random() * .035, .5 + random() * .12, .26 + random() * .1);
 
-  return {lamp, liningSeams, zip, zipCurve, hose, grille, closedPot, leafTilt, leafTint};
+  return {lamp, liningSeams, zip, zipCurve, hose, grille, drainTray, closedPot, leafTilt, leafTint};
 })();

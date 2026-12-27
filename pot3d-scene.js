@@ -134,7 +134,7 @@ void main(){
 
   /* Tent, pots and equipment. Rebuilt only when one of them changes. */
   function build(data, nodes) {
-    const key = JSON.stringify([data.env, data.plant, data.liters, data.tent, data.layout, data.lampGap, data.gear, data.lamps, data.door, data.tone]);
+    const key = JSON.stringify([data.env, data.plant, data.liters, data.tent, data.layout, data.lampGap, data.gear, data.lamps, data.door, data.stand, data.tone]);
     if (key === G.stageKey) return;
     G.stageKey = key;
     if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root, [G.cut]); }
@@ -202,9 +202,17 @@ void main(){
     G.others = new T.Group(); root.add(G.others);
     for (const plant of data.layout) if (plant.id !== chosen.id) SceneDetails.closedPot(T, G.others, plant, plastic, dirt);
 
-    /* Saucer with the drain water. */
-    mesh(pot, potShape(new T.CylinderGeometry(R * 1.22, R * 1.12, 2.6, 96, 1, true)), solid(0x17181a, {roughness: .5}), [0, -1.3, 0]);
-    G.pool = mesh(pot, potShape(new T.CircleGeometry(R * 1.17, 96).rotateX(-Math.PI / 2)), solid(0xc98a5c, {roughness: .12, metalness: .1, transparent: true, opacity: .85}), [0, -1.5, 0]);
+    /* The selected pot drips into the shared tray. Show its runoff locally on the tray floor. */
+    const tray = SceneDetails.drainTray(T, root, data.layout, data.stand, W, D);
+    const left = Math.max(tray.left, chosen.x - w * .72), right = Math.min(tray.right, chosen.x + w * .72);
+    const back = Math.max(tray.back, chosen.z - d * .72), front = Math.min(tray.front, chosen.z + d * .72);
+    G.trayFloor = tray.floor;
+    G.poolSize = [(right - left) / 2, (front - back) / 2];
+    G.pooled = 0;
+    G.pool = mesh(root, new T.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+      solid(0xc98a5c, {roughness: .12, metalness: .1, transparent: true, opacity: .72, depthWrite: false}),
+      [(left + right) / 2, tray.floor + .12, (back + front) / 2], false);
+    G.pool.visible = false;
 
     /* Roots as thin cylinders, only those in the cut. */
     const seen = nodes.filter((o, n) => n && Math.abs(Math.atan2(o.x, o.z)) < OPEN + .08), dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
@@ -318,11 +326,14 @@ void main(){
     G.lamp.intensity = day * (1.7 + 1.9 * state.power); G.sky.intensity = .61 + .9 * day; G.sky.color.setHSL(.6, .35 * (1 - day), .9); G.front.intensity = .57 + .38 * day;
     for (const {glow, beam, level} of G.lamps) { glow.emissiveIntensity = day * (1 + 3 * state.power) * level; beam.material.uniforms.power.value = day * (.4 + .8 * state.power) * level; } G.cut.uniforms.day.value = .35 + .65 * day;
     G.cut.uniforms.time.value = still ? 0 : time; const pouring = follow(G.pouring || 0, state.pour ? 1 : 0, dt, 6), dripping = PotModel.clamp(state.drain / 900); G.pouring = pouring; G.cut.uniforms.flow.value = Math.max(pouring, Math.min(.7, dripping));
-    G.pool.scale.setScalar(.35 + .65 * follow(G.pooled || 0, dripping > .02 ? 1 : 0, dt, 1.2)); G.pooled = follow(G.pooled || 0, dripping > .02 ? 1 : 0, dt, 1.2); G.pool.visible = G.pooled > .04;
+    G.pooled = follow(G.pooled, dripping > .02 ? 1 : 0, dt, 1.2);
+    const spread = .35 + .65 * G.pooled;
+    G.pool.scale.set(G.poolSize[0] * spread, 1, G.poolSize[1] * spread);
+    G.pool.visible = G.pooled > .04;
     for (const blades of G.blades) blades.rotation.z = still ? 0 : time * 14;
     const [sx, , sz] = G.spot, move = (points, place) => { const at = points.geometry.attributes.position; for (let i = 0; i < at.count; i++) at.setXYZ(i, ...(place(i, at.count) || [0, -9999, 0])); at.needsUpdate = true; };
     move(G.rain, (i, n) => { if (pouring < .3) return null; const q = (time * 1.7 + i * .7549) % 1, a = i * 2.4, r = R * .92 * Math.sqrt(i / n); const [x, y, z] = G.contour(r, P + radius * 1.5 * (1 - q * q), a); return [sx + x, y, sz + z]; });
-    move(G.drip, i => { if (dripping < .02) return null; const q = (time * 2 + i * .7549) % 1, a = i * 2.4; const [x, y, z] = G.contour(R, 1.5 - 3 * q * q, a); return [sx + x, y, sz + z]; });
+    move(G.drip, i => { if (dripping < .02) return null; const q = (time * 2 + i * .7549) % 1, a = i * 2.4; const [x, y, z] = G.contour(R * .9, G.trayFloor + .08 + 1.6 * (1 - q * q), a); return [sx + x, y, sz + z]; });
     if (G.air.geometry.attributes.position.count && !still) move(G.air, i => { const q = (time * .22 + i * .618) % 1, lane = Math.sin(i * 12.9) * 26; return [-W * .5 + 16 + q * W * .94, G.fan.position.y - 6 - q * 16 + Math.sin(i * 7 + q * 9) * 7, D * .28 - q * D * .42 + lane * q]; });
     if (G.mist.geometry.attributes.position.count && !still) move(G.mist, i => { const q = (time * .16 + i * .618) % 1; return [G.humidifier[0] + Math.sin(i * 5 + q * 4) * 16 * q, G.humidifier[1] + q * 46, G.humidifier[2] + Math.cos(i * 3 + q * 3) * 13 * q]; });
 
