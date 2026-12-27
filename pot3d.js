@@ -123,8 +123,8 @@ function simOverview() {
   const pot = potPlant && potData(env, potPlant.id);
   const lastDrain = pot && pot.events?.filter(event => event.rec != null).at(-1);
   const lightHint = !plants.length ? 'Für dieses Zelt sind keine wachsenden Pflanzen eingetragen.' : light.missing ?
-    'Zeltmaße oder Lampenleistung ergänzen.' : light.plan.gap ?
-      'Abstand eingetragen: ' + fmtN(light.plan.gap) + ' cm.' : 'Lampenabstand wird angenommen.';
+    'Zeltmaße oder Lampenleistung ergänzen.' : light.lampDistance.value ?
+      'Abstand ' + (light.lampDistance.reading ? 'gemessen' : 'voreingestellt') + ': ' + fmtN(light.lampDistance.value, 1) + ' cm.' : 'Lampenabstand wird angenommen.';
   const climateHint = !plants.length ? 'Für dieses Zelt sind keine wachsenden Pflanzen eingetragen.' :
     air.missing?.includes('climate') ? 'Referenzmessung bei Licht an fehlt.' : air.missing ?
       'Zeltmaße oder Lampendaten ergänzen.' : air.tent.night ?
