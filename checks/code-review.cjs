@@ -1806,7 +1806,7 @@ test('Domes: seedlings move into and out of the cutting dome without changing ph
   await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt'},
    {id:'seed',type:'env',kind:'dome',name:'Samendome'},
    {id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},
-   {id:'sprout',type:'plant',name:'Keimling',envId:'seed',phases:{germination:addDays(ymd(),-5),seedling:ymd()}},
+   {id:'sprout',type:'plant',name:'Keimling',envId:'seed',ptype:'Autoflower',phases:{seedling:ymd()}},
    {id:'clone',type:'plant',name:'Klon',envId:'cut',ptype:'Steckling / Klon',phases:{seedling:ymd()}}]);
   go({v:'env',id:'seed',tab:'plants'});
  });
@@ -1820,6 +1820,8 @@ test('Domes: seedlings move into and out of the cutting dome without changing ph
  await transfer('cut');
  await page.evaluate(()=>go({v:'env',id:'cut',tab:'plants'}));
  assert.match(await page.locator('.dome-list').innerText(),/Keimling/);
+ assert.deepEqual(await page.evaluate(()=>[domeClone(get('sprout')),get('sprout').domeOrigin,get('sprout').ptype,domeClone({id:'legacy',envId:'cut',phases:{seedling:ymd()}})]),[false,'seed','Autoflower',false]);
+
  await transfer('seed');
  await page.evaluate(()=>go({v:'env',id:'seed',tab:'plants'}));
  await transfer('cut');
@@ -1837,10 +1839,10 @@ test('Domes: Klimaziele und Licht folgen Bewurzelungstag und Keimung, ohne VPD',
  await page.setViewportSize({width:390,height:844});
  const targets=await page.evaluate(async()=>{const d=n=>addDays(ymd(),n),out={};
   await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt',schedule:'18/6',lightOn:'06:00',lightOff:'00:00'},{id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},{id:'seed',type:'env',kind:'dome',name:'Anzuchtdome'},
-   {id:'c1',type:'plant',name:'C1',envId:'cut',phases:{seedling:ymd()}},{id:'s1',type:'plant',name:'S1',envId:'seed',phases:{germination:d(-3)}}]);
+   {id:'c1',type:'plant',name:'C1',envId:'cut',ptype:'Steckling / Klon',phases:{seedling:ymd()}},{id:'s1',type:'plant',name:'S1',envId:'seed',phases:{germination:d(-3)}}]);
   const pick=c=>[c.l,...c.t,...c.h];
   for(const day of [1,4,5,8,9,20]){await putFormItems([{...get('c1'),phases:{seedling:d(1-day)}}]);out['T'+day]=pick(climateTarget(get('cut')))}
-  await putFormItems([{id:'c2',type:'plant',name:'C2',envId:'cut',phases:{seedling:ymd()}}]);out.jung=pick(climateTarget(get('cut')));
+  await putFormItems([{id:'c2',type:'plant',name:'C2',envId:'cut',domeOrigin:'cutting',phases:{seedling:ymd()}}]);out.jung=pick(climateTarget(get('cut')));
   out.samen=pick(climateTarget(get('seed')));out.samenLicht=domeCare(get('seed')).light;
   await putFormItems([{...get('s1'),phases:{germination:d(-3),seedling:ymd()}}]);out.keimling=pick(climateTarget(get('seed')));out.gestern=pick(climateTarget(get('seed'),d(-1)));
   out.ok=climateCheck(24,90,climateTarget(get('cut')));return out});
