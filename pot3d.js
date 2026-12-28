@@ -241,7 +241,7 @@ const potBox = name => $(`[data-pot-${name}]`);
 function mountPot(data) {
   const key = potKey(data), known = potRunsDone.get(key), page = potPage;
   page.plant = data.plant;
-  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, stand, layout, lampGap} = data; Object.assign(known.data, {lamps, door, stand, layout, lampGap}); }
+  if (known && Date.now() - known.at < 30 * 6e4) { page.run = known; const {lamps, door, stand, layout, lampGap, domes} = data; Object.assign(known.data, {lamps, door, stand, layout, lampGap, domes}); }
   else {
     page.run = {key, at: Date.now(), data, past: null, ways: [], complete: false};
     potRunsDone.set(key, page.run); if (potRunsDone.size > 8) potRunsDone.delete(potRunsDone.keys().next().value);

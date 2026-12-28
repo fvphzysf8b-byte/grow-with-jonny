@@ -152,5 +152,17 @@ const SceneDetails = (() => {
     return color.setHSL(.29 + random() * .035, .5 + random() * .12, .26 + random() * .1);
   }
 
-  return {lamp, liningSeams, zip, zipCurve, hose, grille, drainTray, closedPot, leafTilt, leafTint};
+  function propagationDomes(T, parent, domes = []) {
+    for (const {x,z,y,w,d,h} of domes) {
+      const tray = Math.min(4,h*.23);
+      box(T,parent,plastic(T,0x56493d),w,tray,d,x,y+tray/2,z);
+      const hood = new T.MeshStandardMaterial({color:0xafebe2,transparent:true,opacity:.32,roughness:.22,depthWrite:false,side:T.DoubleSide});
+      const cover = box(T,parent,hood,w*.95,h-tray,d*.95,x,y+(h+tray)/2,z);
+      const edges = new T.LineSegments(new T.EdgesGeometry(cover.geometry),new T.LineBasicMaterial({color:0x9fe5d6}));
+      cover.add(edges);
+      box(T,parent,plastic(T,0x60897c),w*.2,Math.min(1,h*.08),d*.2,x,y+h,z);
+    }
+  }
+
+  return {propagationDomes, lamp, liningSeams, zip, zipCurve, hose, grille, drainTray, closedPot, leafTilt, leafTint};
 })();

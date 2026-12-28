@@ -134,12 +134,13 @@ void main(){
 
   /* Tent, pots and equipment. Rebuilt only when one of them changes. */
   function build(data, nodes) {
-    const key = JSON.stringify([data.env, data.plant, data.liters, data.tent, data.layout, data.lampGap, data.gear, data.lamps, data.door, data.stand, data.tone]);
+    const key = JSON.stringify([data.env, data.plant, data.liters, data.tent, data.layout, data.domes, data.lampGap, data.gear, data.lamps, data.door, data.stand, data.tone]);
     if (key === G.stageKey) return;
     G.stageKey = key;
     if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root, [G.cut]); }
     G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
+    SceneDetails.propagationDomes(T,root,data.domes);
     const {width: W, depth: D, height: H} = data.tent, tone = TONES[data.tone] || TONES.steel;
     const {R, H: solverH} = PotModel.potSize(data.liters), next = random(11), chosen = data.layout.find(p => p.id === data.plant);
     const {H: P, w, d, rect} = chosen, radius = Math.max(w, d) / 2;

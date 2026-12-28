@@ -61,6 +61,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     if (G.root) { G.scene.remove(G.root); SceneMaterials.disposeTree(G.root, [G.mapSkin, G.cutSkin]); }
     G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
+    SceneDetails.propagationDomes(T,root,tent.domes);
     const {W, D, H} = tent, dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), next = random(11);
     G.tent = tent; G.preview.value = tent.preview ? 1 : 0; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.canopy.bottom;
 

@@ -128,9 +128,86 @@ function tentOccupancy(env) {
   return `<p class="small muted" data-sim-occupancy>${plants.length} ${plants.length === 1 ? 'Pflanze' : 'Pflanzen'} · ${[...groups].map(([phase, n]) => `${n} × ${esc(phase)}`).join(' · ')}</p>`;
 }
 
+function tentDomes(env, space = tentSpace(env)) {
+  if (!space) return [];
+  return cuttingDomesIn(env.id).flatMap(dome => {
+    const p = dome.simPlacement;
+    if (p?.parent !== env.id || ![p.x,p.z,p.y,p.w,p.d,p.h].every(Number.isFinite)) return [];
+    const {width: W, depth: D, height: H} = space;
+    if (Math.min(p.w,p.d,p.h) <= 0 || p.w > W || p.d > D || p.h > H) return [];
+    return [{...p, x:PotModel.clamp(p.x,(p.w-W)/2,(W-p.w)/2), z:PotModel.clamp(p.z,(p.d-D)/2,(D-p.d)/2), y:PotModel.clamp(p.y,0,H-p.h)}];
+  });
+}
+
+function tentDomeOutlines(env,space) {
+  return tentDomes(env,space).map(({x,z,w,d}) => `<rect x="${x-w/2}" y="${z-d/2}" width="${w}" height="${d}" rx="3" fill="#60ba9b" fill-opacity=".4" stroke="#226b57" stroke-dasharray="3 2" pointer-events="none"/>`).join('');
+}
+
+function tentDomeButton(env) {
+  return tentSpace(env) && cuttingDomesIn(env.id).length
+    ? `<button class="btn" type="button" onclick="${invCall('editTentDome',env.id)}">Dome positionieren</button>` : '';
+}
+
+function editTentDome(envId) {
+  const env = get(envId), space = env && tentSpace(env), domes = env ? cuttingDomesIn(env.id) : [];
+  if (!space || !domes.length) return;
+  const {width: W, depth: D, height: H} = space;
+  const door = tentDoor(env,W), pots = tentPlantLayout(env,space);
+  const fields = [['x','Mitte ab linker Wand',W],['z','Mitte ab Eingang',D],['y','Höhe der Unterkante',H],['w','Breite',W],['d','Tiefe',D],['h','Höhe der Haube',H]];
+  const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Dome positionieren</b><button class="btn primary" data-s>Sichern</button></div>
+    <div class="sbody"><div class="in tent-plan plant-plan">
+      <label class="field"><span>Dome</span><select data-dome-position>${domes.map(dome=>`<option value="${esc(dome.id)}">${esc(dome.name)}</option>`).join('')}</select></label>
+      <p class="small">Tippe im Plan auf die neue Mitte des Domes oder gib die Position in Zentimetern ein. Die grauen Flächen zeigen die Töpfe.</p>
+      <svg viewBox="${-W/2-4} ${-D/2-4} ${W+8} ${D+24}" role="img" aria-label="Zeltplan von oben, Eingang unten">
+        <rect class="tent" x="${-W/2}" y="${-D/2}" width="${W}" height="${D}"/>
+        ${pots.map(p=>`<rect x="${p.x-p.w/2}" y="${p.z-p.d/2}" width="${p.w}" height="${p.d}" rx="2" fill="#71878c" opacity=".55"/>`).join('')}
+        <rect x="${door.x-door.w/2}" y="${D/2-2}" width="${door.w}" height="4" rx="1" fill="#a55340"/>
+        <text x="${door.x}" y="${D/2+12}" text-anchor="middle" fill="currentColor">Eingang</text>
+        <rect data-dome-footprint rx="3" fill="#60ba9b" fill-opacity=".72" stroke="#226b57" stroke-width="2"/>
+      </svg><div class="grid2">${fields.map(([name,label,max])=>`<label class="field"><span>${label} (cm)</span><input name="${name}" type="number" step="any" min="${'wdh'.includes(name)?1:0}" max="${max}" required></label>`).join('')}</div>
+    </div></div>`);
+  const select = $('[data-dome-position]',sheet), svg = $('svg',sheet), footprint = $('[data-dome-footprint]',svg);
+  const inputs = Object.fromEntries(fields.map(([key])=>[key,$(`[name=${key}]`,sheet)]));
+  const read = () => Object.fromEntries(fields.map(([key])=>[key,inputs[key].valueAsNumber]));
+  const show = () => {
+    const {x,z,w,d} = read();
+    for (const [key,value] of Object.entries({x:x-W/2-w/2,y:D/2-z-d/2,width:w,height:d})) footprint.setAttribute(key,Number.isFinite(value)?value:0);
+  };
+  const load = () => {
+    const p = domes.find(dome=>dome.id===select.value).simPlacement;
+    const saved = p?.parent===envId ? p : {x:0,z:0,y:0,w:Math.min(40,W),d:Math.min(25,D),h:Math.min(20,H)};
+    const values = {...saved,x:saved.x+W/2,z:D/2-saved.z};
+    for (const [key] of fields) inputs[key].value = values[key];
+    show();
+  };
+  select.onchange = load;
+  for (const input of Object.values(inputs)) input.oninput = show;
+  svg.onclick = event => {
+    const {w,d} = read(), matrix = svg.getScreenCTM();
+    if (!matrix || !(w>0 && w<=W && d>0 && d<=D)) return;
+    const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+    inputs.x.value = PotModel.clamp(Math.round((point.x+W/2)*10)/10,w/2,W-w/2);
+    inputs.z.value = PotModel.clamp(Math.round((D/2-point.y)*10)/10,d/2,D-d/2);
+    show();
+  };
+  load();
+  $('[data-s]',sheet).onclick = saveAction(sheet,async()=>{
+    const initial = domes.find(dome=>dome.id===select.value), current = get(select.value);
+    if (!current || current.parentEnvId!==envId || get(envId)?.size!==env.size || canon(initial.simPlacement)!==canon(current.simPlacement)) {
+      toast('Dome oder Zelt wurde geändert. Bitte öffne den Plan neu.'); return false;
+    }
+    const {x,z,y,w,d,h} = read();
+    if (Object.values(inputs).some(input=>!input.checkValidity()) || x<w/2 || x>W-w/2 || z<d/2 || z>D-d/2 || y+h>H) {
+      toast('Der Dome muss mit allen Maßen innerhalb des Zelts liegen.'); return false;
+    }
+    await putFormItems([{...current,simPlacement:{parent:envId,x:x-W/2,z:D/2-z,y,w,d,h}}]);
+    closeOverlay(sheet); render();
+  });
+}
+
 function tentPlantsButton(env, plant = '') {
-  return tentSpace(env) && growingPlants(env.id).length
-    ? `<button class="btn" type="button" data-tent-plants onclick="${invCall('editTentPlants', env.id, plant)}">Töpfe und Pflanzen</button>` : '';
+  return (tentSpace(env) && growingPlants(env.id).length
+    ? `<button class="btn" type="button" data-tent-plants onclick="${invCall('editTentPlants', env.id, plant)}">Töpfe und Pflanzen</button>` : '') + tentDomeButton(env);
 }
 
 function editTentPlants(envId, plantId = '') {
@@ -147,11 +224,13 @@ function editTentPlants(envId, plantId = '') {
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Töpfe und Pflanzen</b><button class="btn primary" data-s>Sichern</button></div>
     <div class="sbody"><div class="in tent-plan plant-plan">
       <h3 data-user-text>${esc(env.name)}</h3>
+      ${tentDomeButton(env)}
       <button type="button" class="btn" data-plant-multi aria-pressed="false">Mehrere auswählen</button>
       <button type="button" class="btn" data-plant-place aria-pressed="false">Position wählen</button>
       <p class="small muted" data-plant-gesture>Wähle einen Topf und tippe auf „Position wählen“. Tippe dann auf den Zielplatz im Plan.</p>
       <svg viewBox="${-W / 2 - 4} ${-D / 2 - 4} ${W + 8} ${D + 24}" style="--plan-text:${Math.min(W, D) * .075}px" role="img" aria-label="Topfpositionen von oben, Eingang unten">
         <rect class="tent" x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" rx="2"/>
+        ${tentDomeOutlines(env,space)}
         <g class="door"><rect class="edge" x="${doorX - doorW / 2}" y="${D / 2 - 2}" width="${doorW}" height="4" rx="1"/><text x="${doorX}" y="${D / 2 + 12}">Eingang</text></g>
         <g data-plant-spots>${plants.map((p, index) => `<g data-plant-spot="${index}"><rect/><ellipse/><text dy=".35em">${index + 1}</text></g>`).join('')}</g>
       </svg>

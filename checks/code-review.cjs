@@ -1905,6 +1905,24 @@ test('Domes: Menüs passen zum Dome, Phasendaten bleiben, vorgewachsene Pflanzen
  const moved=await page.evaluate(()=>({env:get('s1').envId,phases:get('s1').phases,date:all('log').find(l=>l.move)?.date.slice(0,10),want:[addDays(ymd(),-12),addDays(ymd(),-9),addDays(ymd(),-1),addDays(ymd(),-2)]}));
  assert.equal(moved.env,'nur');assert.deepEqual([moved.phases.germination,moved.phases.seedling,moved.phases.veg,moved.date],moved.want);
 }));
+test('Domes: placement validates bounds and persists to the tent model',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{...get('a'),kind:'nursery',size:'120x120x200'},
+   {id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'a',name:'Stecklingsdome'}]);
+  editTentPlants('a');
+ });
+ await page.getByRole('button',{name:'Dome positionieren'}).click();
+ const form=page.locator('.overlay').last(), field=name=>form.locator(`[name=${name}]`);
+ await field('x').fill('0'); await form.locator('[data-s]').click();
+ assert.equal(await page.evaluate(()=>get('cut').simPlacement),undefined);
+ await field('x').fill('90'); await field('z').fill('40'); await field('y').fill('25');
+ await form.locator('[data-s]').click();
+ await page.waitForFunction(()=>get('cut').simPlacement?.x===30);
+ await page.reload();await page.locator('.tabbar').waitFor();
+ assert.deepEqual(await page.evaluate(()=>tentPreviewModel(get('a')).domes.map(({x,z,y})=>[x,z,y])),[[30,20,25]]);
+ assert.equal(await page.evaluate(()=>get('cut').parentEnvId),'a');
+}));
+
 test('Domes: eigene Symbole, Farbe des Anzuchtzelts und Lichtmarker für Stecklinge',()=>isolated(async page=>{
  const state=await page.evaluate(async()=>{await putFormItems([{id:'nur',type:'env',kind:'nursery',name:'Anzuchtzelt',schedule:'18/6',lightOn:'06:00',lightOff:'00:00'},{id:'cut',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'nur',name:'Stecklingsdome'},{id:'seed',type:'env',kind:'dome',name:'Anzuchtdome'},
    {id:'c1',type:'plant',name:'C1',envId:'cut',phases:{seedling:addDays(ymd(),-2)}},{id:'s1',type:'plant',name:'S1',envId:'seed',phases:{germination:addDays(ymd(),-2)}},{id:'v1',type:'plant',name:'V1',envId:'nur',phases:{veg:addDays(ymd(),-2)}}]);

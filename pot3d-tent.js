@@ -90,8 +90,9 @@ function editTentPlan(envId) {
   const lampName = lamp => lamp.name || 'Lampe';
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Zelt einrichten</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in tent-plan">
     <p>Dein Zelt von oben, der Eingang ist unten. Zieh Lampen, Pflanzenbereich und Eingang an ihren Platz.</p>
+    ${tentDomeButton(env)}
     <svg style="--plan-text:${W * .04}px" viewBox="-${W / 2 + 4} -${D / 2 + 4} ${W + 8} ${D + 24}" role="img" aria-label="Zelt von oben mit Lampen, Pflanzenbereich und Eingang"><rect class="tent" x="${-W / 2}" y="${-D / 2}" width="${W}" height="${D}" rx="2"/>
-      <g class="pots" data-plan-item="pots"><rect rx="3"/><text>Pflanzen</text></g><g data-plan-lamps></g>
+      <g class="pots" data-plan-item="pots"><rect rx="3"/><text>Pflanzen</text></g>${tentDomeOutlines(env,space)}<g data-plan-lamps></g>
       <g class="door" data-plan-item="door"><rect class="grip" height="26"/><rect class="edge" height="5" rx="2"/><text>Eingang</text></g></svg>
     <button type="button" class="btn block" data-plan-marked>Markierte Anordnung übernehmen</button>
     <p class="small muted" data-plan-marked-status role="status"></p>

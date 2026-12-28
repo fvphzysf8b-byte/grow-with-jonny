@@ -162,7 +162,7 @@ function vAir() {
   return airPageHTML(env);
 }
 function airPageHTML(env) {
-  if (!growingPlants(env.id).length) return tentOccupancy(env) + tentOverview(env);
+  if (!growingPlants(env.id).length) return tentDomeButton(env) + tentOccupancy(env) + tentOverview(env);
   const data = airData(env);
   const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
   if (data.missing) return `${plants}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>${tentOverview(env)}`;
@@ -264,7 +264,7 @@ function airHelp() {
 /* ---------- Picture ---------- */
 
 function airBuild() {
-  const {data, setup} = airPage, tent = {...airLit(), name: data.name, tone: data.tone, door: data.door}, shape = AirTent.shape(tent), place = AirTent.place(tent, shape, setup);
+  const {data, setup} = airPage, tent = {...airLit(), domes:tentDomes(get(data.env)), name: data.name, tone: data.tone, door: data.door}, shape = AirTent.shape(tent), place = AirTent.place(tent, shape, setup);
   airPage.shape = shape; AirScene.build('tent', tent, shape, place, AirTent.openings(tent, setup).map((opening, index) => ({...opening, y: place.inlets[index].y + 4})));
   AirScene.set({...airViewState(airPage), light: airPage.light}); if (airPage.picture) airShow();
 }

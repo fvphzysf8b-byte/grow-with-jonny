@@ -35,7 +35,7 @@ function lightData(env) {
   const canopyTop = Math.max(...layout.map(p => p.H + p.plantH)), most = Math.max(1, H - 14 - canopyTop);
   const preferredGap = tentLayoutLampGap(layout) ?? lampDistance.value ?? LIGHT_GAP;
   const minGap = Math.min(LIGHT_LOW, most, Math.max(1, preferredGap));
-  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, count: plants.length, layout, canopyTop, most, minGap, area, lampDistance, individual: layout.some(pot => pot.lampReading), door: tentDoor(env, W), plan, every: known, all: every,
+  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, count: plants.length, domes: tentDomes(env,space), layout, canopyTop, most, minGap, area, lampDistance, individual: layout.some(pot => pot.lampReading), door: tentDoor(env, W), plan, every: known, all: every,
     gap: LightModel.clamp(preferredGap, minGap, most), spread: area.w < W - 5 || area.d < D - 5};
 }
 
@@ -63,7 +63,7 @@ function lightTent(data, form = lightForm(data), gap = lightGap(data)) {
   if (shape.two) lamps = [-1, 1].map(side => ({...lamps[0], max: lamps[0].max / 2, watt: lamps[0].watt / 2, x: side * W / 4, w: Math.min(shape.w, W / 2), z: 0}));
   else if (!shape.drawn) lamps = lamps.map(lamp => ({...lamp, ...tentLampFit(lamp, W, D)}));
   return {id: data.id, tone: data.tone, door: data.door, W, D, H, wall: data.plan.reflectance == null ? undefined : data.plan.reflectance / 100, phase: data.phase, area,
-    pots: data.layout, canopy: {bottom: Math.min(...data.layout.map(p => p.H)), top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
+    pots: data.layout, domes:data.domes, canopy: {bottom: Math.min(...data.layout.map(p => p.H)), top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
 }
 
 /* ---------- Page ---------- */
@@ -83,7 +83,7 @@ function tentPreviewModel(env, showSetup = false) {
     const watt = source.measuredWatt ?? max * (source.dimmable ? source.percent ?? 100 : 100) / 100;
     return {...lamp, y, max, watt, on: light === 'on' && !!source.enabled && watt > 0};
   });
-  return {preview: true, light, W, D, H, area, pots, tone: envTone(env),
+  return {preview: true, light, W, D, H, area, pots, domes:tentDomes(env,space), tone: envTone(env),
     door: tentDoor(env, W), canopy: {top, bottom: 0}, lamps,
     drying: dry ? plantsIn(env.id).filter(plant => curPhase(plant).k === 'drying').length : 0};
 }
@@ -95,10 +95,11 @@ function openTentView(id) {
 function vTent3d() {
   const env = get(R.id), size = tentSpace(env);
   const subtitle = size ? `${size.width} × ${size.depth} × ${size.height} cm` : env.kind === 'dry' ? 'Trockenzelt' : 'Growzelt';
+  const dome = tentDomeButton(env);
   const simulation = env.kind === 'dry' ? '' :
     '<div class="tent-view-links"><button class="btn" onclick="' + invCall('openSimulation', env.id) + '">Zur Simulation</button></div>';
   return makeHeader(env.name, subtitle, '', '', true) +
-    '<div class="wrap tent-view">' + tentOverview(env, true) + simulation + '</div>';
+    '<div class="wrap tent-view">' + tentOverview(env, true) + (dome ? '<div class="tent-view-links">' + dome + '</div>' : '') + simulation + '</div>';
 }
 
 function tentOverview(env, full = false) {
@@ -223,7 +224,7 @@ function lightUpdate() {
   if (baseline.innerHTML !== comparison) baseline.innerHTML = comparison;
   lightSay(data, tent, result, best, used, dimmer); lightBasis(data, used); lightCompare(); lightChart(data, gap, result);
   if (!page.ready) return;
-  const key = JSON.stringify([data.id, tent.lamps.map(({x, z, w, d}) => [x, z, w, d])]); if (key !== page.built) { page.built = key; LightScene.build(tent); }
+  const key = JSON.stringify([data.id, tent.domes, tent.lamps.map(({x, z, w, d}) => [x, z, w, d])]); if (key !== page.built) { page.built = key; LightScene.build(tent); }
   LightScene.show(tent, page.view); lightTags(); LightScene.say(`${data.name}: ${$('.light-say h2').textContent}. ${$('.light-say p').textContent}`);
 }
 
