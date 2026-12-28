@@ -67,7 +67,7 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
   if (!plants.length) return [];
   const {width: W, depth: D, height: H} = space, area = tentPots(env, W, D), volume = potVolume(env).size;
   const places = tentPotPlaces(plants.length, area), stamp = nowLocal();
-  const dates = new Map(), findings = new Map(), ids = new Set(plants.map(p => p.id));
+  const dates = new Map(), findings = new Map(), gaps = new Map(), moves = new Map(), ids = new Set(plants.map(p => p.id));
   const latest = (map, id, log) => {
     const old = map.get(id);
     if (!old || old.date < log.date || (old.date === log.date && (old.updated || 0) < (log.updated || 0))) map.set(id, log);
@@ -75,18 +75,25 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
   for (const log of all('log')) {
     if (log.date > stamp) continue;
     const [id] = log.plantIds || [];
+    if (log.move && log.move.from !== log.move.to) {
+      for (const pid of log.plantIds || []) if (ids.has(pid)) latest(moves, pid, log);
+    }
+    if (log.envId === env.id && ids.has(log.lampGapPlantId) && Number.isFinite(log.lampGap) && log.lampGap > 0) latest(gaps, log.lampGapPlantId, log);
     if (Number(log.height) > 0 && ids.has(id) && log.plantIds.every(other => other === id)) latest(dates, id, log);
     if (log.leaf?.signs?.length || log.leaf?.check) {
       for (const id of log.plantIds || []) if (ids.has(id)) latest(findings, id, log);
     }
   }
   const reach = Math.min(42, Math.max(12, Math.sqrt(area.w * area.d / Math.max(1, plants.length)) / 2));
-  return plants.map((plant, index) => {
+  const layout = plants.map((plant, index) => {
     const id = plant.id, own = plant.simPlant || {}, foot = tentPlantFoot(plant, volume, W, D);
     const pos = env.tentPlan?.plantPositions?.[id], fixed = Number.isFinite(pos?.x) && Number.isFinite(pos?.z);
     const phase = curPhase(plant), days = Math.max(1, dayDiff(plant.phases?.[phase.k] || ymd(), ymd()) + 1);
     const flower = phase.k === 'flower' ? days : 0, size = flower ? 1 : PotModel.clamp(potCanopy(phase.k, Math.ceil(days / 7)) * 1.9, .12, .8);
-    const measured = dates.get(id), finding = findings.get(id)?.leaf;
+    const measured = dates.get(id), finding = findings.get(id)?.leaf, gap = gaps.get(id), move = moves.get(id);
+    const afterMove = !move || gap && (gap.date > move.date ||
+      gap.date === move.date && (+gap.updated || 0) > (+move.updated || 0));
+    const lampReading = gap && afterMove && (!measured || gap.date >= measured.date) ? gap : null;
     const signs = finding?.check === 'gone' ? [] : finding?.signs || [];
     const observed = signs.includes('droop') ? 'droop' : signs.includes('pale') ? 'pale' : signs.some(sign => ['even', 'young', 'between'].includes(sign)) ? 'yellow' : 'normal';
     const height = Number(measured?.height) || own.height || env.tentPlan?.tall || Math.round(16 + 74 * size + Math.min(18, flower * .6));
@@ -94,10 +101,20 @@ function tentPlantLayout(env, space, plants = growingPlants(env.id)) {
       id, name: plant.name, phase: phase.k, day: days, fixed, ...fitTentPlant(fixed ? pos : places[index], foot, W, D), ...foot,
       height, source: measured ? 'gemessen' : own.height ? 'voreingestellt' : env.tentPlan?.tall ? 'Zeltwert' : 'geschätzt',
       plantH: Math.min(height, Math.max(1, H - foot.H - 30)), plantR: own.crown > 0 ? own.crown / 2 : reach * (.52 + .48 * size),
-      size, flower, state: finding ? observed : Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : 'normal',
+      size, flower, lampReading, state: finding ? observed : Object.hasOwn(TENT_PLANT_STATES, own.state) ? own.state : 'normal',
       stateSource: finding ? 'Tagebuch' : Object.hasOwn(TENT_PLANT_STATES, own.state) ? 'Voreinstellung' : '',
     };
   });
+  const individual = layout.filter(pot => pot.lampReading).sort((a,b) => byDate(a.lampReading,b.lampReading));
+  if (!individual.length) return layout;
+
+  // One lamp plane for the tent. An individual reading supplies a height relative to that plane.
+  const common = tentLampDistance(env, stamp), anchor = individual[0];
+  const knownTop = Math.max(...layout.map(pot => pot.H + pot.plantH));
+  const reference = common.reading ? knownTop + common.value : anchor.H + anchor.plantH + anchor.lampReading.lampGap;
+  const lampY = Math.min(H - 14, Math.max(knownTop + 1, reference));
+  return layout.map(pot => ({...pot, lampY, plantH: pot.lampReading ?
+    Math.max(1, lampY - pot.lampReading.lampGap - pot.H) : pot.plantH}));
 }
 
 function tentOccupancy(env) {

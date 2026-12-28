@@ -1244,7 +1244,7 @@ test('UI audit: compact action menus and editor columns fit narrow and wide layo
   await page.setViewportSize({width,height:610});await page.evaluate(t=>{setTheme(t);go({v:'env',id:'a'});plusMenu()},theme);
   await page.locator('.pgrid').waitFor();await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
   assert.ok(await page.locator('.dlg').evaluate(n=>n.scrollWidth<=n.clientWidth));
-  assert.equal(await page.locator('.pgrid button[data-color]').count(),14);
+  assert.equal(await page.locator('.pgrid button[data-color]').count(),15);
   await page.locator('.pgrid [data-k=feed]').click();await page.locator('.overlay').waitFor();
   assert.ok(await page.locator('.sbody').evaluate(n=>n.scrollWidth<=n.clientWidth));
   assert.ok(await page.locator('.acts .act').evaluateAll(ns=>ns.every(n=>Math.round(n.getBoundingClientRect().height*100)/100>=44)));
@@ -6407,6 +6407,40 @@ test('Suggestions 2.9: readable rows without overflow in both color modes',()=>i
  for(const width of [320,390,1280])for(const theme of ['light','dark']){await page.setViewportSize({width,height:844});for(const form of ['editLog({envId:"a"})','editTask(null,"a")']){
   await page.evaluate(({theme,form})=>{setTheme(theme);eval(form)},{theme,form});const row=page.locator('.hint-row').first();await row.waitFor();const box=await page.locator('.hint-row').evaluateAll(rows=>rows.map(r=>({h:r.offsetHeight,over:r.scrollWidth>r.clientWidth})));
   assert.ok(box.every(b=>b.h>=44&&!b.over),`${width} ${theme}`);assert.equal(await page.locator('.overlay .sbody').evaluate(e=>e.scrollWidth<=e.clientWidth),true);await row.focus();await page.keyboard.press('Enter');assert.equal(await row.getAttribute('aria-pressed'),'true');await page.locator('.overlay [data-x]').click()}}
+}));
+
+test('Lampenabstand je Pflanze bleibt nach einem Zeltwechsel im bisherigen Zelt', () => isolated(async page => {
+  await page.evaluate(async () => {
+    await put({...get('a'), size:'240x120x200', medium:'Coco', lamps:[{id:'led',enabled:true,maxWatt:400}]});
+    await put({...get('b'), size:'240x120x200', medium:'Coco'});
+    await put({...get('plant'), pot:'11 L'});
+    await put({...get('plant'), id:'second', name:'Zweite Pflanze'});
+    tab('today');
+  });
+  async function measure(plant, value) {
+    await page.evaluate(() => { editLog({envId:'a', acts:['measure'],lampGapEntry:true}); });
+    await page.locator('[name=lampGapPlant]').selectOption(plant);
+    await page.locator('[name=lampGap]').fill(String(value));
+    await saveSheet(page);
+  }
+  await measure('',45);
+  await measure('plant',35);
+  await measure('second',50);
+  const data = await page.evaluate(() => {
+    const env=get('a'), model=lightData(env), tent=lightTent(model);
+    return {common:tentLampDistance(env).value, distances:Object.fromEntries(tent.pots.map(p=>[p.id,tent.lamps[0].y - p.H - p.plantH]))};
+  });
+  assert.equal(data.common,45);
+  assert.ok(Math.abs(data.distances.plant-35)<1);
+  assert.ok(Math.abs(data.distances.second-50)<1);
+  await page.evaluate(() => { editLog({envId:'a', plantIds:['plant'], acts:['move']}); });
+  await page.locator('[name=moveTo]').selectOption('b');
+  await saveSheet(page);
+  assert.deepEqual(await page.evaluate(() => ({
+    target:get('plant').envId, stays:get('second').envId,
+    history:logsOfPlant('plant').some(log=>log.lampGap===35),
+    destinationReading:tentPlantLayout(get('b'),tentSpace(get('b')))[0].lampReading,
+  })), {target:'b',stays:'a',history:true,destinationReading:null});
 }));
 
 (async () => {

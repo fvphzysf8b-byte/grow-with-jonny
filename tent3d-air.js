@@ -135,6 +135,7 @@ function airData(env) {
     W, D, H, stand: tentPots(env, W, D), individual: tentPlantLayout(env, size, plants), liters: pots.size || 11, phase, flowerDay: phase === 'flower' ? week * 7 - 3 : 0, canopy: potCanopy(phase, week), tall: env.tentPlan?.tall || null, gap: tentLampDistance(env).value,
     watt: airWatt(then), lamps: then, day, night: night || null, room: near ? {T: near.temp, rh: near.rh, date: near.date} : {T: Math.min(20, day.T - 3), rh: 55},
   };
+  tent.gap = tentLayoutLampGap(tent.individual) ?? tent.gap;
   const checks = {on: checksFor(day, 'on'), off: checksFor(night, 'off')};
   const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then;
   const geometry = tent.individual.map(({x, z, rect, R, w, d, H, plantH, plantR}) => ({x, z, rect, R, w, d, H, plantH, plantR}));

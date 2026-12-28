@@ -32,9 +32,11 @@ function lightData(env) {
   const {width: W, depth: D, height: H} = space, plants = growingPlants(env.id), plan = env.tentPlan || {}, area = tentPots(env, W, D);
   if (!plants.length) return {missing: ['plants']};
   const lampDistance = tentLampDistance(env), phase = lightPhase(plants), layout = tentPlantLayout(env, space, plants);
-  const canopyTop = Math.max(...layout.map(p => p.H + p.plantH)), most = Math.floor(H - 14 - canopyTop);
-  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, count: plants.length, layout, canopyTop, most, area, lampDistance, door: tentDoor(env, W), plan, every: known, all: every,
-    gap: LightModel.clamp(lampDistance.value || LIGHT_GAP, LIGHT_LOW, most), spread: area.w < W - 5 || area.d < D - 5};
+  const canopyTop = Math.max(...layout.map(p => p.H + p.plantH)), most = Math.max(1, H - 14 - canopyTop);
+  const preferredGap = tentLayoutLampGap(layout) ?? lampDistance.value ?? LIGHT_GAP;
+  const minGap = Math.min(LIGHT_LOW, most, Math.max(1, preferredGap));
+  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, count: plants.length, layout, canopyTop, most, minGap, area, lampDistance, individual: layout.some(pot => pot.lampReading), door: tentDoor(env, W), plan, every: known, all: every,
+    gap: LightModel.clamp(preferredGap, minGap, most), spread: area.w < W - 5 || area.d < D - 5};
 }
 
 /* The lamps in use: as in the app, or the ones that are being tried out. When all are off, all are shown. */
@@ -45,7 +47,7 @@ function lightUsed(data) {
 const lightOwn = data => lightPage.own[data.id] ||= {};
 const lightForms = data => lightUsed(data).length > 1 ? LIGHT_MORE : LIGHT_ONE;
 const lightForm = data => { const {form} = lightOwn(data); return lightForms(data)[form] ? form : 'own'; };
-const lightGap = data => LightModel.clamp(lightOwn(data).gap ?? data.gap, LIGHT_LOW, data.most);
+const lightGap = data => LightModel.clamp(lightOwn(data).gap ?? data.gap, data.minGap, data.most);
 /* Without an entered dimming the full power counts, as in the rest of the app. */
 const lightPercent = (data, lamp) => lamp.dimmable ? lightOwn(data).dim ?? lamp.percent ?? 100 : 100;
 function lightWatt(data, lamp) {
@@ -74,7 +76,7 @@ function tentPreviewModel(env, miniature = false) {
   const {width: W, depth: D, height: H} = space, pots = tentPlantLayout(env, space), area = tentPots(env, W, D);
   const top = pots.length ? Math.max(...pots.map(p => p.H + p.plantH)) : 0;
   const stamp = nowLocal(), list = effectiveLamps(env, stamp), positions = tentHang(env, list, list, W, D);
-  const y = pots.length ? Math.min(H - 14, top + (tentLampDistance(env, stamp).value || 45)) : H - 16;
+  const y = pots.length ? Math.min(H - 14, top + (tentLayoutLampGap(pots) ?? tentLampDistance(env, stamp).value ?? 45)) : H - 16;
   const light = miniature ? lightAt(env, stamp) : null;
   const lamps = positions.map((lamp, i) => {
     const source = list[i], max = source.maxWatt || source.measuredWatt || 0;
@@ -127,8 +129,8 @@ const lightHTML = data => `<div class="sim-workspace"><div class="sim-results"> 
   <div class="light-key" aria-hidden="true"><i></i><div><span style="left:12%">zu wenig</span><span style="left:32%">knapp</span><span style="left:55%">passt</span><span style="left:86%">viel</span></div></div>
 `)}</div>
   <div class="card light-controls">
-    <label><span>Lampe über den Pflanzen</span><output data-light-gap-out></output><input type="range" step="1" min="${LIGHT_LOW}" max="${data.most}" data-light-gap></label><div class="light-mark"><span data-light-mark>am günstigsten</span></div>
-    ${data.lampDistance.value ? '' : `<p class="small muted">${data.gap} cm sind nur ein Beispiel. Miss einmal nach und trage den Abstand unten ein.</p>`}
+    <label><span>Lampe über den Pflanzen</span><output data-light-gap-out></output><input type="range" step="any" min="${data.minGap}" max="${data.most}" data-light-gap></label><div class="light-mark"><span data-light-mark>am günstigsten</span></div>
+    ${data.lampDistance.value || data.individual ? '' : `<p class="small muted">${data.gap} cm sind nur ein Beispiel. Miss einmal nach und trage den Abstand unten ein.</p>`}
     ${data.every.length > 1 ? `<b class="light-label">Lampen im Einsatz</b><div class="chips" role="group" aria-label="Lampen im Einsatz">${[['all', data.every.length === 2 ? 'Beide' : 'Alle'], ...data.every.map((lamp, i) => [i, `Nur ${fmtN(lamp.maxWatt || lamp.measuredWatt, 0)} W`])].map(([key, name]) => `<button class="chip" data-light-use="${key}">${name}</button>`).join('')}</div>` : ''}
     <label data-light-dimmer><span data-light-dim-name></span><output data-light-dim-out></output><input type="range" step="5" min="20" max="100" data-light-dim></label>
     <button class="btn block" data-light-reset>Zurück zu den Werten der App</button>
@@ -186,7 +188,7 @@ function lightUpdate() {
   press('[data-light-use]', button => button.dataset.lightUse === 'all' ? used.length === data.every.length : used.length === 1 && data.every.length > 1 && data.every[button.dataset.lightUse] === used[0]);
   lightBox('gap').value = gap; lightBox('gap-out').textContent = `${Math.round(gap)} cm`;
   lightBox('dimmer').hidden = !dimmer; if (dimmer) { lightBox('dim').value = dim; lightBox('dim-out').textContent = lightPct(dim); lightBox('dim-name').textContent = data.every.length > 1 ? `Dimmung ${dimmer.name}` : 'Dimmung'; }
-  const part = (best.gap - LIGHT_LOW) / (data.most - LIGHT_LOW), mark = lightBox('mark'); mark.style.left = `${part * 100}%`; mark.style.transform = `translateX(-${part * 100}%)`; mark.dataset.side = part > .5 ? 'right' : 'left';
+  const part = (best.gap - data.minGap) / Math.max(1, data.most - data.minGap), mark = lightBox('mark'); mark.style.left = `${part * 100}%`; mark.style.transform = `translateX(-${part * 100}%)`; mark.dataset.side = part > .5 ? 'right' : 'left';
   lightBox('reset').hidden = !Object.values(own).some(value => value != null);
   const trial = Object.values(own).some(value => value != null);
   let saved = result;
@@ -232,8 +234,11 @@ function lightSay(data, tent, result, best, used, dimmer) {
     if (full.max < LightModel.LEVELS[3]) add(`Die Lampe ist gedimmt. Mit 100 % stiege der Durchschnitt von ${pct(result.mean)} auf ${pct(full.mean)}. Dann trinken die Pflanzen auch mehr.`, '100 % ausprobieren', () => { own.dim = 100; });
   }
   if (result.even < .75 && data.count > 1) add('Tausche ab und zu die dunkelsten mit den hellsten Plätzen, solange kein Netz gespannt ist.');
-  const examples = [!data.lampDistance.value && own.gap == null && 'der Abstand der Lampe', !lightSized(data, used) && (used.length > 1 ? 'die Maße der Lampen' : 'die Maße der Lampe')].filter(Boolean), box = lightBox('say');
-  const html = `<h2>${title}</h2><p>${text}</p>${tips.length ? `<ul>${tips.map((tip, i) => `<li><span>${esc(tip.text)}</span>${tip.run ? `<button class="btn" data-light-tip="${i}">${tip.label}</button>` : ''}</li>`).join('')}</ul>` : ''}${examples.length ? `<p class="small muted">Noch angenommen: ${examples.join(', ').replace(/, ([^,]*)$/, ' und $1')}.</p>` : ''}`;
+  const examples = [!data.lampDistance.value && !data.individual && own.gap == null && 'der Abstand der Lampe', !lightSized(data, used) && (used.length > 1 ? 'die Maße der Lampen' : 'die Maße der Lampe')].filter(Boolean), box = lightBox('say');
+  const readings = tent.pots.flatMap((pot, index) => pot.lampReading ?
+    ['<li><b>' + esc(pot.name) + '</b> · ' + fmtN(pot.lampReading.lampGap,1) + ' cm gemessen · ' + pct(result.values[index]) + ' des Lichtziels (berechnet)</li>'] : []);
+  const details = readings.length ? '<details><summary>Einzelmessungen und Licht je Pflanze</summary><ul>' + readings.join('') + '</ul></details>' : '';
+  const html = `<h2>${title}</h2><p>${text}</p>${details}${tips.length ? `<ul>${tips.map((tip, i) => `<li><span>${esc(tip.text)}</span>${tip.run ? `<button class="btn" data-light-tip="${i}">${tip.label}</button>` : ''}</li>`).join('')}</ul>` : ''}${examples.length ? `<p class="small muted">Noch angenommen: ${examples.join(', ').replace(/, ([^,]*)$/, ' und $1')}.</p>` : ''}`;
   if (box.innerHTML !== html) box.innerHTML = html;
   $$('[data-light-tip]', box).forEach(button => button.onclick = () => { tips[button.dataset.lightTip].run(); lightUpdate(); });
 }
@@ -248,7 +253,7 @@ function lightBasis(data, used) {
     ['Ihr Platz', `${data.layout.filter(p => p.fixed).length} feste Plätze, übrige Töpfe automatisch verteilt`],
     ['Lampen', used.map(lamp => `${lamp.name}: ${fmtN(lightWatt(data, lamp).watt, 0)} W`).join(', ') + (own.use != null || own.dim != null ? ' (ausprobiert)' : off ? ' (zurzeit aus)' : used.some(lamp => lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null) ? ' (Dimmung nicht erfasst, volle Leistung)' : '') + (skipped ? `. ${skipped} ohne Watt nicht mitgerechnet` : '')],
     ['Leuchtfläche', `${lightName(data, shape)}, ${lightSize(data, shape, used)}`], ['Abstrahlung', !shape.drawn ? shape.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit' : used.map(lamp => data.plan.lamps?.[lamp.id]?.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit').filter((text, i, all) => all.indexOf(text) === i).join(' und ')],
-    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.lampDistance.reading ? 'im Tagebuch gemessen' : data.lampDistance.value ? 'voreingestellt' : 'Beispiel'})`], ['Wände', data.plan.reflectance == null ? '75 % Reflexion (angenommen)' : `${fmtN(data.plan.reflectance)} % Reflexion (eingetragen)`]];
+    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.individual ? 'aus Einzelmessungen' : data.lampDistance.reading ? 'im Tagebuch gemessen' : data.lampDistance.value ? 'voreingestellt' : 'Beispiel'})`], ['Wände', data.plan.reflectance == null ? '75 % Reflexion (angenommen)' : `${fmtN(data.plan.reflectance)} % Reflexion (eingetragen)`]];
   lightBox('basis').innerHTML = rows.map(([name, text]) => `<dt>${name}</dt><dd>${esc(text)}</dd>`).join('');
 }
 
@@ -263,15 +268,15 @@ function lightCompare() {
 
 /* What the height does: brightest, mean and darkest plant from the lowest to the highest possible place. */
 function lightChart(data, gap, result) {
-  const svg = lightBox('chart'), w = svg.clientWidth || 320, h = 220, right = 82, left = 36, low = 24, {most} = data, steps = [], M = LightModel;
-  for (let at = LIGHT_LOW; at < most; at += Math.max(3, Math.round((most - LIGHT_LOW) / 12))) steps.push({at, ...M.pots(lightTent(data, undefined, at))});
+  const svg = lightBox('chart'), w = svg.clientWidth || 320, h = 220, right = 82, left = 36, low = 24, {most,minGap} = data, steps = [], M = LightModel;
+  for (let at = minGap; at < most; at += Math.max(3, Math.round((most - minGap) / 12))) steps.push({at, ...M.pots(lightTent(data, undefined, at))});
   steps.push({at: most, ...M.pots(lightTent(data, undefined, most))});
-  const high = Math.max(140, Math.ceil(Math.max(...steps.map(step => step.max)) / 20) * 20), x = at => left + (at - LIGHT_LOW) / (most - LIGHT_LOW) * (w - left - right), y = value => 10 + (1 - value / high) * (h - 10 - low), end = steps.at(-1);
+  const high = Math.max(140, Math.ceil(Math.max(...steps.map(step => step.max)) / 20) * 20), x = at => left + (at - minGap) / Math.max(1, most - minGap) * (w - left - right), y = value => 10 + (1 - value / high) * (h - 10 - low), end = steps.at(-1);
   const path = key => steps.map((step, i) => `${i ? 'L' : 'M'}${x(step.at).toFixed(1)} ${y(step[key]).toFixed(1)}`).join(''), lines = [['max', 'hellste'], ['mean', 'Schnitt'], ['min', 'dunkelste']].map(([key, text]) => ({key, text, at: y(end[key])}));
   for (let i = 1; i < 3; i++) lines[i].at = Math.max(lines[i].at, lines[i - 1].at + 15);
   const over = lines[2].at - (h - low); if (over > 0) for (const line of lines) line.at -= over;
-  const marks = most > 60 ? [LIGHT_LOW, Math.round((LIGHT_LOW + most) / 20) * 10, most] : [LIGHT_LOW, most];
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('height', h); svg.setAttribute('aria-label', `Bei ${LIGHT_LOW} cm ${lightPct(steps[0].min)} bis ${lightPct(steps[0].max)}, bei ${most} cm ${lightPct(end.min)} bis ${lightPct(end.max)}`);
+  const marks = most > 60 ? [minGap, Math.round((minGap + most) / 20) * 10, most] : [...new Set([minGap, most])];
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('height', h); svg.setAttribute('aria-label', `Bei ${minGap} cm ${lightPct(steps[0].min)} bis ${lightPct(steps[0].max)}, bei ${most} cm ${lightPct(end.min)} bis ${lightPct(end.max)}`);
   svg.innerHTML = `<rect class="ok" x="${left}" width="${w - left - right}" y="${y(130)}" height="${y(70) - y(130)}"/><text x="${left + 6}" y="${y(130) + 15}">passt</text>${[0, 70, 130].map(v => `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}<line class="base" x1="${left}" x2="${w - right}" y1="${y(0)}" y2="${y(0)}"/>
     ${marks.map(v => `<text x="${x(v)}" y="${h - 4}" text-anchor="middle">${v} cm</text>`).join('')}<line class="now" x1="${x(gap)}" x2="${x(gap)}" y1="10" y2="${y(0)}"/>${lines.map(({key, text, at}) => `<path class="${key}" d="${path(key)}"/><circle class="${key}" cx="${x(gap)}" cy="${y(result[key])}" r="4.5"/><text class="${key}" x="${w - right + 7}" y="${at + 4}">${text}</text>`).join('')}`;
   const {share, deep} = M.reach(lightPage.tent); lightBox('share').textContent = lightPct(share * 100); lightBox('deep').textContent = lightPct(deep * 100);
@@ -289,6 +294,6 @@ function lightTags() {
 function lightFollow() {
   const {tent, tags, view, data} = lightPage, top = view === 'top', {spot} = LightScene;
   for (const {pot, node} of tags || []) { const [x, y, seen] = pot ? spot(pot.x, pot.H + pot.plantH + (top ? 0 : 6), pot.z) : spot(tent.door.x, top ? tent.canopy.top : 0, tent.D / 2 + (top ? 9 : 4)); node.hidden = !seen; node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }
-  const line = lightBox('line'), right = tent.area.x + tent.area.w / 2 - (data.spread ? 0 : tent.area.w * .5 / Math.max(1, new Set(tent.pots.map(pot => Math.round(pot.x))).size) * 2); shown = !top && !LightScene.view.walking && LightScene.view.tilt < .6; line.hidden = !shown;
+  const line = lightBox('line'), right = tent.area.x + tent.area.w / 2 - (data.spread ? 0 : tent.area.w * .5 / Math.max(1, new Set(tent.pots.map(pot => Math.round(pot.x))).size) * 2); const shown = !top && !LightScene.view.walking && LightScene.view.tilt < .6; line.hidden = !shown;
   if (shown) { const [x, a] = spot(right, tent.lamps[0].y, 0), [, b] = spot(right, tent.canopy.top, 0); Object.assign(line.style, {left: `${x}px`, top: `${a}px`, height: `${Math.max(0, b - a)}px`}); line.firstElementChild.textContent = `${Math.round(lightGap(data))} cm`; }
 }

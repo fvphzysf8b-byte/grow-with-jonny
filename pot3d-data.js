@@ -106,13 +106,13 @@ function potData(env, plantId, now = Date.now()) {
   /* Flowering plants drink what the usual feed leaves in the pot. This scales the use calculated from lamp and climate. */
   const day0 = Math.floor(nowHour / 24), calculated = potMean(Array.from({length: Math.min(14, day0 + 1)}, (_, back) => Array.from({length: 24}, (_, h) => potNeed({days: calendar, hours, on, fan, area, share}, (day0 - back) * 24 + h).plant).reduce((sum, value) => sum + value, 0) / 1000));
   const thirst = curPhase(plant).k === 'flower' && dates.length > 1 && calculated ? PotModel.clamp(pour * (1 - (runoffShare ?? POT_RUNOFF)) / gap / calculated, .4, 1.3) : 1;
-  const tent = tentSpace(env);
+  const tent = tentSpace(env), layout = tentPlantLayout(env, tent, plants);
   return {
     thirst, pour, poured: events.filter(event => event.given).length, env: env.id, name: env.name, plant: plant.id, plants: choices,
     midnight, start: hour(start), now: nowHour, end: nowHour + Math.max(7, end) * 24, liters: Math.max(POT_MIN, liters), potKnown: !!potLiters(plant.pot), area, share,
     events, runoffShare, startEc: fresh ? events[0].ec : first.water?.rec ?? events[0].ec, fresh, on, hours, days: calendar, fan,
     gap, ec: feedEc(usual), tap: Math.min(feedEc(usual), usual.water?.ecin ?? tapDefault), feedHour: last.t % 24, limit: flushLimit(plan), raised: DRAIN_RAISED, flushEc: flushMixOf(env).ec ?? Math.round(tapDefault + FLUSH_FEED), flushNow: drainState(env, logs.filter(log => log.date.slice(0, 10) >= addDays(today, -DRAIN_DAYS)).reverse())?.state === 'flush',
-    tent, layout: tentPlantLayout(env, tent, plants), lampGap: tentLampDistance(env).value || 34, door: tentDoor(env, tent.width), stand: tentPots(env, tent.width, tent.depth), tone: envTone(env),
+    tent, layout, lampGap: tentLayoutLampGap(layout) ?? tentLampDistance(env).value ?? 34, door: tentDoor(env, tent.width), stand: tentPots(env, tent.width, tent.depth), tone: envTone(env),
     gear: (env.equipment || []).map(item => item.type), lamps: tentLamps(env, tent.width, tent.depth), phase: curPhase(plant).k, flowerDay: goal?.day || 0, flowerStart: goal?.start || '', drainPh: logs.filter(log => log.water?.rph != null && log.date >= oldest && log.date >= repotted).at(-1)?.water.rph ?? null, readings: events.filter(event => event.rec != null).length, climateCount: readings.length, assumed,
   };
 }

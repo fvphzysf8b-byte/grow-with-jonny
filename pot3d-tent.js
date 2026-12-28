@@ -36,11 +36,16 @@ function tentLampDistance(env, at = nowLocal()) {
   if (!env || env.kind === 'dry' || isDomeEnv(env)) return {value: null, reading: null};
   let reading = null;
   for (const log of logsOfEnv(env.id)) {
-    if (log.envId !== env.id || !log.date || log.date > at || !Number.isFinite(log.lampGap) || log.lampGap <= 0) continue;
+    if (log.envId !== env.id || log.lampGapPlantId || !log.date || log.date > at || !Number.isFinite(log.lampGap) || log.lampGap <= 0) continue;
     if (!reading || log.date > reading.date || log.date === reading.date && (+log.updated || 0) > (+reading.updated || 0)) reading = log;
   }
   const plan = Number(env.tentPlan?.gap);
   return {value: reading?.lampGap ?? (Number.isFinite(plan) && plan > 0 ? plan : null), reading};
+}
+
+function tentLayoutLampGap(layout) {
+  const y = layout[0]?.lampY;
+  return y == null ? null : y - Math.max(...layout.map(pot => pot.H + pot.plantH));
 }
 
 /* Without an entry the pots fill the whole tent. */
