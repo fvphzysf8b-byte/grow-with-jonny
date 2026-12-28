@@ -1,10 +1,21 @@
 .dome-card {
-  background: color-mix(in srgb,var(--card) 90%,#58a67b);
-  border-color: color-mix(in srgb,var(--line) 75%,#58a67b);
-  border-top: 4px solid #559777;
+  --dome-surface:color-mix(in srgb,var(--card) 90%,#58a67b);
+  --dome-art-height:clamp(94px,30vw,130px);
+  background-color:var(--dome-surface);
+  background-image:linear-gradient(to right,var(--dome-surface) 36%,transparent 66%),url('assets/dome-card.webp');
+  background-position:center,right 14px top 10px;
+  background-repeat:no-repeat;
+  background-size:100% 100%,auto var(--dome-art-height);
+  border-color:color-mix(in srgb,var(--line) 75%,#58a67b);
+  border-top:4px solid #559777;
 }
-.dome-card .ehead > .ui-symbol {width:30px;height:30px}
-.dome-card .ehead {margin-bottom:10px}
+.dome-card > .ehead {
+  position:relative;min-height:var(--dome-art-height);margin-bottom:10px;
+  padding-inline-end:44%;
+}
+.dome-card > .ehead > .ui-symbol {flex:none;width:30px;height:30px}
+.dome-card > .ehead .grow1 {min-width:0;overflow-wrap:anywhere}
+.dome-card > .ehead > .muted:last-child {position:absolute;inset:0 0 auto auto}
 .dome-card,.dome-climate {--tent-bg:var(--card);--tent-edge:var(--line)}
 .dome-climate {margin:12px 0}
 .dome-climate > .tent-info {margin-top:0}
@@ -15,7 +26,11 @@
 .dome-guide-icon .ui-symbol {width:22px;height:22px;margin:0}
 .dome-guide-icon .climate-humidity {width:14px;height:20px}
 .dome-quick {grid-template-columns:repeat(3,minmax(0,1fr))}
-.eqa.dome-quick button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:7px 4px}
+.eqa.dome-quick button {display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;min-width:0;padding:7px 4px}
+@media(max-width:359px){
+  .dome-card > .ehead > .ui-symbol {display:none}
+  .dome-card .dome-quick button {font-size:12px;padding-inline:3px}
+}
 .dome-parent {margin-top:12px;flex-wrap:wrap}
 .dome-parent b {flex:1 0 auto;max-width:100%}
 .dome-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 16px}
