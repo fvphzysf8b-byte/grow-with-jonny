@@ -5612,6 +5612,46 @@ test('Tent 1.9: the open tent has one action grid, one plan block and compact pl
  await page.evaluate(async()=>{await putFormItems(['plant','p2'].map(id=>({...get(id),archived:true})));render()});
  assert.deepEqual(await page.locator('.tent-actions button').evaluateAll(all=>all.map(b=>b.dataset.action)),['climate','photo','reminder','action']);
 }));
+test('Tent 3D: dashboard keeps climate width and opens a separate view for the selected tent', () => isolated(async page => {
+  await denseTent(page);
+  await page.evaluate(async () => {
+    await putFormItems([{...get('dry'), size: '80x80x180'}, {
+      id: 'dry-a', type: 'plant', name: 'Zum Trocknen', envId: 'dry', phases: {drying: addDays(ymd(), -1)},
+    }]);
+    // Verify navigation and layout independently of the test runner's GPU.
+    PotScene.load = () => Promise.reject(new Error('WebGL unavailable'));
+    go({v:'today'});
+  });
+  const button = id => page.locator(`[data-tent-view="${id}"]`);
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.locator('.egrid .ecard canvas').count(),0);
+    const metrics = await page.locator('.ecard:has([data-tent-view="a"]) .climate-grid').evaluate(grid => {
+      const area = grid.closest('.tent-info'), card = area.closest('.ecard');
+      return {usable:grid.clientWidth/card.clientWidth, over:grid.scrollWidth-grid.clientWidth};
+    });
+    assert.ok(metrics.usable > .82 && metrics.over === 0);
+    await button('a').click();
+    assert.equal(await page.locator('header h1').innerText(),'Blühzelt 1');
+    const stage = await page.locator('.tent-view-stage').boundingBox();
+    assert.ok(stage.height >= 540 && stage.width > width * .74);
+    assert.deepEqual(await page.evaluate(() => [R.v,R.id]),['tent3d','a']);
+    await page.getByRole('button',{name:'Zur Simulation'}).click();
+    assert.deepEqual(await page.evaluate(() => [R.v,R.id]),['simulation','a']);
+    await page.evaluate(() => {back();back()});
+    assert.ok(await button('a').evaluate(node => document.activeElement === node));
+  }
+  await button('dry').click();
+  assert.equal(await page.evaluate(() => tentPreviewModel(get(R.id),true).drying),1);
+  assert.equal(await page.getByRole('button',{name:'Zur Simulation'}).count(),0);
+  await page.evaluate(() => back());
+  await page.evaluate(async () => {await put({...get('b'),size:''});render()});
+  await button('b').click();
+  assert.match(await page.locator('.tent-view').innerText(),/Zeltmaße fehlen|fehlen die Zeltmaße/);
+  await page.getByRole('button',{name:'Zelt bearbeiten'}).click();
+  assert.ok(await page.locator('.overlay').isVisible());
+}));
+
 test('Tent 1.9: cards and tent fit every width in both themes',()=>isolated(async page=>{
  await denseTent(page);await page.evaluate(async()=>{await putFormItems([{...get('b'),name:'Blühzelt hinten links',colorTone:'indigo'},{id:'dp',type:'plant',name:'Trocknend',envId:'dry',phases:{flower:addDays(ymd(),-60),drying:addDays(ymd(),-4)}}])});
  for(const theme of ['light','dark'])for(const width of [320,360,375,390,665,900,1280]){

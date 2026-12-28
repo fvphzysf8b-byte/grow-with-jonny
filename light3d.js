@@ -69,46 +69,66 @@ function lightTent(data, form = lightForm(data), gap = lightGap(data)) {
 /* ---------- Page ---------- */
 
 /* A geometry-only view is available even before there are measurements or plants. */
-// The overview and the small desktop previews use the same scene inputs.
-function tentPreviewModel(env, miniature = false) {
+function tentPreviewModel(env, showSetup = false) {
   const space = tentSpace(env);
   if (!space) return null;
   const {width: W, depth: D, height: H} = space, pots = tentPlantLayout(env, space), area = tentPots(env, W, D);
   const top = pots.length ? Math.max(...pots.map(p => p.H + p.plantH)) : 0;
   const stamp = nowLocal(), list = effectiveLamps(env, stamp), positions = tentHang(env, list, list, W, D);
   const y = pots.length ? Math.min(H - 14, top + (tentLayoutLampGap(pots) ?? tentLampDistance(env, stamp).value ?? 45)) : H - 16;
-  const light = miniature ? lightAt(env, stamp) : null;
+  const dry = env.kind === 'dry';
+  const light = showSetup && !dry ? (pots.length ? lightAt(env, stamp) : 'off') : null;
   const lamps = positions.map((lamp, i) => {
     const source = list[i], max = source.maxWatt || source.measuredWatt || 0;
     const watt = source.measuredWatt ?? max * (source.dimmable ? source.percent ?? 100 : 100) / 100;
     return {...lamp, y, max, watt, on: light === 'on' && !!source.enabled && watt > 0};
   });
-  return {preview: true, miniature, light, W, D, H, area, pots, tone: envTone(env),
+  return {preview: true, light, W, D, H, area, pots, tone: envTone(env),
     door: tentDoor(env, W), canopy: {top, bottom: 0}, lamps,
-    drying: miniature && env.kind === 'dry' ? plantsIn(env.id).filter(plant => curPhase(plant).k === 'drying').length : 0};
+    drying: dry ? plantsIn(env.id).filter(plant => curPhase(plant).k === 'drying').length : 0};
 }
 
-function tentOverview(env) {
-  const tent = tentPreviewModel(env);
-  if (!tent) return `<div class="card pot-empty"><p>Für die 3D-Ansicht fehlen die Zeltmaße.</p><button class="btn" onclick="editEnv(get('${esc(env.id)}'))">Zelt bearbeiten</button></div>`;
-  const {pots} = tent;
+function openTentView(id) {
+  go({v: 'tent3d', id, scroll: window.scrollY});
+}
+
+function vTent3d() {
+  const env = get(R.id), size = tentSpace(env);
+  const subtitle = size ? `${size.width} × ${size.depth} × ${size.height} cm` : env.kind === 'dry' ? 'Trockenzelt' : 'Growzelt';
+  const simulation = env.kind === 'dry' ? '' :
+    '<div class="tent-view-links"><button class="btn" onclick="' + invCall('openSimulation', env.id) + '">Zur Simulation</button></div>';
+  return makeHeader(env.name, subtitle, '', '', true) +
+    '<div class="wrap tent-view">' + tentOverview(env, true) + simulation + '</div>';
+}
+
+function tentOverview(env, full = false) {
+  const tent = tentPreviewModel(env, full);
+  if (!tent) return `<div class="card pot-empty"><p>Für die 3D-Ansicht fehlen die Zeltmaße.</p><button class="btn" onclick="editEnv(${invCall('get', env.id)})">Zelt bearbeiten</button></div>`;
+  const count = tent.pots.length + tent.drying;
   R.after = () => {
     const stage = $('[data-tent-overview]'), status = $('[role=status]', stage);
     PotScene.load().then(() => {
       if (!stage.isConnected) return;
       if (!LightScene.mount(stage, env.id)) throw new Error('WebGL');
-      LightScene.build(tent); LightScene.show(tent, 'tent'); LightScene.say(`${env.name} · ${pots.length} Pflanzen`); status.hidden = true;
+      LightScene.build(tent); LightScene.show(tent, 'tent'); LightScene.say(`${env.name} · ${count} ${count === 1 ? 'Pflanze' : 'Pflanzen'}`); status.hidden = true;
       const resize = new ResizeObserver(() => stage.isConnected ? LightScene.resize(stage) : resize.disconnect());
       resize.observe(stage);
+      let settled = false;
+      const redraw = () => { settled = false; };
+      stage.addEventListener('click', redraw);
+      stage.addEventListener('pointerup', redraw);
       const draw = now => {
         if (!stage.isConnected) return;
-        if (!document.body.classList.contains('modal') && LightScene.view.due(now)) LightScene.draw(now);
         requestAnimationFrame(draw);
+        const view = LightScene.view;
+        if (document.body.classList.contains('modal') || !view || (full && settled && !view.busy) || !view.due(now)) return;
+        LightScene.draw(now);
+        settled = !view.busy;
       };
       requestAnimationFrame(draw);
     }).catch(() => { if (stage.isConnected) status.textContent = 'Die 3D-Ansicht konnte nicht geladen werden.'; });
   };
-  return '<div class="pot-stage light-stage" data-tent-overview><p class="pot-wait" role="status">Zelt wird aufgebaut …</p></div>';
+  return '<div class="pot-stage light-stage' + (full ? ' tent-view-stage' : '') + '" data-tent-overview><p class="pot-wait" role="status">Zelt wird aufgebaut …</p></div>';
 }
 
 const LIGHT_MISSING = {area: 'Die Zeltgröße fehlt, zum Beispiel 120x240x200.', lamps: 'Es fehlt noch eine Lampe mit Watt.'};

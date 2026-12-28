@@ -1,6 +1,6 @@
 /* Light in the tent, part 2: the picture. Gets plain values and draws them, it calculates nothing.
    Same plants and tent as in pot3d-scene.js. Units: cm. */
-function createLightScene(miniature = false) {
+const LightScene = (() => {
   const TONES = {teal: 0x2aa198, indigo: 0x5b66c9, olive: 0x8a9a3c, steel: 0x4d86b5, brown: 0x9a7048};
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = LightModel.clamp;
   const MX = 40, MZ = 22, SY = 40;
@@ -29,13 +29,13 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     T = window.THREE;
     const canvas = document.createElement('canvas'); canvas.className = 'pot-canvas'; canvas.setAttribute('role', 'img');
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true, powerPreference: 'high-performance'});
-    renderer.shadowMap.enabled = !miniature; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.localClippingEnabled = true;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.localClippingEnabled = true;
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 5, 2600), sky = new T.HemisphereLight(0xffffff, 0x6a5a68, .8), sun = new T.DirectionalLight(0xfff0d8, 2.6), front = new T.DirectionalLight(0xffffff, .35);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .6;
     scene.add(sky, sun, sun.target, front);
     const map = texture(MX, MZ), cut = texture(MX, SY), plane = field => new T.ShaderMaterial({...PLANE, uniforms: {field: {value: field}, alpha: {value: 0}, flip: {value: 0}}, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false});
-    const eye = miniature ? null : View3D.create(canvas, () => { if (canvas.parentElement) resize(canvas.parentElement); });
-    G = {canvas, renderer, view: eye, scene, camera, sky, sun, front, map, cut, mapSkin: plane(map), cutSkin: plane(cut), clip: new T.Plane(new T.Vector3(0, 0, -1), 9999), time: {value: 0}, size: {value: new T.Vector2(1, 1)}, lampAt: {value: 150}, lampPower: {value: 1}, top: {value: 1}, tall: {value: 1}, mapUniform: {value: map}, look: 'tent', mix: {tent: 1, top: 0, cut: 0}, last: 0};
+    const eye = View3D.create(canvas, () => { if (canvas.parentElement) resize(canvas.parentElement); });
+    G = {canvas, renderer, view: eye, scene, camera, sky, sun, front, map, cut, mapSkin: plane(map), cutSkin: plane(cut), clip: new T.Plane(new T.Vector3(0, 0, -1), 9999), time: {value: 0}, size: {value: new T.Vector2(1, 1)}, lampAt: {value: 150}, lampPower: {value: 1}, top: {value: 1}, tall: {value: 1}, preview: {value: 0}, mapUniform: {value: map}, look: 'tent', mix: {tent: 1, top: 0, cut: 0}, last: 0};
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); G = null; });
   }
 
@@ -43,14 +43,14 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
   function alive(material, leaf) {
     material.clippingPlanes = [G.clip];
     material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, {time: G.time, field: G.mapUniform, tent: G.size, top: G.top, tall: G.tall});
+      Object.assign(shader.uniforms, {time: G.time, field: G.mapUniform, tent: G.size, top: G.top, tall: G.tall, preview: G.preview});
       shader.vertexShader = 'uniform float time;varying vec3 place;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         ${leaf ? 'float tip=length(position.xz);transformed.y+=sin(time*1.7+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17+tip*2.)*.035*tip;' : ''}`)
         .replace('#include <project_vertex>', `vec4 mvPosition=instanceMatrix*vec4(transformed,1.);
         float high=max(0.,mvPosition.y-30.);mvPosition.x+=sin(time*1.1+mvPosition.x*.02)*high*.01;place=mvPosition.xyz;
         mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
-      shader.fragmentShader = 'uniform sampler2D field;uniform vec2 tent;uniform float top,tall;varying vec3 place;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float got=${miniature ? '105.' : 'texture2D(field,clamp(place.xz/tent+.5,.02,.98)).r*exp(-1.5*clamp((top-place.y)/tall,0.,1.))'};
+      shader.fragmentShader = 'uniform sampler2D field;uniform vec2 tent;uniform float top,tall,preview;varying vec3 place;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float got=preview>.5 ? 105. : texture2D(field,clamp(place.xz/tent+.5,.02,.98)).r*exp(-1.5*clamp((top-place.y)/tall,0.,1.));
         diffuseColor.rgb*=.16+1.35*smoothstep(0.,130.,got);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.95,.62),.55*smoothstep(150.,230.,got));`);
     };
     return material;
@@ -62,7 +62,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
     G.renderer.shadowMap.needsUpdate = true;
     const root = G.root = new T.Group(); G.scene.add(root);
     const {W, D, H} = tent, dummy = new T.Object3D(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), next = random(11);
-    G.tent = tent; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.canopy.bottom;
+    G.tent = tent; G.preview.value = tent.preview ? 1 : 0; G.size.value.set(W, D); G.top.value = tent.canopy.top; G.tall.value = tent.canopy.top - tent.canopy.bottom;
 
     const wall = width => SceneMaterials.surface(T, 'foil', 0xd7d8e1, width, H, {side: T.FrontSide});
     const lining = wall(W), sideWall = wall(D);
@@ -153,26 +153,22 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
   }
 
   const follow = (from, to, dt, speed) => from + (to - from) * Math.min(1, dt * speed);
-  function draw(now, jump) {
+  function draw(now) {
     if (!G?.root) return;
-    const dt = jump ? 9 : Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, {W, D, H, canopy} = G.tent; G.last = now; G.time.value = calm() ? 0 : now / 1000;
+    const dt = Math.min(.1, Math.max(0, now - G.last) / 1000) || .016, {W, D, H, canopy} = G.tent; G.last = now; G.time.value = calm() ? 0 : now / 1000;
     for (const key in G.mix) G.mix[key] = follow(G.mix[key], G.look === key ? 1 : 0, dt, 5);
     const {top, cut} = G.mix, tentView = G.mix.tent;
     G.mapSkin.uniforms.alpha.value = .5 * tentView + .84 * top; G.mapPlane.visible = !G.tent.preview && tentView + top > .02;
     G.cutSkin.uniforms.alpha.value = .96 * cut; G.cutPlane.visible = cut > .02; G.clip.constant = G.look === 'cut' ? G.row + 24 : 9999;
     G.roof.visible = top < .5;
-    G.sun.intensity = .4 + 2.6 * G.power; G.sky.intensity = (miniature && G.tent.light === 'off' ? .35 : G.tent.preview ? 1.25 : .5) + 1.15 * G.power;
+    G.sun.intensity = .4 + 2.6 * G.power; G.sky.intensity = (G.tent.light === 'off' ? .68 : G.tent.preview ? 1.25 : .5) + 1.15 * G.power;
     for (const item of G.lamps) {
       item.group.visible = top < .4; for (const rope of item.ropes) rope.visible = top < .4; item.glow.emissiveIntensity = .2 + 3.4 * item.power;
     }
     const aspect = G.camera.aspect, tan = Math.tan(G.camera.fov * Math.PI / 360), fit = (wide, tall) => Math.max(tall / 2, wide / 2 / aspect) / tan;
     const far = {tent: fit(W * 1.1, H * 1.3) + D * .5, top: fit(W * 1.08, D * 1.5) + 10, cut: fit(W * 1.06, H * 1.14) + D * .5}, target = {tent: H * .47, top: canopy.top, cut: H * .5}, blend = list => list.tent * tentView + list.top * top + list.cut * cut;
     const sum = tentView + top + cut || 1;
-    if (miniature) {
-      const distance = far.tent;
-      G.camera.position.set(distance * .25, H * .64, distance * .97);
-      G.camera.lookAt(0, H * .47, 0);
-    } else G.view.frame(G.camera, dt, {at: [0, blend(target) / sum, 0], far: blend(far) / sum, /* Room for the buttons at the bottom. */ shift: 30, box: {W, D, H}, walk: View3D.inTent({W, D, H})});
+    G.view.frame(G.camera, dt, {at: [0, blend(target) / sum, 0], far: blend(far) / sum, /* Room for the buttons at the bottom. */ shift: 30, box: {W, D, H}, walk: View3D.inTent({W, D, H})});
     G.renderer.render(G.scene, G.camera);
   }
   /* Where a place in the tent lies in the picture, in CSS pixels. */
@@ -184,22 +180,7 @@ void main(){float p=texture2D(field,vec2(u.x,flip>.5?1.-u.y:u.y)).r;vec3 c=ramp(
   return {
     /* Puts the canvas into the box. False when the device has no WebGL. */
     mount(box, key) { try { if (!G) init(); box.prepend(G.canvas); if (G.view.mount(box, key)) G.view.go(POSE[G.look], true); resize(box); return true; } catch (error) { console.warn('3D', error); G = null; return false; } },
-    capture(target, tent, now) {
-      if (!G) init();
-      if (G.tent !== tent) { build(tent); show(tent, 'tent'); }
-      const {width, height} = target;
-      if (G.canvas.width !== width || G.canvas.height !== height) {
-        G.renderer.setSize(width, height, false);
-        G.camera.aspect = width / height;
-        G.camera.updateProjectionMatrix();
-      }
-      draw(now, true);
-      const ctx = target.getContext('2d');
-      ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(G.canvas, 0, 0);
-    },
     say(text) { G?.canvas.setAttribute('aria-label', text); },
     build, show, draw, spot, resize, front() { G?.view.go(); }, get view() { return G?.view; }, get ready() { return !!G?.root; }, get row() { return G.row; },
   };
-}
-const LightScene = createLightScene();
+})();

@@ -62,3 +62,18 @@
 .light-range i {position:absolute;top:2px;height:8px;border-radius:4px;background:#db2e66}
 .light-range u {position:absolute;top:-2px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--text)}
 .pot-basis a {color:var(--accent);text-decoration:underline}
+
+.tent-view-button {
+  display:inline-flex;align-items:center;gap:12px;
+  min-height:44px;margin-top:8px;
+}
+.tent-view-button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+#app > .wrap.tent-view {max-width:var(--overview-width,1440px);padding-bottom:18px}
+.tent-view-stage:not(.v3-full) {
+  height:clamp(360px,72dvh,880px);min-height:0;
+  background:radial-gradient(ellipse at 50% 32%,#40544c,#1d2823 74%);
+}
+.tent-view-links {display:flex;justify-content:flex-end;margin-top:12px}
+@media(max-width:699px){
+  .tent-view-stage:not(.v3-full){height:clamp(350px,calc(100dvh - 280px),72dvh)}
+}
