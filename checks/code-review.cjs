@@ -715,7 +715,10 @@ async function nurseryFixture(page){
 test('Nursery phase can change to growth without moving the plant',()=>isolated(async page=>{
   await nurseryFixture(page);
   await page.evaluate(async()=>{await put({...get('plant'),phases:{seedling:addDays(ymd(),-1)}});});
-  await page.locator('.overlay [data-act=phase]').click();
+  await page.locator('.overlay [data-x]').click();
+  await page.evaluate(()=>{go({v:'plant',id:'plant',tab:'log'});plusMenu();});
+  assert.equal(await page.locator('.dlgbg [data-k=move]').count(),1);
+  await page.locator('.dlgbg [data-k=phase]').click();
   const field=page.locator('.overlay [name=phase]');
   assert.deepEqual(await field.locator('option').evaluateAll(options=>options.map(o=>o.value)),['germination','seedling','veg']);
   await page.locator('.overlay [data-sec=phase] .phase-trigger').click();
