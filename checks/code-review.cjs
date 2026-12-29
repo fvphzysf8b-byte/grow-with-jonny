@@ -712,9 +712,20 @@ async function nurseryFixture(page){
     editLog({envId:'nursery'});
   });
 }
+test('Nursery phase can change to growth without moving the plant',()=>isolated(async page=>{
+  await nurseryFixture(page);
+  await page.evaluate(async()=>{await put({...get('plant'),phases:{seedling:addDays(ymd(),-1)}});});
+  await page.locator('.overlay [data-act=phase]').click();
+  const field=page.locator('.overlay [name=phase]');
+  assert.deepEqual(await field.locator('option').evaluateAll(options=>options.map(o=>o.value)),['germination','seedling','veg']);
+  await page.locator('.overlay [data-sec=phase] .phase-trigger').click();
+  await page.locator('.overlay [data-sec=phase] [role=option][data-value=veg]').click();
+  await saveSheet(page);
+  assert.deepEqual(await page.evaluate(()=>[get('plant').envId,curPhase(get('plant')).k]),['nursery','veg']);
+}));
 for(const target of ['a','b'])test(`Nursery transfer to ${target} keeps selection, phase, shared history and photos`,()=>isolated(async page=>{
   await nurseryFixture(page);
-  assert.equal(await page.locator('.overlay [data-act=phase]').count(),0);
+  assert.equal(await page.locator('.overlay [data-act=phase]').count(),1);
   await page.locator('.overlay [data-act=move]').click();
   assert.deepEqual(await page.locator('.overlay [name=moveTo] option').evaluateAll(os=>os.map(o=>o.value)),['','a','b']);
   await page.locator('.overlay [name=moveTo]').selectOption(target);
@@ -744,14 +755,14 @@ for(const target of ['a','b'])test(`Nursery transfer to ${target} keeps selectio
 test('Nursery transfer validates destination and selection and supports cancel',()=>isolated(async page=>{
   await nurseryFixture(page);await page.locator('.overlay [data-act=move]').click();
   await page.locator('.overlay [data-s]').click();
-  await page.getByText('Bitte ein Blütezelt als Ziel auswählen',{exact:true}).waitFor();
+  await page.getByText('Bitte ein Growzelt als Ziel auswählen',{exact:true}).waitFor();
   await page.locator('.overlay [name=moveTo]').selectOption('b');await page.locator('.overlay [data-all]').click();
   await page.locator('.overlay [data-s]').click();await page.getByText('Bitte mindestens eine Pflanze auswählen',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>get('plant').envId),'nursery');
   await page.locator('.overlay [data-all]').click();await page.locator('.overlay [data-x]').click();
   assert.equal(await page.evaluate(()=>all('log').filter(l=>l.move).length),0);
   await page.evaluate(()=>editLog({envId:'a'}));assert.equal(await page.locator('.overlay [data-act=phase]').count(),1);
-  await page.locator('.overlay [data-env=nursery]').click();assert.equal(await page.locator('.overlay [data-act=phase]').count(),0);
+  await page.locator('.overlay [data-env=nursery]').click();assert.equal(await page.locator('.overlay [data-act=phase]').count(),1);
   await page.locator('.overlay [data-act=move]').click();await page.locator('.overlay [data-env=b]').click();
   assert.equal(await page.locator('.overlay [data-act=move]').count(),0);assert.equal(await page.locator('.overlay [data-act=phase]').count(),1);
   assert.equal(await page.locator('.overlay [data-sec=move]').isVisible(),false);
@@ -770,7 +781,7 @@ test('Nursery plant phase shortcut opens transfer and explicit nursery kind surv
   await page.locator('.overlay [data-x]').click();
   await page.evaluate(async()=>{for(const id of ['a','b'])await put({...get(id),kind:'nursery'});editLog({envId:'nursery',acts:['move']});});
   assert.equal(await page.locator('.overlay [name=moveTo] option').count(),1,'Trockenzelt und andere Anzuchtzelte sind keine Ziele');
-  await page.locator('.overlay [data-s]').click();await page.getByText('Bitte ein Blütezelt als Ziel auswählen',{exact:true}).waitFor();
+  await page.locator('.overlay [data-s]').click();await page.getByText('Bitte ein Growzelt als Ziel auswählen',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>get('plant').envId),'nursery');
 }));
 test('Nursery transfer is atomic on storage failure and retry moves all selected plants',()=>isolated(async page=>{
