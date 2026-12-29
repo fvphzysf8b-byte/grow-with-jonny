@@ -73,3 +73,8 @@ fieldset[data-air-off] .field:not(:has(select[name^=fan])),.air-exact fieldset[d
 .room-arranging [data-room-pins] {display:none}
 .pot-page [data-room-basis]:empty {display:none}
 .room-arrange-reading {margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--card2);font-variant-numeric:tabular-nums}
+[data-air-off] .air-fan-map {display:none}
+.air-fan-map {grid-column:1/-1}
+.air-fan-map svg {display:block;width:min(100%,320px);height:auto;margin:auto;touch-action:none;user-select:none;cursor:crosshair;overflow:visible}
+.air-fan-map .fan-map-floor {fill:var(--card);stroke:var(--line)}
+.air-fan-map [data-fan-position],.air-fan-map [data-fan-direction] {cursor:grab;stroke:white;stroke-width:1}

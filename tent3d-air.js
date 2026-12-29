@@ -439,7 +439,7 @@ const airName = (list, key) => AIR_CHOICES[list].find(([value]) => value === key
 function airSetupText() {
   const {setup, planned} = airPage.data, {inlet = {}, exhaust = {}, duct = {}, filter = {}} = setup, list = parts => parts.filter(Boolean).join(', ');
   const strength = ({size, flow, stage}) => list([size && `${fmtN(size, 0)} cm`, flow && `${fmtN(flow, 0)} m³/h`, stage && `Stufe ${fmtN(stage, 0)} %`]);
-  const fans = setup.fans.map(([place, height, own = {}]) => list([airName('fan', place), own.y ? `${fmtN(own.y, 0)} cm hoch` : airName('height', height), own.aim && `bläst ${airName('aim', own.aim)}`, strength(own)])).join(' und ');
+  const fans = setup.fans.map(([place, height, own = {}]) => list([airName('fan', place), own.y ? `${fmtN(own.y, 0)} cm hoch` : airName('height', height), Number.isFinite(own.yaw) ? `Richtung ${fmtN(own.yaw, 0)}°` : own.aim && `bläst ${airName('aim', own.aim)}`, strength(own)])).join(' und ');
   const hose = list([duct.size && `${fmtN(duct.size, 0)} mm`, duct.length && `${fmtN(duct.length, 1)} m`, duct.kind && DUCT_KINDS.find(([key]) => key === duct.kind)[1], duct.bends != null && `${duct.bends} ${duct.bends === 1 ? 'Bogen' : 'Bögen'}`]), carbon = filter.none ? 'Ohne Aktivkohlefilter.' : filter.flow ? `Filter für ${fmtN(filter.flow, 0)} m³/h.` : '';
   airBox('setup').textContent = `${planned ? '' : 'Noch nicht eingetragen, angenommen ist: '}Zuluft ${inlet.y ? `${fmtN(inlet.y, 0)} cm hoch` : 'unten'}, ${airName('in', setup.in.join())}. Abluft ${list([`${exhaust.y ? `${fmtN(exhaust.y, 0)} cm hoch` : 'oben'} ${airName('out', setup.out)}`, strength({flow: exhaust.most, stage: exhaust.stage}), exhaust.measuredFlow && `${fmtN(exhaust.measuredFlow)} m³/h gemessen`])}. ${[hose && `Weg nach draußen: ${hose}.`, carbon].filter(Boolean).join(' ')} ${fans ? `Ventilator: ${fans}.` : 'Kein Ventilator.'}`.replace(/\s+/g, ' ');
 }
@@ -452,7 +452,15 @@ function editAirPlan(envId, part) {
   const group = (name, body, more = '') => `<fieldset class="tent-plan-group" ${more}><legend>${name}</legend>${body}</fieldset>`;
   /* People measure from the walls, the picture counts from the middle. */
   const fan = index => { const [place = '', height = 'top', own = {}] = fans[index] || [], n = index + 1, name = `Ventilator ${n}`; return {
-    main: group(name, select(`fan${n}`, 'Platz', 'fan', place) + select(`height${n}`, 'Höhe', 'height', height) + select(`aim${n}`, 'Bläst', 'aim', own.aim || '') + number(`size${n}`, 'Durchmesser (cm)', name, own.size, 8, 60, 'üblich 22') + number(`flow${n}`, 'Luftmenge (m³/h)', name, own.flow, 20, 5000, 'vom Gerät') + number(`stage${n}`, 'Stufe (%)', name, own.stage, 1, 100, '100'), `data-air-fan="${n}"`),
+    main: group(name, select(`fan${n}`, 'Platz', 'fan', place) + select(`height${n}`, 'Höhe', 'height', height) + select(`aim${n}`, 'Bläst', 'aim', own.aim || '') +
+      `<div class="air-fan-map" data-fan-map="${n}"><p class="small">Zieh den Ventilator an seinen Platz und die Pfeilspitze in die gewünschte Richtung.</p>
+      <svg viewBox="-12 -12 ${W + 24} ${D + 34}" role="img" aria-label="Ventilatorposition und Richtung von oben, Eingang unten">
+      <rect x="0" y="0" width="${W}" height="${D}" class="fan-map-floor"/>
+      <text x="${W/2}" y="${D+13}" text-anchor="middle" fill="currentColor">Eingang</text>
+      <path data-fan-arrow fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"/>
+      <circle data-fan-direction r="5" fill="#287864"/><circle data-fan-position r="6" fill="#326998"/></svg></div>` +
+      number(`yaw${n}`, 'Richtung von oben (°)', name, own.yaw, 0, 360, '0 = nach hinten, 90 = nach rechts') +
+      number(`pitch${n}`, 'Neigung (°)', name, own.pitch, -90, 90, 'positiv = nach oben') + number(`size${n}`, 'Durchmesser (cm)', name, own.size, 8, 60, 'üblich 22') + number(`flow${n}`, 'Luftmenge (m³/h)', name, own.flow, 20, 5000, 'vom Gerät') + number(`stage${n}`, 'Stufe (%)', name, own.stage, 1, 100, '100'), `data-air-fan="${n}"`),
     exact: group(name, number(`y${n}`, 'Höhe über Boden (cm)', name, own.y, 8, H - 8, 'wie oben') + number(`x${n}`, 'Mitte ab linker Wand (cm)', name, own.x == null ? null : own.x + W / 2, 8, W - 8, 'wie oben') + number(`z${n}`, 'Mitte ab Eingang (cm)', name, own.z == null ? null : D / 2 - own.z, 8, D - 8, 'wie oben'), `data-air-fan="${n}"`),
   }; }, both = [fan(0), fan(1)];
   const exact = [inlet.y, inlet.w, inlet.h, exhaust.y, ...fans.flatMap(([, , own = {}]) => [own.x, own.y, own.z]), exhaust.pressure, way.filter?.loss].some(value => value != null);
@@ -461,7 +469,7 @@ function editAirPlan(envId, part) {
     if (wrong) { wrong.closest('details')?.setAttribute('open', ''); wrong.focus(); toast(`${wrong.getAttribute('aria-label')}: bitte ${fmtN(Number(wrong.min), 0)} bis ${fmtN(Number(wrong.max), 0)}`); return false; }
     if (!invCurrent(envId, revision, 'Dieses Zelt')) return false;
     const read = name => input[name] === '' ? null : num(input[name]), known = values => Object.fromEntries(Object.entries(values).filter(([, value]) => value != null));
-    const list = [1, 2].filter(n => input[`fan${n}`]).map(n => { const x = read(`x${n}`), z = read(`z${n}`); return airFan(input[`fan${n}`], input[`height${n}`], {x: x == null ? null : x - W / 2, y: read(`y${n}`), z: z == null ? null : D / 2 - z, size: read(`size${n}`), flow: read(`flow${n}`), stage: read(`stage${n}`), aim: input[`aim${n}`]}); });
+    const list = [1, 2].filter(n => input[`fan${n}`]).map(n => { const x = read(`x${n}`), z = read(`z${n}`); return airFan(input[`fan${n}`], input[`height${n}`], {x: x == null ? null : x - W / 2, y: read(`y${n}`), z: z == null ? null : D / 2 - z, size: read(`size${n}`), flow: read(`flow${n}`), stage: read(`stage${n}`), aim: input[`aim${n}`], yaw:read(`yaw${n}`), pitch:read(`pitch${n}`)}); });
     if (list.some(([, , own]) => own?.flow && AirTent.fanSpeed({size: own.size, flow: own.flow}) > AIR_FASTEST)) { toast('Luftmenge und Durchmesser eines Ventilators passen nicht zusammen'); return false; }
     const air = {in: input.in.split(','), out: input.out, fans: list}, sizes = known({y: read('inY'), w: read('inW'), h: read('inH'), cover: input.cover || null}), device = known({y: read('outY'), most: read('most'), stage: read('stage'), pressure: read('pressure'), measuredFlow: read('measuredFlow')});
     if (Object.keys(sizes).length) air.inlet = sizes;
@@ -481,6 +489,56 @@ function editAirPlan(envId, part) {
     $$('[data-air-fan]', form).forEach(box => box.toggleAttribute('data-air-off', !$(`[name=fan${box.dataset.airFan}]`, form).value));
     const none = !!$('[name=carbon]', form).value; for (const name of ['carbonFlow', 'carbonLoss']) { const input = $(`[name=${name}]`, form); input.disabled = none; input.closest('.field').hidden = none; } $('[data-air-carbon]', form).hidden = none;
   };
+  const layout = tentPlantLayout(env,space), top = Math.max(30,...layout.map(p=>p.H+p.plantH));
+  const reference = {top,sensor:{y:top},potH:Math.max(0,...layout.map(p=>p.H))};
+  for (const map of $$('[data-fan-map]',form)) {
+    const n = map.dataset.fanMap, svg = $('svg',map);
+    const el = key => $(`[name=${key}${n}]`,form);
+    const numberOf = key => Number.isFinite(el(key).valueAsNumber) ? el(key).valueAsNumber : undefined;
+    const location = () => {
+      const x = numberOf('x'), z = numberOf('z');
+      const own = {x:x==null?undefined:x-W/2,z:z==null?undefined:D/2-z,y:numberOf('y'),yaw:numberOf('yaw'),pitch:numberOf('pitch'),aim:el('aim').value};
+      const setup = {in:inlets,out,fans:[[el('fan').value || 'right',el('height').value,own]]};
+      return AirTent.place({W,D,H},reference,setup).fans[0];
+    };
+    const draw = () => {
+      const p = location(), x = p.x+W/2, z = p.z+D/2, a = Math.atan2(p.dx,-p.dz), length = Math.min(W,D)*.23;
+      const tip = [x+Math.sin(a)*length,z-Math.cos(a)*length];
+      for (const [part,px,pz] of [['position',x,z],['direction',...tip]]) {
+        const handle = $(`[data-fan-${part}]`,svg);
+        handle.setAttribute('cx',px); handle.setAttribute('cy',pz);
+      }
+      const wing = offset => [tip[0]-Math.sin(a+offset)*9,tip[1]+Math.cos(a+offset)*9].join(' ');
+      $('[data-fan-arrow]',svg).setAttribute('d',`M${x} ${z} L${tip.join(' ')} M${wing(-.55)} L${tip.join(' ')} L${wing(.55)}`);
+    };
+    let drag;
+    const move = event => {
+      if (drag?.id !== event.pointerId) return;
+      const matrix = svg.getScreenCTM(); if (!matrix) return;
+      const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+      if (drag.direction) {
+        const p = location(), dx = point.x-p.x-W/2, dz = point.y-p.z-D/2;
+        if (Math.hypot(dx,dz)>1) el('yaw').value = (Math.round(Math.atan2(dx,-dz)*180/Math.PI)+360)%360;
+      } else {
+        el('x').value = PotModel.clamp(Math.round(point.x*10)/10,8,W-8);
+        el('z').value = PotModel.clamp(Math.round((D-point.y)*10)/10,8,D-8);
+      }
+      draw();
+    };
+    svg.onpointerdown = event => {
+      if (event.button !== 0 || drag) return;
+      drag = {id:event.pointerId,direction:event.target.hasAttribute('data-fan-direction')};
+      svg.setPointerCapture(event.pointerId);
+      if (!event.target.hasAttribute('data-fan-position') && !drag.direction) move(event);
+    };
+    svg.onpointermove = move;
+    svg.onlostpointercapture = () => {drag=null};
+    el('fan').addEventListener('change',()=>{el('x').value='';el('z').value='';draw()});
+    el('aim').addEventListener('change',()=>{el('yaw').value='';el('pitch').value='';draw()});
+    form.addEventListener('input',draw);
+    form.addEventListener('change',draw);
+    draw();
+  }
   form.addEventListener('change', hide); hide();
   if (part === 'duct') $('[data-air-out]', form).scrollIntoView();
 }

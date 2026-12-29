@@ -6143,6 +6143,32 @@ test('Climate simulation: controls try things out, the setup is saved with the t
   assert.equal(await page.evaluate(() => airData(get('air')).tent.tall), 60);
   assert.equal(await page.evaluate(() => get('air').tentPlan?.air.out), 'right', 'Zelt einrichten lässt die Lüftung stehen');
 }));
+test('Climate simulation: drag fan and aim diagonally', () => isolated(async page => {
+  await airTent(page);
+  await page.evaluate(()=>editAirPlan('air'));
+  const overlay=page.locator('.overlay'), map=overlay.locator('[data-fan-map="1"] svg');
+  await overlay.locator('[name=fan1]').selectOption('left');
+  await map.scrollIntoViewIfNeeded();
+  const point=(x,y)=>map.evaluate((svg,[x,y])=>{
+    const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return [p.x,p.y];
+  },[x,y]);
+  const drag=async(selector,x,y)=>{
+    const from=await map.locator(selector).boundingBox();
+    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+    await page.mouse.down();await page.mouse.move(...await point(x,y));await page.mouse.up();
+  };
+  await drag('[data-fan-position]',80,55);
+  await drag('[data-fan-direction]',105,30);
+  await overlay.locator('[name=pitch1]').fill('15');
+  await saveSheet(page);
+  const p=await page.evaluate(()=>{
+    const setup=airSetup(get('air')), data=airData(get('air')).tent;
+    return AirTent.place(data,AirTent.shape(data),setup).fans[0];
+  });
+  assert.ok(Math.abs(p.x+20)<1 && Math.abs(p.z-5)<1);
+  assert.ok(p.dx>.6 && p.dz<-.6 && p.dy>.2);
+}));
+
 test('Climate simulation: figures of exhaust, fans and openings can be entered and reach the calculation', () => isolated(async page => {
   await airTent(page); await airKnown(page); await page.setViewportSize({width: 390, height: 844});
   await page.evaluate(() => { editAirPlan('air'); $('.air-exact').open = true; });

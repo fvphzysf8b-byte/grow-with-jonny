@@ -41,7 +41,13 @@ const AirTent = (() => {
     const spots = {left: [-1, 0], right: [1, 0], frontLeft: [-1, 1], frontRight: [1, 1], backLeft: [-1, -1], backRight: [1, -1]};
     const fan = (key, height, own = {}) => {
       const [a, b] = spots[key], x = within(own.x == null ? null : own.x + W / 2, a * (W / 2 - 16) + W / 2, 8, W) - W / 2, z = within(own.z == null ? null : own.z + D / 2, b * (D / 2 - 16) + D / 2, 8, D) - D / 2, y = within(own.y, HEIGHTS[height](o), 8, H);
-      const aim = [-a * W * .3, height === 'top' ? o.top - 4 : y, -b * D * .12], [dx, dy, dz] = AIMS[own.aim] || [aim[0] - x, aim[1] - y, aim[2] - z];
+      const aim = [-a * W * .3, height === 'top' ? o.top - 4 : y, -b * D * .12];
+      const preset = AIMS[own.aim] || [aim[0] - x, aim[1] - y, aim[2] - z];
+      const rad = Math.PI / 180;
+      const yaw = Number.isFinite(own.yaw) ? own.yaw * rad : Math.atan2(preset[0], -preset[2]);
+      const pitch = Number.isFinite(own.pitch) ? own.pitch * rad : Number.isFinite(own.yaw) ? 0 : Math.atan2(preset[1], Math.hypot(preset[0], preset[2]));
+      const [dx, dy, dz] = Number.isFinite(own.yaw) || Number.isFinite(own.pitch)
+        ? [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)] : preset;
       return {x, y, z, dx, dy, dz, r: fanSize(own), speed: fanSpeed(own)};
     };
     return {
