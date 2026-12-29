@@ -5644,6 +5644,20 @@ test('Tent 1.9: the open tent has one action grid, one plan block and compact pl
  await page.evaluate(async()=>{await putFormItems(['plant','p2'].map(id=>({...get(id),archived:true})));render()});
  assert.deepEqual(await page.locator('.tent-actions button').evaluateAll(all=>all.map(b=>b.dataset.action)),['climate','photo','reminder','action']);
 }));
+test('Garden plant cards keep long names and watering readable on mobile',()=>isolated(async page=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{
+  await putFormItems([{...get('plant'),name:'Black Cherry Punch 1',strain:'Black Cherry Punch'},{...get('log'),acts:['water'],water:{amount:1}}]);
+  go({v:'garden',gt:'plants'});
+ });
+ const card=page.locator('.prow').first(), layout=await card.evaluate(el=>{
+  const name=el.querySelector('.pn'), details=el.querySelector('.grow1'), water=el.querySelector('.plant-water-stamp');
+  return {name:name.textContent,width:name.clientWidth,height:el.clientHeight,separate:water.offsetTop>=details.offsetTop+details.offsetHeight};
+ });
+ assert.equal(layout.name,'Black Cherry Punch 1');
+ assert.ok(layout.width>=105 && layout.height<150 && layout.separate,JSON.stringify(layout));
+ await card.click();assert.equal(await page.evaluate(()=>R.id),'plant');
+}));
 test('Tent 3D: dashboard keeps climate width and opens a separate view for the selected tent', () => isolated(async page => {
   await denseTent(page);
   await page.evaluate(async () => {

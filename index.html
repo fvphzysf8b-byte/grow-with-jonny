@@ -270,9 +270,13 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .filters select{width:auto;padding:8px 32px 8px 12px;border-radius:20px;font-size:14px;background-color:var(--card)}
 .ghead{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:14px 2px 8px;font-weight:700;color:var(--accent);font-size:16px}
 .ghead .cnt{background:var(--card2);color:var(--muted);border-radius:12px;padding:1px 9px;font-size:13px;font-weight:600}
-.prow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:8px 2px}
-.prow .pthumb{width:54px;height:54px;border-radius:50%;font-size:24px}
-.prow .pn{font-weight:600;font-size:16px}.prow .ps{font-size:13px;color:var(--muted)}
+.prow{display:grid;grid-template-columns:36px minmax(0,1fr);align-content:start;align-items:start;gap:4px 6px;width:100%;min-width:0;text-align:left;padding:10px 8px}
+.prow .pthumb{grid-row:1 / span 2;width:36px;height:36px;border-radius:10px;font-size:24px}
+.prow .grow1,.prow .plant-water-stamp{grid-column:2;min-width:0}
+.prow .pn{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.prow .ps,.prow .plant-water-stamp{font-size:12px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.prow .plant-strain{font-weight:500;color:var(--muted);font-size:12px}
+:root .cards2 .prow[data-tone]{margin:0;padding:10px 8px}
 .lfbar{display:flex;gap:6px;margin:14px 0 0;overflow-x:auto;scrollbar-width:none}
 .lfbar::-webkit-scrollbar{display:none}
 .eqrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 0;border-top:1px solid var(--line)}
@@ -1543,7 +1547,7 @@ function gardenPlants(){const fph=R.fph||'',fenv=R.fenv||'';
  let h=`<div class="filters"><select aria-label="Nach Phase filtern" onchange="R.fph=this.value;render()"><option value="">Alle Phasen</option>${PHASES.map(x=>`<option value="${x.k}" ${fph===x.k?'selected':''}>${x.i} ${x.l}</option>`).join('')}</select><select aria-label="Nach Zelt filtern" onchange="R.fenv=this.value;render()"><option value="">Alle Zelte</option>${envs().map(e=>`<option value="${e.id}" ${fenv===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}<option value="jar" ${fenv==='jar'?'selected':''}>Gläser</option></select></div><div class="muted small" style="margin:0 2px 4px">${total} Pflanze${total==1?'':'n'}</div>`;
  if(!total)h+=`<div class="empty"><div class="big">🌱</div>${fph||fenv?'Keine Pflanzen für diesen Filter.':'Noch keine Pflanzen.'}</div>`;
  groups.forEach(g=>{const c=collapsed.has(g.key);h+=`<button class="ghead" data-env-group="${g.key}" onclick="collapsed.has('${g.key}')?collapsed.delete('${g.key}'):collapsed.add('${g.key}');render()"><span>${esc(g.name)}</span><span class="cnt">${g.ps.length}</span><span class="grow1"></span><span class="muted">${c?'⌄':'⌃'}</span></button>`;
-  if(!c)h+=`<div class="cards2">`+g.ps.map(p=>{const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water');return `<button class="prow" data-tone="${get(p.envId)?envTone(get(p.envId)):'steel'}" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="grow1"><div class="pn">${esc(p.name)}${p.strain?` <span class="muted" style="font-weight:400;font-size:13px">· ${esc(p.strain)}</span>`:''}</div><div class="ps"><span style="color:${a.ph.c}">${a.ph.i}</span> ${a.ph.l} · Tag ${a.pday} (Woche ${a.pweek})</div></div>${lw?`<span class="tiny muted">💧 ${ago(lw.date)}</span>`:''}</button>`}).join('')+`</div>`});
+  if(!c)h+=`<div class="cards2">`+g.ps.map(p=>{const a=ageAt(p),cov=plantCover(p.id),lw=lastLog(p,'water'),strain=(p.strain||'').trim(),name=p.name.toLowerCase(),sort=strain.toLowerCase();return `<button class="prow" data-tone="${get(p.envId)?envTone(get(p.envId)):'steel'}" onclick="go({v:'plant',id:'${p.id}',tab:'log'})"><div class="pthumb">${cov?img(cov):a.ph.i}</div><div class="grow1"><div class="pn">${esc(p.name)}${strain&&name!==sort&&!name.startsWith(sort+' ')?`<div class="plant-strain">${esc(strain)}</div>`:''}</div><div class="ps"><span style="color:${a.ph.c}">${a.ph.i}</span> ${a.ph.l} · Tag ${a.pday} (Woche ${a.pweek})</div></div>${lw?`<span class="plant-water-stamp">💧 ${ago(lw.date)}</span>`:''}</button>`}).join('')+`</div>`});
  const ge=envs().find(e=>e.kind!=='dry');if(ge)h+=`<button data-new-item class="btn block" style="margin-top:14px" onclick="editPlant(null,'${fenv&&fenv!=='jar'?fenv:ge.id}')">+ Pflanze hinzufügen</button>`;
  return h}
 const DEFAULT_FLOWER_DAYS=60;
