@@ -114,6 +114,10 @@ function vSimulation() {
     (context ? '<div class="sim-context">' + context + setup + '</div>' : '') + html + '</div>';
 }
 
+function tentViewButton(env) {
+ return `<button type="button" class="btn tent-view-button" data-tent-view="${esc(env.id)}" aria-label="3D-Ansicht öffnen · ${esc(env.name)}"
+  onclick="${invCall('openTentView',env.id)}"><span>3D-Ansicht</span><span aria-hidden="true">›</span></button>`;
+}
 function simOverview() {
   const env = simCurrentTent();
   if (!env) return '<div class="card pot-empty"><h2>Noch kein Growzelt</h2><p>Lege ein Growzelt an, um Topf, Licht und Zeltklima zu simulieren.</p>' +
@@ -137,6 +141,7 @@ function simOverview() {
     '<section class="card sim-summary"><h2>' + name + '</h2><p>' + hint + '</p><div class="chips">' +
     simMeasureButton(action, 'openSimPart', key, env.id) + extra + '</div></section>';
   return '<div class="sim-overview">' +
+    '<section class="card sim-summary"><h2>Zelt in 3D</h2><div class="chips">' + tentViewButton(env) + '</div></section>' +
     card('Topf', potHint, '', 'Topfübersicht öffnen') +
     card('Licht', lightHint, 'light', 'Lichtverteilung ansehen') +
     card('Zeltklima', climateHint, 'air', 'Klima ansehen', canMeasure ? simMeasureButton('Referenzmessung eintragen', 'editSimPoint', env.id) : '') +

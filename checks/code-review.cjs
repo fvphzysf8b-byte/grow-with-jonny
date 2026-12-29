@@ -5644,11 +5644,13 @@ test('Tent 3D: dashboard keeps climate width and opens a separate view for the s
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.locator('.egrid .ecard canvas').count(),0);
-    const metrics = await page.locator('.ecard:has([data-tent-view="a"]) .climate-grid').evaluate(grid => {
+    assert.equal(await page.locator('.ecard [data-tent-view]').count(),0);
+    const metrics = await page.locator('.ecard .climate-grid').first().evaluate(grid => {
       const area = grid.closest('.tent-info'), card = area.closest('.ecard');
       return {usable:grid.clientWidth/card.clientWidth, over:grid.scrollWidth-grid.clientWidth};
     });
     assert.ok(metrics.usable > .82 && metrics.over === 0);
+    await page.evaluate(()=>openSimPart('overview','a'));
     await button('a').click();
     assert.equal(await page.locator('header h1').innerText(),'Blühzelt 1');
     const stage = await page.locator('.tent-view-stage').boundingBox();
@@ -5658,12 +5660,10 @@ test('Tent 3D: dashboard keeps climate width and opens a separate view for the s
     assert.deepEqual(await page.evaluate(() => [R.v,R.id]),['simulation','a']);
     await page.evaluate(() => {back();back()});
     assert.ok(await button('a').evaluate(node => document.activeElement === node));
+    await page.evaluate(()=>go({v:'today'}));
   }
-  await button('dry').click();
-  assert.equal(await page.evaluate(() => tentPreviewModel(get(R.id),true).drying),1);
-  assert.equal(await page.getByRole('button',{name:'Zur Simulation'}).count(),0);
-  await page.evaluate(() => back());
-  await page.evaluate(async () => {await put({...get('b'),size:''});render()});
+  assert.equal(await page.evaluate(() => tentPreviewModel(get('dry'),true).drying),1);
+  await page.evaluate(async () => {await put({...get('b'),size:''});openSimPart('overview','b')});
   await button('b').click();
   assert.match(await page.locator('.tent-view').innerText(),/Zeltmaße fehlen|fehlen die Zeltmaße/);
   await page.getByRole('button',{name:'Zelt bearbeiten'}).click();

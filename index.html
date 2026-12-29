@@ -1593,13 +1593,9 @@ function dryTentQuick(e,plantId){
  <button data-action="note" onclick="${invCall('editLog',{...context,focusNote:true})}">📝 Notiz</button></div>`;
 }
 function envQuick(e){return e.kind==='dry'?dryTentQuick(e):`<div class="eqa"><button data-action="feed" onclick="editLog({envId:'${e.id}',acts:['feed']})">🧪 Düngen</button><button data-action="climate" onclick="quickClimate('${e.id}')">🌡️ Klima</button><button data-action="photo" onclick="editLog({envId:'${e.id}',acts:['photo']})">📷 Foto</button></div>`;}
-function tentViewButton(env) {
- return `<button type="button" class="btn tent-view-button" data-tent-view="${esc(env.id)}" aria-label="3D-Ansicht öffnen · ${esc(env.name)}"
-  onclick="${invCall('openTentView',env.id)}"><span>3D-Ansicht</span><span aria-hidden="true">›</span></button>`;
-}
 function envCard(e,full){if(isDomeEnv(e))return domeCard(e);const ps=plantsIn(e.id),dry=e.kind==='dry';
  const info=dry?(ps.length?climLine(e)+dryWeightLine(ps):''):(emptyFlowerTent(e,ps)?'':climLine(e))+drainLine(e)+potLine(e)+pestLine(e)+addonLine(e)+planLine(e);
- let h=`<div class="ecard tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}">${tentHead(e,ps)}${info?`<div class="tent-info">${info}</div>`:''}${envQuick(e)}${R.v==='today'&&!full?tentViewButton(e):''}${isNurseryEnv(e)?nurseryDomeLinks(e):''}`;
+ let h=`<div class="ecard tent-surface" data-tent-kind="${dry?'dry':'grow'}" data-tone="${envTone(e)}">${tentHead(e,ps)}${info?`<div class="tent-info">${info}</div>`:''}${envQuick(e)}${isNurseryEnv(e)?nurseryDomeLinks(e):''}`;
  if(full&&(ps.length||!dry))h+=`<div class="pstrip">${ps.map(plantMini).join('')}${dry?'':`<button data-new-item class="pmini add" onclick="editPlant(null,'${e.id}')"><div class="pthumb">＋</div><div class="pmname">Pflanze</div></button>`}</div>`;
  return h+`</div>`}
 /* Kurze Namen passen in zwei Zeilen. Bei längeren steht die Nummer in einer eigenen Zeile, damit sie nie abgeschnitten wird. */
