@@ -1,0 +1,92 @@
+/* Integration check against the actual app, including its offline cache. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const root = path.resolve(__dirname, '..');
+const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json' };
+
+(async () => {
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    if (!file.startsWith(root + path.sep)) return res.writeHead(404).end();
+    try {
+      const data = await fs.readFile(file);
+      res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH,
+      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    const ctx = await browser.newContext({ viewport: {width: 390, height: 844}, hasTouch: true });
+    // The test uses an empty local profile and never connects to cloud services.
+    await ctx.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.hostname === '127.0.0.1' ? route.continue() : route.abort();
+    });
+    const errors = [];
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(35000);
+    page.on('pageerror', error => { console.error(error.message); errors.push(error.message); });
+    page.on('console', message => {
+      if (message.type() === 'error' && /shader|THREE|content security policy/i.test(message.text())) { console.error(message.text().slice(0, 900)); errors.push(message.text()); }
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port);
+    await page.evaluate(() => navigator.serviceWorker.register('/sw.js').then(() => true));
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.locator('.tabbar').getByRole('button', { name: 'Mehr' }).click();
+    await page.locator('[data-simulation-link]').click();
+    await page.getByRole('button', { name: 'Botany öffnen' }).click();
+    const frame = page.frameLocator('[data-botany-frame]');
+    await frame.locator('[data-botany-ready=true]').waitFor().catch(async error => {
+      console.error(await page.locator('[data-botany-load]').textContent());
+      console.error(await frame.locator('head').evaluate(head => head.innerHTML.slice(0,400)).catch(() => 'Kein Frame-Dokument'));
+      throw error;
+    });
+    assert.equal(await frame.locator('#canvas-container canvas').count(), 1);
+    assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
+    await frame.locator('#toggleLeftBtn').click();
+    assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'true');
+    await frame.locator('#toggleRightBtn').click();
+    assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
+    await frame.locator('#toggleRightBtn').click();
+    await frame.locator('[data-day="26"]').click();
+    assert.equal(await frame.locator('#headerDay').textContent(), '26');
+    console.log('Botany: Navigation, WebGL, Panelwechsel und Stadienauswahl geprüft.');
+    const controls = frame.locator('#daySlider');
+    await controls.fill('42');
+    assert.equal(await frame.locator('#headerDay').textContent(), '42');
+    await page.evaluate(() => renderCloud());
+    assert.equal(await controls.inputValue(), '42');
+    await frame.locator('#btnPlayPause').click();
+    await frame.locator('#headerDay').filter({ hasNotText: /^42$/ }).waitFor();
+    await frame.locator('#btnPlayPause').click();
+    await frame.locator('#sceneModes [data-view="ppfd"]').click();
+    await frame.locator('#heatmapLegend').waitFor();
+    await frame.locator('#sceneModes [data-view="sss"]').click();
+    if (process.env.BOTANY_SCREENSHOT) await page.screenshot({path: process.env.BOTANY_SCREENSHOT});
+    await page.locator('[data-sim="light"]').click();
+    assert.equal(await page.locator('[data-botany-frame]').count(), 0);
+    console.log('Botany: Regler, Zeitraffer, Cloud-Neuaufbau und Verlassen geprüft.');
+    await ctx.setOffline(true);
+    // Reload to verify disk caching, not just the in-memory frame bundle.
+    await page.reload();
+    await page.locator('.tabbar').getByRole('button', { name: 'Mehr' }).click();
+    await page.locator('[data-simulation-link]').click();
+    await page.locator('[data-sim="botany"]').click();
+    await frame.locator('[data-botany-ready=true]').waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Botany: Navigation, WebGL, mobile Bedienung, Zeitraffer, Cloud-Neuaufbau und Offline geprüft.');
+  } finally {
+    await browser?.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

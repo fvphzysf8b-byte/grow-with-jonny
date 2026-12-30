@@ -23,7 +23,46 @@ const AirModel = (() => {
   const full = t => 2165 * pressure(t) / (t + 273.15);
   const humid = (t, w) => 100 * w / full(t), vapor = (t, rh) => full(t) * rh / 100;
   /* Same formula as the app: leaf 2 °C cooler than the air. */
-  const vpd = (t, rh) => Math.max(0, pressure(t - 2) - pressure(t) * rh / 100);
+  const vpd = (t, rh, leaf = t - 2) => Math.max(0, pressure(leaf) - pressure(t) * rh / 100);
+
+  /* Diagnostic leaf energy balance. Energy in W/m² of modeled leaf area.
+     Use the conductance curve from Botany and solve absorbed light = sensible + latent heat. */
+  function leafEnergy(T, rh, wind, radiation, stomata) {
+    const airPressure = pressure(T) * clamp(rh / 100);
+    const boundary = .008 + .042 * Math.sqrt(Math.max(.03, wind));
+    const sensible = HEAT * boundary * 2.15;
+    const latent = HEAT / .066 * boundary * stomata / (boundary + stomata);
+    const flux = leafT => latent * Math.max(0, pressure(leafT) - airPressure);
+    // The lower bound subtracts the latent flux at air temperature. At the
+    // upper bound, all absorbed light would go into sensible heat.
+    let low = T - flux(T) / sensible, high = T + radiation / sensible;
+    for (let i = 0; i < 16; i++) {
+      const probe = (low + high) / 2;
+      if (sensible * (probe - T) + flux(probe) > radiation) high = probe;
+      else low = probe;
+    }
+    const temperature = (low + high) / 2;
+    return {temperature, vpd: Math.max(0, pressure(temperature) - airPressure)};
+  }
+
+  /* Two assumed stomatal conductances bound each cell's illustrative result. */
+  function leafClimate(S, point) {
+    const cool = [], warm = [], lowVpd = [], highVpd = [];
+    each(S, (c, x, y, z) => {
+      if (S.solid[c] || S.leaf[c] <= .8) return;
+      if (point && (Math.abs(x - point.x) > 20 || Math.abs(y - point.y) > 10 || Math.abs(z - point.z) > 20)) return;
+      const T = S.meanT[c], rh = humid(T, S.meanM[c]), wind = S.meanS[c], radiation = S.leafRadiation[c];
+      if (![T, rh, wind, radiation].every(Number.isFinite)) return;
+      const open = leafEnergy(T, rh, wind, radiation, .010);
+      const closed = leafEnergy(T, rh, wind, radiation, .0025);
+      cool.push(open.temperature); warm.push(closed.temperature);
+      lowVpd.push(open.vpd); highVpd.push(closed.vpd);
+    });
+    if (!cool.length) return null;
+    const percentile = (values, at) => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * at)];
+    return {temperature: [percentile(cool, .03), percentile(warm, .97)],
+      vpd: [percentile(lowVpd, .03), percentile(highVpd, .97)]};
+  }
 
   /* box: {W, D, H} cm. fine: wanted edge of one cell in cm. */
   function create({W, D, H, solids = [], plants = [], fine = 10, start}) {
@@ -31,7 +70,7 @@ const AirModel = (() => {
     const hx = W / nx / 100, hy = H / ny / 100, hz = D / nz / 100, f = () => new Float32Array(n);
     const S = {nx, ny, nz, n, hx, hy, hz, W, D, H, t: 0,
       u: new Float32Array((nx + 1) * ny * nz), v: new Float32Array(nx * (ny + 1) * nz), w: new Float32Array(nx * ny * (nz + 1)),
-      p: f(), T: f().fill(start.T), m: f().fill(start.m), solid: new Uint8Array(n), leaf: f(), nu: f(), heat: f(), wet: f(), sink: f(), wall: f(), blow: f(), blowT: f(), blowM: f(),
+      p: f(), T: f().fill(start.T), m: f().fill(start.m), solid: new Uint8Array(n), leaf: f(), leafRadiation: f(), nu: f(), heat: f(), wet: f(), sink: f(), wall: f(), blow: f(), blowT: f(), blowM: f(),
       meanT: f().fill(start.T), meanM: f().fill(start.m), meanS: f(), meanV: new Float32Array(3 * n), fans: [], inlets: [], air: {...start}};
     S.u2 = S.u.slice(); S.v2 = S.v.slice(); S.w2 = S.w.slice(); S.T2 = f(); S.m2 = f(); S.rhs = f();
     each(S, (c, x, y, z) => {
@@ -89,7 +128,11 @@ const AirModel = (() => {
     for (let j = S.ny - 1; j >= 0; j--) for (let k = 0; k < S.nz; k++) for (let i = 0; i < S.nx; i++) { const c = i + S.nx * (j + S.ny * k), q = i + S.nx * k, pass = Math.exp(-.7 * S.leaf[c] * S.hy); light[c] = top[q] * (1 - pass); top[q] *= pass; leaves += S.leaf[c]; if (!j) cover += top[q] / top.length; }
     /* Light: what the leaves catch warms them, the rest warms the floor. */
     const shine = (o.watt || 0) * (1 - FIXTURE); let caught = 0; for (let c = 0; c < n; c++) caught += light[c];
-    for (let c = 0; c < n; c++) if (caught) S.heat[c] += shine * (1 - cover) * light[c] / caught / volume / HEAT;
+    for (let c = 0; c < n; c++) {
+      const absorbed = caught ? shine * (1 - cover) * light[c] / caught : 0;
+      S.heat[c] += absorbed / volume / HEAT;
+      S.leafRadiation[c] = S.leaf[c] ? absorbed / (S.leaf[c] * volume) : 0;
+    }
     for (let k = 0; k < S.nz; k++) for (let i = 0; i < S.nx; i++) S.heat[i + S.nx * S.ny * k] += shine * cover / S.nx / S.nz / volume / HEAT;
     for (const lamp of o.lamps || []) { const list = box({x: lamp.x, y: lamp.y + 4, z: lamp.z, w: lamp.w, h: 9, d: lamp.d}); for (const c of list) S.heat[c] += lamp.watt * FIXTURE / list.length / volume / HEAT; }
     /* Water from the leaves follows light and leaf area. */
@@ -299,5 +342,5 @@ const AirModel = (() => {
     for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, c++) { const e = i + (nx + 1) * (j + ny * k), g = i + nx * (j + (ny + 1) * k), q = i + nx * (j + ny * k); flow[3 * c] = .5 * (u[e] + u[e + 1]); flow[3 * c + 1] = .5 * (v[g] + v[g + nx]); flow[3 * c + 2] = .5 * (w[q] + w[q + nx * ny]); value[3 * c] = S.meanT[c]; value[3 * c + 1] = humid(S.meanT[c], S.meanM[c]); value[3 * c + 2] = S.meanS[c]; }
     return {nx, ny, nz, flow, value, t: S.t, ways: paths(S), leaf: S.leaf, solid: S.solid};
   }
-  return {create, setup, step, run, around, outlet, balance, wallArea, judge, picture, inside, risk, each, vapor, humid, full, vpd, clamp, STILL, WALL, HEAT, VAPOR};
+  return {create, setup, step, run, around, outlet, balance, wallArea, judge, picture, inside, risk, leafClimate, leafEnergy, each, vapor, humid, full, vpd, clamp, STILL, WALL, HEAT, VAPOR};
 })();

@@ -39,3 +39,19 @@ An vier vermessenen LED-Lampen eine Höhe angepasst und die andere vorhergesagt.
 - https://cdn.shopify.com/s/files/1/1538/8585/files/350R_PPFD_Report.pdf
 
 Die Messungen waren ohne Zelt. Wände und Linsen sind nicht an Messungen geprüft. Im Zelt etwa 20 % Unsicherheit (Schätzung), ohne eingetragene Lampenmaße mehr.
+
+## Blattdichte und Kronentiefe
+
+„Blattdichte für den Querschnitt“ variiert die vorhandene Abschattung nach
+Beer–Lambert aus der Botany-Vorlage. Locker, mittel und dicht entsprechen
+der optischen Tiefe k × LAI von 1,15, 2,30 und 3,45 über die volle Krone.
+Mittel entspricht der bisherigen Abschattung. Die Werte sind Annahmen
+für einen Vergleich und werden nicht gespeichert.
+
+Nebst der bisherigen Angabe für 40 cm Tiefe ohne Blätter zeigt die Ansicht,
+welcher Anteil auf halber Kronenhöhe ankommt. Dafür werden die berechneten
+Werte in der Mitte jeder Pflanze mit denen an ihrer Spitze verglichen.
+Geometrie, Lampenleistung und Wandreflexion stammen weiterhin aus dem
+Lichtmodell. Das Ergebnis wird relativ in Prozent angezeigt.
+
+Physikalischer Hintergrund: [Lichtdurchgang durch Pflanzenkronen, University of Florida](https://abe.ufl.edu/Faculty/jjones/ABE_5646/Week%206/Week%206%20Crop%20models.2011.pdf#page=50).

@@ -110,7 +110,9 @@ function airData(env) {
   if (!plants.length) return {missing: ['plants']};
   const readings = logsOfEnv(env.id).filter(log => log.envId === env.id && log.env?.temp != null && log.env.rh != null && log.date <= stamp && log.date.slice(0, 10) >= oldest).sort((a, b) => b.date.localeCompare(a.date));
   const references = readings.filter(log => !log.env.measurePoint || log.env.measurePoint.role === 'reference' && simPointAt(log.env.measurePoint, size));
-  const read = log => ({T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date, point: simPointAt(log.env.measurePoint, size) || undefined});
+  const read = log => ({T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date,
+    point: simPointAt(log.env.measurePoint, size) || undefined, name: log.env.measurePoint?.name,
+    ...(Number.isFinite(log.env.leafTemp) ? {leafTemp: log.env.leafTemp} : {})});
   const phaseOf = log => climateLightState(log) || 'on';
   const reading = light => { const log = references.find(item => item.env.measurePoint && phaseOf(item) === light) || references.find(item => phaseOf(item) === light); return log && read(log); }, day = reading('on'), night = reading('off');
   const lampSignature = date => JSON.stringify(size && airLamps(env,size,date).map(({x,z,w,d,watt})=>[x,z,w,d,watt]));
@@ -125,7 +127,7 @@ function airData(env) {
       const before = nearest.get(point.name);
       if (!before || gap(log) < gap(before)) nearest.set(point.name, log);
     }
-    return [...nearest.values()].slice(0, 8).map(log => ({...read(log), name: log.env.measurePoint.name}));
+    return [...nearest.values()].slice(0, 8).map(read);
   };
 
   const then = size && airLamps(env, size, day?.date), now = size && airLamps(env, size);
@@ -142,8 +144,15 @@ function airData(env) {
   const checks = {on: checksFor(day, 'on'), off: checksFor(night, 'off')};
   const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then;
   const geometry = tent.individual.map(({x, z, rect, R, w, d, H, plantH, plantR}) => ({x, z, rect, R, w, d, H, plantH, plantR}));
-  const key = airHash([AIR_FORMAT, {...tent, individual: geometry}, airFitSetup(setup)]);
-  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), checks, daySetupMatches, target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key, waysKey: airHash([key, current]), checksKey: JSON.stringify(checks)};
+  // Leaf checks are observations for validation only. Keep them out of the climate fit.
+  const airOnly = ({leafTemp, name, ...reading}) => reading;
+  const key = airHash([AIR_FORMAT, {...tent, individual: geometry,
+    day: airOnly(day), night: night ? airOnly(night) : null}, airFitSetup(setup)]);
+  const checksKey = JSON.stringify(checks);
+  const leafKey = airHash([day.name, day.leafTemp, night?.name, night?.leafTemp, checksKey]);
+  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), checks, daySetupMatches,
+    target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key,
+    waysKey: airHash([key, current]), checksKey, leafKey};
 }
 function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
 const airStore = {
@@ -172,7 +181,7 @@ function airPageHTML(env) {
   R.after = () => mountAir(data);
   return `${plants}<div class="sim-workspace"><div class="sim-results">  <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-air-tiles></div>
-<div data-air-reference></div><div data-air-baseline></div></div>${simScene("air", `<div class="pot-stage air-stage" data-air-stage>
+<div data-air-reference></div><div data-air-baseline></div><div data-air-leaf></div></div>${simScene("air", `<div class="pot-stage air-stage" data-air-stage>
     <div class="pot-time" data-air-state role="status"></div>
     ${airLookIn('air')}
     <div class="air-pins" data-air-pins aria-hidden="true"></div>
@@ -201,7 +210,7 @@ function mountAir(data) {
     page.front = airWorker(airHear); airRun(); airHelp();
   } else {
     /* Only the way of the exhaust was entered: the fit stays, what was tried out ends. */
-    const other = JSON.stringify(page.data.setup) !== JSON.stringify(data.setup), changedChecks = page.data.checksKey !== data.checksKey; Object.assign(page, {data});
+    const other = JSON.stringify(page.data.setup) !== JSON.stringify(data.setup), changedChecks = page.data.checksKey !== data.checksKey || page.data.leafKey !== data.leafKey; Object.assign(page, {data});
     if (other) { Object.assign(page, {setup: airCopy(data.setup), exhaust: 1, wind: 1, way: '', duct: ''}); }
     if (other || changedChecks) airRun();
   }
@@ -394,6 +403,7 @@ function airTell() {
     const rows = matching && !busy ? values?.checks || [] : [];
     checks.innerHTML = rows.length ? `<section class="card sim-measure-card"><h2>Kontrollmessungen</h2><p class="small muted">Vergleich mit der eingependelten Simulation. Für den Vergleich müssen Lüftung und Türstellung bei der Messung gleich gewesen sein. Abweichung ist berechnet minus gemessen.</p><dl>${rows.map(({name, date, T, rh, modeled}) => `<dt>${esc(name)} · ${esc(fmtShort(date))} · ${esc(date.slice(11,16))}</dt><dd>Gemessen ${fmtN(T,1)} °C · ${fmtN(rh,1)} % rF${Number.isFinite(modeled.T) ? `<br>Berechnet ${fmtN(modeled.T,1)} °C · ${fmtN(modeled.rh,1)} % rF<br>Abweichung ${fmtN(modeled.T-T,1)} °C · ${fmtN(modeled.rh-rh,1)} Prozentpunkte` : '<br>Am Messpunkt konnte keine freie Luftzelle ausgewertet werden.'}</dd>`).join('')}</dl></section>` : light && !airPage.data.daySetupMatches ? '<p class="small muted">Kontrollvergleich pausiert: Lampenleistung oder Position unterscheiden sich von der Tagesreferenz.</p>' : '';
   }
+  airTellLeaf(values, matching && !busy && (!light || airPage.data.daySetupMatches));
   if (!values?.judge) { box.dataset.state = ''; box.innerHTML = `<h2>${fit ? 'Die Luft stellt sich um' : 'Ich gleiche mit deiner Messung ab'}</h2><p class="muted">${fit ? 'Du kannst oben schon zuschauen.' : 'Das dauert beim ersten Mal etwa eine Minute. Du kannst oben schon zuschauen.'}</p>`; airBox('tiles').innerHTML = ''; return; }
   const {judge, sensor} = values, [state, title, text] = airFinding(), best = airAsNow() && airBest();
   box.dataset.state = state; box.innerHTML = `<h2>${title}</h2><p>${text}</p>${best ? `<p><b>Mein Rat:</b> ${best.advice}</p>` : ''}<p class="small muted">Die Farbflächen zeigen berechnete Werte. Kontrollmessungen geben an ihren Messorten Auskunft über die Abweichung.</p>`;
@@ -402,6 +412,28 @@ function airTell() {
     potTile('circ', `${fmtN(judge.still * 100, 0)} %`, 'der Blätter fast ohne Wind', 'Luft langsamer als 0,1 m/s'),
     airFlower() ? potTile('mildew', judge.bud >= 85 ? 'hoch' : judge.bud >= 75 ? 'mittel' : 'niedrig', 'Schimmelrisiko', `in dichten Blüten bis etwa ${fmtN(judge.bud, 0)} % feucht`) : potTile('fan', `${fmtN(judge.speed, 2)} m/s`, 'Luft an den Blättern', 'gut sind etwa 0,2 bis 0,5'),
   ].join('');
+}
+
+function airTellLeaf(values, comparable) {
+  const box = airBox('leaf');
+  if (!box) return;
+  const estimate = values?.leaf;
+  const readings = comparable ? values?.leafChecks || [] : [];
+  const checks = readings.map(item => {
+    const {name, date, temperature, vpd, modeled} = item;
+    return `<dt>${esc(name || 'Referenzpunkt')} · ${esc(fmtShort(date))} · ${esc(date.slice(11, 16))}</dt>
+      <dd>Gemessenes Blatt: ${fmtN(temperature, 1)} °C · Blatt-VPD aus der Messung: ${fmtN(vpd, 2)} kPa<br>
+      ${modeled ? `Modell am Messpunkt: ${airRange(modeled.temperature, 1)} °C · ${airRange(modeled.vpd, 2)} kPa` :
+        'In der Nähe des Messpunkts liegt keine Blattzelle im Modell.'}</dd>`;
+  }).join('');
+  const markup = estimate || checks ? `<section class="card sim-summary">
+    <h2>Klima am Blatt</h2>
+    ${estimate ? `<p><b>${airRange(estimate.temperature, 1)} °C</b> Blatttemperatur · <b>${airRange(estimate.vpd, 2)} kPa</b> Blatt-VPD</p>
+    <p class="small muted">Geschätzte Spanne zwischen den Pflanzen. Blatt-VPD ist die Dampfdruckdifferenz zwischen Blatt und Luft.</p>` : ''}
+    ${checks ? '<h3>Abgleich am Messpunkt</h3><dl>' + checks + '</dl>' : ''}
+    <div class="chips">${simMeasureButton('Blatttemperatur eintragen', 'editSimPoint', airPage.data.env)}</div>
+  </section>` : '';
+  if (box.innerHTML !== markup) box.innerHTML = markup;
 }
 
 /* ---------- What helps ---------- */

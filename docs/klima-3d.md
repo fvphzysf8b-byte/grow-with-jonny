@@ -92,3 +92,32 @@ Ohne Eintrag Ventilator mit 22 cm und 2,8 m/s (`FAN`), seine Plätze am Rand, Bl
 Im Messplan werden Temperatur und Feuchte gemeinsam mit der Messzeit, dem beobachteten Lichtzustand und drei Abständen in Zentimetern gespeichert. Gemessen wird ab linker Wand, ab Eingang und über dem Zeltboden. Bei einer Referenzmessung mit Lageangabe verwendet der Tages- oder Nachtabgleich die umliegenden freien Luftzellen. Einträge ohne Lage behalten den zentralen Referenzbereich. Ist am angegebenen Ort keine freie Luftzelle vorhanden, greift der Abgleich auf diesen Bereich zurück.
 
 Kontrollmessungen gehen nicht in den Abgleich ein. Pro benanntem Kontrollpunkt wird der zeitlich nächste Eintrag derselben Lichtphase innerhalb von 90 Minuten zur Referenz verglichen. Die Anzeige nennt Messwert, berechneten Wert und Differenz für die eingependelte Simulation. Für den Vergleich müssen Lüfterstufen und Türstellung wie bei der Referenzmessung sein. Der Kronendurchmesser wird im Licht- und Luftmodell als kreisförmiger Querschnitt angenähert.
+
+## Klima am Blatt
+
+Die zusätzliche Karte in **Zeltklima** wertet die eingependelte Simulation
+aus. In jeder Luftzelle mit Blattfläche wird die vorhandene Lampenwärme pro
+modellierter Blattfläche gegen fühlbare Wärme und Verdunstung bilanziert.
+Die Rechnung übernimmt die windabhängige Grenzschicht aus dem Botany-HTML und
+löst die Bilanz per Bisektion. Blatt-VPD ist der Sättigungsdampfdruck bei
+berechneter Blatttemperatur abzüglich des Dampfdrucks der Luft, auf null
+begrenzt.
+
+Die Spannweite kombiniert das 3. und 97. Perzentil der Blattzellen mit zwei
+angenommenen Leitfähigkeiten der Spaltöffnungen (0,0025 und 0,010 m/s).
+Das ist ein Modellvergleich, kein statistisches Konfidenzintervall.
+Blattgröße, langwellige Strahlung und Kondensation sind in dieser Rechnung
+nicht separat berücksichtigt. Die Zusatzwerte werden nicht in die
+Wärme- und Feuchtebilanz des Zelts zurückgespeist.
+
+Physikalischer Hintergrund: [Manzoni et al., Blattenergiebilanz](https://www.ars.usda.gov/ARSUserFiles/4472/Manzoni%20et%20al%20Ecol%20Modelling%202011.pdf).
+
+Unter **Messplan → Messpunkt eintragen** oder direkt auf der Karte **Klima am
+Blatt** kann zur Lufttemperatur und Luftfeuchte eine gemessene Blatttemperatur
+gespeichert werden. Die App berechnet daraus das Blatt-VPD. Sie vergleicht es
+bei gleichem Aufbau und in der passenden Lichtphase mit den Blattzellen
+innerhalb von ±20 cm horizontal und ±10 cm vertikal um den Messpunkt.
+Kontrollpunkte müssen weiterhin innerhalb von 90 Minuten zur Referenz liegen.
+Liegt dort keine Blattzelle, bleibt die Pflanzenschätzung für diesen Ort offen.
+Blattmessungen werden beim Klimaabgleich als Kontrolle gezeigt und ändern die
+Kalibrierung der Luftwerte nicht.

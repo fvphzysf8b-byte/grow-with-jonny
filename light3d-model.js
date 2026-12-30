@@ -50,15 +50,35 @@ const LightModel = (() => {
     for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) out[k * nx + i] = at(list, ((i + .5) / nx - .5) * tent.W, y, ((k + .5) / nz - .5) * tent.D) / full * 100;
     return out;
   }
+  // Optical depth k × LAI. Normal keeps the app's original contrast.
+  const FOLIAGE = {open: 1.15, normal: 2.3, dense: 3.45};
+  function shade(pot, x, y, foliage) {
+    if (!(pot.plantH > 0 && pot.plantR > 0)) return 1;
+    const depth = clamp((pot.H + pot.plantH - y) / pot.plantH);
+    const cover = clamp((pot.plantR * 1.25 - Math.abs(pot.x - x)) / (pot.plantR * .5));
+    return Math.exp(-(FOLIAGE[foliage] ?? FOLIAGE.normal) * depth * cover);
+  }
   /* Upright cut through one row of pots. Leaves above swallow light, roughly: about a tenth is left at the bottom. */
   function slice(tent, z, top, nx, ny) {
     const list = sources(tent), out = new Float32Array(nx * ny), full = FULL[tent.phase], row = tent.pots.filter(pot => Math.abs(pot.z - z) < 1);
     for (let k = 0; k < ny; k++) for (let i = 0; i < nx; i++) {
-      const x = ((i + .5) / nx - .5) * tent.W, y = (k + .5) / ny * top; let shade = 1;
-      for (const pot of row) shade *= Math.exp(-2.3 * clamp((pot.H + pot.plantH - y) / pot.plantH) * clamp((pot.plantR * 1.25 - Math.abs(pot.x - x)) / (pot.plantR * .5)));
-      out[k * nx + i] = at(list, x, y, z) / full * 100 * shade;
+      const x = ((i + .5) / nx - .5) * tent.W, y = (k + .5) / ny * top; let transmittance = 1;
+      for (const pot of row) transmittance *= shade(pot, x, y, tent.foliage);
+      out[k * nx + i] = at(list, x, y, z) / full * 100 * transmittance;
     }
     return out;
+  }
+  /* Relative light at each plant's centre, halfway down compared with its top. */
+  function canopyReach(tent) {
+    const list = sources(tent);
+    let above = 0, within = 0;
+    for (const pot of tent.pots) {
+      if (!(pot.plantH > 0 && pot.plantR > 0)) continue;
+      const y = pot.H + pot.plantH / 2;
+      above += at(list, pot.x, pot.H + pot.plantH, pot.z);
+      within += at(list, pot.x, y, pot.z) * shade(pot, pot.x, y, tent.foliage);
+    }
+    return above > 0 ? within / above : null;
   }
   function pots(tent) {
     const list = sources(tent), values = tent.pots.map(pot => plant(list, pot) / FULL[tent.phase] * 100), mean = values.reduce((a, b) => a + b, 0) / values.length;
@@ -82,5 +102,5 @@ const LightModel = (() => {
     for (const step of steps) { const score = step.min + Math.min(100, step.mean) - 3 * Math.max(0, step.max - 130); if (!found || score > found.score + .25) found = {...step, score}; }
     return {...found, steps};
   }
-  return {YIELD, WALL, FULL, LEVELS, clamp, sources, at, plant, map, slice, pots, reach, flux, level, place, best};
+  return {YIELD, WALL, FULL, LEVELS, clamp, sources, at, plant, map, slice, canopyReach, pots, reach, flux, level, place, best};
 })();

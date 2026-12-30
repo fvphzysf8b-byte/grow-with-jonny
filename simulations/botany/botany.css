@@ -1,0 +1,185 @@
+
+        :root {
+            --bg-dark: #050a10;
+            --bg-panel: rgba(7, 15, 25, 0.84);
+            --border-cyan: rgba(34, 211, 238, 0.25);
+            --accent-cyan: #22d3ee;
+            --accent-emerald: #34d399;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 35%, #0c1d2e 0%, #050a10 74%, #020408 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #e2e8f0;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .hud-panel {
+            background: var(--bg-panel);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--border-cyan);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        .hud-corner {
+            position: relative;
+        }
+        .hud-corner::before, .hud-corner::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-color: rgba(34, 211, 238, 0.7);
+            border-style: solid;
+            pointer-events: none;
+        }
+        .hud-corner::before {
+            top: -1px; left: -1px;
+            border-width: 2px 0 0 2px;
+            border-top-left-radius: 10px;
+        }
+        .hud-corner::after {
+            bottom: -1px; right: -1px;
+            border-width: 0 2px 2px 0;
+            border-bottom-right-radius: 10px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(30, 41, 59, 0.9);
+            height: 5px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #22d3ee;
+            border: 2px solid #050a10;
+            box-shadow: 0 0 7px rgba(34, 211, 238, 0.85);
+            cursor: pointer;
+            transition: transform 0.14s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+        }
+
+        #daySlider {
+            height: 6px;
+            background: linear-gradient(90deg, #4ade80 0%, #22c55e 34%, #22d3ee 46%, #f59e0b 80%, #c084fc 89%, #a855f7 100%);
+        }
+        #daySlider::-webkit-slider-thumb {
+            width: 16px;
+            height: 16px;
+            background: #ffffff;
+            border: 3px solid #22d3ee;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.95);
+        }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.35); }
+        ::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.38); border-radius: 10px; }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+
+        .pill-btn.active, .stage-btn.active, .view-btn.active {
+            background: rgba(34, 211, 238, 0.22);
+            border-color: #22d3ee;
+            color: #f8fafc;
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.28);
+        }
+
+        .tool-btn.active {
+            background: rgba(52, 211, 153, 0.2);
+            border-color: #34d399;
+            color: #a7f3d0;
+        }
+
+        .tab-btn.active {
+            color: #22d3ee;
+            border-bottom: 2px solid #22d3ee;
+            background: rgba(34, 211, 238, 0.09);
+        }
+
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details[open] > summary .acc-chevron {
+            transform: rotate(180deg);
+        }
+
+        .anatomy-pin {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: auto;
+            transition: opacity 0.18s ease, transform 0.15s ease;
+        }
+        .anatomy-pin:hover {
+            transform: translate(-50%, -50%) scale(1.08);
+            z-index: 30;
+        }
+
+/* Fit the supplied workstation layout inside the app's simulation panel. */
+html { background: #050a10; overflow: hidden; }
+#canvas-container .v3-into, #canvas-container .v3-wide { display: none; }
+#canvas-container .v3-tools { z-index: 3; bottom: 6.8rem; }
+#canvas-container .v3-hint { display: none; }
+#webglStatus:not([hidden]) {
+    position: fixed; z-index: 40; left: 50%; top: 45%;
+    transform: translate(-50%, -50%); width: min(25rem, 90vw);
+    background: #0c1826; padding: 1rem; border-radius: .7rem;
+}
+#sceneModes {
+    top: .65rem; left: 50%; transform: translateX(-50%); z-index: 20;
+    max-width: calc(100vw - 1rem);
+}
+#sceneModes > div:first-child { max-width: 100%; overflow-x: auto; white-space: nowrap; }
+
+#leftPanel, #rightPanel { top: 6.25rem; width: min(19rem, calc(100vw - 3.5rem)); }
+#leftPanel.closed, #rightPanel.closed { visibility: hidden; pointer-events: none; }
+.botany-panel-toggle {
+    position: fixed; top: 3.7rem; z-index: 25;
+    padding: .35rem .65rem; border-radius: .55rem;
+    color: #a5f3fc; font-size: .75rem; min-height: 32px;
+}
+.botany-panel-toggle[aria-expanded=true] { border-color: #22d3ee; }
+#toggleLeftBtn { left: .75rem; }
+#toggleRightBtn { right: .75rem; }
+@media (max-width: 1050px) {
+    #sceneModes { top: 3rem; align-items: flex-start; }
+    .botany-panel-toggle { top: 5.65rem; }
+    #leftPanel, #rightPanel { top: 8rem; }
+    #leftPanelContent, #rightPanelContent { max-height: calc(100vh - 15rem); }
+}
+@media (max-width: 600px) {
+    body > header { max-width: 78vw; }
+    footer .grid-cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    footer .stage-btn { font-size: .68rem; min-height: 23px; }
+    footer .flex.justify-between { gap: .35rem; }
+}

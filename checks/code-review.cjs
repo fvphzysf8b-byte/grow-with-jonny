@@ -5981,16 +5981,33 @@ test('Tent simulation follows actual occupancy and diary observations', () => is
 test('Measurement plan saves reference coordinates and reserves control readings for validation', () => isolated(async page => {
   await airTent(page);
   await page.evaluate(() => openSimPart('measure', 'air'));
-  const enter = async (name, role, x) => {
+  const enter = async (name, role, x, leafTemp) => {
     await page.evaluate(() => editSimPoint('air'));
     const o = page.locator('.overlay');
     for (const [field, value] of Object.entries({name,x,y:80,z:25,temp:24,rh:56})) await o.locator(`[name=${field}]`).fill(String(value));
+    if (leafTemp != null) await o.locator('[name=leafTemp]').fill(String(leafTemp));
     await o.locator('[name=role]').selectOption(role);
     await o.locator('[name=light]').selectOption('on');
     await saveSheet(page);
   };
   await enter('Referenz', 'reference', 60);
-  await enter('Kontrolle', 'check', 80);
+  await enter('Kontrolle', 'check', 80, 23);
+  const control = await page.evaluate(() => logsOfEnv('air').find(log => log.env?.measurePoint?.name === 'Kontrolle'));
+  assert.equal(control.env.leafTemp, 23);
+  const keys = () => page.evaluate(() => {
+    const {key, waysKey, leafKey} = airData(get('air'));
+    return [key, waysKey, leafKey];
+  });
+  const before = await keys();
+  await page.evaluate(id => editLog(get(id)), control.id);
+  const leafField = page.locator('.overlay [name=leafTemp]');
+  assert.equal(await leafField.inputValue(), '23');
+  await leafField.fill('23.5');
+  await saveSheet(page);
+  assert.equal(await page.evaluate(id => get(id).env.leafTemp, control.id), 23.5);
+  const after = await keys();
+  assert.deepEqual(after.slice(0, 2), before.slice(0, 2), 'Blattmessung ändert den Klimaabgleich nicht');
+  assert.notEqual(after[2], before[2], 'Geänderte Blattmessung aktualisiert den Vergleich');
   const model = await page.evaluate(() => {
     const {tent, checks} = airData(get('air'));
     return [tent.day.point, checks.on.map(row => [row.name, row.point])];
@@ -6000,7 +6017,12 @@ test('Measurement plan saves reference coordinates and reserves control readings
   await page.evaluate(() => openSimPart('air', 'air'));
   const comparison = page.locator('[data-air-checks]');
   await comparison.locator('dd').first().waitFor({timeout:90000});
+  const leaf = page.locator('[data-air-leaf]');
+  assert.match(await leaf.innerText(), /Kontrolle[\s\S]*Gemessenes Blatt: 23,5 °C[\s\S]*Blatt-VPD aus der Messung:[\s\S]*kPa/);
+  assert.match(await leaf.innerText(), /Modell am Messpunkt|keine Blattzelle/);
   assert.match(await comparison.innerText(), /Kontrolle[\s\S]*Gemessen 24(?:,0)? °C[\s\S]*Berechnet[\s\S]*Prozentpunkte/);
+  await page.locator('[data-air-set=lamp][data-value="0"]').click();
+  assert.equal(await leaf.getByText('Abgleich am Messpunkt').count(), 0, 'Der Vergleich gehört zum gemessenen Aufbau');
 }));
 
 test('Individual tent pots persist and determine plant geometry across simulations', () => isolated(async (page, context) => {
@@ -6130,6 +6152,11 @@ test('Simulation 2.3: light uses lamps and places of the tent, trying out saves 
   assert.doesNotMatch(await page.locator('.pot-page').innerText(), /PPFD|DLI|µmol|CO₂/); assert.match(await page.locator('.light-say').innerText(), /Noch angenommen: der Abstand der Lampe/);
   const before = await page.evaluate(() => JSON.stringify(get('pots'))), watts = () => page.evaluate(() => lightPage.tent.lamps.map(item => item.watt));
   assert.deepEqual(await watts(), [200, 150]);
+  const reach = async () => parseInt(await page.locator('[data-light-canopy-reach]').innerText(), 10);
+  const middle = await reach();
+  await page.getByLabel('Blattdichte für den Querschnitt').selectOption('dense');
+  assert.ok(await reach() < middle, 'Dichteres Laub reduziert das Licht auf halber Kronenhöhe');
+  assert.deepEqual(await watts(), [200, 150], 'Blattdichte ändert die Lampe nicht');
   await page.locator('[data-light-dim]').fill('100'); await page.waitForFunction(() => lightPage.tent.lamps[1].watt === 300);
   await page.locator('[data-light-use="0"]').click(); assert.deepEqual(await page.evaluate(() => lightPage.tent.lamps.map(({x, z, watt}) => [x, z, watt])), [[0, 0, 200]], 'Eine einzelne Lampe hängt mittig');
   assert.equal(await page.locator('[data-light-dimmer]').isVisible(), false); await page.locator('[data-light-reset]').click(); assert.deepEqual(await watts(), [200, 150]);
@@ -6173,6 +6200,9 @@ test('Climate simulation: fits to the reading of the tent, compares ways, saves 
   assert.match(await page.locator('[data-air-state]').innerText(), /Abgleich mit deiner Messung/); await airValues(page);
   const {fit, sensor} = await page.evaluate(() => ({fit: airPage.fit, sensor: airPage.values.sensor}));
   assert.ok(Math.abs(fit.miss.T) < .5 && Math.abs(fit.miss.rh) < 3, JSON.stringify(fit.miss)); assert.ok(Math.abs(sensor.T - 25) < 1.2, 'Der Messwert bleibt stehen, ' + sensor.T); assert.ok(fit.flow > 40 && fit.gram > 0);
+  await page.locator('[data-air-leaf] h2').waitFor({timeout: 90000});
+  assert.match(await page.locator('[data-air-leaf]').innerText(), /°C.*Blatttemperatur.*kPa.*Blatt-VPD/s);
+  assert.ok(await page.evaluate(() => airPage.values.leaf.vpd.every(Number.isFinite)));
   assert.equal(await page.locator('[data-air-tiles] .tile').count(), 4); assert.match(await page.locator('[data-air-basis]').textContent(), /25 °C und 55 %.*20 °C und 55 %/s);
   assert.equal(await page.evaluate(() => mem.items.size), before, 'Die Rechnung speichert nichts'); assert.ok(await page.evaluate(() => airStore.all().air.fit.flow > 0), 'Der Abgleich bleibt auf dem Gerät');
   await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front && !airPage.back);

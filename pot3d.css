@@ -187,3 +187,11 @@
 
 .plant-plan [data-plant-group-editor][hidden]{display:none}
 .plant-plan [data-plant-group-editor]{display:grid;gap:8px;margin:12px 0}
+
+/* Botany runs in its own document so its rendering and controls stay scoped. */
+.botany-panel { min-width: 0; }
+.botany-panel iframe {
+  display: block; width: 100%; height: clamp(530px, 76dvh, 880px);
+  border: 0; border-radius: 12px; background: #050a10;
+}
+.botany-panel iframe[hidden], .botany-panel [data-botany-load][hidden] { display: none; }

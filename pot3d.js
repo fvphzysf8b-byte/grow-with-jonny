@@ -54,6 +54,7 @@ const SIM_PARTS = [
   ['air', 'Zeltklima', () => vAir()],
   ['room', 'Growraum', () => vRoom()],
   ['measure', 'Messplan', () => vSimulationMeasurements()],
+  ['botany', 'Botany', () => vBotany()],
 ];
 const simPart = () => R.sim === 'air' && R.id === ROOM_VIEW ? 'room' : R.sim ?? 'overview';
 const simCurrentTent = () => {
@@ -95,11 +96,72 @@ function simSetup(env, room) {
     items.map(([name, editor, ...args]) => simMeasureButton(name, editor, ...args)).join('') + '</div></details>';
 }
 
+const BOTANY_DOCUMENT = 'simulations/botany/index.html';
+const BOTANY_RESOURCES = [
+  'simulations/botany/utilities.css', 'view3d.css', 'simulations/botany/botany.css',
+  'assets/vendor/three.min.js', 'view3d.js', 'simulations/botany/botany.js',
+];
+let botanyDocument;
+
+function loadBotanyDocument() {
+  // The sandbox has an opaque origin. Read its files in the App so the
+  // service worker can supply them even when the network is unavailable.
+  return botanyDocument ||= Promise.all([BOTANY_DOCUMENT, ...BOTANY_RESOURCES].map(async path => {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error('Botany-Datei fehlt: ' + path);
+    return response.text();
+  })).then(([html, ...resources]) => {
+    const doc = document.implementation.createHTMLDocument();
+    // Parse in a template so the source document cannot fetch assets or run scripts here.
+    const template = doc.createElement('template');
+    template.innerHTML = html.replace(/^[\s\S]*?<html[^>]*>|<\/html>\s*$/gi, '');
+    const markup = template.content;
+    const csp = markup.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    csp.content = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+    markup.querySelectorAll('link[rel="stylesheet"], script[src]').forEach((tag, index) => {
+      const replacement = doc.createElement(tag.tagName === 'LINK' ? 'style' : 'script');
+      replacement.textContent = resources[index].replace(/<\/(script|style)/gi, '<\\/$1');
+      if (tag.tagName === 'LINK') tag.replaceWith(replacement);
+      else { tag.remove(); markup.appendChild(replacement); }
+    });
+    return '<!DOCTYPE html><html lang="de">' + template.innerHTML + '</html>';
+  }).catch(error => { botanyDocument = undefined; throw error; });
+}
+
+function vBotany() {
+  R.after = () => {
+    const frame = $('[data-botany-frame]'), button = $('[data-botany-load]');
+    const open = async () => {
+      button.disabled = true;
+      button.textContent = '3D-Ansicht wird geladen …';
+      try {
+        const html = await loadBotanyDocument();
+        if (!frame.isConnected) return;
+        frame.srcdoc = html;
+        frame.hidden = false;
+        button.hidden = true;
+      } catch {
+        button.textContent = '3D-Ansicht erneut laden';
+        button.disabled = false;
+      }
+    };
+    button.onclick = open;
+    open();
+  };
+  return `<section class="card botany-panel">
+    <h2>Cannabis-Entwicklung in 3D</h2>
+    <p class="small muted">Beispielpflanze mit Modellwerten für Wachstum, Klima und Wurzeln.</p>
+    <button class="btn" type="button" data-botany-load>3D-Ansicht laden</button>
+    <iframe title="Botany – Interaktive Pflanzenentwicklung" data-botany-frame
+      sandbox="allow-scripts allow-downloads" hidden></iframe>
+  </section>`;
+}
+
 function vSimulation() {
-  const part = simPart(), room = part === 'room', env = simCurrentTent(), tents = airTents();
+  const part = simPart(), botany = part === 'botany', room = part === 'room', env = simCurrentTent(), tents = airTents();
   if (!room && env) { R.id = env.id; simLastTent = env.id; }
   const selected = SIM_PARTS.find(([key]) => key === part) || SIM_PARTS[0];
-  const context = room ? '<strong>Ganzer Growraum</strong>' : env ?
+  const context = botany ? '' : room ? '<strong>Ganzer Growraum</strong>' : env ?
     '<label><span>Zelt</span><select aria-label="Zelt für die Simulation" onchange="selectSimulationTent(this.value)">' +
     tents.map(tent => '<option value="' + esc(tent.id) + '"' + (tent.id === env.id ? ' selected' : '') +
       '>' + esc(tent.name) + '</option>').join('') + '</select></label>' : '';
@@ -120,8 +182,10 @@ function tentViewButton(env) {
 }
 function simOverview() {
   const env = simCurrentTent();
-  if (!env) return '<div class="card pot-empty"><h2>Noch kein Growzelt</h2><p>Lege ein Growzelt an, um Topf, Licht und Zeltklima zu simulieren.</p>' +
-    simMeasureButton('Growzelt anlegen', 'editEnv') + '</div>';
+  const botanyCard = '<section class="card sim-summary"><h2>Botany</h2><p>Entwicklungsstadien einer Beispielpflanze in 3D ansehen.</p><div class="chips">' +
+    simMeasureButton('Botany öffnen', 'openSimPart', 'botany') + '</div></section>';
+  if (!env) return '<div class="sim-overview"><div class="card pot-empty"><h2>Noch kein Growzelt</h2><p>Lege ein Growzelt an, um Topf, Licht und Zeltklima zu simulieren.</p>' +
+    simMeasureButton('Growzelt anlegen', 'editEnv') + '</div>' + botanyCard + '</div>';
   const plants = growingPlants(env.id), light = lightData(env), air = airData(env);
   const potPlant = isPotTent(env) && (plants.find(item => item.id === potPage.plant) || plants[0]);
   const pot = potPlant && potData(env, potPlant.id);
@@ -145,6 +209,7 @@ function simOverview() {
     card('Topf', potHint, '', 'Topfübersicht öffnen') +
     card('Licht', lightHint, 'light', 'Lichtverteilung ansehen') +
     card('Zeltklima', climateHint, 'air', 'Klima ansehen', canMeasure ? simMeasureButton('Referenzmessung eintragen', 'editSimPoint', env.id) : '') +
+    botanyCard +
     card('Messplan', 'Fehlende Angaben und Messpunkte für den ausgewählten Aufbau prüfen.', 'measure', 'Messplan öffnen') +
     card('Ganzer Growraum', roomPlan() ? 'Raumklima und Abluft zwischen den Zelten ansehen.' : 'Für die Raumsimulation zuerst einen Raumplan anlegen.', 'room', 'Growraum öffnen') + '</div>';
 }

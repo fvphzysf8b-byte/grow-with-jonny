@@ -63,7 +63,7 @@ function lightTent(data, form = lightForm(data), gap = lightGap(data)) {
   if (shape.two) lamps = [-1, 1].map(side => ({...lamps[0], max: lamps[0].max / 2, watt: lamps[0].watt / 2, x: side * W / 4, w: Math.min(shape.w, W / 2), z: 0}));
   else if (!shape.drawn) lamps = lamps.map(lamp => ({...lamp, ...tentLampFit(lamp, W, D)}));
   return {id: data.id, tone: data.tone, door: data.door, W, D, H, wall: data.plan.reflectance == null ? undefined : data.plan.reflectance / 100, phase: data.phase, area,
-    pots: data.layout, domes:data.domes, canopy: {bottom: Math.min(...data.layout.map(p => p.H)), top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
+    pots: data.layout, domes:data.domes, foliage: lightOwn(data).foliage || 'normal', canopy: {bottom: Math.min(...data.layout.map(p => p.H)), top}, lamps: lamps.map(lamp => ({...lamp, on: true, y: top + gap}))};
 }
 
 /* ---------- Page ---------- */
@@ -160,10 +160,13 @@ const lightHTML = data => `<div class="sim-workspace"><div class="sim-results"> 
     ${data.lampDistance.value || data.individual ? '' : `<p class="small muted">${data.gap} cm sind nur ein Beispiel. Miss einmal nach und trage den Abstand unten ein.</p>`}
     ${data.every.length > 1 ? `<b class="light-label">Lampen im Einsatz</b><div class="chips" role="group" aria-label="Lampen im Einsatz">${[['all', data.every.length === 2 ? 'Beide' : 'Alle'], ...data.every.map((lamp, i) => [i, `Nur ${fmtN(lamp.maxWatt || lamp.measuredWatt, 0)} W`])].map(([key, name]) => `<button class="chip" data-light-use="${key}">${name}</button>`).join('')}</div>` : ''}
     <label data-light-dimmer><span data-light-dim-name></span><output data-light-dim-out></output><input type="range" step="5" min="20" max="100" data-light-dim></label>
+    <label><span>Blattdichte für den Querschnitt</span>
+      <select data-light-foliage><option value="open">Locker</option><option value="normal">Mittel</option><option value="dense">Dicht</option></select>
+    </label>
     <button class="btn block" data-light-reset>Zurück zu den Werten der App</button>
     <button class="btn block" data-light-plan>Lampen und Zelt einrichten</button></div>
   <div class="card light-high"><b>Was die Höhe ausmacht</b><p class="small muted">Prozent an den Pflanzen, je nach Abstand der Lampe.</p><svg data-light-chart role="img"></svg>
-    <div class="light-facts"><div><b data-light-share></b>des Lampenlichts kommen oben bei den Pflanzen an, der Rest geht in die Wände</div><div><b data-light-deep></b>davon bleiben 40 cm tiefer übrig, auch ganz ohne Blätter dazwischen</div></div></div>
+    <div class="light-facts"><div><b data-light-share></b>des Lampenlichts kommen oben bei den Pflanzen an, der Rest geht in die Wände</div><div><b data-light-deep></b>davon bleiben 40 cm tiefer übrig, auch ganz ohne Blätter dazwischen</div><div><b data-light-canopy-reach></b>des Lichts an der Spitze kommt auf halber Kronenhöhe an (geschätzt, mit Abschattung)</div></div></div>
   <details class="card pot-basis" data-light-more><summary><span class="grow1">Andere Lampen vergleichen</span></summary><p>Gleiche Leistung, gleiche Höhe. Der Balken reicht von der dunkelsten bis zur hellsten Pflanze. Tippe eine an, um sie im Zelt zu sehen.</p><div class="light-forms" role="group" aria-label="Bauart der Lampe" data-light-forms></div></details>
   <details class="card pot-basis"><summary><span class="grow1">Was Messungen und Studien zeigen</span></summary><ul>
     <li><b>Bauart.</b> Je größer die leuchtende Fläche, desto gleichmäßiger das Licht. Von 38 auf 61 cm Abstand verlor eine schmale Lampe in der Mitte 37 % (${lightLink('https://cdn.shopify.com/s/files/1/1538/8585/files/350R_PPFD_Report.pdf', 'Messung')}). Eine große Leistenlampe verlor von 30 auf 46 cm nur 18 % (${lightLink('https://cdn.shopify.com/s/files/1/1538/8585/files/HLG_Tomahawk_720W_PPFD_L0123127_01-30-202301.pdf', 'Messung')}).</li>
@@ -185,6 +188,7 @@ function mountLight(data) {
   $$('[data-light-use]').forEach(button => button.onclick = () => { const key = button.dataset.lightUse; own.use = key === 'all' ? key : Number(key); lightUpdate(); });
   lightBox('gap').oninput = event => { own.gap = Number(event.target.value); soon(); };
   lightBox('dim').oninput = event => { own.dim = Number(event.target.value); soon(); };
+  lightBox('foliage').onchange = event => { own.foliage = event.target.value === 'normal' ? undefined : event.target.value; lightUpdate(); };
   lightBox('reset').onclick = () => { page.own[data.id] = {}; mountLight(data); };
   lightBox('plan').onclick = () => editTentPlan(data.id);
   lightBox('more').ontoggle = lightCompare;
@@ -214,11 +218,12 @@ function lightUpdate() {
   const dimmer = used.find(lamp => lamp.dimmable), dim = dimmer && lightPercent(data, dimmer), press = (selector, test) => $$(selector).forEach(button => { const on = test(button); button.setAttribute('aria-pressed', on); button.classList.toggle('on', on && button.classList.contains('chip')); });
   press('[data-light-view]', button => button.dataset.lightView === page.view);
   press('[data-light-use]', button => button.dataset.lightUse === 'all' ? used.length === data.every.length : used.length === 1 && data.every.length > 1 && data.every[button.dataset.lightUse] === used[0]);
+  lightBox('foliage').value = tent.foliage;
   lightBox('gap').value = gap; lightBox('gap-out').textContent = `${Math.round(gap)} cm`;
   lightBox('dimmer').hidden = !dimmer; if (dimmer) { lightBox('dim').value = dim; lightBox('dim-out').textContent = lightPct(dim); lightBox('dim-name').textContent = data.every.length > 1 ? `Dimmung ${dimmer.name}` : 'Dimmung'; }
   const part = (best.gap - data.minGap) / Math.max(1, data.most - data.minGap), mark = lightBox('mark'); mark.style.left = `${part * 100}%`; mark.style.transform = `translateX(-${part * 100}%)`; mark.dataset.side = part > .5 ? 'right' : 'left';
   lightBox('reset').hidden = !Object.values(own).some(value => value != null);
-  const trial = Object.values(own).some(value => value != null);
+  const trial = Object.entries(own).some(([key, value]) => key !== 'foliage' && value != null);
   let saved = result;
   if (trial) {
     // Reuse the same model with the saved settings and immediately restore the test.
@@ -307,6 +312,8 @@ function lightChart(data, gap, result) {
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('height', h); svg.setAttribute('aria-label', `Bei ${minGap} cm ${lightPct(steps[0].min)} bis ${lightPct(steps[0].max)}, bei ${most} cm ${lightPct(end.min)} bis ${lightPct(end.max)}`);
   svg.innerHTML = `<rect class="ok" x="${left}" width="${w - left - right}" y="${y(130)}" height="${y(70) - y(130)}"/><text x="${left + 6}" y="${y(130) + 15}">passt</text>${[0, 70, 130].map(v => `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}<line class="base" x1="${left}" x2="${w - right}" y1="${y(0)}" y2="${y(0)}"/>
     ${marks.map(v => `<text x="${x(v)}" y="${h - 4}" text-anchor="middle">${v} cm</text>`).join('')}<line class="now" x1="${x(gap)}" x2="${x(gap)}" y1="10" y2="${y(0)}"/>${lines.map(({key, text, at}) => `<path class="${key}" d="${path(key)}"/><circle class="${key}" cx="${x(gap)}" cy="${y(result[key])}" r="4.5"/><text class="${key}" x="${w - right + 7}" y="${at + 4}">${text}</text>`).join('')}`;
+  const canopy = M.canopyReach(lightPage.tent);
+  lightBox('canopy-reach').textContent = canopy == null ? '–' : lightPct(canopy * 100);
   const {share, deep} = M.reach(lightPage.tent); lightBox('share').textContent = lightPct(share * 100); lightBox('deep').textContent = lightPct(deep * 100);
 }
 
