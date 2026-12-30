@@ -128,6 +128,10 @@ function tentOccupancy(env) {
   return `<p class="small muted" data-sim-occupancy>${plants.length} ${plants.length === 1 ? 'Pflanze' : 'Pflanzen'} · ${[...groups].map(([phase, n]) => `${n} × ${esc(phase)}`).join(' · ')}</p>`;
 }
 
+function domeModelPlants(dome) {
+  return growingPlants(dome.id).map(plant => domeClone(plant) ? 'cutting' : hasSprouted(plant) ? 'seedling' : 'seed');
+}
+
 function tentDomes(env, space = tentSpace(env)) {
   if (!space) return [];
   return cuttingDomesIn(env.id).flatMap(dome => {
@@ -135,7 +139,7 @@ function tentDomes(env, space = tentSpace(env)) {
     if (p?.parent !== env.id || ![p.x,p.z,p.y,p.w,p.d,p.h].every(Number.isFinite)) return [];
     const {width: W, depth: D, height: H} = space;
     if (Math.min(p.w,p.d,p.h) <= 0 || p.w > W || p.d > D || p.h > H) return [];
-    return [{...p, x:PotModel.clamp(p.x,(p.w-W)/2,(W-p.w)/2), z:PotModel.clamp(p.z,(p.d-D)/2,(D-p.d)/2), y:PotModel.clamp(p.y,0,H-p.h)}];
+    return [{...p, plants:domeModelPlants(dome), x:PotModel.clamp(p.x,(p.w-W)/2,(W-p.w)/2), z:PotModel.clamp(p.z,(p.d-D)/2,(D-p.d)/2), y:PotModel.clamp(p.y,0,H-p.h)}];
   });
 }
 

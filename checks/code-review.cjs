@@ -1919,6 +1919,27 @@ test('Domes: Menüs passen zum Dome, Phasendaten bleiben, vorgewachsene Pflanzen
  const moved=await page.evaluate(()=>({env:get('s1').envId,phases:get('s1').phases,date:all('log').find(l=>l.move)?.date.slice(0,10),want:[addDays(ymd(),-12),addDays(ymd(),-9),addDays(ymd(),-1),addDays(ymd(),-2)]}));
  assert.equal(moved.env,'nur');assert.deepEqual([moved.phases.germination,moved.phases.seedling,moved.phases.veg,moved.date],moved.want);
 }));
+test('Domes: 3D shows attached and standalone plants by stage',()=>isolated(async page=>{
+ await page.evaluate(async()=>{
+  await putFormItems([{...get('a'),kind:'nursery',size:'120x120x200'},
+    {id:'mixdome',type:'env',kind:'dome',domeMode:'cutting',parentEnvId:'a',name:'Dome',simPlacement:{parent:'a',x:10,z:15,y:25,w:40,d:25,h:20}},
+    ...[['seed','germination','seed'],['sprout','seedling','seed'],['clone','seedling','cutting']].map(([id,phase,domeOrigin])=>({id,type:'plant',name:id,envId:'mixdome',phases:{[phase]:ymd()},domeOrigin}))]);
+  go({v:'env',id:'mixdome',tab:'plants'});
+ });
+ await page.getByRole('button',{name:'Dome in 3D ansehen'}).click();
+ await page.locator('.dome-view-stage canvas[aria-label]').waitFor({timeout:20000});
+ const models=await page.evaluate(async()=>{
+  const solo=tentPreviewModel(get('mixdome')), attached=tentPreviewModel(get('a')).domes[0];
+  await PotScene.load();
+  const group=new THREE.Group();
+  SceneDetails.propagationDomes(THREE,group,solo.domes);
+  const cuts=group.children.filter(child=>child.geometry?.type==='CylinderGeometry').length;
+  return {solo:solo.domeOnly,states:[...solo.domes[0].plants].sort(),attached:attached.plants.length,y:attached.y,cuts};
+ });
+ assert.deepEqual(models,{solo:true,states:['cutting','seed','seedling'],attached:3,y:25,cuts:5});
+ await page.evaluate(()=>put({...get('clone'),envId:'a'}));
+ assert.equal(await page.evaluate(()=>tentPreviewModel(get('a')).domes[0].plants.length),2);
+}));
 test('Domes: placement validates bounds and persists to the tent model',()=>isolated(async page=>{
  await page.evaluate(async()=>{
   await putFormItems([{...get('a'),kind:'nursery',size:'120x120x200'},

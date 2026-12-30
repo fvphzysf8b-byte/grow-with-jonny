@@ -77,3 +77,4 @@
 @media(max-width:699px){
   .tent-view-stage:not(.v3-full){height:clamp(350px,calc(100dvh - 280px),72dvh)}
 }
+.dome-view-stage .v3-into {display:none}

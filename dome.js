@@ -142,6 +142,7 @@ function vDome(e) {
     </div>
     ${dayActionsEnv(e)}
     <h2 class="h2">Pflanzen im Dome</h2>
+    <button class="btn block" onclick="${invCall('openTentView',e.id)}">Dome in 3D ansehen</button>
     ${ps.length?`<div class="card dome-list">${ps.map(p=>domePlantRow(p)).join('')}</div>`:`<div class="empty">${cutting?'Noch keine Pflanzen im Dome.':'Noch keine Samen eingesetzt.'}</div>`}
     <div class="know-more">${knowledgeRows(['dome'])}</div>
   </div>`;

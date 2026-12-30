@@ -153,9 +153,38 @@ const SceneDetails = (() => {
   }
 
   function propagationDomes(T, parent, domes = []) {
-    for (const {x,z,y,w,d,h} of domes) {
+    for (const {x,z,y,w,d,h,plants = []} of domes) {
       const tray = Math.min(4,h*.23);
       box(T,parent,plastic(T,0x56493d),w,tray,d,x,y+tray/2,z);
+      if (plants.length) {
+        const area = {x,z,w:w*.85,d:d*.8};
+        const positions = tentPotPlaces(plants.length,area);
+        const spacing = Math.min(area.w,area.d,Math.sqrt(area.w*area.d/plants.length));
+        const radius = Math.min(spacing*.27,h*.12), base = y+tray, clear = h-tray;
+        const soil = plastic(T,0x684d38), seed = plastic(T,0xb6a079), stem = plastic(T,0x488744);
+        const leaf = new T.SphereGeometry(1,8,6), young = plastic(T,0xa0c85e), cutting = plastic(T,0x4d994c);
+        const plug = new T.CylinderGeometry(radius,radius*.85,radius,8);
+        plants.forEach((state,index) => {
+          const at = positions[index], px = at.x, pz = at.z, soilTop = base+radius;
+          mesh(T,parent,plug,soil,px,base+radius/2,pz);
+          if (state === 'seed') {
+            mesh(T,parent,leaf,seed,px,soilTop,pz).scale.set(radius*.28,radius*.19,radius*.24);
+            return;
+          }
+          const clone = state === 'cutting', tall = clear*(clone ? .62 : .35), turn = index*2.4;
+          mesh(T,parent,new T.CylinderGeometry(radius*.065,radius*.09,tall,6),stem,px,soilTop+tall/2,pz);
+          const tiers = clone ? [.58,.91] : [.88];
+          for (const [tier,portion] of tiers.entries()) {
+            const branches = clone ? 3 : 2;
+            for (let k=0;k<branches;k++) {
+              const angle = turn+k*2*Math.PI/branches+tier*.75, spread = radius*(clone?1.12:.72);
+              const blade = mesh(T,parent,leaf,clone?cutting:young,px+Math.cos(angle)*spread,soilTop+tall*portion,pz+Math.sin(angle)*spread);
+              blade.scale.set(spread*1.1,radius*.11,spread*(clone ? .38 : .57));
+              blade.rotation.y=-angle;
+            }
+          }
+        });
+      }
       const hood = new T.MeshStandardMaterial({color:0xafebe2,transparent:true,opacity:.32,roughness:.22,depthWrite:false,side:T.DoubleSide});
       const cover = box(T,parent,hood,w*.95,h-tray,d*.95,x,y+(h+tray)/2,z);
       const edges = new T.LineSegments(new T.EdgesGeometry(cover.geometry),new T.LineBasicMaterial({color:0x9fe5d6}));
