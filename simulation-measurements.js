@@ -23,7 +23,7 @@ function vSimulationMeasurements() {
   const pointCard = env && tentSpace(env) ? card('Messpunkte im Zelt', [
     ['Referenz', 'Miss bei Licht an und aus am selben Punkt auf Höhe der Pflanzenspitzen. Die genaue Position mit allen drei Abständen geht in den Klimaabgleich ein.'],
     ['Kontrolle', 'Miss möglichst direkt danach zwischen den Pflanzen und knapp über der Abtropfwanne. Halte Licht, Lüfterstufen und Türstellung gleich. Die Klimaansicht zeigt die Abweichung für Kontrollmessungen binnen 90 Minuten zur Referenz.'],
-    ...[...unique.values()].slice(0, 6).map(log => [esc(log.env.measurePoint.name), `${date(log)} · ${log.env.measurePoint.role === 'check' ? 'Kontrolle' : 'Referenz'} · ${simMeasureButton('Erneut messen', 'editSimPoint', env.id, log.id)}`]),
+    ...[...unique.values()].slice(0, 6).map(log => [esc(log.env.measurePoint.name), `${date(log)} · ${log.env.measurePoint.role === 'check' ? 'Kontrolle' : 'Referenz'} · ${simMeasureButton('Erneut messen', 'editSimPoint', env.id, log.id)} ${simMeasureButton('Messpunkt bearbeiten', 'editSimPoint', env.id, log.id, true)}`]),
   ], simMeasureButton('Messpunkt eintragen', 'editSimPoint', env.id)) : '';
   const potCard = plant ? card('Topf und Drain', [
     ['Topfgröße', potLiters(plant.pot) ? fmtN(potLiters(plant.pot)) + ' L eingetragen' : 'Am gewählten Topf in Litern erfassen.'],
@@ -65,19 +65,21 @@ function simPointAt(point, space) {
   return {x: x - width / 2, y, z: depth / 2 - z};
 }
 
-function editSimPoint(envId, repeatId) {
+function editSimPoint(envId, repeatId, editing = false) {
   const env = get(envId), space = env && tentSpace(env);
   if (!space) return;
   const prior = get(repeatId), point = prior?.envId === envId ? prior.env?.measurePoint : null;
+  if (editing && !point) return;
+  const entry = editing ? prior : null;
   const sheet = openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>Klima am Messpunkt</b><button class="btn primary" data-s>Sichern</button></div>
     <div class="sbody"><div class="in"><p>${esc(env.name)}</p>
     <label class="field"><span>Messpunkt</span><input name="name" maxlength="60" value="${esc(point?.name || '')}" placeholder="z. B. Zwischen den Pflanzen"></label>
     <label class="field"><span>Verwendung</span><select name="role"><option value="reference">Referenz für den Abgleich</option><option value="check" ${point?.role === 'check' ? 'selected' : ''}>Kontrollpunkt zum Vergleichen</option></select></label>
     <div class="grid2">${nf('x','Ab linker Wand (cm)',point?.x)}${nf('z','Ab Eingang (cm)',point?.z)}${nf('y','Über dem Boden (cm)',point?.y)}</div>
-    <label class="field"><span>Messzeit</span><input type="datetime-local" name="date" value="${nowLocal().slice(0,16)}"></label>
-    <label class="field"><span>Licht zum Messzeitpunkt</span><select name="light"><option value="">Bitte wählen</option><option value="on">Licht an</option><option value="off">Licht aus</option></select></label>
-    <div class="grid2">${nf('temp','Temperatur (°C)')}${nf('rh','Luftfeuchte (%)')}</div>
-    <label class="field"><span>Notiz zum Aufbau</span><input name="note" placeholder="z. B. Abluft 60 %, Tür geschlossen"></label>
+    <label class="field"><span>Messzeit</span><input type="datetime-local" name="date" value="${esc((entry?.date || nowLocal()).slice(0,16))}"></label>
+    <label class="field"><span>Licht zum Messzeitpunkt</span><select name="light"><option value="">Bitte wählen</option><option value="on" ${entry?.env.lightState === 'on' ? 'selected' : ''}>Licht an</option><option value="off" ${entry?.env.lightState === 'off' ? 'selected' : ''}>Licht aus</option></select></label>
+    <div class="grid2">${nf('temp','Temperatur (°C)',entry?.env.temp)}${nf('rh','Luftfeuchte (%)',entry?.env.rh)}</div>
+    <label class="field"><span>Notiz zum Aufbau</span><input name="note" value="${esc(entry?.note || '')}" placeholder="z. B. Abluft 60 %, Tür geschlossen"></label>
     </div></div>`);
   const field = name => sheet.querySelector(`[name=${name}]`), value = name => field(name).value, number = name => field(name).valueAsNumber;
   $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
@@ -88,8 +90,9 @@ function editSimPoint(envId, repeatId) {
     if (!date || date > nowLocal() || !lightState) return toast('Bitte gib die Messzeit und den Lichtzustand an');
     if (![temp, rh].every(Number.isFinite)) return toast('Bitte Temperatur und Luftfeuchte eingeben');
     if (!validClimate(temp, rh)) return;
-    await putFormItems([{id:uid(), type:'log', envId, envName:current.name, plantIds:[], date, acts:['env'], photos:[],
-      note:value('note').trim(), env:{temp, rh, lightState, lightStateSource:'manual', measurePoint}}]);
+    if (entry && !invCurrent(entry.id,entry.updated,'Dieser Messpunkt')) return;
+    await putFormItems([{id:uid(), type:'log', plantIds:[], photos:[], ...entry, envId, envName:current.name, date, acts:entry?.acts || ['env'],
+      note:value('note').trim(), env:{...entry?.env,temp, rh, lightState, lightStateSource:'manual', measurePoint}}]);
     closeOverlay(sheet); render(); toast('Messpunkt gespeichert');
   });
 }

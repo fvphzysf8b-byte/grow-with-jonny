@@ -112,13 +112,16 @@ function airData(env) {
   const references = readings.filter(log => !log.env.measurePoint || log.env.measurePoint.role === 'reference' && simPointAt(log.env.measurePoint, size));
   const read = log => ({T: Number(log.env.temp), rh: Number(log.env.rh), date: log.date, point: simPointAt(log.env.measurePoint, size) || undefined});
   const phaseOf = log => climateLightState(log) || 'on';
-  const reading = light => { const log = references.find(item => phaseOf(item) === light); return log && read(log); }, day = reading('on'), night = reading('off');
+  const reading = light => { const log = references.find(item => item.env.measurePoint && phaseOf(item) === light) || references.find(item => phaseOf(item) === light); return log && read(log); }, day = reading('on'), night = reading('off');
+  const lampSignature = date => JSON.stringify(size && airLamps(env,size,date).map(({x,z,w,d,watt})=>[x,z,w,d,watt]));
+  const currentLampSignature = lampSignature(stamp);
+  const daySetupMatches = !day || lampSignature(day.date) === currentLampSignature;
   const checksFor = (reference, light) => {
-    if (!reference) return [];
+    if (!reference || light === 'on' && !daySetupMatches) return [];
     const nearest = new Map(), gap = log => Math.abs(potMs(log.date) - potMs(reference.date));
     for (const log of readings) {
       const point = log.env.measurePoint;
-      if (point?.role !== 'check' || !simPointAt(point, size) || phaseOf(log) !== light || gap(log) > 90 * 60e3) continue;
+      if (point?.role !== 'check' || !simPointAt(point, size) || phaseOf(log) !== light || gap(log) > 90 * 60e3 || light === 'on' && lampSignature(log.date) !== currentLampSignature) continue;
       const before = nearest.get(point.name);
       if (!before || gap(log) < gap(before)) nearest.set(point.name, log);
     }
@@ -140,7 +143,7 @@ function airData(env) {
   const target = TARGET[phase] || TARGET.veg, setup = airSetup(env), current = now.length ? now : then;
   const geometry = tent.individual.map(({x, z, rect, R, w, d, H, plantH, plantR}) => ({x, z, rect, R, w, d, H, plantH, plantR}));
   const key = airHash([AIR_FORMAT, {...tent, individual: geometry}, airFitSetup(setup)]);
-  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), checks, target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key, waysKey: airHash([key, current, checks])};
+  return {env: env.id, name: env.name, tone: envTone(env), door: tentDoor(env, W), checks, daySetupMatches, target: {T: target.t, rh: target.h}, tent, current, setup, planned: !!airEntered(env), key, waysKey: airHash([key, current]), checksKey: JSON.stringify(checks)};
 }
 function airHash(value) { let hash = 7; for (const char of JSON.stringify(value)) hash = (hash * 31 + char.charCodeAt(0)) | 0; return String(hash); }
 const airStore = {
@@ -153,7 +156,7 @@ const airStore = {
 const AIR_MISSING = {
   area: env => ['Die Zeltgröße fehlt, zum Beispiel 120x240x200.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
   lamp: env => ['Es ist keine Lampe mit Leistung eingetragen, die an ist.', `<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button>`],
-  climate: env => [`Es fehlt eine Klimamessung bei Licht aus den letzten ${AIR_READING_DAYS} Tagen, mit Temperatur und Luftfeuchte.`, `<button class="btn block" data-color="climate" onclick="${invCall('quickClimate', env.id)}">Klima eintragen</button>`],
+  climate: env => [`Es fehlt eine Referenzmessung bei Licht an. Erfasse Temperatur und Luftfeuchte für einen Zeitpunkt in den letzten ${AIR_READING_DAYS} Tagen.`, `<button class="btn block" data-color="climate" onclick="${invCall('quickClimate', env.id)}">Klima eintragen</button>`],
 };
 function vAir() {
   if (R.id === ROOM_VIEW) return vRoom();
@@ -198,8 +201,9 @@ function mountAir(data) {
     page.front = airWorker(airHear); airRun(); airHelp();
   } else {
     /* Only the way of the exhaust was entered: the fit stays, what was tried out ends. */
-    const other = JSON.stringify(page.data.setup) !== JSON.stringify(data.setup); Object.assign(page, {data});
-    if (other) { Object.assign(page, {setup: airCopy(data.setup), exhaust: 1, wind: 1, way: '', duct: ''}); airRun(); }
+    const other = JSON.stringify(page.data.setup) !== JSON.stringify(data.setup), changedChecks = page.data.checksKey !== data.checksKey; Object.assign(page, {data});
+    if (other) { Object.assign(page, {setup: airCopy(data.setup), exhaust: 1, wind: 1, way: '', duct: ''}); }
+    if (other || changedChecks) airRun();
   }
   airBindView('air', page, airBox, page.data.tent);
   airBox('plan').onclick = () => editAirPlan(data.env);
@@ -217,9 +221,10 @@ function airFail(text) { airPage.failed = text; airTell(); }
 function airStop() { const {front, back} = airPage; front?.terminate(); back?.terminate(); airPage.front = airPage.back = null; }
 /* Draws while the view is open. Leaving it ends the calculation. */
 function airLoop(now) {
-  if (!airBox('stage')) { if (!roomBox('stage')) AirScene.view?.leave(); return airStop(); }
+  const stage = airBox('stage');
+  if (!stage) { if (!roomBox('stage')) AirScene.view?.leave(); return airStop(); }
   airFrameId = requestAnimationFrame(airLoop);
-  if (document.body.classList.contains('modal') || !AirScene.ready || !AirScene.view.due(now)) return;
+  if (stage.closest('[inert]') || document.body.classList.contains('modal') || !AirScene.ready || !AirScene.view.due(now)) return;
   AirScene.draw(now); airPins();
 }
 
@@ -359,7 +364,7 @@ function airTell() {
   airBox('state').innerHTML = `<b>${light ? 'Licht an' : 'Licht aus'}</b>${failed || (!fit || fitting ? 'Abgleich mit deiner Messung …' : busy ? 'Luft stellt sich ein …' : 'Luft ist eingependelt')}`;
   const checks = airBox('checks'), matching = airPage.exhaust === 1 && airPage.wind === 1 && airPage.lamp === 'all' && JSON.stringify(airPage.setup) === JSON.stringify(airPage.data.setup);
   const ref = light ? airPage.data.tent.day : airPage.data.tent.night;
-  const reference = ref ? 'Gemessen am Referenzpunkt: ' + fmtN(ref.T, 1) + ' °C · ' + fmtN(ref.rh, 0) + ' % rF' : 'Referenzmessung bei Licht aus fehlt.';
+  const reference = ref ? (ref.point ? 'Gemessen am Referenzpunkt: ' : 'Klimaeintrag ohne Messort · Modellreferenz auf Höhe der Pflanzenspitzen: ') + fmtN(ref.T, 1) + ' °C · ' + fmtN(ref.rh, 0) + ' % rF' : 'Referenzmessung bei Licht aus fehlt.';
   const referenceBox = airBox('reference');
   if (referenceBox.textContent !== reference) referenceBox.textContent = reference;
   const wind = airPage.setup.fans.length, saved = airPage.data.setup.fans.length;
@@ -387,7 +392,7 @@ function airTell() {
   }
   if (checks) {
     const rows = matching && !busy ? values?.checks || [] : [];
-    checks.innerHTML = rows.length ? `<section class="card sim-measure-card"><h2>Kontrollmessungen</h2><p class="small muted">Vergleich mit der eingependelten Simulation. Vergleichbar bei gleicher Lüftung und Türstellung. Abweichung ist berechnet minus gemessen.</p><dl>${rows.map(({name, date, T, rh, modeled}) => `<dt>${esc(name)} · ${esc(fmtShort(date))} · ${esc(date.slice(11,16))}</dt><dd>Gemessen ${fmtN(T,1)} °C · ${fmtN(rh,1)} % rF${Number.isFinite(modeled.T) ? `<br>Berechnet ${fmtN(modeled.T,1)} °C · ${fmtN(modeled.rh,1)} % rF<br>Abweichung ${fmtN(modeled.T-T,1)} °C · ${fmtN(modeled.rh-rh,1)} Prozentpunkte` : '<br>Am Messpunkt konnte keine freie Luftzelle ausgewertet werden.'}</dd>`).join('')}</dl></section>` : '';
+    checks.innerHTML = rows.length ? `<section class="card sim-measure-card"><h2>Kontrollmessungen</h2><p class="small muted">Vergleich mit der eingependelten Simulation. Für den Vergleich müssen Lüftung und Türstellung bei der Messung gleich gewesen sein. Abweichung ist berechnet minus gemessen.</p><dl>${rows.map(({name, date, T, rh, modeled}) => `<dt>${esc(name)} · ${esc(fmtShort(date))} · ${esc(date.slice(11,16))}</dt><dd>Gemessen ${fmtN(T,1)} °C · ${fmtN(rh,1)} % rF${Number.isFinite(modeled.T) ? `<br>Berechnet ${fmtN(modeled.T,1)} °C · ${fmtN(modeled.rh,1)} % rF<br>Abweichung ${fmtN(modeled.T-T,1)} °C · ${fmtN(modeled.rh-rh,1)} Prozentpunkte` : '<br>Am Messpunkt konnte keine freie Luftzelle ausgewertet werden.'}</dd>`).join('')}</dl></section>` : light && !airPage.data.daySetupMatches ? '<p class="small muted">Kontrollvergleich pausiert: Lampenleistung oder Position unterscheiden sich von der Tagesreferenz.</p>' : '';
   }
   if (!values?.judge) { box.dataset.state = ''; box.innerHTML = `<h2>${fit ? 'Die Luft stellt sich um' : 'Ich gleiche mit deiner Messung ab'}</h2><p class="muted">${fit ? 'Du kannst oben schon zuschauen.' : 'Das dauert beim ersten Mal etwa eine Minute. Du kannst oben schon zuschauen.'}</p>`; airBox('tiles').innerHTML = ''; return; }
   const {judge, sensor} = values, [state, title, text] = airFinding(), best = airAsNow() && airBest();

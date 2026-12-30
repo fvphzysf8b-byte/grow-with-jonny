@@ -35,7 +35,7 @@ function lightData(env) {
   const canopyTop = Math.max(...layout.map(p => p.H + p.plantH)), most = Math.max(1, H - 14 - canopyTop);
   const preferredGap = tentLayoutLampGap(layout) ?? lampDistance.value ?? LIGHT_GAP;
   const minGap = Math.min(LIGHT_LOW, most, Math.max(1, preferredGap));
-  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, count: plants.length, domes: tentDomes(env,space), layout, canopyTop, most, minGap, area, lampDistance, individual: layout.some(pot => pot.lampReading), door: tentDoor(env, W), plan, every: known, all: every,
+  return {id: env.id, name: env.name, tone: envTone(env), W, D, H, phase, count: plants.length, preferredGap, domes: tentDomes(env,space), layout, canopyTop, most, minGap, area, lampDistance, individual: layout.some(pot => pot.lampReading), door: tentDoor(env, W), plan, every: known, all: every,
     gap: LightModel.clamp(preferredGap, minGap, most), spread: area.w < W - 5 || area.d < D - 5};
 }
 
@@ -198,10 +198,11 @@ function mountLight(data) {
   }).catch(() => { if (stage.isConnected) lightBox('wait').textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Die berechneten Werte stehen in der Ergebnisübersicht.'; });
 }
 function lightLoop(now) {
-  if (!lightBox('stage')) { LightScene.view?.leave(); return; }
+  const stage = lightBox('stage');
+  if (!stage) { LightScene.view?.leave(); return; }
   if (!lightPage.ready) return;
   lightFrameId = requestAnimationFrame(lightLoop);
-  if (document.body.classList.contains('modal') || !LightScene.ready || !LightScene.view.due(now)) return;
+  if (stage.closest('[inert]') || document.body.classList.contains('modal') || !LightScene.ready || !LightScene.view.due(now)) return;
   LightScene.draw(now); lightFollow();
 }
 
@@ -280,7 +281,7 @@ function lightBasis(data, used) {
     ['Ihr Platz', `${data.layout.filter(p => p.fixed).length} feste Plätze, übrige Töpfe automatisch verteilt`],
     ['Lampen', used.map(lamp => `${lamp.name}: ${fmtN(lightWatt(data, lamp).watt, 0)} W`).join(', ') + (own.use != null || own.dim != null ? ' (ausprobiert)' : off ? ' (zurzeit aus)' : used.some(lamp => lamp.dimmable && lamp.percent == null && lamp.measuredWatt == null) ? ' (Dimmung nicht erfasst, volle Leistung)' : '') + (skipped ? `. ${skipped} ohne Watt nicht mitgerechnet` : '')],
     ['Leuchtfläche', `${lightName(data, shape)}, ${lightSize(data, shape, used)}`], ['Abstrahlung', !shape.drawn ? shape.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit' : used.map(lamp => data.plan.lamps?.[lamp.id]?.focus ? 'mit Linsen, gebündelt' : 'offene LEDs, breit').filter((text, i, all) => all.indexOf(text) === i).join(' und ')],
-    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : data.individual ? 'aus Einzelmessungen' : data.lampDistance.reading ? 'im Tagebuch gemessen' : data.lampDistance.value ? 'voreingestellt' : 'Beispiel'})`], ['Wände', data.plan.reflectance == null ? '75 % Reflexion (angenommen)' : `${fmtN(data.plan.reflectance)} % Reflexion (eingetragen)`]];
+    ['Ausbeute', used.every(lamp => data.plan.lamps?.[lamp.id]?.yield) ? 'nach Datenblatt, eingetragen' : 'üblicher Wert für LEDs (angenommen)'], ['Abstand', `${Math.round(lightGap(data))} cm (${own.gap != null ? 'ausprobiert' : (data.individual || data.lampDistance.reading) && Math.abs(data.gap-data.preferredGap) > .01 ? 'Modellgrenze · Messwert '+fmtN(data.preferredGap,1)+' cm' : data.individual ? 'aus Einzelmessungen' : data.lampDistance.reading ? 'im Tagebuch gemessen' : data.lampDistance.value ? 'voreingestellt' : 'Beispiel'})`], ['Wände', data.plan.reflectance == null ? '75 % Reflexion (angenommen)' : `${fmtN(data.plan.reflectance)} % Reflexion (eingetragen)`]];
   lightBox('basis').innerHTML = rows.map(([name, text]) => `<dt>${name}</dt><dd>${esc(text)}</dd>`).join('');
 }
 

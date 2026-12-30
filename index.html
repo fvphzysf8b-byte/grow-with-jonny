@@ -1274,7 +1274,12 @@ async function initStore(){
  }catch(e){idb=null;storeOK=false}
 }
 /* Ein Eintrag ohne Datum, eine Sorte ohne Namen oder ein Tipp ohne Zeitraum würde ganze Ansichten abbrechen lassen */
-const usableRecord=o=>!!o&&typeof o==='object'&&!!o.id&&!!o.type&&(!['log','entry'].includes(o.type)||typeof o.date==='string'&&/^\d{4}-\d\d-\d\d/.test(o.date))&&(o.type!=='strain'||typeof o.name==='string'&&!!o.name)&&(o.type!=='aiNote'||typeof o.text==='string'&&!!o.text&&(o.kind!=='tip'||[o.from,o.until].every(day=>/^\d{4}-\d\d-\d\d$/.test(day||''))));
+function validLogDate(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value))return false;
+ const day=value.slice(0,10), stamp=new Date(day+'T12:00:00Z');
+ return Number.isFinite(stamp.getTime())&&stamp.toISOString().slice(0,10)===day&&Number.isFinite(Date.parse(value));
+}
+const usableRecord=o=>!!o&&typeof o==='object'&&!!o.id&&!!o.type&&(!['log','entry'].includes(o.type)||validLogDate(o.date))&&(o.type!=='strain'||typeof o.name==='string'&&!!o.name)&&(o.type!=='aiNote'||typeof o.text==='string'&&!!o.text&&(o.kind!=='tip'||[o.from,o.until].every(day=>/^\d{4}-\d\d-\d\d$/.test(day||''))));
 const saveErr=e=>toast('Speichern fehlgeschlagen'+(e&&e.name==='QuotaExceededError'?': Speicher voll':''));
 function localPut(o){if(!o||!o.id)return;viewCache=null;mem.items.set(o.id,o);return req('items','readwrite',s=>s.put(o)).catch(saveErr)}
 /* Datensatz und Warteschlange gemeinsam schreiben: sonst könnte eine Änderung nur lokal bleiben */
@@ -1412,7 +1417,7 @@ function climateCheck(t,h,tg){const v=vpd(t,h),iss=[];if(!tg)return{tg,v,iss};
  if(t!=null){if(t<tg.t[0])iss.push('zu kalt');else if(t>tg.t[1])iss.push('zu warm')}
  if(h!=null){if(h<tg.h[0])iss.push('RLF zu niedrig');else if(h>tg.h[1])iss.push('RLF zu hoch')}
  if(tg.v&&v!=null&&!iss.length){if(v<tg.v[0])iss.push('VPD niedrig');else if(v>tg.v[1])iss.push('VPD hoch')}return{tg,v,iss}}
-function lastClimate(e){return logsOfEnv(e.id).find(l=>l.env&&(l.env.temp!=null||l.env.rh!=null))}
+function lastClimate(e){return logsOfEnv(e.id).find(l=>l.env&&l.env.measurePoint?.role!=='check'&&(l.env.temp!=null||l.env.rh!=null))}
 function statusHTML(t,h,tg){const c=climateCheck(t,h,tg);if(!c.tg)return'';return c.iss.length?`<span class="st bad">⚠︎ ${c.iss.join(', ')}</span>`:`<span class="st ok">✓ Im Zielbereich (${tg.l})</span>`}
 function targetText(tg){if(!tg)return'';return `Ziel ${tg.l}: <span class="nowrap">${tg.t[0]}–${tg.t[1]} °C</span> · <span class="nowrap">${tg.h[0]}–${tg.h[1]} %</span>${tg.v?' · VPD '+fmtN(tg.v[0])+'–'+fmtN(tg.v[1]):''}`}
 function lightAt(e,date){if(e&&e.kind!=='dry'&&date?.length>=16){const lamps=effectiveLamps(e,date);if((lamps.length||Array.isArray(e.lamps))&&lamps.every(l=>!l.enabled||l.dimmable&&l.percent===0))return'off'}if(!e||e.kind==='dry'||!e.lightOn||!e.lightOff||!date||date.length<16)return null;
@@ -1428,7 +1433,7 @@ const lightTag=s=>s==='on'?'<span class="nowrap">☀️ Licht an</span>':s==='of
 function climLine(e){const l=lastClimate(e);if(!l)return `<div class="clim muted">🌡️ Noch kein Klima eingetragen</div>`;
  const t=l.env.temp,h=l.env.rh,v=vpd(t,h),withVpd=showsVpd(e),target=climateTarget(e,l.date.slice(0,10)),check=climateCheck(t,h,target),lt=climateLightState(l);
  const metric=(label,value,unit,issues)=>`<div class="climate-metric"><span class="climate-label">${label}</span><b>${value==null?'—':fmtN(value,label==='VPD'?2:label==='Luftfeuchte'?0:1)}${value==null?'':` <small>${unit}</small>`}</b>${issues.length?`<span class="climate-warning st bad">⚠︎ ${issues.join(', ')}</span>`:''}</div>`;
- return `<div class="clim"><div class="climate-grid" style="--climate-columns:${withVpd?3:2}">${metric('Temperatur',t,'°C',check.iss.filter(x=>x==='zu kalt'||x==='zu warm'))}${metric('Luftfeuchte',h,'%',check.iss.filter(x=>x.startsWith('RLF')).map(x=>x.replace('RLF ','')))}${!withVpd?'':metric('VPD',v,'kPa',check.iss.filter(x=>x.startsWith('VPD')).map(x=>x.replace('VPD ','')))}</div><span class="muted small climate-stamp">🌡️ ${[agoT(l.date),lt==='on'?'Licht an':lt==='off'?'Licht aus':'',check.tg&&!check.iss.length?`<span class="climate-status st ok">✓ im Ziel (${target.l})</span>`:''].filter(Boolean).map(x=>`<span class="nowrap">${x}</span>`).join(' · ')}</span></div>`}
+ return `<div class="clim"><div class="climate-grid" style="--climate-columns:${withVpd?3:2}">${metric('Temperatur',t,'°C',check.iss.filter(x=>x==='zu kalt'||x==='zu warm'))}${metric('Luftfeuchte',h,'%',check.iss.filter(x=>x.startsWith('RLF')).map(x=>x.replace('RLF ','')))}${!withVpd?'':metric('VPD',v,'kPa',check.iss.filter(x=>x.startsWith('VPD')).map(x=>x.replace('VPD ','')))}</div><span class="muted small climate-stamp">🌡️ ${[agoT(l.date),l.env.measurePoint?.name?esc(l.env.measurePoint.name):'',lt==='on'?'Licht an':lt==='off'?'Licht aus':'',check.tg&&!check.iss.length?`<span class="climate-status st ok">✓ im Ziel (${target.l})</span>`:''].filter(Boolean).map(x=>`<span class="nowrap">${x}</span>`).join(' · ')}</span></div>`}
 
 /* ================= Navigation ================= */
 const ROOTS=['today','garden','gallery','more'];
@@ -2996,6 +3001,7 @@ function bindPour(o,{saved,envId,count,flushing}){
 /* Ab mehr als so vielen Pflanzen zeigt ein neuer Eintrag die Auswahl zugeklappt */
 const PLANTS_FOLDED_FROM=6;
 function editLog(seed={}){
+ if(seed.id&&seed.env?.measurePoint&&get(seed.id)?.env?.measurePoint)return editSimPoint(seed.envId,seed.id,true);
  const ex=seed.id?seed:null,revision=ex?.updated;
  const booked=isHarvestBooking(ex),guided=!!(seed.inspection||seed.leafCheck);
  let eid=ex?ex.envId:(seed.envId!==undefined?seed.envId:(envs().find(e=>e.kind!=='dry')||envs()[0]||{}).id);
@@ -3364,8 +3370,18 @@ async function wipe(){const cloud=signedIn();
  if(k==='backup'){await exportData();return}
  if(k!=='ok')return;
  if(cloud){try{toast('Lösche Cloud-Daten …');const u=session.user.id;const{error}=await sb.from('items').update({deleted:true,data:{}}).eq('user_id',u);if(error)throw error;
-   for(;;){const{data}=await sb.storage.from('photos').list(u,{limit:1000});if(!data||!data.length)break;await sb.storage.from('photos').remove(data.map(f=>u+'/'+f.name));if(data.length<1000)break}}
-  catch(e){toast('Cloud-Daten konnten nicht gelöscht werden – bitte online versuchen');return}}
+   const bucket=sb.storage.from('photos');let previous='';
+   for(;;){
+    const {data,error:listError}=await bucket.list(u,{limit:1000});
+    if(listError||!Array.isArray(data))throw listError||new Error('Fotos konnten nicht aufgelistet werden');
+    if(!data.length)break;
+    const paths=data.map(file=>u+'/'+file.name), batch=JSON.stringify(paths.slice().sort());
+    if(batch===previous)throw new Error('Fotos sind weiterhin vorhanden');
+    const {error:removeError}=await bucket.remove(paths);
+    if(removeError)throw removeError;
+    previous=batch;
+   }}
+  catch(e){toast('Cloud-Löschung unvollständig. Lokale Daten sind noch vorhanden. Bitte erneut versuchen.');return}}
  await clearLocal();tab('today')}
 
 /* ================= UI-Bausteine ================= */

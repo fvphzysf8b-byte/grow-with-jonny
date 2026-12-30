@@ -6576,6 +6576,93 @@ test('Lampenabstand je Pflanze bleibt nach einem Zeltwechsel im bisherigen Zelt'
   })), {target:'b',stays:'a',history:true,destinationReading:null});
 }));
 
+test('Audit climate tiles and references', () => isolated(async page => {
+ const result=await page.evaluate(async()=>{
+  const e={...get('a'),size:'120x120x200',lamps:[{id:'one',enabled:true,maxWatt:200}]};
+  await put(e);
+  const old=addDays(ymd(),-1)+'T10:00',today=addDays(ymd(),-1)+'T10:15';
+  await put({type:'log',id:'ref',envId:e.id,plantIds:[],date:old,acts:['env'],photos:[],env:{temp:23,rh:58,lightState:'on',measurePoint:{name:'Spitzenhöhe',role:'reference',x:60,y:95,z:60}}});
+  await put({type:'log',id:'chk',envId:e.id,plantIds:[],date:today,acts:['env'],photos:[],env:{temp:30,rh:45,lightState:'on',measurePoint:{name:'Über der Wanne',role:'check',x:60,y:18,z:60}}});
+  const first={tile:lastClimate(e).id,ref:airData(e).tent.day.date,html:climLine(e)};
+  const later=addDays(ymd(),-1)+'T10:30';
+  await put({type:'log',id:'generic',envId:e.id,plantIds:[],date:later,acts:['env'],photos:[],env:{temp:26,rh:50,lightState:'on'}});
+  const displaced=airData(e).tent.day;
+  editLog(get('ref'));
+  return {first,displaced};
+ });
+ assert.equal(result.first.tile,'ref');
+ assert.match(result.first.html,/23/);
+ assert.doesNotMatch(result.first.html,/Über der Wanne/);
+ assert.deepEqual(result.displaced.point,{x:0,y:95,z:0});
+ assert.ok(await page.locator('.overlay [name=temp]').isVisible());
+ await page.locator('.overlay [name=y]').fill('90'); await saveSheet(page); assert.equal(await page.evaluate(()=>get('ref').env.measurePoint.y),90);
+}));
+
+test('Audit comparison after saved lamp change', () => isolated(async page => {
+ await airTent(page);
+ const result=await page.evaluate(async()=>{
+  const env=get('air'),date=addDays(ymd(),-1)+'T14:15';
+  await put({type:'log',id:'check',envId:env.id,plantIds:[],date,acts:['env'],photos:[],env:{temp:24,rh:56,lightState:'on',measurePoint:{name:'Kontrollpunkt',role:'check',x:90,y:66,z:40}}});
+  const updated=effectiveLamps(env).map(lamp=>({...lamp,percent:40}));
+  await putFormItems(lightingRecords(get('air'),updated,nowLocal(),plantsIn('air').map(p=>p.id)));
+  const d=airData(get('air'));
+  return [d.tent.watt,airWatt(d.current),d.checks.on.length];
+ });
+ assert.deepEqual(result,[400,200,0]);
+}));
+
+test('Audit control rows do not invalidate ventilation variants', () => isolated(async page => {
+ await airTent(page);
+ const result=await page.evaluate(async()=>{
+  const env=get('air'),before=airData(env);
+  await put({type:'log',id:'extra-check',envId:env.id,plantIds:[],date:before.tent.day.date,acts:['env'],photos:[],env:{temp:24,rh:56,lightState:'on',measurePoint:{name:'Check',role:'check',x:90,y:66,z:40}}});
+  const after=airData(env);
+  return [before.waysKey===after.waysKey,before.checksKey!==after.checksKey,after.checks.on.length];
+ });
+ assert.deepEqual(result,[true,true,1]);
+}));
+
+test('Audit legacy and invalid backup dates', () => isolated(async page => {
+ const dates=['2024-02-29','2026-02-29','2026-12-29T18:20','2026-12-29T18:20:30.000Z','2026-12-29T24:00','2026-00-29'];
+ assert.deepEqual(await page.evaluate(list=>list.map(date=>usableRecord({id:'record',type:'entry',date})),dates),[true,false,true,true,false,false]);
+}));
+
+test('Audit daytime reference and lamp model limit are labeled accurately', () => isolated(async page => {
+ await airTent(page);
+ await page.evaluate(async () => {await del('air-day'); openSimPart('air','air');});
+ assert.match(await page.locator('.pot-empty').first().innerText(),/Referenzmessung bei Licht an/);
+ await page.evaluate(async () => {
+  await put({type:'log',id:'distance',envId:'air',plantIds:[],date:nowLocal(),acts:['measure'],lampGap:190,photos:[]});
+  openSimPart('light','air');
+ });
+ const distance=await page.evaluate(()=>{const data=lightData(get('air'));return [data.lampDistance.value,lightGap(data)]});
+ assert.equal(distance[0],190);
+ assert.ok(distance[1]<190);
+ assert.match(await page.locator('[data-light-basis]').textContent(),/Modellgrenze · Messwert 190 cm/);
+}));
+
+test('Audit delete-all storage failure with simulated cloud', () => isolated(async page => {
+ await page.evaluate(()=>{
+  session={user:{id:'fixture-account'}};
+  sb={from:()=>({update:()=>({eq:async()=>({error:null})})}),storage:{from:()=>({list:async()=>({data:[{name:'fixture.webp'}]}),remove:async()=>({data:null,error:{message:'Dienst nicht verfügbar'}})})}};
+  window.auditWipe=wipe();
+ });
+ await answerDialog(page,'ok');
+ const result=await page.evaluate(async()=>{await window.auditWipe;return {remaining:mem.items.size,sync:outbox.size,error:document.querySelector('.toast')?.textContent||''}});
+ assert.ok(result.remaining>0);
+ assert.match(result.error,/Cloud-Löschung unvollständig/);
+}));
+
+test('Audit damaged calendar date in synthetic backup records', () => isolated(async page => {
+ const result=await page.evaluate(()=>{
+   const row={id:'bad-date',type:'log',date:'2026-99-31T12:00',acts:[]};
+   let formats=true;
+   try {fmtShort(row.date)} catch {formats=false}
+   return {accepted:usableRecord(row),formats};
+ });
+ assert.deepEqual(result,{accepted:false,formats:false});
+}));
+
 (async () => {
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });

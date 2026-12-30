@@ -98,9 +98,10 @@ function roomFail(text) { roomPage.failed = text; roomTell(); }
 /* Leaving the view ends the calculation and gives the 3D settings of the tents back. */
 function roomStop() { const {front, back} = roomPage; front?.terminate(); back?.terminate(); roomPage.front = roomPage.back = null; }
 function roomLoop(now) {
-  if (!roomBox('stage')) { AirScene.set({slice: true}); if (!airBox('stage')) AirScene.view?.leave(); return roomStop(); }
+  const stage = roomBox('stage');
+  if (!stage) { AirScene.set({slice: true}); if (!airBox('stage')) AirScene.view?.leave(); return roomStop(); }
   roomFrameId = requestAnimationFrame(roomLoop);
-  if (!AirScene.ready || !AirScene.view.due(now)) return;
+  if (stage.closest('[inert]') || !AirScene.ready || !AirScene.view.due(now)) return;
   AirScene.draw(now);
   if (R.roomPlacement) roomPlacementPins(); else airPinsIn(roomBox('pins'), AirScene.pins);
 }
