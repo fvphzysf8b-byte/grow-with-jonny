@@ -89,7 +89,14 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     await frame.locator('#sceneModes [data-view="ppfd"]').click();
     await frame.locator('#heatmapLegend').waitFor();
     await frame.locator('#sceneModes [data-view="sss"]').click();
-    if (process.env.BOTANY_SCREENSHOT) await page.screenshot({path: process.env.BOTANY_SCREENSHOT});
+    if (process.env.BOTANY_SCREENSHOT) {
+      for (const [day, phase] of [[7, 'keimling'], [26, 'vegetativ'], [62, 'bluete']]) {
+        await frame.locator(`[data-day="${day}"]`).click();
+        await frame.locator('#canvas-container canvas').screenshot({
+          path: process.env.BOTANY_SCREENSHOT.replace(/\.png$/, `-${phase}.png`),
+        });
+      }
+    }
     await page.locator('[data-sim="light"]').click();
     assert.equal(await page.locator('[data-botany-frame]').count(), 0);
     console.log('Botany: Regler, Zeitraffer, Cloud-Neuaufbau und Verlassen geprüft.');

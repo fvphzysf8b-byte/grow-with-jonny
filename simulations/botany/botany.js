@@ -359,7 +359,7 @@
                         vHeightNorm = hNorm;
 
                         // 3D Vertex-Shader Wind & Thigmomorphogenese-Turbulenz
-                        float swayAmp = uWindSpeed * 0.055 * pow(clamp(hNorm, 0.0, 1.0), 1.35);
+                        float swayAmp = uWindSpeed * 0.026 * pow(clamp(hNorm, 0.0, 1.0), 1.35);
                         float flutter = ${isCalyx ? '0.35' : '1.0'} * uWindSpeed * 0.018 * vLeafUV.y;
                         float phase = botWorldPos.x * 2.3 + botWorldPos.z * 1.9 + botWorldPos.y * 1.1;
                         botWorldPos.x += sin(uTime * (1.8 + uWindSpeed * 1.4) + phase) * (swayAmp + flutter);
@@ -516,7 +516,7 @@
             genetics: 'hybrid',
             autoflower: false,
             training: 'natural',
-            lollipop: 20,
+            lollipop: 0,
             climateMode: 'manual',
             spectrum: 'auto',
             photoperiod: 12,
@@ -544,7 +544,7 @@
             si: 55,
             ipmActive: false,
             showAttractors: false,
-            showFlow: true,
+            showFlow: false,
             showLabels: false,
             curveMode: 'ppfd',
             actuators: { fan: 48, hum: 30, led: 65, co2: 22, pidErr: 0 }
@@ -1068,11 +1068,72 @@
             return colaGroup;
         }
 
-        const mainStemGeo = new THREE.CylinderGeometry(0.036, 0.115, 1.0, 10);
-        mainStemGeo.translate(0, 0.5, 0);
-        const mainStem = new THREE.Mesh(mainStemGeo, stemMat);
-        mainStem.castShadow = true;
-        plantGroup.add(mainStem);
+        // A shared centreline keeps the growing stem, nodes and apex in contact.
+        const axisPoint = (t, height, bend) => new THREE.Vector3(
+            bend * t * (0.65 + 0.35 * Math.sin(t * 8)),
+            t * height,
+            bend * t * 0.43 * Math.sin(t * 6 + 0.4)
+        );
+
+        const ribbedStem = stemMat.clone();
+        ribbedStem.color.setHex(0xffffff);
+        ribbedStem.vertexColors = true;
+        const bark = new THREE.Color(0x697944), shoot = new THREE.Color(0x63833f);
+        function makeStem(rings, sides) {
+            const geo = new THREE.BufferGeometry();
+            const count = (rings + 1) * sides;
+            geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+            const triangles = [];
+            for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
+                const a = i * sides + j, b = i * sides + (j + 1) % sides;
+                triangles.push(a, a + sides, b, b, a + sides, b + sides);
+            }
+            const tip = rings * sides;
+            for (let j = 1; j < sides - 1; j++) triangles.push(tip, tip + j + 1, tip + j);
+            geo.setIndex(triangles);
+            const mesh = new THREE.Mesh(geo, ribbedStem);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return {mesh, rings, sides};
+        }
+
+        function shapeStem({mesh, rings, sides}, path, radius, nodes = []) {
+            const {position, color} = mesh.geometry.attributes;
+            const tint = new THREE.Color();
+            for (let row = 0; row <= rings; row++) {
+                const t = row / rings, p = path(t);
+                const tangent = path(Math.min(1, t + .005)).sub(path(Math.max(0, t - .005))).normalize();
+                const right = new THREE.Vector3(tangent.y, -tangent.x, 0).normalize();
+                const across = right.clone().cross(tangent);
+                const swelling = nodes.reduce((sum, node) => sum + .14 * Math.exp(-((t - node) ** 2) / .00014), 1);
+                const width = radius * swelling * (0.09 + 0.91 * (1 - t) ** 0.73);
+                for (let j = 0; j < sides; j++) {
+                    const angle = j / sides * Math.PI * 2;
+                    const rib = Math.cos(5 * angle + 0.6 * t);
+                    const r = width * (1 + rib * .08);
+                    const index = row * sides + j;
+                    const surface = p.clone().addScaledVector(right, Math.cos(angle) * r)
+                        .addScaledVector(across, Math.sin(angle) * r);
+                    position.setXYZ(index, surface.x, surface.y, surface.z);
+                    tint.copy(bark).lerp(shoot, t).multiplyScalar(.91 + .12 * rib);
+                    color.setXYZ(index, tint.r, tint.g, tint.b);
+                }
+            }
+            position.needsUpdate = color.needsUpdate = true;
+            mesh.geometry.computeVertexNormals();
+            mesh.geometry.computeBoundingSphere();
+        }
+
+        const mainStem = makeStem(65, 12);
+        plantGroup.add(mainStem.mesh);
+        const apex = new THREE.Group();
+        const newLeaves = [createFanLeaf(3), createFanLeaf(3)];
+        newLeaves.forEach((leaf, i) => {
+            leaf.rotation.set(-.35, i * Math.PI, 0);
+            apex.add(leaf);
+        });
+        plantGroup.add(apex);
 
         const cotyledonGroup = new THREE.Group();
         const cotGeo = new THREE.SphereGeometry(0.14, 10, 8); cotGeo.scale(1.4, 0.25, 0.8);
@@ -1112,22 +1173,26 @@
                     const br = new THREE.Group();
                     br.rotation.y = side === 1 ? Math.PI / 2 : -Math.PI / 2;
                     br.rotation.z = -side * 0.52;
-                    const brLen = 0.98 - idx * 0.08;
-                    const brStem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.028, brLen, 6), stemMat);
-                    brStem.position.y = brLen / 2;
-                    br.add(brStem);
-
-                    const subLeaf = createFanLeaf(Math.max(3, cfg.fingers - 2));
-                    subLeaf.position.y = brLen * 0.55; subLeaf.scale.setScalar(0.58);
-                    br.add(subLeaf);
-
+                    br.rotation.set(0, side > 0 ? 0.25 : Math.PI + 0.18, 0);
+                    const brLen = 1.10 - idx * 0.085;
+                    const path = t => new THREE.Vector3(brLen * t, brLen * (.28 * t + .46 * t * t), .10 * Math.sin(t * 3));
+                    const branchStem = makeStem(20, 8);
+                    shapeStem(branchStem, path, .021 - idx * .0014, [.31, .62, .83]);
+                    br.add(branchStem.mesh);
+                    const leaves = [.31, .62, .83].map((at, j) => {
+                        const leaf = createFanLeaf(Math.max(3, cfg.fingers - 2));
+                        leaf.position.copy(path(at));
+                        leaf.rotation.set(.16 + j * .08, j % 2 ? -.58 : 2.25, 0);
+                        br.add(leaf);
+                        return leaf;
+                    });
                     const sideCola = createCola(false);
-                    sideCola.position.y = brLen * 0.78;
+                    sideCola.position.copy(path(1));
                     br.add(sideCola);
                     allColas.push({ cola: sideCola, mode: 'side', yNorm: cfg.yNorm });
 
                     nodeGroup.add(br);
-                    pairBranches.push({ group: br, side, brLen, sideCola });
+                    pairBranches.push({ group: br, side, leaves, sideCola });
                 }
             }
             nodes.push({ group: nodeGroup, cfg, pairLeaves, pairBranches });
@@ -1535,14 +1600,27 @@
                 : (state.training === 'lst' ? 0.78
                 : (state.training === 'topping' ? 0.86 : 1.0)));
 
-            const stemH = (0.35 + heightG * 4.35) * gen.heightMul * trainHMul * shadeAvoidStretch * autoCompact;
+            const matureHeight = 4.7 * gen.heightMul * trainHMul * shadeAvoidStretch * autoCompact;
+            const nodeElevations = [];
+            let axisHeight = .10 + .20 * smoothstep(1, 8, growDay), previous = 0;
+            for (const {cfg} of nodes) {
+                axisHeight += matureHeight * (cfg.yNorm - previous) * smoothstep(cfg.minDay - 4, cfg.minDay + 10, growDay);
+                nodeElevations.push(axisHeight);
+                previous = cfg.yNorm;
+            }
+            const stemH = axisHeight + .07 + matureHeight * .05 * heightG;
             currentPlantHeight = stemH;
-
-            // Thigmomorphogenese (Wind 0.4-1.2 m/s + SiO2 verdicken den Stamm)
             const thigmoThick = 1.0 + clamp(state.wind / 1.4, 0, 0.28) + siStrength * 0.18;
-            const baseStemRad = (0.25 + smoothstep(1, 65, growDay) * 0.95) * thigmoThick;
+            const radius = (.009 + smoothstep(1, 65, growDay) * .039) * thigmoThick;
             const mainStemScaleY = (state.training === 'mainline' && growDay >= 20) ? Math.min(stemH, 0.95) : stemH;
-            mainStem.scale.set(baseStemRad, mainStemScaleY, baseStemRad);
+            const bend = .012 + .34 * heightG;
+            const mainAxis = t => axisPoint(t, mainStemScaleY, bend);
+            const atHeight = y => mainAxis(Math.min(1, y / mainStemScaleY));
+            shapeStem(mainStem, mainAxis, radius, nodeElevations.filter(y => y < mainStemScaleY).map(y => y / mainStemScaleY));
+            apex.position.copy(mainAxis(1));
+            apex.rotation.y = Math.floor(nodeElevations.length / 2) * Math.PI / 2 + .3;
+            apex.scale.setScalar(.05 + .32 * smoothstep(3, 17, growDay));
+            apex.visible = growDay > 3 && !isCuring && !(state.training === 'mainline' && growDay >= 20);
 
             // P-Mangel färbt Blattstiele rötlich-violett
             petioleMat.color.setHex(0x5c9646).lerp(new THREE.Color(0x7e2253), clamp(mulder.pDeficit * 0.9 + (tNight < 16.5 ? 0.35 : 0), 0, 0.9));
@@ -1562,7 +1640,7 @@
 
             const cotS = smoothstep(1, 4, growDay) * (1 - smoothstep(14, 22, growDay));
             cotyledonGroup.visible = cotS > 0.02 && !isCuring;
-            cotyledonGroup.position.y = Math.min(0.45, mainStemScaleY * 0.65);
+            cotyledonGroup.position.copy(atHeight(Math.min(.27, mainStemScaleY * .78)));
             cotyledonGroup.scale.setScalar(cotS);
 
             // Turgor-Welken (Silizium reduziert Welken!) & Sturm-/Windbrand-Krallen (>1.8 m/s)
@@ -1583,34 +1661,38 @@
                 const hideForMainline = (isMainline && growDay >= 20 && idx >= 2);
 
                 n.group.visible = g > 0.01 && !lollipopCut && !hideForMainline;
-                n.group.position.y = Math.min(stemH * n.cfg.yNorm, isScroG ? scrogGroup.position.y - 0.08 : 99);
+                n.group.position.copy(atHeight(Math.min(nodeElevations[idx], isScroG ? scrogGroup.position.y - .08 : stemH)));
 
                 const ls = g * (0.95 - idx * 0.04) * (1 - cureProgress * 0.28);
-                n.pairLeaves.forEach(l => {
+                n.pairLeaves.forEach((l, side) => {
                     l.scale.set(ls * gen.leafWidth * (1 - heatStress * 0.22 - windClaw * 0.15), ls, ls);
-                    l.rotation.x = 0.28 + waterWilting * 0.82 + windClaw * 0.42 - heatStress * 0.26 + cureProgress * 0.55;
+                    l.rotation.x = 0.39 - g * .23 + (side ? -.07 : .06) + waterWilting * 0.82 + windClaw * 0.42 - heatStress * 0.26 + cureProgress * 0.55;
                 });
 
                 const bg = smoothstep(n.cfg.minDay + 6, n.cfg.minDay + 25, growDay);
                 n.pairBranches.forEach((bObj) => {
                     const b = bObj.group;
                     b.visible = bg > 0.01 && !lollipopCut;
-                    b.scale.setScalar(bg * ((isTopped || isLST || isScroG) ? 1.22 : 1.0));
+                    const stretch = (isTopped || isLST || isScroG) ? 1.22 : 1;
+                    b.scale.set(bg * stretch, bg * (isScroG ? .65 : 1), bg);
+                    bObj.leaves.forEach((leaf, j) => leaf.scale.setScalar(
+                        (.67 - .105 * j) * smoothstep(.08 + j * .13, .57 + j * .11, bg)));
                     const spreadAngle = isScroG ? 1.18 : (isLST ? 0.82 : (isTopped ? 0.66 : 0.52));
-                    b.rotation.z = -bObj.side * spreadAngle;
+                    b.rotation.z = bObj.side * (0.09 - 0.14 * spreadAngle);
                     bObj.sideCola.rotation.z = bObj.side * (isScroG ? 1.05 : 0.25);
                 });
             });
 
             const flowerS = smoothstep(37, 84, growDay) * flowerInductionMod;
-            mainCola.position.y = stemH - 0.15;
-            toppingGroup.position.y = stemH - 0.35;
+            mainCola.position.copy(atHeight(stemH - .065));
+            apex.scale.multiplyScalar(1 - .66 * flowerS);
+            toppingGroup.position.copy(atHeight(stemH - .35));
             toppingGroup.visible = isTopped && growDay >= 22;
 
             // Mainlining & ScroG 8-Cola Kronen-Teppich
             const useManifold = (isMainline || isScroG) && growDay >= 20;
             manifoldGroup.visible = useManifold;
-            manifoldGroup.position.y = isMainline ? Math.min(stemH, 0.92) : (scrogGroup.position.y - 0.16);
+            manifoldGroup.position.copy(atHeight(isMainline ? Math.min(stemH, 0.92) : scrogGroup.position.y - .16));
             const spokeSpread = isScroG ? 1.32 : 0.95;
             manifoldSpokes.forEach(ms => {
                 const mg = smoothstep(20, 42, growDay);
@@ -2314,10 +2396,10 @@
             }
 
             const overview = cameraPreset === 'overview';
-            const at = overview ? [0, currentPlantHeight * 0.47 - 0.65, 0] : cameraTarget;
+            const at = overview ? [0, currentPlantHeight * 0.47 - 0.38, 0] : cameraTarget;
             const framing = overview ? Math.max(7.6, currentPlantHeight * 1.65 + 4.4) : cameraDistance;
             view.frame(camera, dt, {
-                at, far: framing * Math.max(1, 0.72 * window.innerHeight / window.innerWidth),
+                at, far: framing * Math.max(1, 0.78 * window.innerHeight / window.innerWidth),
                 box: {W: 10, D: 10, H: 10},
             });
             camera.near = 0.08;

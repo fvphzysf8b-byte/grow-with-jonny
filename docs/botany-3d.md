@@ -40,3 +40,8 @@ läuft die Modellzeit ab dem angehaltenen Stand weiter. Die laufende Sitzung
 zählt Zeit im Hintergrund mit. Beim Verlassen von Botany endet die Sitzung.
 **Zeitraffer** bleibt für sichtbare Stadienwechsel in kurzer Zeit verfügbar.
 Die Zeitmodi steuern die Modellzeit der Beispielpflanze.
+
+Die Wuchsform verwendet eine gemeinsame gekrümmte Stammachse für den Stamm,
+die Blattknoten und die Triebspitze. Die Abstände zwischen den Knoten nehmen
+zeitversetzt zu. Seitenzweige bleiben am Ansatz verankert und entfalten ihre
+Blätter nacheinander. Die Standardansicht beginnt mit unbeschnittenem Laub.
