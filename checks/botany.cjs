@@ -58,6 +58,8 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     await frame.locator('#toggleRightBtn').click();
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
     await frame.locator('#toggleRightBtn').click();
+    // Die Zeitleiste liegt unten im Rahmen: erst die Seite dorthin schieben
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await frame.locator('[data-day="26"]').click();
     assert.equal(await frame.locator('#headerDay').textContent(), '26');
     console.log('Botany: Navigation, WebGL, Panelwechsel und Stadienauswahl geprüft.');

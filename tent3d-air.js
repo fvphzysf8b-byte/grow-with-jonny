@@ -177,7 +177,7 @@ function airPageHTML(env) {
   if (!growingPlants(env.id).length) return tentDomeButton(env) + tentOccupancy(env) + tentOverview(env);
   const data = airData(env);
   const plants = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
-  if (data.missing) return `${plants}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>${tentOverview(env)}`;
+  if (data.missing) return `${plants}<div class="card pot-empty"><b>Für das Klima fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = AIR_MISSING[key](env); return `<p>${text}</p>${action}`; }).join('')}</div>${tentSpace(env) ? tentOverview(env) : ''}`;
   R.after = () => mountAir(data);
   return `${plants}<div class="sim-workspace"><div class="sim-results">  <div class="card pot-ahead" data-air-finding aria-live="polite"></div>
   <div class="tiles pot-tiles" data-air-tiles></div>

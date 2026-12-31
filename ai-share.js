@@ -193,7 +193,7 @@ function aiTargetOn(env, day, memo) {
 
 /* Lights on and off apart, because one mean over both hides cold or humid nights */
 function aiClimateText(env, logs, memo) {
-  const measured = logs.filter(log => log.envId === env.id && (log.env?.temp != null || log.env?.rh != null));
+  const measured = logs.filter(log => log.envId === env.id && !isCheckPoint(log) && (log.env?.temp != null || log.env?.rh != null));
   if (!measured.length) return [];
   const checks = new Map(measured.map(log => [log, climateCheck(log.env.temp, log.env.rh, aiTargetOn(env, log.date.slice(0, 10), memo))]));
   const rated = measured.filter(log => checks.get(log).tg), outside = rated.filter(log => checks.get(log).iss.length);
@@ -339,7 +339,7 @@ function aiRunValues(run, plants) {
     const values = logs.map(value).filter(number => number != null);
     return values.length && `${label}${fmtN(values.reduce((sum, number) => sum + number, 0) / values.length, digits)}${unit} (${values.length}×)`;
   };
-  const values = [mean('', log => log.env?.temp, 1, ' °C'), mean('', log => log.env?.rh, 0, ' %'), mean('EC der Gaben ', log => isFeed(log) && !isFlush(log) ? log.water?.ec : null, 0, ''), mean('Runoff EC ', log => log.water?.rec, 0, ''), mean('Gießmenge ', log => isFeed(log) && !isFlush(log) ? log.water?.amount : null, 1, ' L je Pflanze')].filter(Boolean);
+  const values = [mean('', log => isCheckPoint(log) ? null : log.env?.temp, 1, ' °C'), mean('', log => isCheckPoint(log) ? null : log.env?.rh, 0, ' %'), mean('EC der Gaben ', log => isFeed(log) && !isFlush(log) ? log.water?.ec : null, 0, ''), mean('Runoff EC ', log => log.water?.rec, 0, ''), mean('Gießmenge ', log => isFeed(log) && !isFlush(log) ? log.water?.amount : null, 1, ' L je Pflanze')].filter(Boolean);
   return values.length ? 'Mittel in der Blüte: ' + values.join(', ') : '';
 }
 

@@ -144,7 +144,7 @@ function vLight() {
   if (!env) return '<div class="card pot-empty"><b>Noch kein Zelt zum Simulieren</b><p>Leg im Garten ein Growzelt mit Größe und Lampe an.</p></div>';
   const data = lightData(env), choose = `<div class="pot-choose">${tentPlantsButton(env)}</div>${tentOccupancy(env)}`;
   if (!growingPlants(env.id).length) return choose + tentOverview(env);
-  if (data.missing) return `${choose}<div class="card pot-empty"><b>Für das Licht fehlt noch etwas</b>${data.missing.map(key => `<p>${LIGHT_MISSING[key]}</p>`).join('')}<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button></div>${tentOverview(env)}`;
+  if (data.missing) return `${choose}<div class="card pot-empty"><b>Für das Licht fehlt noch etwas</b>${data.missing.map(key => `<p>${LIGHT_MISSING[key]}</p>`).join('')}<button class="btn block" onclick="editEnv(get('${env.id}'))">Zelt bearbeiten</button></div>${tentSpace(env) ? tentOverview(env) : ''}`;
   R.after = () => mountLight(data);
   return choose + lightHTML(data);
 }

@@ -43,6 +43,8 @@ async function isolated(run, { cloudLib = false, hasTouch = false, timezoneId, s
   } finally { await context.close(); }
 }
 
+/* Seit 2.19 ist die 3D-Ansicht auf schmalen Bildschirmen zunächst zugeklappt */
+async function openScene(page){const button=page.locator('.sim-scene-toggle');if(await button.getAttribute('aria-expanded')==='false')await button.click();}
 async function saveSheet(page){await page.locator('.overlay [data-s]').click();await page.locator('.overlay').waitFor({state:'hidden'});}
 async function answerDialog(page,key){await page.locator(`.dlgbg [data-k=${key}]`).click();await page.locator('.dlgbg').waitFor({state:'detached'});}
 
@@ -5887,6 +5889,7 @@ test('Simulation 2.1: water and salt add up, and more run-off keeps the pot less
 });
 test('Simulation 2.1: rising readings warn at the tent, the line opens the page and nothing is saved', () => isolated(async page => {
   await potTent(page, Array.from({length: 14}, (_, i) => 3000 - i * 110));
+  await page.setViewportSize({width: 390, height: 844});
   await page.evaluate(() => { localStorage.removeItem('gwj.potWarn'); go({v: 'today'}); });
   const line = page.locator('.ecard [data-pot-line=pots]'); assert.equal(await line.locator('button').innerText(), 'Simulation\n›');
   await line.getByText(/^Übersalzung/).waitFor({timeout: 60000}); assert.match(await line.innerText(), /^Übersalzung in etwa \d+ Tagen/);
@@ -6035,7 +6038,7 @@ test('Individual tent pots persist and determine plant geometry across simulatio
     await put({type: 'log', id: 'my-climate', date, envId: env.id, env: {temp: 25, rh: 55}, acts: [], plantIds: []});
     await put({type: 'log', id: 'plant-height', date, envId: env.id, height: 57, acts: ['measure'], plantIds: ['pot1']});
     await put({type: 'log', id: 'group-height', date: addDays(ymd(), -1) + 'T14:00', envId: env.id, height: 99, acts: ['measure'], plantIds: ['pot1', 'pot2']});
-    openSimPart('pots', env.id);
+    openSimPart('', env.id);
     return potData(get(env.id), 'pot0').layout;
   });
   assert.equal(before.find(p => p.id === 'pot1').height, 57);
@@ -6119,7 +6122,7 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   await page.evaluate(async lamps => { await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200), lamp('two', 300)]);
   const seen = () => page.evaluate(() => { const {lamps, door} = potData(get('pots')); return {lamps, door}; }), key = () => page.evaluate(() => potKey(potData(get('pots'))));
   const usual = await seen(), before = await key(); assert.equal(usual.lamps.length, 2); assert.ok(usual.lamps[0].x < 0 !== usual.lamps[1].x < 0 || usual.lamps[0].z < 0 !== usual.lamps[1].z < 0, 'Zwei Lampen hängen nebeneinander');
-  await page.locator('[data-pot-tab=scene]').click();
+  await openScene(page);
   await page.locator('[data-pot-near="0"]').click();
   await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item=one]'), from = await item.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, {steps: 3}); await page.mouse.up();
@@ -6195,6 +6198,7 @@ test('Climate simulation: what goes in as heat and water comes out again', async
   assert.ok(Math.abs(heat / 300 - 1) < .05, `Wärme ${heat} von 300 W`); assert.ok(Math.abs(150 * (out.m - air.m) / 200 - 1) < .05, `Wasser ${150 * (out.m - air.m)} von 200 g/h`);
 });
 test('Climate simulation: fits to the reading of the tent, compares ways, saves nothing and stops when left', () => isolated(async page => {
+  page.setDefaultTimeout(30000);
   await airTent(page); const before = await page.evaluate(() => mem.items.size);
   await page.evaluate(() => openSimulation('air')); await page.locator('[data-sim=air]').click();
   assert.match(await page.locator('[data-air-state]').innerText(), /Abgleich mit deiner Messung/); await airValues(page);
@@ -6325,19 +6329,20 @@ test('Room simulation: the plan is one private entry, tents keep their own value
   assert.deepEqual(await page.evaluate(() => [airSetup(get('air')).out, airData(get('air')).planned]), ['right', true], 'Lüftung aus dem Raumplan'); assert.equal(await page.evaluate(() => get('air').tentPlan), undefined);
   await page.evaluate(async () => { await put({...get('air'), tentPlan: {air: {in: ['frontLeft'], out: 'left', fans: []}}}); }); assert.equal(await page.evaluate(() => airSetup(get('air')).out), 'left', 'Eigene Angaben am Zelt gehen vor');
   await page.evaluate(() => { const {tent, key} = airData(get('air')), vapor = item => ({T: item.T, m: AirModel.vapor(item.T, item.rh)}); airStore.save('air', {key, fit: {air: vapor(tent.room), vpd: 1.2, flow: 90, gram: 180, lost: 150, miss: {T: 0, rh: 0}, out: {T: 25.5, m: 12.5}}}); });
-  await page.evaluate(() => openSimulation('air')); await page.locator('[data-sim=air]').click(); const before = await page.evaluate(() => JSON.stringify([...mem.items.values()])); await page.locator('.chip', {hasText: 'Ganzer Raum'}).click();
+  await page.evaluate(() => openSimulation('air')); await page.locator('[data-sim=air]').click(); const before = await page.evaluate(() => JSON.stringify([...mem.items.values()])); await page.locator('[data-sim=room]').click();
   await page.waitForFunction(() => roomPage.compared, null, {timeout: 120000});
   assert.match(await page.locator('[data-room-finding]').innerText(), /Klimazelt heizt den Raum[^]*Reservezelt ist mitgerechnet[^]*Sog am Vorhang/); assert.equal(await page.locator('[data-room-tiles] .tile').count(), 4);
   assert.match(await page.locator('[data-room-text]').innerText(), /5 × 3 m.*15 cm Spalt.*in den Raum, geplant Schacht 1/); assert.doesNotMatch(await page.locator('.pot-page').innerText(), /undefined|NaN/);
   await page.locator('[data-room-set=later][data-value=true]').click(); await page.locator('[data-room-set=idle][data-value=false]').click(); assert.match(await page.locator('[data-room-finding]').innerText(), /^Der Umbau /); assert.doesNotMatch(await page.locator('[data-room-finding]').innerText(), /Reservezelt/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button:visible, .air-controls button:visible, .air-cut button:visible').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
   assert.equal(await page.evaluate(() => JSON.stringify([...mem.items.values()])), before, 'Ausprobieren speichert nichts');
-  await page.locator('.chip', {hasText: 'Klimazelt'}).click(); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
+  await page.locator('[data-sim=air]').click(); await page.locator('.sim-context select').selectOption('air'); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
 }));
 test('Air visual layers follow the cut and preserve the room and tent data', () => isolated(async page => {
   page.setDefaultTimeout(30000);
   await roomTent(page); await page.setViewportSize({width: 320, height: 760});
   await page.evaluate(() => go({v:'simulation', id:'air', sim:'air'}));
+  await openScene(page);
   const controls = kind => ({
     look: page.locator(`[data-${kind}-look]`),
     horizontal: page.locator(`[data-${kind}-axis=horizontal]`),
@@ -6359,6 +6364,7 @@ test('Air visual layers follow the cut and preserve the room and tent data', () 
   await page.locator('[data-air-mode="0"]').click(); assert.equal(await a.look.inputValue(), 'bands');
   await a.pause.click(); assert.equal(await a.pause.getAttribute('aria-pressed'), 'true');
   await page.evaluate(() => openSimPart('air', ROOM_VIEW));
+  await openScene(page);
   assert.equal(await r.horizontal.getAttribute('aria-pressed'), 'true');
   await r.look.selectOption('still'); assert.match(await r.legend.innerText(), /0,10 m\/s/);
   await r.vertical.click();
@@ -6378,6 +6384,7 @@ test('Room placement in 3D uses a draft, recomputes the layout and saves equipme
   const saved = () => page.evaluate(() => get(ROOM_PLAN));
   const move = async (input, value) => { await input.fill(String(value)); await input.press('Tab'); };
   const initial = await saved();
+  await openScene(page);
   await button.click();
   await object.selectOption('tent:air');
   await move(x, 240);
@@ -6429,8 +6436,43 @@ test('Climate simulation: says what is missing and what is only assumed',() => i
   await airTent(page); await airKnown(page);
   await page.evaluate(async () => { await del('air-room'); }); assert.ok(await page.evaluate(() => !airData(get('air')).tent.room.date));
   await page.evaluate(async () => { await del('air-day'); await put({...get('air'), size: ''}); go({v: 'simulation', id: 'air', sim: 'air'}); });
-  assert.match(await page.locator('.pot-empty').innerText(), /Zeltgröße fehlt[^]*Klimamessung bei Licht/); assert.equal(await page.locator('[data-air-stage]').count(), 0);
+  assert.match(await page.locator('.pot-empty').innerText(), /Zeltgröße fehlt[^]*Referenzmessung bei Licht/); assert.equal(await page.locator('[data-air-stage]').count(), 0);
   await page.getByRole('button', {name: 'Klima eintragen'}).click(); assert.equal(await page.locator('.overlay [data-env=air]').evaluate(node => node.classList.contains('on')), true);
+}));
+
+test('Review 2.27.4: a measuring point can be deleted and stays editable without tent sizes',()=>isolated(async page=>{
+  await page.evaluate(async()=>{
+    await put({...get('a'),size:'120x120x200'});
+    await put({type:'log',id:'mp',envId:'a',plantIds:[],date:nowLocal(),acts:['env'],photos:[],env:{temp:24,rh:55,lightState:'on',measurePoint:{name:'Spitze',role:'reference',x:60,y:90,z:60}}});
+    editLog(get('mp'));
+  });
+  await page.locator('.overlay [data-del]').click();await answerDialog(page,'ok');await page.locator('.overlay').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>get('mp')||null),null);
+  await page.evaluate(async()=>{
+    await put({type:'log',id:'mp2',envId:'b',plantIds:[],date:nowLocal(),acts:['env'],photos:[],env:{temp:24,rh:55,measurePoint:{name:'Spitze',role:'reference',x:60,y:90,z:60}}});
+    editLog(get('mp2'));
+  });
+  await page.locator('.overlay [data-del]').waitFor();
+  assert.equal(await page.locator('.overlay [name=v_temp]').inputValue(),'24');
+}));
+
+test('Review 2.27.4: control points do not count as the climate of the tent',()=>isolated(async page=>{
+  const seen=await page.evaluate(async()=>{
+    const at=nowLocal(),env=(temp,role)=>({temp,rh:55,lightState:'on',measurePoint:{name:role,role,x:1,y:1,z:1}});
+    await put({type:'log',id:'ref',envId:'a',plantIds:[],date:at,acts:['env'],photos:[],env:env(24,'reference')});
+    await put({type:'log',id:'chk',envId:'a',plantIds:[],date:at,acts:['env'],photos:[],env:env(34,'check')});
+    const logs=logsOfEnv('a').filter(log=>log.env);
+    return {last:lastClimate(get('a')).id,chart:climateChartDefs(logs)[0].sets[0].data.map(point=>point.y),pdf:aiTentText(get('a'),all('log'),gpwMemo()).join('\n')};
+  });
+  assert.equal(seen.last,'ref');assert.deepEqual(seen.chart,[24]);assert.doesNotMatch(seen.pdf,/34/);
+}));
+
+test('Review 2.27.4: an opened 3D view stays open after the page is rebuilt',()=>isolated(async page=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{LightScene.mount=()=>false;const lamps=[{id:'lamp',name:'LED',maxWatt:200,enabled:true}];
+    await put({...get('a'),size:'120x120x200',lamps,lightingBase:lamps});openSimPart('light','a')});
+  await openScene(page);await page.evaluate(()=>render());
+  assert.equal(await page.locator('.sim-scene-toggle').getAttribute('aria-expanded'),'true');
 }));
 
 test('Simulation 2.5: every value of a lamp is set in one sheet and counts in the light and the diary', () => isolated(async page => {
