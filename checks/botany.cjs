@@ -66,6 +66,23 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     assert.equal(await frame.locator('#headerDay').textContent(), '42');
     await page.evaluate(() => renderCloud());
     assert.equal(await controls.inputValue(), '42');
+    await frame.locator('[data-time-mode="live"]').click();
+    assert.equal(await frame.locator('#btnSpeed').isVisible(), false);
+    await frame.locator('body').evaluate(() => {
+      const now = Date.now.bind(Date);
+      window.testClockOffset = 0;
+      Date.now = () => now() + window.testClockOffset;
+    });
+    await frame.locator('#btnPlayPause').click();
+    await frame.locator('body').evaluate(() => { window.testClockOffset += 86400000; });
+    await frame.locator('#headerDay').filter({ hasText: /^43$/ }).waitFor();
+    assert.match(await frame.locator('#timeElapsed').textContent(), /^24:00:/);
+    await frame.locator('#btnPlayPause').click();
+    const paused = await frame.locator('#timeElapsed').textContent();
+    await frame.locator('body').evaluate(() => { window.testClockOffset += 86400000; });
+    assert.equal(await frame.locator('#timeElapsed').textContent(), paused);
+    await frame.locator('[data-time-mode="lapse"]').click();
+    await controls.fill('42');
     await frame.locator('#btnPlayPause').click();
     await frame.locator('#headerDay').filter({ hasNotText: /^42$/ }).waitFor();
     await frame.locator('#btnPlayPause').click();

@@ -178,8 +178,19 @@ html { background: #050a10; overflow: hidden; }
     #leftPanelContent, #rightPanelContent { max-height: calc(100vh - 15rem); }
 }
 @media (max-width: 600px) {
-    body > header { max-width: 78vw; }
+    body > header.fixed { max-width: 78vw; }
     footer .grid-cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     footer .stage-btn { font-size: .68rem; min-height: 23px; }
     footer .flex.justify-between { gap: .35rem; }
 }
+
+.botany-time-mode { display: flex; align-items: center; gap: .35rem; font-size: .75rem; }
+.botany-time-mode button {
+    min-height: 28px; padding: 0 .55rem; border: 1px solid #3b5064; border-radius: .4rem;
+    color: #b6c8d6;
+}
+.botany-time-mode button[aria-pressed=true] {
+    border-color: #67b9a2; background: #193d39; color: #e2fff0;
+}
+#timeElapsed { margin-left: auto; font-variant-numeric: tabular-nums; color: #a7f3d0; }
+#timeElapsed[hidden], #btnSpeed[hidden] { display: none; }

@@ -351,11 +351,7 @@
                     `)
                     .replace('#include <uv_vertex>', `
                         #include <uv_vertex>
-                        #ifdef USE_UV
-                            vLeafUV = uv;
-                        #else
-                            vLeafUV = vec2(0.5, 0.5);
-                        #endif
+                        vLeafUV = uv;
                     `)
                     .replace('#include <project_vertex>', `
                         vec4 botWorldPos = modelMatrix * vec4(transformed, 1.0);
@@ -515,6 +511,7 @@
         const state = {
             day: 62,
             isPlaying: false,
+            timeMode: 'lapse',
             speed: 1,
             genetics: 'hybrid',
             autoflower: false,
@@ -593,7 +590,8 @@
         renderer.shadowMap.autoUpdate = false;
         renderer.useLegacyLights = true;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.14;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMappingExposure = 1.02;
         container.appendChild(renderer.domElement);
         renderer.domElement.setAttribute('aria-label', 'Drehbare 3D-Ansicht der Beispielpflanze');
         const view = View3D.create(renderer.domElement, () => {
@@ -605,7 +603,7 @@
             document.getElementById('webglStatus').hidden = false;
         });
 
-        const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0b1520, 0.62);
+        const hemiLight = new THREE.HemisphereLight(0xe4ebe2, 0x293324, 0.56);
         scene.add(hemiLight);
 
         const growLight = new THREE.SpotLight(0xffe8cc, 2.8, 28, Math.PI / 3.5, 0.65, 1.1);
@@ -615,11 +613,11 @@
         growLight.shadow.mapSize.height = 1024;
         scene.add(growLight);
 
-        const rimLight = new THREE.DirectionalLight(0x22d3ee, 1.1);
+        const rimLight = new THREE.DirectionalLight(0xd0ece0, 0.62);
         rimLight.position.set(-7, 6, -6);
         scene.add(rimLight);
 
-        const fillLight = new THREE.DirectionalLight(0xfde68a, 0.4);
+        const fillLight = new THREE.DirectionalLight(0xffeed9, 0.48);
         fillLight.position.set(6, 3, 5);
         scene.add(fillLight);
 
@@ -669,7 +667,7 @@
             grad.addColorStop(1, '#478e41');
             ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 512);
 
-            ctx.strokeStyle = 'rgba(176, 228, 142, 0.60)'; ctx.lineWidth = 5;
+            ctx.strokeStyle = 'rgba(153, 191, 111, 0.58)'; ctx.lineWidth = 3.5;
             ctx.beginPath(); ctx.moveTo(128, 510); ctx.lineTo(128, 12); ctx.stroke();
 
             ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(155, 212, 125, 0.36)';
@@ -677,6 +675,11 @@
                 const y = 480 - i * 29, sp = Math.sin((i / 16) * Math.PI) * 85;
                 ctx.beginPath(); ctx.moveTo(128, y); ctx.quadraticCurveTo(128 + sp * 0.5, y - 12, 128 + sp, y - 28); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(128, y); ctx.quadraticCurveTo(128 - sp * 0.5, y - 12, 128 - sp, y - 28); ctx.stroke();
+            }
+            const grain = createPRNG(271);
+            for (let i = 0; i < 12500; i++) {
+                ctx.fillStyle = i % 2 ? 'rgba(128,176,99,.13)' : 'rgba(10,38,12,.16)';
+                ctx.fillRect(grain() * 256, grain() * 512, 1.7, 1.7);
             }
             ctx.restore();
 
@@ -686,20 +689,22 @@
             bctx.lineWidth = 2.5; bctx.strokeStyle = '#b0b0b0';
             for (let i = 1; i < 16; i++) {
                 const y = 480 - i * 29, sp = Math.sin((i / 16) * Math.PI) * 85;
-                bctx.beginPath(); bctx.moveTo(128, y); ctx.quadraticCurveTo(128 + sp * 0.5, y - 12, 128 + sp, y - 28); bctx.stroke();
-                bctx.beginPath(); bctx.moveTo(128, y); ctx.quadraticCurveTo(128 - sp * 0.5, y - 12, 128 - sp, y - 28); bctx.stroke();
+                bctx.beginPath(); bctx.moveTo(128, y); bctx.quadraticCurveTo(128 + sp * 0.5, y - 12, 128 + sp, y - 28); bctx.stroke();
+                bctx.beginPath(); bctx.moveTo(128, y); bctx.quadraticCurveTo(128 - sp * 0.5, y - 12, 128 - sp, y - 28); bctx.stroke();
             }
 
             return { map: new THREE.CanvasTexture(c), bumpMap: new THREE.CanvasTexture(b) };
         }
 
         const leafTex = createLeafletTextures();
+        leafTex.map.colorSpace = THREE.SRGBColorSpace;
+        leafTex.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         const stemMat = new THREE.MeshStandardMaterial({ color: 0x5c9646, roughness: 0.76, metalness: 0.05 });
         const petioleMat = new THREE.MeshStandardMaterial({ color: 0x5c9646, roughness: 0.72, metalness: 0.05 });
 
         const leafMat = new THREE.MeshStandardMaterial({
-            map: leafTex.map, bumpMap: leafTex.bumpMap, bumpScale: 0.025,
-            color: 0xffffff, roughness: 0.46, metalness: 0.04, alphaTest: 0.35, side: THREE.DoubleSide
+            map: leafTex.map, bumpMap: leafTex.bumpMap, bumpScale: 0.011,
+            color: 0xdfead7, roughness: 0.64, metalness: 0, alphaTest: 0.35, side: THREE.DoubleSide
         });
         injectBotanicalShader(leafMat, false);
 
@@ -718,7 +723,7 @@
         const gridHelper = new THREE.GridHelper(18, 18, 0x22d3ee, 0x102336);
         gridHelper.position.y = -1.6;
         gridHelper.material.transparent = true;
-        gridHelper.material.opacity = 0.30;
+        gridHelper.material.opacity = 0.15;
         labGroup.add(gridHelper);
 
         const axesHelper = new THREE.AxesHelper(2.2);
@@ -974,12 +979,12 @@
         scene.add(plantGroup);
 
         function createCurvedLeafletGeo() {
-            const geo = new THREE.PlaneGeometry(0.42, 1.0, 2, 6);
+            const geo = new THREE.PlaneGeometry(0.44, 1.0, 6, 14);
             geo.translate(0, 0.5, 0);
             const pos = geo.attributes.position;
             for (let i = 0; i < pos.count; i++) {
                 const y = pos.getY(i), x = pos.getX(i);
-                pos.setZ(i, -Math.pow(y, 2) * 0.18 + Math.abs(x) * 0.14);
+                pos.setZ(i, -Math.pow(y, 2) * 0.18 + Math.abs(x) * 0.22 + x * 0.22 * Math.sin(y * Math.PI));
             }
             geo.computeVertexNormals();
             return geo;
@@ -1001,7 +1006,7 @@
                 const ratio = half === 0 ? 0 : Math.abs(i) / half;
                 const finger = new THREE.Mesh(sharedLeafletGeo, leafMat);
                 finger.rotation.x = Math.PI / 2 + 0.12;
-                finger.rotation.z = -i * (fingerCount >= 7 ? 0.36 : 0.44);
+                finger.rotation.z = -i * (fingerCount >= 7 ? 0.49 : 0.60);
                 finger.scale.set(1 - ratio * 0.35, 1 - ratio * 0.48, 1);
                 finger.castShadow = true;
                 bladePivot.add(finger);
@@ -1206,7 +1211,7 @@
         // =========================================================================
         let currentPlantHeight = 4.0;
         let currentFlowSpeed = 1.0;
-        let cameraTarget = [0, 2.4, 0], cameraDistance = 11.6;
+        let cameraTarget = [0, 2.4, 0], cameraDistance = 11.6, cameraPreset = 'overview';
 
         function setCameraPreset(preset, immediate = false) {
             const h = currentPlantHeight;
@@ -1222,6 +1227,7 @@
                 target = new THREE.Vector3(0, -0.78, 0);
             }
             if (!pos) return;
+            cameraPreset = preset;
             const offset = pos.sub(target);
             cameraTarget = target.toArray();
             cameraDistance = offset.length();
@@ -1515,10 +1521,10 @@
                 baseCol.lerp(new THREE.Color(0xa855f7), (state.uvb / 5) * 0.16);
             }
             growLight.color.copy(baseCol);
-            growLight.intensity = isCuring ? 0.55 : (state.isNightView ? 0.18 : (state.ppfd / 850) * 2.95);
-            hemiLight.intensity = state.isNightView ? 0.22 : 0.62;
+            growLight.intensity = isCuring ? 0.55 : (state.isNightView ? 0.18 : (state.ppfd / 850) * 2.20);
+            hemiLight.intensity = state.isNightView ? 0.20 : 0.56;
             coneMat.color.copy(baseCol);
-            coneMat.opacity = (isCuring || state.isNightView) ? 0.008 : (0.016 + (state.ppfd / 1500) * 0.048);
+            coneMat.opacity = (isCuring || state.isNightView) ? 0.008 : (0.010 + (state.ppfd / 1500) * 0.020);
 
             // 7. 3D-Morphologie: Stretch (Fernrot + DIF), Thigmomorphogenese, ScroG, Mainlining & Lollipopping
             const heightG = smoothstep(1, 72, growDay);
@@ -1640,7 +1646,7 @@
 
             plantShaderUniforms.uWindSpeed.value = isCuring ? 0.08 : state.wind;
             plantShaderUniforms.uPlantTopY.value = Math.max(0.6, stemH + flowerS * 1.2);
-            plantShaderUniforms.uSSSIntensity.value = (isCuring || state.isNightView) ? 0.06 : clamp(state.ppfd / 1050, 0.22, 0.92);
+            plantShaderUniforms.uSSSIntensity.value = (isCuring || state.isNightView) ? 0.06 : clamp(state.ppfd / 3500, 0.08, 0.27);
             plantShaderUniforms.uLAI.value = effLAI;
             plantShaderUniforms.uExtinctionK.value = kExt;
             plantShaderUniforms.uPPFDNorm.value = clamp(activePPFD / 1300, 0.02, 1.0);
@@ -1980,24 +1986,70 @@
         document.getElementById('btnAutoOptimal').addEventListener('click', applyAutoOptimal);
 
         const daySlider = document.getElementById('daySlider');
-        daySlider.addEventListener('input', e => { state.day = parseFloat(e.target.value); updateSimulation(); });
+        const timeElapsed = document.getElementById('timeElapsed');
+        const speedButton = document.getElementById('btnSpeed');
+        const msPerDay = 86400000;
+        const speeds = [1, 5, 15];
+        let speedIdx = 0, liveStarted = null, liveElapsed = 0, baseDay = state.day;
+        let lastGrowthUpdate = 0;
 
+        function elapsedLive(now) {
+            return liveElapsed + (liveStarted === null ? 0 : Math.max(0, now - liveStarted));
+        }
+
+        function showClock() {
+            const seconds = Math.floor(elapsedLive(Date.now()) / 1000);
+            const label = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+                .map(unit => String(unit).padStart(2, '0')).join(':');
+            if (timeElapsed.value !== label) timeElapsed.value = label;
+        }
+
+        function setPlaying(on) {
+            if (state.timeMode === 'live') {
+                const now = Date.now();
+                liveElapsed = elapsedLive(now);
+                liveStarted = on ? now : null;
+                state.day = Math.min(104, baseDay + liveElapsed / msPerDay);
+                showClock();
+            }
+            state.isPlaying = on;
+            document.getElementById('iconPlay').classList.toggle('hidden', on);
+            document.getElementById('iconPause').classList.toggle('hidden', !on);
+            document.getElementById('btnPlayPause').setAttribute('aria-pressed', on);
+        }
+
+        function jumpToDay(day) {
+            state.day = baseDay = day;
+            liveElapsed = 0;
+            liveStarted = state.timeMode === 'live' && state.isPlaying ? Date.now() : null;
+            showClock();
+            daySlider.value = state.day;
+            updateSimulation();
+        }
+
+        const timeButtons = document.querySelectorAll('[data-time-mode]');
+        timeButtons.forEach(button => button.addEventListener('click', () => {
+            const mode = button.dataset.timeMode;
+            if (state.timeMode === mode) return;
+            setPlaying(false);
+            state.timeMode = mode;
+            jumpToDay(state.day);
+            timeElapsed.hidden = mode !== 'live';
+            speedButton.hidden = mode === 'live';
+            timeButtons.forEach(item => item.setAttribute('aria-pressed', item === button));
+        }));
+        daySlider.addEventListener('input', event => jumpToDay(Number(event.target.value)));
         document.getElementById('btnPlayPause').addEventListener('click', () => {
-            state.isPlaying = !state.isPlaying;
-            document.getElementById('iconPlay').classList.toggle('hidden', state.isPlaying);
-            document.getElementById('iconPause').classList.toggle('hidden', !state.isPlaying);
+            if (!state.isPlaying && state.day >= 104) jumpToDay(1);
+            setPlaying(!state.isPlaying);
         });
-
-        const speeds = [1, 5, 15]; let speedIdx = 0;
-        document.getElementById('btnSpeed').addEventListener('click', e => {
+        speedButton.addEventListener('click', () => {
             speedIdx = (speedIdx + 1) % speeds.length;
             state.speed = speeds[speedIdx];
-            e.target.textContent = state.speed + 'x';
+            speedButton.textContent = state.speed + '×';
         });
-
-        document.querySelectorAll('.stage-btn').forEach(b => b.addEventListener('click', () => {
-            state.day = parseFloat(b.dataset.day); daySlider.value = state.day; updateSimulation();
-        }));
+        document.querySelectorAll('.stage-btn').forEach(button => button.addEventListener('click', () =>
+            jumpToDay(Number(button.dataset.day))));
 
         // Rechte 4 Analyse-Tabs
         document.querySelectorAll('.rtab-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -2191,10 +2243,19 @@
             plantShaderUniforms.uTime.value = elapsed;
 
             if (state.isPlaying) {
-                state.day += dt * state.speed * 1.4;
-                if (state.day > 104) state.day = 1;
-                daySlider.value = state.day;
-                updateSimulation();
+                const live = state.timeMode === 'live';
+                state.day = live ? Math.min(104, baseDay + elapsedLive(Date.now()) / msPerDay)
+                    : state.day + dt * state.speed * 1.4;
+                if (live) showClock();
+                if (state.day >= 104) {
+                    if (live) setPlaying(false);
+                    else state.day = 1;
+                }
+                if (!state.isPlaying || now - lastGrowthUpdate >= (live ? 1000 : 80)) {
+                    daySlider.value = state.day;
+                    updateSimulation();
+                    lastGrowthUpdate = now;
+                }
             }
 
             stepClimateAutomation(dt, elapsed);
@@ -2252,8 +2313,11 @@
                 flowGeo.attributes.position.needsUpdate = true;
             }
 
+            const overview = cameraPreset === 'overview';
+            const at = overview ? [0, currentPlantHeight * 0.47 - 0.65, 0] : cameraTarget;
+            const framing = overview ? Math.max(7.6, currentPlantHeight * 1.65 + 4.4) : cameraDistance;
             view.frame(camera, dt, {
-                at: cameraTarget, far: cameraDistance * Math.max(1, 0.9 * window.innerHeight / window.innerWidth),
+                at, far: framing * Math.max(1, 0.72 * window.innerHeight / window.innerWidth),
                 box: {W: 10, D: 10, H: 10},
             });
             camera.near = 0.08;

@@ -31,3 +31,12 @@ input=$(mktemp)
 printf '%s\n' '@tailwind base;' '@tailwind components;' '@tailwind utilities;' > "$input"
 npx --yes tailwindcss@3.4.17 -i "$input" --content './simulations/botany/*.{html,js}' -m -o simulations/botany/utilities.css
 ```
+
+## Zeitmodi
+
+**Echtzeit** übernimmt den gewählten Modelltag als Startpunkt. Eine Stunde
+auf der Geräteuhr entspricht einer Stunde in der Simulation. Nach einer Pause
+läuft die Modellzeit ab dem angehaltenen Stand weiter. Die laufende Sitzung
+zählt Zeit im Hintergrund mit. Beim Verlassen von Botany endet die Sitzung.
+**Zeitraffer** bleibt für sichtbare Stadienwechsel in kurzer Zeit verfügbar.
+Die Zeitmodi steuern die Modellzeit der Beispielpflanze.

@@ -540,8 +540,13 @@
     <!-- Bottom Timeline Bar (Tag 1–104 inkl. Curing) -->
     <footer class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-4xl">
         <div class="hud-panel hud-corner rounded-xl px-3.5 py-2 sm:px-5 sm:py-2 space-y-1.5">
+            <div class="botany-time-mode" role="group" aria-label="Zeitmodus">
+                <button type="button" data-time-mode="live" aria-pressed="false">Echtzeit</button>
+                <button type="button" data-time-mode="lapse" aria-pressed="true">Zeitraffer</button>
+                <output id="timeElapsed" hidden>00:00:00</output>
+            </div>
             <div class="flex items-center gap-2.5">
-                <button id="btnPlayPause" aria-label="Zeitraffer abspielen oder pausieren" class="w-8 h-8 shrink-0 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400 text-cyan-200 flex items-center justify-center transition cursor-pointer" title="Play/Pause">
+                <button id="btnPlayPause" aria-label="Simulation abspielen oder pausieren" class="w-8 h-8 shrink-0 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400 text-cyan-200 flex items-center justify-center transition cursor-pointer" title="Play/Pause">
                     <svg id="iconPlay" class="w-3.5 h-3.5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                     <svg id="iconPause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
                 </button>
