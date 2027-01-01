@@ -97,16 +97,14 @@ function simSetup(env, room) {
 }
 
 const BOTANY_DOCUMENT = 'simulations/botany/index.html';
-const BOTANY_RESOURCES = [
-  'simulations/botany/utilities.css', 'view3d.css', 'simulations/botany/botany.css',
-  'assets/vendor/three.min.js', 'view3d.js', 'simulations/botany/botany.js',
-];
+const BOTANY_STYLES = ['simulations/botany/utilities.css', 'view3d.css', 'simulations/botany/botany.css'];
+const BOTANY_SCRIPTS = ['assets/vendor/three.min.js', 'view3d.js', 'simulations/botany/botany.js'];
 let botanyDocument;
 
 function loadBotanyDocument() {
   // The sandbox has an opaque origin. Read its files in the App so the
   // service worker can supply them even when the network is unavailable.
-  return botanyDocument ||= Promise.all([BOTANY_DOCUMENT, ...BOTANY_RESOURCES].map(async path => {
+  return botanyDocument ||= Promise.all([BOTANY_DOCUMENT, ...BOTANY_STYLES, ...BOTANY_SCRIPTS].map(async path => {
     const response = await fetch(path);
     if (!response.ok) throw new Error('Botany-Datei fehlt: ' + path);
     return response.text();
@@ -118,12 +116,16 @@ function loadBotanyDocument() {
     const markup = template.content;
     const csp = markup.querySelector('meta[http-equiv="Content-Security-Policy"]');
     csp.content = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
-    markup.querySelectorAll('link[rel="stylesheet"], script[src]').forEach((tag, index) => {
-      const replacement = doc.createElement(tag.tagName === 'LINK' ? 'style' : 'script');
-      replacement.textContent = resources[index].replace(/<\/(script|style)/gi, '<\\/$1');
-      if (tag.tagName === 'LINK') tag.replaceWith(replacement);
-      else { tag.remove(); markup.appendChild(replacement); }
-    });
+    // Published HTML can contain extra tags added by the hosting layer.
+    // The sandbox loads only the app resources listed above, in their own order.
+    markup.querySelectorAll('link, style, script').forEach(tag => tag.remove());
+    const element = (type, text) => {
+      const tag = doc.createElement(type);
+      tag.textContent = text.replace(/<\/(script|style)/gi, '<\\/$1');
+      return tag;
+    };
+    csp.after(...resources.slice(0, BOTANY_STYLES.length).map(css => element('style', css)));
+    markup.append(...resources.slice(BOTANY_STYLES.length).map(js => element('script', js)));
     return '<!DOCTYPE html><html lang="de">' + template.innerHTML + '</html>';
   }).catch(error => { botanyDocument = undefined; throw error; });
 }

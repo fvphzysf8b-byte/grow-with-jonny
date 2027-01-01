@@ -14,7 +14,12 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(root + path.sep)) return res.writeHead(404).end();
     try {
-      const data = await fs.readFile(file);
+      let data = await fs.readFile(file);
+      if (url.pathname === '/simulations/botany/index.html') {
+        // Hosting can append an extra script to the document it serves.
+        data = data.toString().replace('</body>',
+          '<script>window.unrelatedHostScript = true</script><script src="/unrelated-host-script.js"></script></body>');
+      }
       res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' });
       res.end(data);
     } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
@@ -52,6 +57,7 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
       throw error;
     });
     assert.equal(await frame.locator('#canvas-container canvas').count(), 1);
+    assert.equal(await frame.locator('body').evaluate(() => window.unrelatedHostScript), undefined);
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
     await frame.locator('#toggleLeftBtn').click();
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'true');
