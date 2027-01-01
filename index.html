@@ -698,7 +698,7 @@ select[hidden]{display:none!important}
 .tent-meta>span{min-height:36px;display:flex;align-items:center}
 .tent-meta .btn{flex:none;padding:6px 12px;font-size:14px}
 .tent-actions{grid-template-columns:1fr 1fr 1.32fr 1.26fr;margin-top:10px}
-.tent-surface .tent-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:60px;padding:6px 1px;font-size:12.5px}
+.tent-surface .tent-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:60px;padding:6px 1px;font-size:12.5px;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
 .tent-actions button>span{display:flex;align-items:center;justify-content:center;height:28px}
 .tent-actions button .ui-symbol{width:28px;height:28px}
 .tent-actions button .climate-humidity{width:17px;height:25px;margin-left:-3px}
@@ -2287,7 +2287,7 @@ async function toggleTask(id){let t=get(id);if(!t)return;
  const finish=l=>{const current=get(id);if(current&&!current.done&&l.envId===current.envId)return completeTask(current,l.id)};
  if(!t.act)return t.ai?tickAiStep(t,finish):completeTask(t);
  if(!t.envId||!get(t.envId)){toast('Bitte zuerst ein vorhandenes Zelt für diese Aktion wählen');return}
- if(t.act==='env')return quickClimate(t.envId,finish);
+ if(t.act==='env')return quickClimate(t.envId,id);
  if(t.act==='light')return editLighting(t.envId,finish);
  if(t.act==='clean'){
   if(cleaningInProgress.has(id))return;
@@ -2965,7 +2965,7 @@ async function plusMenu(){const c=ctx(),dry=get(c.envId)?.kind==='dry',dome=isDo
  if(k==='task')return editTask(null,c.envId);
  if(k==='plant')return editPlant(null,c.envId&&get(c.envId).kind!=='dry'?c.envId:null);
  editLog({...c,acts:k==='note'?[]:[k],focusNote:(dry||dome)&&k==='note'})}
-function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid=envId||es[0].id;
+function quickClimate(envId,taskId){const es=envs();if(!es.length)return;let eid=envId||es[0].id;
  const o=openOverlay(`<div class="shead"><button class="btn" data-x>Abbrechen</button><b>🌡️ Klima</b><button class="btn primary" data-s>Sichern</button></div><div class="sbody"><div class="in">
  <div class="lbl">Zelt</div><div class="chips" id="qenv">${es.map(e=>`<button class="chip ${e.id===eid?'on':''}" data-env="${e.id}">${envIcon(e)} ${esc(e.name)}</button>`).join('')}</div>
  <div class="grid2" style="margin-top:14px">${nf('t','Temperatur °C')}${nf('h','Luftfeuchte %')}</div>
@@ -2981,7 +2981,12 @@ function quickClimate(envId,onSave){const es=envs();if(!es.length)return;let eid
  const save=async()=>{const v={temp:num(T.value),rh:num(H.value)};if(!validClimate(v.temp,v.rh))return false;Object.keys(v).forEach(k=>v[k]==null&&delete v[k]);
   if(!Object.keys(v).length){toast('Bitte Temperatur oder Luftfeuchte eintragen');return false}
   const date=nowLocal(),env=get(eid);
-  const l={id:uid(),type:'log',envId:eid,envName:env?.name,plantIds:[],date,acts:['env'],env:{...v,...climateLightSnapshot(env,date)},note:$('[name=note]',o).value.trim(),photos:[]};await putFormItems([l]);if(onSave)await onSave(l);return true};
+  const task=taskId&&eid===envId?get(taskId):null;
+  if(taskId&&eid===envId&&(!task||task.done||task.envId!==eid)){toast('Die Erinnerung wurde inzwischen geändert. Bitte öffne sie erneut.');return false}
+  const l={id:task?taskLogId(task):uid(),type:'log',envId:eid,envName:env?.name,plantIds:[],date,acts:['env'],env:{...v,...climateLightSnapshot(env,date)},note:$('[name=note]',o).value.trim(),photos:[]};
+  if(task){if(!await completeTask(task,l.id,[l]))return false;taskId=null}
+  else await putFormItems([l]);
+  return true};
  $('[data-s]',o).onclick=saveAction(o,async()=>{if(await save()){closeOverlay(o);render();toast('Gespeichert')}});
  nx.onclick=saveAction(o,async()=>{if(!await save())return;const i=es.findIndex(x=>x.id===eid);toast(`${get(eid).name} gespeichert`);['t','h','note'].forEach(n=>$(`[name=${n}]`,o).value='');pick(es[i+1].id);T.focus()})}
 

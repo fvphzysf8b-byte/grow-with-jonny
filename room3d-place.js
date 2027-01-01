@@ -38,6 +38,7 @@ function roomPlacementClamp(plan, {item, kind, W, D}) {
 
 function roomPlacementBegin(plan) {
   if (AirScene.view?.walking) AirScene.view.enter(false);
+  R.roomSceneOpen = true;
   R.roomPlacement = {plan: structuredClone(plan), revision: plan.updated, key: '', base: roomPage.base};
   render();
 }

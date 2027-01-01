@@ -63,7 +63,13 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'true');
     await frame.locator('#toggleRightBtn').click();
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
-    await frame.locator('#toggleRightBtn').click();
+    await frame.locator('#toggleRightBtn').focus();
+    await page.keyboard.press('Escape');
+    assert.equal(await frame.locator('#toggleRightBtn').getAttribute('aria-expanded'), 'false');
+    await frame.locator('#toggleLeftBtn').click();
+    assert.ok(await frame.getByRole('slider', {name:'PPFD (PAR-Lichtstrom)',exact:true}).isVisible());
+    assert.deepEqual(await frame.locator('input[type=range]').evaluateAll(inputs=>inputs.filter(input=>!input.labels.length&&!input.getAttribute('aria-label')).map(input=>input.id)),[]);
+    await frame.locator('#toggleLeftBtn').click();
     await frame.locator('[data-day="26"]').click();
     assert.equal(await frame.locator('#headerDay').textContent(), '26');
     console.log('Botany: Navigation, WebGL, Panelwechsel und Stadienauswahl geprüft.');
@@ -103,6 +109,13 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
         });
       }
     }
+    await page.setViewportSize({width:1600,height:950});
+    await frame.locator('#toggleLeftBtn').click();
+    await frame.locator('#toggleRightBtn').click();
+    assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'true');
+    await page.setViewportSize({width:320,height:680});
+    await frame.locator('#toggleLeftBtn[aria-expanded=false]').waitFor();
+    assert.equal(await frame.locator('#toggleRightBtn').getAttribute('aria-expanded'),'false');
     await page.locator('[data-sim="light"]').click();
     assert.equal(await page.locator('[data-botany-frame]').count(), 0);
     console.log('Botany: Regler, Zeitraffer, Cloud-Neuaufbau und Verlassen geprüft.');

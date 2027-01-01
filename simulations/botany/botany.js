@@ -2284,20 +2284,35 @@
         });
 
         const compact = matchMedia('(max-width: 1050px)');
+        const sides = ['Left', 'Right'];
+        const toggleFor = side => document.getElementById('toggle' + side + 'Btn');
         function panel(side, open) {
+            const content = document.getElementById(side.toLowerCase() + 'PanelContent');
+            const toggle = toggleFor(side);
+            if (!open && content.contains(document.activeElement)) toggle.focus({preventScroll: true});
             document.getElementById(side.toLowerCase() + 'Panel').classList.toggle('closed', !open);
-            document.getElementById(side.toLowerCase() + 'PanelContent').inert = !open;
-            document.getElementById('toggle' + side + 'Btn').setAttribute('aria-expanded', open);
+            content.inert = !open;
+            toggle.setAttribute('aria-expanded', open);
         }
-        for (const [side, other] of [['Left', 'Right'], ['Right', 'Left']]) {
+        for (const side of sides) {
             panel(side, !compact.matches);
-            const toggle = document.getElementById('toggle' + side + 'Btn');
+            const toggle = toggleFor(side);
             toggle.addEventListener('click', () => {
                 const open = toggle.getAttribute('aria-expanded') === 'false';
-                if (open && compact.matches) panel(other, false);
+                if (open && compact.matches) panel(sides.find(other => other !== side), false);
                 panel(side, open);
             });
         }
+        compact.addEventListener('change', event => {
+            if (event.matches) sides.forEach(side => panel(side, false));
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            const open = sides.filter(side => toggleFor(side).getAttribute('aria-expanded') === 'true');
+            if (!open.length) return;
+            open.forEach(side => panel(side, false));
+            event.preventDefault();
+        });
 
         document.getElementById('btnExportJSON').addEventListener('click', () => {
             const blob = new Blob([JSON.stringify(lastTelemetry, null, 2)], { type: 'application/json' });

@@ -233,7 +233,7 @@ const AI_FORMS = [
   {label: 'Trichome aufnehmen', tent: env => aiPlanted(env) && strainGroups(env.id, plantsIn(env.id)).length, fits: title => /trichom/i.test(title) || /mikroskop/i.test(title) && !AI_LEAF_WORD.test(title), open: tickTrichomes},
   {label: 'Fotos eintragen', fits: title => /foto|nahaufnahme/i.test(title), open: ({envId}, onSave) => editLog({envId, acts: ['photo'], onSave})},
   {label: 'Düngen eintragen', tent: aiPlanted, fits: title => /spül|runoff|drain|düng|\bgabe\b/i.test(title), open: ({envId}, onSave) => editLog({...needsFlush(get(envId)) ? flushEntry(envId) : {envId, acts: ['feed']}, onSave})},
-  {label: 'Messwert eintragen', fits: title => /temperatur|luftfeucht|klima|\brlf\b/i.test(title) && /mess|ables|prüf|notier/i.test(title), open: ({envId}, onSave) => quickClimate(envId, onSave)},
+  {label: 'Messwert eintragen', fits: title => /temperatur|luftfeucht|klima|\brlf\b/i.test(title) && /mess|ables|prüf|notier/i.test(title), open: ({envId, id}) => quickClimate(envId, id)},
   {label: 'Licht einstellen', tent: aiGrows, fits: title => /lampe|\bled\b|dimm|licht.*%/i.test(title), open: ({envId}, onSave) => editLighting(envId, onSave)},
   {label: 'Kontrolle eintragen', tent: aiPlanted, fits: title => /kontrolle\b|schädling|\blupe|mikroskop|blattunterseite|(milben|läuse|mücken|thripse).*(prüf|kontroll|such)/i.test(title), open: step => editInspection({envId: step.envId}, step)},
 ];

@@ -74,6 +74,7 @@ function openSimPart(key, envId = R.id) {
   const room = key === 'room' || key === 'air' && envId === ROOM_VIEW;
   R = {...R, v: 'simulation', id: room ? ROOM_VIEW : tent?.id, sim: room ? 'air' : key};
   delete R.roomPlacement;
+  if (!room) delete R.roomSceneOpen;
   render();
 }
 
@@ -232,9 +233,14 @@ function initSimulationScenes() {
       scene.inert = !expanded;
       scene.parentElement.classList.toggle('on', expanded);
     };
+    const room = scene.id === 'sim-scene-room';
     const potPreference = scene.id === 'sim-scene-pot' ? R.simPanel : undefined;
-    show(potPreference ? potPreference === 'scene' : desktop || !!R.roomPlacement);
-    button.onclick = () => show(scene.inert);
+    show(room ? (R.roomSceneOpen ?? desktop) || !!R.roomPlacement : potPreference ? potPreference === 'scene' : desktop);
+    button.onclick = () => {
+      const expanded = scene.inert;
+      if (room) R.roomSceneOpen = expanded;
+      show(expanded);
+    };
   }
 }
 

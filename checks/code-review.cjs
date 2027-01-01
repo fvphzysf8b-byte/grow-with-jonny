@@ -172,6 +172,29 @@ test('Climate reminders finish only after saving their tent', () => isolated(asy
   await saveSheet(page);
   assert.ok(await page.evaluate(() => get('task').done && get(get('task').logId)?.env?.temp === 24));
 }));
+test('Climate reminder rolls back both records on storage failure and saves once on retry', () => isolated(async page => {
+  await page.evaluate(async () => {
+    await putFormItems([{id:'task',type:'task',title:'Klimakontrolle',act:'env',envId:'a',done:false}]);
+    const transaction=idb.transaction.bind(idb);
+    window.restoreTransactions=()=>{idb.transaction=transaction};
+    idb.transaction=(stores,mode)=>{
+      const tx=transaction(stores,mode);
+      if(mode==='readwrite'&&stores.includes('items')&&stores.includes('outbox'))queueMicrotask(()=>tx.abort());
+      return tx;
+    };
+    toggleTask('task');
+  });
+  await page.locator('.overlay [name=t]').fill('24');
+  await page.locator('.overlay [name=h]').fill('60');
+  await page.locator('.overlay [data-s]').click();
+  await page.getByText('Speichern fehlgeschlagen',{exact:true}).waitFor();
+  assert.equal(await page.locator('.overlay [name=t]').inputValue(),'24');
+  assert.deepEqual(await page.evaluate(()=>[get('task').done, all('log').filter(l=>l.env?.temp===24).length]),[false,0]);
+  await page.evaluate(()=>window.restoreTransactions());
+  await saveSheet(page);
+  await page.reload();await page.locator('.tabbar').waitFor();
+  assert.deepEqual(await page.evaluate(()=>[get('task').done,get(get('task').logId)?.env?.temp,all('log').filter(l=>l.env?.temp===24).length]),[true,24,1]);
+}));
 test('Backup round-trip includes separately uploaded cover photos', () => isolated(async page => {
   await page.evaluate(async () => { const blob = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="green"/></svg>'], { type: 'image/svg+xml' }); await putPhoto(blob, 'cover-only'); const e = get('a'); e.cover = 'cover-only'; await put(e); });
   const downloadPromise = page.waitForEvent('download');
@@ -209,7 +232,7 @@ test('IndexedDB promises reject an aborted transaction', () => isolated(async pa
 test('Service worker keeps a valid offline page after an HTTP error', async () => {
   const listeners = {}; const writes = [];
   const fallback = new Response('offline app', { status: 200 });
-  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
+  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test', href: 'https://jonny.test/app/sw.js' } };
   const context = { self: worker, URL, Promise, caches: { open: async () => ({ put: async (...args) => writes.push(args), match: async () => undefined }), match: async () => fallback }, fetch: async () => new Response('Service unavailable', { status: 503 }) };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), context);
   let response;
@@ -230,7 +253,7 @@ test('Update 1.0.73: page and modules always belong to the same build', async ()
   const listeners = {}, writes = [], stored = { ['./mixing.js?v=' + build]: 'altes Modul', './index.html': 'alte Seite' };
   const find = async (key, { ignoreSearch } = {}) => { const wanted = key.url ? './' + key.url.split('/app/')[1] : key, plain = name => ignoreSearch ? name.split('?')[0] : name; return stored[Object.keys(stored).find(name => plain(name) === plain(wanted))]; };
   let online = true;
-  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test' } };
+  const worker = { addEventListener: (name, cb) => listeners[name] = cb, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://jonny.test', href: 'https://jonny.test/app/sw.js' } };
   const page = v => new Response(`<script src="mixing.js?v=${v}"></script>`), next = Number(build) + 1;
   let served = page(build);
   vm.runInNewContext(sw, { self: worker, URL, Response, caches: { open: async () => ({ match: find, put: async key => writes.push(key) }), match: find }, fetch: async r => { if (!online) throw new Error('offline'); return r.mode === 'navigate' ? served : new Response('vom Server'); } });
@@ -4423,7 +4446,9 @@ test('Release 1.0.72: every module is precached under the address the page asks 
  const {shell}=vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8')+';({shell:SHELL})',{self:{addEventListener(){}}}),build=appSource.match(/const APP_BUILD=(\d+)/)[1];
  const modules=[...appSource.matchAll(/<(?:script src|link rel="stylesheet" href)="([^":]+)"/g)].map(match=>match[1]);assert.ok(modules.length>20);
  for(const module of modules){assert.ok(shell.includes('./'+module),module+' fehlt im Offline-Paket');const version=module.split('?v=')[1];assert.ok(!version||version===build,module+' trägt eine alte Build-Nummer')}
- assert.equal(new Set(shell.map(file=>file.split('?')[0])).size,shell.length,'Keine Datei doppelt');assert.ok(modules.includes('mixing.js?v='+build)&&modules.includes('mixing.css?v='+build));
+ assert.equal(new Set(shell).size,shell.length,'Keine Cache-Adresse doppelt');
+ const aliases=shell.filter(file=>!file.includes('?')&&shell.includes(file+'?v='+build)).sort();
+ assert.deepEqual(Array.from(aliases),['./view3d.css','./view3d.js'],'Nur Botany und App teilen diese versionierten Ressourcen');assert.ok(modules.includes('mixing.js?v='+build)&&modules.includes('mixing.css?v='+build));
 });
 
 test('Flush 1.0.72: the mix follows products, tank and stage of the plan',()=>isolated(async page=>{
@@ -5895,7 +5920,7 @@ test('Simulation 2.1: rising readings warn at the tent, the line opens the page 
   await line.locator('button').click(); assert.equal(await page.evaluate(() => R.v), 'simulation'); await potDone(page);
   assert.match(await page.locator('.pot-ahead h2').innerText(), /^Übersalzung /); assert.match(await page.locator('.pot-ahead').innerText(), /Mein Rat:/);
   assert.match(await page.locator('[data-pot-snapshot]').innerText(), /Zuletzt gemessen[\s\S]*Heute berechnet/);
-  assert.equal(await page.locator('[data-pot-stage] canvas').count(), 0, 'WebGL startet erst im 3D-Reiter');
+  assert.equal(await page.locator('[data-pot-stage] canvas').count(), 1, 'WebGL wird direkt in der kombinierten Topfansicht sichtbar');
   const chart = page.locator('[data-pot-chart]');
   const scales = await chart.locator('.grid').evaluateAll(lines => lines.map(line => line.getAttribute('y1')));
   await page.locator('[data-pot-way=flush]').click();
@@ -6035,11 +6060,11 @@ test('Individual tent pots persist and determine plant geometry across simulatio
     await put({type: 'log', id: 'my-climate', date, envId: env.id, env: {temp: 25, rh: 55}, acts: [], plantIds: []});
     await put({type: 'log', id: 'plant-height', date, envId: env.id, height: 57, acts: ['measure'], plantIds: ['pot1']});
     await put({type: 'log', id: 'group-height', date: addDays(ymd(), -1) + 'T14:00', envId: env.id, height: 99, acts: ['measure'], plantIds: ['pot1', 'pot2']});
-    openSimPart('pots', env.id);
+    openSimPart('', env.id);
     return potData(get(env.id), 'pot0').layout;
   });
   assert.equal(before.find(p => p.id === 'pot1').height, 57);
-  await page.locator('[data-tent-plants]').click();
+  await page.locator('.sim-setup summary').click();await page.locator('.sim-setup').getByRole('button',{name:'Töpfe und Pflanzen',exact:true}).click();
   const sheet = page.locator('.overlay'), field = name => sheet.locator(`[data-plant-field=${name}]`);
   await sheet.locator('[data-plant-choice]').selectOption('pot0');
   const at = await sheet.locator('[data-plant-spot="0"]').boundingBox();
@@ -6075,8 +6100,16 @@ test('Individual tent pots persist and determine plant geometry across simulatio
   assert.equal(await placeButton.getAttribute('aria-pressed'), 'true');
   await body.evaluate(element => { element.scrollTop = 0; });
   const previousX = await field('x').inputValue();
-  const target = await sheet.locator('svg .tent').boundingBox();
-  await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
+  const plan = sheet.getByRole('img', {name:'Topfpositionen von oben, Eingang unten'});
+  await plan.scrollIntoViewIfNeeded();
+  const target = await plan.locator('.tent').evaluate(rect => {
+    const floor=rect.getBoundingClientRect(), svg=rect.ownerSVGElement.getBoundingClientRect();
+    const x=Number(document.querySelector('[data-plant-field=x]').value);
+    const fraction=x>Number(rect.getAttribute('width'))/ 2 ? .22 : .78;
+    return {x:Math.round(floor.left-svg.left+floor.width*fraction),y:Math.round(floor.top-svg.top+floor.height/2)};
+  });
+  await plan.tap({position:target});
+  await page.waitForFunction(()=>document.querySelector('[data-plant-place]').getAttribute('aria-pressed')==='false');
   assert.notEqual(await field('x').inputValue(), previousX, 'Ein Antippen setzt die neue Position');
   assert.equal(await placeButton.getAttribute('aria-pressed'), 'false', 'Die Platzwahl endet automatisch');
   await sheet.locator('[data-plant-form]').selectOption('rect');
@@ -6119,7 +6152,7 @@ test('Simulation 2.1.2: lamps, pots and entrance are placed in a plan, a single 
   await page.evaluate(async lamps => { await put({...get('pots'), lamps, lightingBase: lamps}); openSimulation('pots'); }, [lamp('one', 200), lamp('two', 300)]);
   const seen = () => page.evaluate(() => { const {lamps, door} = potData(get('pots')); return {lamps, door}; }), key = () => page.evaluate(() => potKey(potData(get('pots'))));
   const usual = await seen(), before = await key(); assert.equal(usual.lamps.length, 2); assert.ok(usual.lamps[0].x < 0 !== usual.lamps[1].x < 0 || usual.lamps[0].z < 0 !== usual.lamps[1].z < 0, 'Zwei Lampen hängen nebeneinander');
-  await page.locator('[data-pot-tab=scene]').click();
+  if(!await page.locator('[data-pot-near="0"]').isVisible())await page.locator('.sim-scene-toggle').click();
   await page.locator('[data-pot-near="0"]').click();
   await page.locator('[data-pot-tent]').click(); const item = page.locator('[data-plan-item=one]'), from = await item.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, {steps: 3}); await page.mouse.up();
@@ -6321,18 +6354,18 @@ test('Room simulation: heat and air add up, a curtain only lets air in', () => {
   assert.equal(room.config(plan, {}, {...base, mix: 20}).fresh, 0);
 });
 test('Room simulation: the plan is one private entry, tents keep their own values, trying out saves nothing', () => isolated(async page => {
-  await roomTent(page); await page.setViewportSize({width: 390, height: 844});
+  page.setDefaultTimeout(25000);await roomTent(page); await page.setViewportSize({width: 390, height: 844});
   assert.deepEqual(await page.evaluate(() => [airSetup(get('air')).out, airData(get('air')).planned]), ['right', true], 'Lüftung aus dem Raumplan'); assert.equal(await page.evaluate(() => get('air').tentPlan), undefined);
   await page.evaluate(async () => { await put({...get('air'), tentPlan: {air: {in: ['frontLeft'], out: 'left', fans: []}}}); }); assert.equal(await page.evaluate(() => airSetup(get('air')).out), 'left', 'Eigene Angaben am Zelt gehen vor');
   await page.evaluate(() => { const {tent, key} = airData(get('air')), vapor = item => ({T: item.T, m: AirModel.vapor(item.T, item.rh)}); airStore.save('air', {key, fit: {air: vapor(tent.room), vpd: 1.2, flow: 90, gram: 180, lost: 150, miss: {T: 0, rh: 0}, out: {T: 25.5, m: 12.5}}}); });
-  await page.evaluate(() => openSimulation('air')); await page.locator('[data-sim=air]').click(); const before = await page.evaluate(() => JSON.stringify([...mem.items.values()])); await page.locator('.chip', {hasText: 'Ganzer Raum'}).click();
+  await page.evaluate(() => openSimulation('air')); const before = await page.evaluate(() => JSON.stringify([...mem.items.values()])); await page.locator('[data-sim=room]').click();
   await page.waitForFunction(() => roomPage.compared, null, {timeout: 120000});
   assert.match(await page.locator('[data-room-finding]').innerText(), /Klimazelt heizt den Raum[^]*Reservezelt ist mitgerechnet[^]*Sog am Vorhang/); assert.equal(await page.locator('[data-room-tiles] .tile').count(), 4);
   assert.match(await page.locator('[data-room-text]').innerText(), /5 × 3 m.*15 cm Spalt.*in den Raum, geplant Schacht 1/); assert.doesNotMatch(await page.locator('.pot-page').innerText(), /undefined|NaN/);
   await page.locator('[data-room-set=later][data-value=true]').click(); await page.locator('[data-room-set=idle][data-value=false]').click(); assert.match(await page.locator('[data-room-finding]').innerText(), /^Der Umbau /); assert.doesNotMatch(await page.locator('[data-room-finding]').innerText(), /Reservezelt/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await page.locator('.air-stage button:visible, .air-controls button:visible, .air-cut button:visible').evaluateAll(list => list.every(button => button.getBoundingClientRect().height >= 44)));
   assert.equal(await page.evaluate(() => JSON.stringify([...mem.items.values()])), before, 'Ausprobieren speichert nichts');
-  await page.locator('.chip', {hasText: 'Klimazelt'}).click(); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
+  await page.locator('[data-sim=air]').click(); await page.waitForFunction(() => !roomPage.front && airPage.front); await page.evaluate(() => go({v: 'today'})); await page.waitForFunction(() => !airPage.front);
 }));
 test('Air visual layers follow the cut and preserve the room and tent data', () => isolated(async page => {
   page.setDefaultTimeout(30000);
@@ -6347,7 +6380,7 @@ test('Air visual layers follow the cut and preserve the room and tent data', () 
     slice: page.locator(`[data-${kind}-slice]`),
     pause: page.locator(`[data-${kind}-pause]`),
   });
-  const a = controls('air'), r = controls('room');
+  await page.locator('.sim-scene-toggle').click(); const a = controls('air'), r = controls('room');
   const records = () => page.evaluate(() => JSON.stringify([...mem.items.values()]));
   const before = await records();
   assert.equal(await a.vertical.getAttribute('aria-pressed'), 'true');
@@ -6358,7 +6391,7 @@ test('Air visual layers follow the cut and preserve the room and tent data', () 
   assert.ok(await a.slice.isDisabled());
   await page.locator('[data-air-mode="0"]').click(); assert.equal(await a.look.inputValue(), 'bands');
   await a.pause.click(); assert.equal(await a.pause.getAttribute('aria-pressed'), 'true');
-  await page.evaluate(() => openSimPart('air', ROOM_VIEW));
+  await page.evaluate(() => openSimPart('air', ROOM_VIEW));await page.locator('.sim-scene-toggle').click();
   assert.equal(await r.horizontal.getAttribute('aria-pressed'), 'true');
   await r.look.selectOption('still'); assert.match(await r.legend.innerText(), /0,10 m\/s/);
   await r.vertical.click();
@@ -6378,7 +6411,7 @@ test('Room placement in 3D uses a draft, recomputes the layout and saves equipme
   const saved = () => page.evaluate(() => get(ROOM_PLAN));
   const move = async (input, value) => { await input.fill(String(value)); await input.press('Tab'); };
   const initial = await saved();
-  await button.click();
+  await page.locator('.sim-scene-toggle').click();await button.click();
   await object.selectOption('tent:air');
   await move(x, 240);
   assert.equal(await page.evaluate(() => roomPage.data.box.tents.find(item => item.key === 'air').x), -10);
@@ -6399,6 +6432,7 @@ test('Room placement in 3D uses a draft, recomputes the layout and saves equipme
   await page.waitForFunction(() => get(ROOM_PLAN).equipment?.length === 1);
   assert.equal((await saved()).equipment[0].flow, 450);
   assert.equal((await saved()).tents[0].x, -10);
+  assert.equal(await page.locator('.sim-scene-toggle').getAttribute('aria-expanded'), 'true', 'Die Raumvorschau bleibt nach dem Speichern offen');
   await button.click();
   await object.selectOption('tent:air');
   await move(x, 100);
@@ -6429,7 +6463,7 @@ test('Climate simulation: says what is missing and what is only assumed',() => i
   await airTent(page); await airKnown(page);
   await page.evaluate(async () => { await del('air-room'); }); assert.ok(await page.evaluate(() => !airData(get('air')).tent.room.date));
   await page.evaluate(async () => { await del('air-day'); await put({...get('air'), size: ''}); go({v: 'simulation', id: 'air', sim: 'air'}); });
-  assert.match(await page.locator('.pot-empty').innerText(), /Zeltgröße fehlt[^]*Klimamessung bei Licht/); assert.equal(await page.locator('[data-air-stage]').count(), 0);
+  assert.match(await page.locator('.pot-empty').filter({hasText:'Für das Klima fehlt noch etwas'}).innerText(), /Zeltgröße fehlt[^]*Referenzmessung bei Licht/); assert.equal(await page.locator('[data-air-stage]:visible').count(), 0);
   await page.getByRole('button', {name: 'Klima eintragen'}).click(); assert.equal(await page.locator('.overlay [data-env=air]').evaluate(node => node.classList.contains('on')), true);
 }));
 
