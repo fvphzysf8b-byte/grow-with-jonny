@@ -82,8 +82,16 @@ function editSimPoint(envId, repeatId, editing = false) {
     <div class="grid2">${nf('temp','Temperatur (°C)',entry?.env.temp)}${nf('rh','Luftfeuchte (%)',entry?.env.rh)}</div>
     ${nf('leafTemp','Blatttemperatur (°C, optional)',entry?.env.leafTemp)}
     <label class="field"><span>Notiz zum Aufbau</span><input name="note" value="${esc(entry?.note || '')}" placeholder="z. B. Abluft 60 %, Tür geschlossen"></label>
+    ${entry ? '<button class="btn danger block" type="button" style="margin-top:20px" data-del>Messung löschen</button>' : ''}
     </div></div>`);
   const field = name => sheet.querySelector(`[name=${name}]`), value = name => field(name).value, number = name => field(name).valueAsNumber;
+  const remove = $('[data-del]', sheet);
+  if (remove) remove.onclick = saveAction(sheet, async () => {
+    if (!invCurrent(entry.id, entry.updated, 'Dieser Messpunkt')) return;
+    if (!await confirmDlg('Diese Messung löschen?', 'Löschen', true)) return;
+    if (!invCurrent(entry.id, entry.updated, 'Dieser Messpunkt')) return;
+    await deleteDiaryEntry(get(entry.id)); closeOverlay(sheet); render();
+  });
   $('[data-s]', sheet).onclick = saveAction(sheet, async () => {
     const current = get(envId), name = value('name').trim(), date = value('date'), lightState = value('light');
     const measurePoint = {name, role: value('role'), x: number('x'), y: number('y'), z: number('z')};

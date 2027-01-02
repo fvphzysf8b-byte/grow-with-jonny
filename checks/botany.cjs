@@ -67,9 +67,13 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     await page.keyboard.press('Escape');
     assert.equal(await frame.locator('#toggleRightBtn').getAttribute('aria-expanded'), 'false');
     await frame.locator('#toggleLeftBtn').click();
-    assert.ok(await frame.getByRole('slider', {name:'PPFD (PAR-Lichtstrom)',exact:true}).isVisible());
+    assert.ok(await frame.getByRole('slider', {name:'Licht (vom Ziel)',exact:true}).isVisible());
+    // Licht nur in Prozent des Ziels, nie PPFD oder DLI
+    assert.doesNotMatch(await frame.locator('body').evaluate(body=>{const copy=body.cloneNode(true);copy.querySelectorAll('script,style').forEach(node=>node.remove());return copy.textContent}), /PPFD|DLI/);
     assert.deepEqual(await frame.locator('input[type=range]').evaluateAll(inputs=>inputs.filter(input=>!input.labels.length&&!input.getAttribute('aria-label')).map(input=>input.id)),[]);
     await frame.locator('#toggleLeftBtn').click();
+    // Die Zeitleiste liegt unten im Rahmen: erst die Seite dorthin schieben
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await frame.locator('[data-day="26"]').click();
     assert.equal(await frame.locator('#headerDay').textContent(), '26');
     console.log('Botany: Navigation, WebGL, Panelwechsel und Stadienauswahl geprüft.');

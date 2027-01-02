@@ -182,7 +182,7 @@ function tentTaskHints(env) {
     const looked = all('microscopy').some(entry => (entry.captured || '').slice(0, 10) > addDays(today, -7) && (entry.plantIds || [entry.plantId]).some(id => ids.has(id)));
     if (!looked) add({l: 'Trichome prüfen', icon: 'microscope', title: '🔬 Trichome prüfen', match: /trichom/i}, addDays(goal, -HINT_TRICHOME_DAYS), `Blüteziel ca. ${fmtFlowerTarget(goal)}`);
   }
-  const climate = history.find(log => log.env && log.envId === env.id), measured = climate?.date.slice(0, 10);
+  const climate = history.find(log => log.env && log.envId === env.id && !isCheckPoint(log)), measured = climate?.date.slice(0, 10);
   if (climate && measured >= addDays(today, -2)) {
     const issues = climateCheck(climate.env.temp, climate.env.rh, climateTarget(env)).iss;
     if (issues.length) add({...HINT_SUBJECTS.env, l: 'Klima nachmessen'}, addDays(measured, 1), `Zuletzt ${[climate.env.temp != null && fmtN(climate.env.temp, 1) + ' °C', climate.env.rh != null && fmtN(climate.env.rh, 0) + ' %'].filter(Boolean).join(' und ')}: ${issues.join(', ')}`);

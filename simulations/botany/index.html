@@ -63,7 +63,7 @@
         <div class="flex items-center gap-1 hud-panel rounded-xl px-2 py-1 text-[10px] font-mono-tech">
             <span class="text-slate-500 uppercase tracking-wider px-1">3D-Modus:</span>
             <button data-view="sss" class="view-btn active px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Realistisch SSS</button>
-            <button data-view="ppfd" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">PPFD-Heatmap</button>
+            <button data-view="ppfd" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Licht-Heatmap</button>
             <button data-view="thermo" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Thermo-IR</button>
             <button data-view="wire" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Mesh-Wireframe</button>
             <span class="text-slate-700 mx-0.5">|</span>
@@ -75,10 +75,10 @@
         </div>
         <!-- Legend Bar for False-Color Heatmaps -->
         <div id="heatmapLegend" class="hidden hud-panel rounded-lg px-2.5 py-0.5 text-[9px] font-mono-tech flex items-center gap-2">
-            <span id="legendLabel" class="text-cyan-300 font-semibold">BEER-LAMBERT PPFD:</span>
-            <span id="legendMin" class="text-slate-400">50</span>
+            <span id="legendLabel" class="text-cyan-300 font-semibold">LICHT VOM ZIEL:</span>
+            <span id="legendMin" class="text-slate-400">0 %</span>
             <div class="w-28 h-2 rounded-full" style="background: linear-gradient(90deg, #1e1b4b 0%, #0284c7 28%, #22c55e 55%, #facc15 78%, #ef4444 93%, #ffffff 100%);"></div>
-            <span id="legendMax" class="text-slate-200">1200 µmol/m²/s</span>
+            <span id="legendMax" class="text-slate-200">130 %</span>
         </div>
     </nav>
 
@@ -105,8 +105,8 @@
                     <span id="vpdValDisplay" class="text-emerald-300 font-semibold">1.18 kPa</span>
                 </div>
                 <div class="bg-slate-900/80 px-1.5 py-1 rounded border border-slate-800">
-                    <span class="text-[8px] text-slate-400 block">DLI / Pfr</span>
-                    <span id="dliValDisplay" class="text-cyan-300 font-semibold">36.7 mol</span>
+                    <span class="text-[8px] text-slate-400 block">LICHT / ZIEL</span>
+                    <span id="lightValDisplay" class="text-cyan-300 font-semibold">100 %</span>
                 </div>
                 <div class="bg-slate-900/80 px-1.5 py-1 rounded border border-slate-800">
                     <span class="text-[8px] text-slate-400 block">T_LEAF / NACHT</span>
@@ -130,7 +130,7 @@
                             <button data-spec="auto" class="spec-btn pill-btn active py-1 rounded border border-slate-700 bg-slate-900/70 cursor-pointer">Auto-Spek.</button>
                         </div>
                         <div>
-                            <div class="flex justify-between mb-0.5"><label for="sliderPPFD" class="text-slate-300">PPFD (PAR-Lichtstrom)</label><span class="font-mono-tech text-cyan-300"><span id="valPPFD">850</span> µmol/m²/s</span></div>
+                            <div class="flex justify-between mb-0.5"><label for="sliderPPFD" class="text-slate-300">Licht (vom Ziel)</label><span class="font-mono-tech text-cyan-300"><span id="valPPFD">100</span> %</span></div>
                             <input id="sliderPPFD" type="range" min="100" max="1500" step="10" value="850" class="w-full">
                         </div>
                         <div>
@@ -317,7 +317,7 @@
                     <div class="text-cyan-300 uppercase font-semibold">3D-Shader & Kamera</div>
                     <div class="grid grid-cols-2 gap-1">
                         <button data-view="sss" class="view-btn active py-1 rounded border border-slate-700 bg-slate-900/70">Realistisch SSS</button>
-                        <button data-view="ppfd" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">PPFD-Heatmap</button>
+                        <button data-view="ppfd" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">Licht-Heatmap</button>
                         <button data-view="thermo" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">Thermo-IR</button>
                         <button data-view="wire" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">Wireframe</button>
                     </div>
@@ -473,7 +473,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-cyan-300 font-semibold uppercase tracking-wider text-[9px]">FvCB C3 + Emerson-Effekt</span>
                         <div class="flex gap-1 text-[9px]">
-                            <button id="btnCurvePPFD" class="pill-btn active px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer">A-PPFD</button>
+                            <button id="btnCurvePPFD" class="pill-btn active px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer">A-Licht</button>
                             <button id="btnCurveCi" class="pill-btn px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer">A-Ci</button>
                         </div>
                     </div>
@@ -492,7 +492,7 @@
                         <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">STOMATA (gs) | gb</span><span id="fvcbGs" class="text-sky-300 font-semibold">0.36 | 0.042 m/s</span></div>
                         <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">INTERZELL. CO₂ (Ci)</span><span id="fvcbCi" class="text-amber-300 font-semibold">445 ppm</span></div>
                         <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">BLATTFLÄCHENINDEX</span><span id="statLAI" class="text-emerald-300 font-semibold">LAI 3.42 m²/m²</span></div>
-                        <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">BEER-LAMBERT BASIS</span><span id="statBeer" class="text-purple-300 font-semibold">195 µmol/m²/s</span></div>
+                        <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">LICHT UNTEN</span><span id="statBeer" class="text-purple-300 font-semibold">20 %</span></div>
                     </div>
                 </div>
 

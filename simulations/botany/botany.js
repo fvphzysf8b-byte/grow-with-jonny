@@ -1487,12 +1487,16 @@
             fCtx.fillStyle = '#94a3b8'; fCtx.font = '9px JetBrains Mono';
             fCtx.fillText('An', 5, 14);
             fCtx.fillText('0', 10, padT + ph + 3);
-            fCtx.fillText(isPPFD ? 'PPFD (0–1500 µmol/m²/s)' : 'CO₂ Ca (80–1500 ppm)', padL + 36, h - 5);
+            fCtx.fillText(isPPFD ? `Licht (0–${lightPct(maxX)} % vom Ziel)` : 'CO₂ Ca (80–1500 ppm)', padL + 36, h - 5);
         }
 
         // =========================================================================
         // HAUPT-SIMULATIONS-UPDATE (ALLE 12 BIOPHYSIKALISCHEN FAKTOREN)
         // =========================================================================
+        // Licht wird nur in Prozent des Ziels der Phase gezeigt, gerechnet wird intern weiter.
+        const lightTarget = day => day > 90 ? 100 : day < 15 ? 260 : day < 36 ? 620 : day < 76 ? 980 : 820;
+        const lightPct = value => Math.round(value / lightTarget(state.day) * 100);
+
         function updateSimulation() {
             renderer.shadowMap.needsUpdate = true;
             const d = state.day;
@@ -1531,7 +1535,10 @@
             const kExt = (state.training === 'scrog' || state.training === 'mainline') ? 0.54 : 0.68;
             const bottomPPFD = Math.round(activePPFD * Math.exp(-kExt * effLAI));
             document.getElementById('statLAI').textContent = `LAI ${effLAI.toFixed(2)} m²/m²`;
-            document.getElementById('statBeer').textContent = `${bottomPPFD} µmol/m²/s`;
+            document.getElementById('statBeer').textContent = `${lightPct(bottomPPFD)} %`;
+            document.getElementById('valPPFD').textContent = lightPct(state.ppfd);
+            document.getElementById('sliderPPFD').setAttribute('aria-valuetext', `${lightPct(state.ppfd)} % vom Ziel`);
+            if (plantShaderUniforms.uViewMode.value === 1) document.getElementById('legendMax').textContent = `${lightPct(1300)} %`;
 
             // 3. Gekoppelte FvCB + Graamans Energiebilanz (inkl. Wind g_b)
             let Tleaf = activeAirTemp - 0.9;
@@ -1847,7 +1854,7 @@
             const vpdEl = document.getElementById('vpdValDisplay');
             vpdEl.textContent = `${energy.vpdLeaf.toFixed(2)} kPa`;
             vpdEl.className = (energy.vpdLeaf >= vpdMin && energy.vpdLeaf <= vpdMax) ? 'text-emerald-300 font-semibold' : 'text-amber-300 font-semibold';
-            document.getElementById('dliValDisplay').textContent = `${dli.toFixed(1)} mol`;
+            document.getElementById('lightValDisplay').textContent = `${lightPct(isCuring || state.isNightView ? 0 : state.ppfd)} %`;
             document.getElementById('tleafQuick').textContent = `${energy.Tleaf.toFixed(1)} / ${tNight.toFixed(0)}°C`;
 
             // 12. Biosynthese (UVR8 THCA-Boost, Curing a_w, Monoterpen- vs. Sesquiterpen-Flüchtigkeit)
@@ -1918,7 +1925,7 @@
                 schema: 'OpenCannabis/Isley-v2.0',
                 timestamp: new Date().toISOString(),
                 cultivar: { genetics: state.genetics, autoflower: state.autoflower, name: gen.name, training: state.training, lollipop_pct: state.lollipop, day: Number(d.toFixed(1)), stage: stageName },
-                photobiology: { ppfd_umol: state.ppfd, photoperiod_h: state.photoperiod, dli_mol: Number(dli.toFixed(2)), spectrum: state.spectrum, uvb_Wm2: state.uvb, far_red_730nm_pct: state.farRed, lai: Number(effLAI.toFixed(2)), bottom_canopy_ppfd: bottomPPFD },
+                photobiology: { light_pct_of_target: lightPct(state.ppfd), photoperiod_h: state.photoperiod, spectrum: state.spectrum, uvb_Wm2: state.uvb, far_red_730nm_pct: state.farRed, lai: Number(effLAI.toFixed(2)), bottom_canopy_light_pct: lightPct(bottomPPFD) },
                 climate_thermoperiod: { T_day_C: state.temp, DIF_C: state.dif, T_night_C: Number(tNight.toFixed(1)), T_leaf_C: Number(energy.Tleaf.toFixed(2)), rh_pct: Math.round(state.rh), vpd_leaf_kPa: Number(energy.vpdLeaf.toFixed(2)), co2_ppm: Math.round(state.co2), wind_ms: state.wind },
                 rhizosphere_mulder: { substrate: state.substrate, water_pct: state.water, dissolved_oxygen_mgL: Number(mulder.effDO.toFixed(2)), T_root_C: state.tRoot, mycorrhiza_pct: state.myco, ph: state.ph, ec_mScm: Number(mulder.ec.toFixed(2)), ppm: { N: state.n, P: state.p, K: state.k, CaMg: state.camg, SiO2: state.si } },
                 physiology_brix_ipm: { health_pct: overallHealth, brix_deg: Number(brix.toFixed(2)), anthocyanin_pct: Math.round(anthocyanin * 100), ipm_beneficials: state.ipmActive, pathogen_risk_pct: ipmState },
@@ -2029,12 +2036,13 @@
             }
             if (state.climateMode === 'ogb') {
                 const d = state.day;
-                let tT = 24.5, tRH = 52, tPPFD = 850, tCO2 = 850;
-                if (d > 90)      { tT = 17.5; tRH = 60; tPPFD = 100; tCO2 = 420; }
-                else if (d < 15) { tT = 24.8; tRH = 72; tPPFD = 260; tCO2 = 480; }
-                else if (d < 36) { tT = 25.5; tRH = 62; tPPFD = 620; tCO2 = 750; }
-                else if (d < 76) { tT = 24.6; tRH = 50; tPPFD = 980; tCO2 = 1020; }
-                else             { tT = 22.2; tRH = 44; tPPFD = 800; tCO2 = 580; }
+                let tT = 24.5, tRH = 52, tCO2 = 850;
+                const tPPFD = lightTarget(d);
+                if (d > 90)      { tT = 17.5; tRH = 60; tCO2 = 420; }
+                else if (d < 15) { tT = 24.8; tRH = 72; tCO2 = 480; }
+                else if (d < 36) { tT = 25.5; tRH = 62; tCO2 = 750; }
+                else if (d < 76) { tT = 24.6; tRH = 50; tCO2 = 1020; }
+                else             { tT = 22.2; tRH = 44; tCO2 = 580; }
 
                 const k = Math.min(1, dt * 2.5);
                 state.temp += (tT - state.temp) * k;
@@ -2153,9 +2161,9 @@
             const legend = document.getElementById('heatmapLegend');
             if (vm === 'ppfd') {
                 legend.classList.remove('hidden');
-                document.getElementById('legendLabel').textContent = 'BEER-LAMBERT PPFD:';
-                document.getElementById('legendMin').textContent = '0';
-                document.getElementById('legendMax').textContent = '1300 µmol/m²/s';
+                document.getElementById('legendLabel').textContent = 'LICHT VOM ZIEL:';
+                document.getElementById('legendMin').textContent = '0 %';
+                document.getElementById('legendMax').textContent = `${lightPct(1300)} %`;
             } else if (vm === 'thermo') {
                 legend.classList.remove('hidden');
                 document.getElementById('legendLabel').textContent = 'FLIR THERMO-IR (T_LEAF):';

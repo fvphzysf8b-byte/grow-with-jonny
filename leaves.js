@@ -50,7 +50,7 @@ function leafFacts(env) {
   const lacks = pattern => recipes.length > 0 && recipes.every(names => names.some(name => PETERS.test(name)) && !names.some(name => pattern.test(name)));
   const stage = envStage(env)?.raw, last = meals.find(log => feedEc(log) != null), gap = stage?.ec && last ? middle(stage.ec) - feedEc(last) : 0;
   const phase = envPhase(env), target = TARGET[phase], weekAgo = addDays(ymd(), -CLIMATE_AVERAGE_DAYS), today = nowLocal();
-  const temps = logsOfEnv(env.id).filter(log => log.envId === env.id && log.env?.temp != null && log.date.slice(0, 10) > weekAgo && log.date <= today && climateLightState(log) !== 'off').map(log => log.env.temp);
+  const temps = logsOfEnv(env.id).filter(log => log.envId === env.id && !isCheckPoint(log) && log.env?.temp != null && log.date.slice(0, 10) > weekAgo && log.date <= today && climateLightState(log) !== 'off').map(log => log.env.temp);
   const hottest = temps.length ? Math.max(...temps) : null;
   const brighter = lightingEvents(env).find(log => {
     const before = lampTotal(log.lighting.before || []), after = lampTotal(log.lighting.after || []);

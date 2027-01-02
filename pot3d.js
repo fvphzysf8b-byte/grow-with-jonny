@@ -105,7 +105,7 @@ let botanyDocument;
 function loadBotanyDocument() {
   // The sandbox has an opaque origin. Read its files in the App so the
   // service worker can supply them even when the network is unavailable.
-  return botanyDocument ||= Promise.all([BOTANY_DOCUMENT, ...BOTANY_STYLES, ...BOTANY_SCRIPTS].map(async path => {
+  return botanyDocument ||= Promise.all([BOTANY_DOCUMENT, ...[...BOTANY_STYLES, ...BOTANY_SCRIPTS].map(file => file.startsWith('assets/vendor/') ? file : file + '?v=' + APP_BUILD)].map(async path => {
     const response = await fetch(path);
     if (!response.ok) throw new Error('Botany-Datei fehlt: ' + path);
     return response.text();
@@ -234,11 +234,11 @@ function initSimulationScenes() {
       scene.parentElement.classList.toggle('on', expanded);
     };
     const room = scene.id === 'sim-scene-room';
-    const potPreference = scene.id === 'sim-scene-pot' ? R.simPanel : undefined;
-    show(room ? (R.roomSceneOpen ?? desktop) || !!R.roomPlacement : potPreference ? potPreference === 'scene' : desktop);
+    const chosen = room ? R.roomSceneOpen : R.simScenes?.[scene.id];
+    show(room && !!R.roomPlacement || (chosen ?? desktop));
     button.onclick = () => {
       const expanded = scene.inert;
-      if (room) R.roomSceneOpen = expanded;
+      if (room) R.roomSceneOpen = expanded; else (R.simScenes ||= {})[scene.id] = expanded;
       show(expanded);
     };
   }
@@ -286,7 +286,7 @@ function vPot() {
   if (data.missing) {
     const bind = R.after;
     R.after = null;
-    const overview = tentOverview(env), mount = R.after;
+    const overview = tentSpace(env) ? tentOverview(env) : '', mount = R.after;
     R.after = () => { bind(); mount?.(); };
     return `${choose}<div class="card pot-empty"><b>Für den Topf fehlt noch etwas</b>${data.missing.map(key => { const [text, action] = POT_MISSING[key](env, data); return `<p>${text}</p>${action}`; }).join('')}</div>${overview}`;
   }
@@ -359,10 +359,7 @@ function mountPot(data) {
       }).observe(stage);
     }).catch(() => { if (stage.isConnected) potNo3d(); });
   };
-  toggle.addEventListener('click', () => {
-    R.simPanel = scenePanel.inert ? 'overview' : 'scene';
-    togglePot();
-  });
+  toggle.addEventListener('click', togglePot);
   if (!scenePanel.inert) togglePot();
 }
 function potNo3d() { const wait = potBox('wait'); wait.hidden = false; wait.dataset.failed = ''; wait.textContent = 'Die 3D-Ansicht geht auf diesem Gerät nicht. Werte und Vorhersage findest du in der Übersicht.'; }

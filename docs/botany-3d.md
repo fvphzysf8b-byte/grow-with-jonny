@@ -6,7 +6,7 @@ Simulation (Open-Source Engine Edition v2.0)“. Sie läuft auch ohne angelegtes
 Zelt. Modelltage, Zeitraffer, Ansichtsmodi, Wurzeln, Mikroansicht und
 JSON-Export stammen aus der Vorlage.
 
-Die Berechnung nutzt eigene Beispieleingaben. Modelldauer, PPFD, Klima- und
+Die Berechnung nutzt eigene Beispieleingaben. Modelldauer, Licht (angezeigt nur in Prozent des Ziels der Phase), Klima- und
 Pflanzenwerte sind illustrative Modellwerte. Die Berechnung ist nicht mit
 Zelt-, Sensor- oder Tagebuchdaten kalibriert. Die im Modell dargestellten
 Aktoren steuern keine Geräte.
