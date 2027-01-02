@@ -63,7 +63,7 @@
         <div class="flex items-center gap-1 hud-panel rounded-xl px-2 py-1 text-[10px] font-mono-tech">
             <span class="text-slate-500 uppercase tracking-wider px-1">3D-Modus:</span>
             <button data-view="sss" class="view-btn active px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Realistisch SSS</button>
-            <button data-view="ppfd" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">PPFD-Heatmap</button>
+            <button data-view="ppfd" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Licht-Heatmap</button>
             <button data-view="thermo" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Thermo-IR</button>
             <button data-view="wire" class="view-btn px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400 transition cursor-pointer">Mesh-Wireframe</button>
             <span class="text-slate-700 mx-0.5">|</span>
@@ -75,10 +75,10 @@
         </div>
         <!-- Legend Bar for False-Color Heatmaps -->
         <div id="heatmapLegend" class="hidden hud-panel rounded-lg px-2.5 py-0.5 text-[9px] font-mono-tech flex items-center gap-2">
-            <span id="legendLabel" class="text-cyan-300 font-semibold">BEER-LAMBERT PPFD:</span>
-            <span id="legendMin" class="text-slate-400">50</span>
+            <span id="legendLabel" class="text-cyan-300 font-semibold">LICHT VOM ZIEL:</span>
+            <span id="legendMin" class="text-slate-400">0 %</span>
             <div class="w-28 h-2 rounded-full" style="background: linear-gradient(90deg, #1e1b4b 0%, #0284c7 28%, #22c55e 55%, #facc15 78%, #ef4444 93%, #ffffff 100%);"></div>
-            <span id="legendMax" class="text-slate-200">1200 µmol/m²/s</span>
+            <span id="legendMax" class="text-slate-200">130 %</span>
         </div>
     </nav>
 
@@ -105,8 +105,8 @@
                     <span id="vpdValDisplay" class="text-emerald-300 font-semibold">1.18 kPa</span>
                 </div>
                 <div class="bg-slate-900/80 px-1.5 py-1 rounded border border-slate-800">
-                    <span class="text-[8px] text-slate-400 block">DLI / Pfr</span>
-                    <span id="dliValDisplay" class="text-cyan-300 font-semibold">36.7 mol</span>
+                    <span class="text-[8px] text-slate-400 block">LICHT / ZIEL</span>
+                    <span id="lightValDisplay" class="text-cyan-300 font-semibold">100 %</span>
                 </div>
                 <div class="bg-slate-900/80 px-1.5 py-1 rounded border border-slate-800">
                     <span class="text-[8px] text-slate-400 block">T_LEAF / NACHT</span>
@@ -130,20 +130,20 @@
                             <button data-spec="auto" class="spec-btn pill-btn active py-1 rounded border border-slate-700 bg-slate-900/70 cursor-pointer">Auto-Spek.</button>
                         </div>
                         <div>
-                            <div class="flex justify-between mb-0.5"><span class="text-slate-300">PPFD (PAR-Lichtstrom)</span><span class="font-mono-tech text-cyan-300"><span id="valPPFD">850</span> µmol/m²/s</span></div>
+                            <div class="flex justify-between mb-0.5"><label for="sliderPPFD" class="text-slate-300">Licht (vom Ziel)</label><span class="font-mono-tech text-cyan-300"><span id="valPPFD">100</span> %</span></div>
                             <input id="sliderPPFD" type="range" min="100" max="1500" step="10" value="850" class="w-full">
                         </div>
                         <div>
-                            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Photoperiode (Taglänge)</span><span class="font-mono-tech text-amber-300"><span id="valPhoto">12</span> h/Tag</span></div>
+                            <div class="flex justify-between mb-0.5"><label for="sliderPhoto" class="text-slate-300">Photoperiode (Taglänge)</label><span class="font-mono-tech text-amber-300"><span id="valPhoto">12</span> h/Tag</span></div>
                             <input id="sliderPhoto" type="range" min="12" max="24" step="1" value="12" class="w-full">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5 text-[9px]"><span class="text-slate-400">UV-B (280–315nm)</span><span class="font-mono-tech text-purple-300"><span id="valUVB">1.2</span> W/m²</span></div>
+                                <div class="flex justify-between mb-0.5 text-[9px]"><label for="sliderUVB" class="text-slate-400">UV-B (280–315nm)</label><span class="font-mono-tech text-purple-300"><span id="valUVB">1.2</span> W/m²</span></div>
                                 <input id="sliderUVB" type="range" min="0" max="5.0" step="0.1" value="1.2" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5 text-[9px]"><span class="text-slate-400">Fernrot 730nm</span><span class="font-mono-tech text-rose-300"><span id="valFR">6</span> %</span></div>
+                                <div class="flex justify-between mb-0.5 text-[9px]"><label for="sliderFR" class="text-slate-400">Fernrot 730nm</label><span class="font-mono-tech text-rose-300"><span id="valFR">6</span> %</span></div>
                                 <input id="sliderFR" type="range" min="0" max="20" step="1" value="6" class="w-full">
                             </div>
                         </div>
@@ -166,31 +166,31 @@
                             <button data-mode="pid" class="mode-btn pill-btn py-1 rounded border border-slate-700 bg-slate-900/70 text-slate-300 cursor-pointer">PID-LOOP</button>
                         </div>
                         <div id="pidTargetWrap" class="hidden p-1.5 rounded bg-purple-950/40 border border-purple-500/40">
-                            <div class="flex justify-between text-[9px] mb-0.5"><span class="text-purple-200">PID Soll-VPD</span><span class="font-mono-tech text-purple-300"><span id="valTargetVPD">1.20</span> kPa</span></div>
+                            <div class="flex justify-between text-[9px] mb-0.5"><label for="sliderTargetVPD" class="text-purple-200">PID Soll-VPD</label><span class="font-mono-tech text-purple-300"><span id="valTargetVPD">1.20</span> kPa</span></div>
                             <input id="sliderTargetVPD" type="range" min="0.40" max="1.80" step="0.05" value="1.20" class="w-full">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">T_Tag</span><span class="font-mono-tech text-amber-300"><span id="valTemp">24.5</span> °C</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderTemp" class="text-slate-300">T_Tag</label><span class="font-mono-tech text-amber-300"><span id="valTemp">24.5</span> °C</span></div>
                                 <input id="sliderTemp" type="range" min="15" max="36" step="0.2" value="24.5" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">DIF (ΔNacht)</span><span class="font-mono-tech text-indigo-300"><span id="valDIF">+5.5</span> °C</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderDIF" class="text-slate-300">DIF (ΔNacht)</label><span class="font-mono-tech text-indigo-300"><span id="valDIF">+5.5</span> °C</span></div>
                                 <input id="sliderDIF" type="range" min="-4" max="12" step="0.5" value="5.5" class="w-full">
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">RLF (Feuchte)</span><span class="font-mono-tech text-sky-300"><span id="valRH">52</span> %</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderRH" class="text-slate-300">RLF (Feuchte)</label><span class="font-mono-tech text-sky-300"><span id="valRH">52</span> %</span></div>
                                 <input id="sliderRH" type="range" min="25" max="85" step="1" value="52" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">CO₂ (Ca)</span><span class="font-mono-tech text-emerald-300"><span id="valCO2">650</span> ppm</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderCO2" class="text-slate-300">CO₂ (Ca)</label><span class="font-mono-tech text-emerald-300"><span id="valCO2">650</span> ppm</span></div>
                                 <input id="sliderCO2" type="range" min="380" max="1500" step="20" value="650" class="w-full">
                             </div>
                         </div>
                         <div>
-                            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Canopy-Luftstrom (Wind u)</span><span class="font-mono-tech text-cyan-300"><span id="valWind">0.65</span> m/s</span></div>
+                            <div class="flex justify-between mb-0.5"><label for="sliderWind" class="text-slate-300">Canopy-Luftstrom (Wind u)</label><span class="font-mono-tech text-cyan-300"><span id="valWind">0.65</span> m/s</span></div>
                             <input id="sliderWind" type="range" min="0.0" max="2.5" step="0.05" value="0.65" class="w-full">
                         </div>
                     </div>
@@ -211,21 +211,21 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">Substrat-Feuchte</span><span class="font-mono-tech text-emerald-300"><span id="valWater">78</span> %</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderWater" class="text-slate-300">Substrat-Feuchte</label><span class="font-mono-tech text-emerald-300"><span id="valWater">78</span> %</span></div>
                                 <input id="sliderWater" type="range" min="10" max="100" step="1" value="78" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">Gelöster O₂ (DO)</span><span class="font-mono-tech text-sky-300"><span id="valDO">8.2</span> mg/L</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderDO" class="text-slate-300">Gelöster O₂ (DO)</label><span class="font-mono-tech text-sky-300"><span id="valDO">8.2</span> mg/L</span></div>
                                 <input id="sliderDO" type="range" min="2.0" max="12.0" step="0.2" value="8.2" class="w-full">
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">Wurzeltemp.</span><span class="font-mono-tech text-amber-300"><span id="valTRoot">20.5</span> °C</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderTRoot" class="text-slate-300">Wurzeltemp.</label><span class="font-mono-tech text-amber-300"><span id="valTRoot">20.5</span> °C</span></div>
                                 <input id="sliderTRoot" type="range" min="14" max="30" step="0.5" value="20.5" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">Mykorrhiza</span><span class="font-mono-tech text-yellow-300"><span id="valMyco">65</span> %</span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderMyco" class="text-slate-300">Mykorrhiza</label><span class="font-mono-tech text-yellow-300"><span id="valMyco">65</span> %</span></div>
                                 <input id="sliderMyco" type="range" min="0" max="100" step="5" value="65" class="w-full">
                             </div>
                         </div>
@@ -241,7 +241,7 @@
                     <div class="p-2.5 space-y-2 text-[10px]">
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5"><span class="text-slate-300">Substrat-pH</span><span class="font-mono-tech text-emerald-300"><span id="valPH">6.2</span></span></div>
+                                <div class="flex justify-between mb-0.5"><label for="sliderPH" class="text-slate-300">Substrat-pH</label><span class="font-mono-tech text-emerald-300"><span id="valPH">6.2</span></span></div>
                                 <input id="sliderPH" type="range" min="4.5" max="7.8" step="0.1" value="6.2" class="w-full">
                             </div>
                             <div class="bg-slate-900/80 px-2 py-1 rounded border border-slate-800 flex flex-col justify-center">
@@ -251,24 +251,24 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <div class="flex justify-between mb-0.5 text-[9px]"><span class="text-slate-300">Stickstoff (N)</span><span class="font-mono-tech text-emerald-300"><span id="valN">130</span> ppm</span></div>
+                                <div class="flex justify-between mb-0.5 text-[9px]"><label for="sliderN" class="text-slate-300">Stickstoff (N)</label><span class="font-mono-tech text-emerald-300"><span id="valN">130</span> ppm</span></div>
                                 <input id="sliderN" type="range" min="20" max="320" step="5" value="130" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5 text-[9px]"><span class="text-slate-300">Phosphor (P)</span><span class="font-mono-tech text-amber-300"><span id="valP">75</span> ppm</span></div>
+                                <div class="flex justify-between mb-0.5 text-[9px]"><label for="sliderP" class="text-slate-300">Phosphor (P)</label><span class="font-mono-tech text-amber-300"><span id="valP">75</span> ppm</span></div>
                                 <input id="sliderP" type="range" min="10" max="180" step="5" value="75" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5 text-[9px]"><span class="text-slate-300">Kalium (K)</span><span class="font-mono-tech text-purple-300"><span id="valK">210</span> ppm</span></div>
+                                <div class="flex justify-between mb-0.5 text-[9px]"><label for="sliderK" class="text-slate-300">Kalium (K)</label><span class="font-mono-tech text-purple-300"><span id="valK">210</span> ppm</span></div>
                                 <input id="sliderK" type="range" min="30" max="420" step="10" value="210" class="w-full">
                             </div>
                             <div>
-                                <div class="flex justify-between mb-0.5 text-[9px]"><span class="text-slate-300">CalMag (Ca:Mg)</span><span class="font-mono-tech text-sky-300"><span id="valCaMg">145</span> ppm</span></div>
+                                <div class="flex justify-between mb-0.5 text-[9px]"><label for="sliderCaMg" class="text-slate-300">CalMag (Ca:Mg)</label><span class="font-mono-tech text-sky-300"><span id="valCaMg">145</span> ppm</span></div>
                                 <input id="sliderCaMg" type="range" min="20" max="280" step="5" value="145" class="w-full">
                             </div>
                         </div>
                         <div>
-                            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Monokieselsäure (SiO₂)</span><span class="font-mono-tech text-teal-300"><span id="valSi">55</span> ppm</span></div>
+                            <div class="flex justify-between mb-0.5"><label for="sliderSi" class="text-slate-300">Monokieselsäure (SiO₂)</label><span class="font-mono-tech text-teal-300"><span id="valSi">55</span> ppm</span></div>
                             <input id="sliderSi" type="range" min="0" max="100" step="5" value="55" class="w-full">
                         </div>
                     </div>
@@ -301,7 +301,7 @@
                             </div>
                         </div>
                         <div>
-                            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Lollipopping / Defoliation</span><span class="font-mono-tech text-emerald-300"><span id="valLollipop">0</span> %</span></div>
+                            <div class="flex justify-between mb-0.5"><label for="sliderLollipop" class="text-slate-300">Lollipopping / Defoliation</label><span class="font-mono-tech text-emerald-300"><span id="valLollipop">0</span> %</span></div>
                             <input id="sliderLollipop" type="range" min="0" max="55" step="5" value="0" class="w-full">
                         </div>
                         <div class="grid grid-cols-3 gap-1 pt-1 font-mono-tech text-[9px]">
@@ -317,7 +317,7 @@
                     <div class="text-cyan-300 uppercase font-semibold">3D-Shader & Kamera</div>
                     <div class="grid grid-cols-2 gap-1">
                         <button data-view="sss" class="view-btn active py-1 rounded border border-slate-700 bg-slate-900/70">Realistisch SSS</button>
-                        <button data-view="ppfd" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">PPFD-Heatmap</button>
+                        <button data-view="ppfd" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">Licht-Heatmap</button>
                         <button data-view="thermo" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">Thermo-IR</button>
                         <button data-view="wire" class="view-btn py-1 rounded border border-slate-700 bg-slate-900/70">Wireframe</button>
                     </div>
@@ -473,7 +473,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-cyan-300 font-semibold uppercase tracking-wider text-[9px]">FvCB C3 + Emerson-Effekt</span>
                         <div class="flex gap-1 text-[9px]">
-                            <button id="btnCurvePPFD" class="pill-btn active px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer">A-PPFD</button>
+                            <button id="btnCurvePPFD" class="pill-btn active px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer">A-Licht</button>
                             <button id="btnCurveCi" class="pill-btn px-1.5 py-0.5 rounded border border-slate-700 cursor-pointer">A-Ci</button>
                         </div>
                     </div>
@@ -492,7 +492,7 @@
                         <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">STOMATA (gs) | gb</span><span id="fvcbGs" class="text-sky-300 font-semibold">0.36 | 0.042 m/s</span></div>
                         <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">INTERZELL. CO₂ (Ci)</span><span id="fvcbCi" class="text-amber-300 font-semibold">445 ppm</span></div>
                         <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">BLATTFLÄCHENINDEX</span><span id="statLAI" class="text-emerald-300 font-semibold">LAI 3.42 m²/m²</span></div>
-                        <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">BEER-LAMBERT BASIS</span><span id="statBeer" class="text-purple-300 font-semibold">195 µmol/m²/s</span></div>
+                        <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><span class="text-[8px] text-slate-400 block">LICHT UNTEN</span><span id="statBeer" class="text-purple-300 font-semibold">20 %</span></div>
                     </div>
                 </div>
 

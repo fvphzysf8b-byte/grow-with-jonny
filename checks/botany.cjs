@@ -14,7 +14,12 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
     const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(root + path.sep)) return res.writeHead(404).end();
     try {
-      const data = await fs.readFile(file);
+      let data = await fs.readFile(file);
+      if (url.pathname === '/simulations/botany/index.html') {
+        // Hosting can append an extra script to the document it serves.
+        data = data.toString().replace('</body>',
+          '<script>window.unrelatedHostScript = true</script><script src="/unrelated-host-script.js"></script></body>');
+      }
       res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' });
       res.end(data);
     } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
@@ -52,12 +57,21 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
       throw error;
     });
     assert.equal(await frame.locator('#canvas-container canvas').count(), 1);
+    assert.equal(await frame.locator('body').evaluate(() => window.unrelatedHostScript), undefined);
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
     await frame.locator('#toggleLeftBtn').click();
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'true');
     await frame.locator('#toggleRightBtn').click();
     assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'false');
-    await frame.locator('#toggleRightBtn').click();
+    await frame.locator('#toggleRightBtn').focus();
+    await page.keyboard.press('Escape');
+    assert.equal(await frame.locator('#toggleRightBtn').getAttribute('aria-expanded'), 'false');
+    await frame.locator('#toggleLeftBtn').click();
+    assert.ok(await frame.getByRole('slider', {name:'Licht (vom Ziel)',exact:true}).isVisible());
+    // Licht nur in Prozent des Ziels, nie PPFD oder DLI
+    assert.doesNotMatch(await frame.locator('body').evaluate(body=>{const copy=body.cloneNode(true);copy.querySelectorAll('script,style').forEach(node=>node.remove());return copy.textContent}), /PPFD|DLI/);
+    assert.deepEqual(await frame.locator('input[type=range]').evaluateAll(inputs=>inputs.filter(input=>!input.labels.length&&!input.getAttribute('aria-label')).map(input=>input.id)),[]);
+    await frame.locator('#toggleLeftBtn').click();
     // Die Zeitleiste liegt unten im Rahmen: erst die Seite dorthin schieben
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await frame.locator('[data-day="26"]').click();
@@ -99,6 +113,13 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/jav
         });
       }
     }
+    await page.setViewportSize({width:1600,height:950});
+    await frame.locator('#toggleLeftBtn').click();
+    await frame.locator('#toggleRightBtn').click();
+    assert.equal(await frame.locator('#toggleLeftBtn').getAttribute('aria-expanded'), 'true');
+    await page.setViewportSize({width:320,height:680});
+    await frame.locator('#toggleLeftBtn[aria-expanded=false]').waitFor();
+    assert.equal(await frame.locator('#toggleRightBtn').getAttribute('aria-expanded'),'false');
     await page.locator('[data-sim="light"]').click();
     assert.equal(await page.locator('[data-botany-frame]').count(), 0);
     console.log('Botany: Regler, Zeitraffer, Cloud-Neuaufbau und Verlassen geprüft.');
